@@ -212,17 +212,27 @@ var AI_SYSTEM = [
 '   In bullets and the description use the same new colour, size and shape.',
 '',
 'NEW LISTING FROM COMPETITORS (task new_listing, 30 Nov 2026): a NEW product of ours, written from scratch in our house style.',
-'   FACTS.ours (brand, productType, product, colour, size — already length x breadth, the bigger number first —, shape, material,',
-'   design) are the ONLY facts you may state about the product. FACTS.competitors are other sellers\' titles, bullets and attributes:',
+'   FACTS.ours (brand, productType, product, colour, size, shape, material, design, pack, print, textile) are the ONLY facts you may',
+'   state about the product; a fact FACTS.ours does not give is left out — never guessed. FACTS.competitors are other sellers\' titles, bullets and attributes:',
 '   INSPIRATION ONLY for which features and benefits shoppers care about. NEVER copy their sentences or any run of 6 or more of their',
 '   words, never name their brand, never write an ASIN, never state a fact of theirs that FACTS.ours does not give (their size, colour,',
 '   material, count, origin, certificates). FACTS.common = words most of them use (no brand names) — use the true ones.',
-'   titles = exactly 3 different titles, each in our format FACTS.titleOrder (Brand · Colour · Hand Block Print · Shape · Product ·',
-'   Size Inch), at most FACTS.max characters; the 3 may differ only by one useful extra word from FACTS.ours or FACTS.common (the',
+'   OUR TEXTILES (FACTS.ours.textile true — tablecloth, runner, napkin, placemat, cushion / pillow cover, quilt, bedding, bag…): our',
+'   house style exactly — Brand · Colour · Hand Block Print · Shape · Product · Size Inch, the size length x breadth with the bigger',
+'   number first (120x80 Inch), the shape the size says, the pattern / design name when FACTS.ours.design gives it.',
+'   ANY OTHER PRODUCT (FACTS.ours.textile false, e.g. a moisture absorber): Brand · key facts (material, colour) · Product · Size in its',
+'   own unit · Pack, e.g. "Ridhi Activated Charcoal Moisture Absorber 10.5 oz, Pack of 10". The size exactly as FACTS.ours.size',
+'   writes it (oz, ml, lb — never converted, never "Inch", never turned into length x breadth); the pack as FACTS.ours.pack. NEVER',
+'   write Hand Block Print (or block print), a shape, a pattern name, cotton or any other material unless FACTS.ours gives it (print,',
+'   shape, design, material) — in the titles, bullets, description, highlights and search terms alike.',
+'   Both: our brand names and never another brand\'s name, exactly as in the absolute rules.',
+'   titles = exactly 3 different titles, each in the order FACTS.titleOrder (the order above for this product), at most FACTS.max',
+'   characters; the 3 may differ only by one useful extra word from FACTS.ours or FACTS.common (the',
 '   material, the design name, a use) — never another order. bullets = exactly 7 bullets as in BULLETS (lead phrase and colon,',
 '   150–250 characters, each a different point), best first. highlights = Item Highlights: one text of at most FACTS.hlMax characters,',
 '   our own words, the key facts. description = as DESCRIPTION. kw = as SEARCH TERMS with no current ones: our brand once, the',
-'   important words, the product words, the true words of FACTS.common and FACTS.win, at most FACTS.kwMax bytes, no season word.',
+'   important words (for our textiles only), the product words, the true words of FACTS.common and FACTS.win, at most FACTS.kwMax',
+'   bytes, no season word.',
 '',
 'READ-ONLY ANSWERS (only from FACTS — when a fact is missing, say which one is missing; never guess a number or a cause):',
 'FIX FIRST (task fix_first): from FACTS.items pick the best 10 to fix today (Critical before Important, then the most sales or stock)',
@@ -598,8 +608,10 @@ function aiPageFacts_(task, brand, p) {
   if (task === 'new_listing') {
     var o = d.ours || {};
     var our = { brand: label, productType: aiCut_(o.productType, 60), product: aiCut_(o.product, 60), colour: aiCut_(o.colour, 60), size: aiCut_(o.size, 40),
-      shape: aiCut_(o.shape, 30), material: aiCut_(o.material, 60), design: aiCut_(o.design, 60) };
-    if (!our.productType || !our.colour || !our.size) return { ok: false, reason: 'Type the product type, colour and size first' };
+      shape: aiCut_(o.shape, 30), material: aiCut_(o.material, 60), design: aiCut_(o.design, 60), pack: aiCut_(o.pack, 40), print: aiCut_(o.print, 40),
+      textile: o.textile !== false };          // the page says whether the product type is one of our textiles (a page from before: a textile)
+    if (our.textile && (!our.productType || !our.colour || !our.size)) return { ok: false, reason: 'Type the product type, colour and size first' };
+    if (!our.textile && (!our.productType || !our.product)) return { ok: false, reason: 'Type the product type and the product name first' };
     var comps = (d.competitors || []).slice(0, 5).map(function (c) {
       return { title: aiCut_(c.t, 160), bullets: (c.b || []).slice(0, 5).map(function (x) { return aiCut_(x, 170); }), attributes: aiCut_(c.a, 240) };
     });
