@@ -1253,7 +1253,8 @@ function renderOrd() {
     if (ORD_SRV.key !== key) ordSrvLoad().then(() => {
       if (!ORD_SRV.data) ORD_SRV.cmp = 'server compare: no answer (' + ORD_SRV.err + ')';
       else {
-        const d = ordSrvCompare(rows.slice(0, 600), Object.assign({}, ORD_SRV.data, { rows: ORD_SRV.data.rows.slice(0, 600) }));
+        // every line the page has (for the count), against the server's lines (all it sent, up to the lines shown)
+        const d = ordSrvCompare(rows, ORD_SRV.data);
         ORD_SRV.cmp = d.length ? `server compare: ${d.length} difference(s) — see the console` : 'server compare: the same';
         if (d.length && typeof console !== 'undefined') console.warn('[order console vs server]', d.slice(0, 50));
       }
