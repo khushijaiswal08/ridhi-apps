@@ -29,12 +29,85 @@ function ordMoreBtn(n) {
   $('odMsg').innerHTML += (` <button type="button" data-ordmore style="padding:3px 10px;font-size:12px;margin-left:6px">Show ${nf(Math.min(600, n - ORD_CAP))} more</button>`);
 }
 
+/* THE BOOK FROM THE SERVER (Phase C, 30 Nov). Off unless THIS browser is switched on, so nobody else sees a change:
+ *   localStorage.setItem('erpBackend', '<backend address>')   where the R-one backend is (also used by the RFD challan)
+ *   localStorage.setItem('odServer', '1')        the book views (pending / complete) are drawn from the server's answer:
+ *                                                the 11 MB of registers are not downloaded for them
+ *   localStorage.setItem('odServer', 'compare')  the page works as today AND asks the server, and says on the screen and in the
+ *                                                console whether the two agree (the proof, before anybody relies on it)
+ *   localStorage.removeItem('odServer')          off: exactly as before
+ * The server works the lines out with this same page's code (the live release), so its answer is this page's answer.
+ * Every helper that reads a column (ordQcOf, ordFgAt, ordVendorShown, ordQtyAdj, odrPendingOf, spOf) asks ordSrvCol first;
+ * with the switch off ordSrvCol answers "not from the server" and nothing changes. */
+const ORD_SRV = { key: '', data: null, cols: new Map(), busy: false, err: '', cmp: '' };
+function ordSrvMode() {
+  try {
+    const m = localStorage.getItem('odServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+const ordSrvBookView = () => { const v = typeof ordView === 'function' ? ordView() : ''; return v === 'book' || v === 'bookdone' ? v : ''; };
+/** A column of one line as the server worked it out, or undefined when the screen is not drawing from the server. */
+function ordSrvCol(orderNo, sku, field) {
+  if (ordSrvMode() !== '1' || !ORD_SRV.data) return undefined;
+  const c = ORD_SRV.cols.get(obUC(orderNo) + '|' + obUC(sku));
+  return c && field in c ? c[field] : undefined;
+}
+/** What the screen asks right now: view, filters, picked tile, sort and how many lines are shown. */
+function ordSrvQuery() {
+  const f = ordFilters();
+  return { view: ordSrvBookView() || 'book', filters: Object.assign({}, f), kpi: typeof ORD_KPI === 'string' ? ORD_KPI : '',
+    sort: (($('odSort') || {}).value === 'old') ? 'old' : 'new', cap: ORD_CAP };
+}
+/** Ask the server for the book (600 lines a call, as many calls as the lines shown). Never throws; ORD_SRV.err says why. */
+async function ordSrvLoad() {
+  const q = ordSrvQuery(), key = JSON.stringify(q);
+  ORD_SRV.busy = true; ORD_SRV.err = '';
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const r = await fetch(flowBackendUrl() + '/erp/read/order-lines', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, book: true, view: q.view, filters: q.filters, kpi: q.kpi, sort: q.sort, offset, limit: 600 }) });
+      const out = await r.json();
+      if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+      return out;
+    };
+    const first = await ask(0);
+    const rows = first.rows.slice();
+    for (let off = 600; off < Math.min(q.cap, first.total); off += 600) rows.push(...(await ask(off)).rows);
+    ORD_SRV.data = Object.assign({}, first, { rows });
+    ORD_SRV.cols = new Map(rows.map(r => [obUC(r.orderNo) + '|' + obUC(r.sku), r.cols || {}]));
+    ORD_SRV.key = key;
+  } catch (e) { ORD_SRV.err = e.message || String(e); ORD_SRV.data = null; ORD_SRV.cols = new Map(); ORD_SRV.key = key; }
+  ORD_SRV.busy = false;
+}
+/** COMPARE: the page's own book against the server's for the same question. Lines and their figures, plus the tiles. */
+const ORD_SRV_FIELDS = ['qty', 'cut', 'issued', 'received', 'pressed', 'pendingCut', 'pendingMake', 'madeToPress', 'open'];
+function ordSrvCompare(rows, srv) {
+  const mine = new Map(rows.map(r => [r.orderNo + '|' + r.sku, r])), diffs = [];
+  (srv.rows || []).forEach(s => {
+    const m = mine.get(s.orderNo + '|' + s.sku);
+    if (!m) { diffs.push(s.orderNo + ' ' + s.sku + ': only on the server'); return; }
+    ORD_SRV_FIELDS.forEach(f => { if (String(m[f]) !== String(s[f])) diffs.push(`${s.orderNo} ${s.sku}: ${f} page ${m[f]} / server ${s[f]}`); });
+  });
+  if (rows.length !== srv.total) diffs.push(`lines: page ${rows.length} / server ${srv.total}`);
+  return diffs;
+}
+
 /* ALL AT ONCE. None of these reads needs another's answer except the employee list, which takes the accessories
  * from the masters the gates bring — so it waits for the gates and nothing else does. One after another they were
  * fourteen round trips before the table could draw; together the wait is the slowest one. Each keeps the fallback
  * it always had: a read that fails leaves its column blank and the rest of the screen still opens. */
 async function ensureOrd() {
-  const need = ptLack(PTG_ALL, 'mdb') || !PTE.emp || QC.checks === null || ORD.req === null || FGI.rows === null || VO.rows === null
+  /* THE BOOK FROM THE SERVER: no register download for the book views (switch odServer = 1). Any other view reads as before. */
+  if (ordSrvMode() === '1' && ordSrvBookView()) {
+    ORD.busy = true; renderOrd();
+    await ordSrvLoad();
+    ORD.busy = false; ORD.at = ptStamp(); renderOrd();
+    return;
+  }
+  const need =ptLack(PTG_ALL, 'mdb') || !PTE.emp || QC.checks === null || ORD.req === null || FGI.rows === null || VO.rows === null
     || !PTE.priority || MDBX.custom === null || !ODR.rows || SOX.rows === null;
   if (need) { ORD.busy = true; renderOrd(); }
   await Promise.all([
@@ -131,7 +204,7 @@ function spSkuToggle(sku, rows) {
 }
 /* The same characters the order book refuses, for the same reason: these become database keys. */
 const spKeySafe = k => !!k && !/[.$#\[\]/]/.test(k);
-const spOf = (orderNo, sku) => (PTG.shopProd || {})[spKey(orderNo, sku)] || null;
+const spOf = (orderNo, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(orderNo, sku, 'sp') : undefined; return s !== undefined ? s : ((PTG.shopProd || {})[spKey(orderNo, sku)] || null); };
 const spNum = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
 /** Has this line been handed to the shipping team? That is the end of it, and the only true end. */
 const spHanded = r => !!(r && r.handedAt);
