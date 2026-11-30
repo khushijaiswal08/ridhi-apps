@@ -134,6 +134,7 @@ export class OrderLinesService {
       qc: safe('ordQcOf', r.orderNo, r.sku), fg: safe('ordFgAt', r.orderNo, r.sku), vendor: safe('ordVendorShown', r),
       qtyAdj: safe<any[]>('ordQtyAdj', r.orderNo, r.sku) || [], qtyUnseen: (safe<any[]>('ordQtyUnseen', r.orderNo, r.sku) || []).length,
       odrPending: safe('odrPendingOf', r.orderNo, r.sku),
+      sp: safe('spOf', r.orderNo, r.sku),   // the line's Shopify-production record (printer, quilt, hand-over) for the row's buttons
       odrRow: (id => odrRows.find(x => x && x.id === id) || null)(safe<string>('odrId', r.orderNo, r.sku)),
     } }));
     return { ok: true as const, view, release: cur.release.slice(0, 12), at: new Date(cur.at).toISOString(), stale: cur.stale || undefined,

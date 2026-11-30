@@ -68,7 +68,7 @@ test('book view: pending vs complete, dropdowns, tiles, the picked tile, and per
   assert.equal(b.ok, true); assert.equal(b.view, 'book'); assert.equal(b.total, 2);               // AMZ-3 is done: not pending
   assert.deepEqual(b.options.ord, ['AMZ-1', 'SHP-2']);
   assert.deepEqual([b.tiles.orders, b.tiles.lines, b.tiles.ordered], [2, 2, 6]);
-  assert.deepEqual(Object.keys(b.rows[0].cols).sort(), ['fg', 'odrPending', 'odrRow', 'qc', 'qtyAdj', 'qtyUnseen', 'vendor']);
+  assert.deepEqual(Object.keys(b.rows[0].cols).sort(), ['fg', 'odrPending', 'odrRow', 'qc', 'qtyAdj', 'qtyUnseen', 'sp', 'vendor']);
   assert.equal(b.rows[0].cols.qc, null);                                                          // the tiny page has no ordQcOf: null, not a crash
   const done: any = await s.book({ book: true, view: 'bookdone' });
   assert.deepEqual(done.rows.map((r: any) => r.orderNo), ['AMZ-3']);

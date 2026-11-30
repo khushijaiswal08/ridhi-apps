@@ -130,6 +130,7 @@ const ordVendorOf = (orderNo, sku) => ordVendorAlloc().get(obUC(orderNo) + '|' +
  *  receipts, all of it once the challan is closed) wins when it is the higher. Display only: flowState still reads ordVendorOf. */
 let ORD_VSH = { src: null, map: null };
 function ordVendorShown(r) {
+  { const s = typeof ordSrvCol === 'function' ? ordSrvCol(r.orderNo, r.sku, 'vendor') : undefined; if (s !== undefined) return s; }
   const v = ordVendorOf(r.orderNo, r.sku);
   const p = typeof FLOW !== 'undefined' && FLOW && FLOW.ppc && typeof flowKey === 'function' ? FLOW.ppc[flowKey(r.orderNo, r.sku)] : null;
   if (!p || typeof flowRows !== 'function') return v;
@@ -446,7 +447,7 @@ function ordQcIndex() {
   ORD_QC_IX = { src, n: src.length, lines, map };
   return map;
 }
-const ordQcOf = (orderNo, sku) => ordQcIndex().get(obKeyOf(orderNo, sku)) || null;
+const ordQcOf = (orderNo, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(orderNo, sku, 'qc') : undefined; return s !== undefined ? s : (ordQcIndex().get(obKeyOf(orderNo, sku)) || null); };
 
 /**
  * WHERE AN ORDER'S FINISHED PIECES ARE NOW.
@@ -600,7 +601,7 @@ function ordFgIndex() {
   ORD_FG_IX = { src, n: src.length, lines, map };
   return map;
 }
-const ordFgAt = (orderNo, sku) => ordFgIndex().get(obKeyOf(orderNo, sku)) || null;
+const ordFgAt = (orderNo, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(orderNo, sku, 'fg') : undefined; return s !== undefined ? s : (ordFgIndex().get(obKeyOf(orderNo, sku)) || null); };
 /** Pieces of this order sitting in the India Store right now. */
 const ordFgOf = (orderNo, sku) => { const e = ordFgAt(orderNo, sku); return e ? e.store : 0; };
 

@@ -27755,12 +27755,85 @@ function ordMoreBtn(n) {
   $('odMsg').innerHTML += (` <button type="button" data-ordmore style="padding:3px 10px;font-size:12px;margin-left:6px">Show ${nf(Math.min(600, n - ORD_CAP))} more</button>`);
 }
 
+/* THE BOOK FROM THE SERVER (Phase C, 30 Nov). Off unless THIS browser is switched on, so nobody else sees a change:
+ *   localStorage.setItem('erpBackend', '<backend address>')   where the R-one backend is (also used by the RFD challan)
+ *   localStorage.setItem('odServer', '1')        the book views (pending / complete) are drawn from the server's answer:
+ *                                                the 11 MB of registers are not downloaded for them
+ *   localStorage.setItem('odServer', 'compare')  the page works as today AND asks the server, and says on the screen and in the
+ *                                                console whether the two agree (the proof, before anybody relies on it)
+ *   localStorage.removeItem('odServer')          off: exactly as before
+ * The server works the lines out with this same page's code (the live release), so its answer is this page's answer.
+ * Every helper that reads a column (ordQcOf, ordFgAt, ordVendorShown, ordQtyAdj, odrPendingOf, spOf) asks ordSrvCol first;
+ * with the switch off ordSrvCol answers "not from the server" and nothing changes. */
+const ORD_SRV = { key: '', data: null, cols: new Map(), busy: false, err: '', cmp: '' };
+function ordSrvMode() {
+  try {
+    const m = localStorage.getItem('odServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+const ordSrvBookView = () => { const v = typeof ordView === 'function' ? ordView() : ''; return v === 'book' || v === 'bookdone' ? v : ''; };
+/** A column of one line as the server worked it out, or undefined when the screen is not drawing from the server. */
+function ordSrvCol(orderNo, sku, field) {
+  if (ordSrvMode() !== '1' || !ORD_SRV.data) return undefined;
+  const c = ORD_SRV.cols.get(obUC(orderNo) + '|' + obUC(sku));
+  return c && field in c ? c[field] : undefined;
+}
+/** What the screen asks right now: view, filters, picked tile, sort and how many lines are shown. */
+function ordSrvQuery() {
+  const f = ordFilters();
+  return { view: ordSrvBookView() || 'book', filters: Object.assign({}, f), kpi: typeof ORD_KPI === 'string' ? ORD_KPI : '',
+    sort: (($('odSort') || {}).value === 'old') ? 'old' : 'new', cap: ORD_CAP };
+}
+/** Ask the server for the book (600 lines a call, as many calls as the lines shown). Never throws; ORD_SRV.err says why. */
+async function ordSrvLoad() {
+  const q = ordSrvQuery(), key = JSON.stringify(q);
+  ORD_SRV.busy = true; ORD_SRV.err = '';
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const r = await fetch(flowBackendUrl() + '/erp/read/order-lines', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, book: true, view: q.view, filters: q.filters, kpi: q.kpi, sort: q.sort, offset, limit: 600 }) });
+      const out = await r.json();
+      if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+      return out;
+    };
+    const first = await ask(0);
+    const rows = first.rows.slice();
+    for (let off = 600; off < Math.min(q.cap, first.total); off += 600) rows.push(...(await ask(off)).rows);
+    ORD_SRV.data = Object.assign({}, first, { rows });
+    ORD_SRV.cols = new Map(rows.map(r => [obUC(r.orderNo) + '|' + obUC(r.sku), r.cols || {}]));
+    ORD_SRV.key = key;
+  } catch (e) { ORD_SRV.err = e.message || String(e); ORD_SRV.data = null; ORD_SRV.cols = new Map(); ORD_SRV.key = key; }
+  ORD_SRV.busy = false;
+}
+/** COMPARE: the page's own book against the server's for the same question. Lines and their figures, plus the tiles. */
+const ORD_SRV_FIELDS = ['qty', 'cut', 'issued', 'received', 'pressed', 'pendingCut', 'pendingMake', 'madeToPress', 'open'];
+function ordSrvCompare(rows, srv) {
+  const mine = new Map(rows.map(r => [r.orderNo + '|' + r.sku, r])), diffs = [];
+  (srv.rows || []).forEach(s => {
+    const m = mine.get(s.orderNo + '|' + s.sku);
+    if (!m) { diffs.push(s.orderNo + ' ' + s.sku + ': only on the server'); return; }
+    ORD_SRV_FIELDS.forEach(f => { if (String(m[f]) !== String(s[f])) diffs.push(`${s.orderNo} ${s.sku}: ${f} page ${m[f]} / server ${s[f]}`); });
+  });
+  if (rows.length !== srv.total) diffs.push(`lines: page ${rows.length} / server ${srv.total}`);
+  return diffs;
+}
+
 /* ALL AT ONCE. None of these reads needs another's answer except the employee list, which takes the accessories
  * from the masters the gates bring — so it waits for the gates and nothing else does. One after another they were
  * fourteen round trips before the table could draw; together the wait is the slowest one. Each keeps the fallback
  * it always had: a read that fails leaves its column blank and the rest of the screen still opens. */
 async function ensureOrd() {
-  const need = ptLack(PTG_ALL, 'mdb') || !PTE.emp || QC.checks === null || ORD.req === null || FGI.rows === null || VO.rows === null
+  /* THE BOOK FROM THE SERVER: no register download for the book views (switch odServer = 1). Any other view reads as before. */
+  if (ordSrvMode() === '1' && ordSrvBookView()) {
+    ORD.busy = true; renderOrd();
+    await ordSrvLoad();
+    ORD.busy = false; ORD.at = ptStamp(); renderOrd();
+    return;
+  }
+  const need =ptLack(PTG_ALL, 'mdb') || !PTE.emp || QC.checks === null || ORD.req === null || FGI.rows === null || VO.rows === null
     || !PTE.priority || MDBX.custom === null || !ODR.rows || SOX.rows === null;
   if (need) { ORD.busy = true; renderOrd(); }
   await Promise.all([
@@ -27857,7 +27930,7 @@ function spSkuToggle(sku, rows) {
 }
 /* The same characters the order book refuses, for the same reason: these become database keys. */
 const spKeySafe = k => !!k && !/[.$#\[\]/]/.test(k);
-const spOf = (orderNo, sku) => (PTG.shopProd || {})[spKey(orderNo, sku)] || null;
+const spOf = (orderNo, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(orderNo, sku, 'sp') : undefined; return s !== undefined ? s : ((PTG.shopProd || {})[spKey(orderNo, sku)] || null); };
 const spNum = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
 /** Has this line been handed to the shipping team? That is the end of it, and the only true end. */
 const spHanded = r => !!(r && r.handedAt);
@@ -28617,7 +28690,7 @@ function ordQtyAdjIndex() {
   ORD_ADJ_IX = { src, n: src.length, map };
   return map;
 }
-const ordQtyAdj = (orderNo, sku) => ordQtyAdjIndex().get(obKeyOf(orderNo, sku)) || [];
+const ordQtyAdj = (orderNo, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(orderNo, sku, 'qtyAdj') : undefined; return s !== undefined ? (s || []) : (ordQtyAdjIndex().get(obKeyOf(orderNo, sku)) || []); };
 /** The ones waiting for an answer on this line. */
 const ordQtyUnseen = (orderNo, sku) => ordQtyAdj(orderNo, sku).filter(a => soQtyStage(a) === 'pending');
 /** Every one waiting across the whole book, oldest first — the order they should be answered in. */
@@ -28872,6 +28945,7 @@ const ordVendorOf = (orderNo, sku) => ordVendorAlloc().get(obUC(orderNo) + '|' +
  *  receipts, all of it once the challan is closed) wins when it is the higher. Display only: flowState still reads ordVendorOf. */
 let ORD_VSH = { src: null, map: null };
 function ordVendorShown(r) {
+  { const s = typeof ordSrvCol === 'function' ? ordSrvCol(r.orderNo, r.sku, 'vendor') : undefined; if (s !== undefined) return s; }
   const v = ordVendorOf(r.orderNo, r.sku);
   const p = typeof FLOW !== 'undefined' && FLOW && FLOW.ppc && typeof flowKey === 'function' ? FLOW.ppc[flowKey(r.orderNo, r.sku)] : null;
   if (!p || typeof flowRows !== 'function') return v;
@@ -29188,7 +29262,7 @@ function ordQcIndex() {
   ORD_QC_IX = { src, n: src.length, lines, map };
   return map;
 }
-const ordQcOf = (orderNo, sku) => ordQcIndex().get(obKeyOf(orderNo, sku)) || null;
+const ordQcOf = (orderNo, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(orderNo, sku, 'qc') : undefined; return s !== undefined ? s : (ordQcIndex().get(obKeyOf(orderNo, sku)) || null); };
 
 /**
  * WHERE AN ORDER'S FINISHED PIECES ARE NOW.
@@ -29342,7 +29416,7 @@ function ordFgIndex() {
   ORD_FG_IX = { src, n: src.length, lines, map };
   return map;
 }
-const ordFgAt = (orderNo, sku) => ordFgIndex().get(obKeyOf(orderNo, sku)) || null;
+const ordFgAt = (orderNo, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(orderNo, sku, 'fg') : undefined; return s !== undefined ? s : (ordFgIndex().get(obKeyOf(orderNo, sku)) || null); };
 /** Pieces of this order sitting in the India Store right now. */
 const ordFgOf = (orderNo, sku) => { const e = ordFgAt(orderNo, sku); return e ? e.store : 0; };
 
@@ -31469,28 +31543,53 @@ function renderOrd() {
   /* PENDING HERE, FINISHED IN THEIR OWN VIEW (Ravi, 2026-09-24): a line that is Complete or handed over is
    * not work, so it is not on the pending book and it counts in no "to make". */
   const doneView = v === 'bookdone';
-  const all = ordLines().filter(r => (doneView ? !r.open : r.open));
+  /* THE BOOK FROM THE SERVER (orders/order-console.js, switch odServer = 1): the same table, from the server's answer. A changed
+   * filter, tile, sort or "show more" asks again; until it answers the screen says it is reading. */
+  const srvOn = typeof ordSrvMode === 'function' && ordSrvMode() === '1';
+  if (srvOn) {
+    if (ORD_SRV.key !== JSON.stringify(ordSrvQuery())) {
+      if (!ORD_SRV.busy) ordSrvLoad().then(() => renderOrd());
+      $('odMsg').className = 'muted'; $('odMsg').textContent = 'Reading the order book from the server…'; return;
+    }
+    if (!ORD_SRV.data) { $('odMsg').className = 'err'; $('odMsg').textContent = 'The server did not answer: ' + ORD_SRV.err
+      + ' — switch it off with localStorage.removeItem(\'odServer\') to read the order book the old way.'; ptEmpty('odTable', 'Nothing to show.'); return; }
+  }
+  const SRV = srvOn ? ORD_SRV.data : null;
+  const all = SRV ? SRV.rows : ordLines().filter(r => (doneView ? !r.open : r.open));
   if (!all.length) { $('odMsg').className = 'muted'; $('odMsg').textContent = ''; $('odKpis').innerHTML = '';
     ptEmpty('odTable', doneView ? 'Nothing is complete or handed over yet.' : 'Nothing is pending — every order line is complete.'); return; }
 
   const f = ordFilters();
-  ptFill('odOrd', ordApply(all, f, 'ord').map(r => r.orderNo), 'All orders');
-  ptFill('odArt', ordApply(all, f, 'art').map(r => r.articleType), 'All articles');
-  ptFill('odSub', ordApply(all, f, 'sub').map(r => r.articleSubtype), 'All subtypes');
-  ptFill('odCol', ordApply(all, f, 'col').map(r => r.color), 'All colors');
-  ptFill('odSz', ordApply(all, f, 'sz').map(r => r.size), 'All sizes');
+  if (SRV) {   // the server already filtered, picked the tile and sorted; it also sends the dropdowns
+    ptFill('odOrd', SRV.options.ord, 'All orders'); ptFill('odArt', SRV.options.art, 'All articles'); ptFill('odSub', SRV.options.sub, 'All subtypes');
+    ptFill('odCol', SRV.options.col, 'All colors'); ptFill('odSz', SRV.options.sz, 'All sizes');
+    if ($('odBrand')) ptFillSelect('odBrand', SRV.options.brands.map(b => [b, b]), 'All brands');
+  } else {
+    ptFill('odOrd', ordApply(all, f, 'ord').map(r => r.orderNo), 'All orders');
+    ptFill('odArt', ordApply(all, f, 'art').map(r => r.articleType), 'All articles');
+    ptFill('odSub', ordApply(all, f, 'sub').map(r => r.articleSubtype), 'All subtypes');
+    ptFill('odCol', ordApply(all, f, 'col').map(r => r.color), 'All colors');
+    ptFill('odSz', ordApply(all, f, 'sz').map(r => r.size), 'All sizes');
+  }
 
   /* The tiles count what the dropdowns let through; the tile somebody picked then narrows the table. */
-  const shown = ordApply(all, f);
-  const rows = ordNewest(ordKpiApply(shown));
+  const shown = SRV ? SRV.rows : ordApply(all, f);
+  const rows = SRV ? SRV.rows : ordNewest(ordKpiApply(shown));
   ORD.rows = rows;
 
-  const s = fn => shown.reduce((a, r) => a + fn(r), 0);
-  const orphan = ordOrphans();
+  /* The server sends the tiles' sums; s() reads them off one "total" line, the way ordKpiCards asks for them. */
+  const srvTot = SRV ? Object.assign({ orderNo: '', sku: '' }, { qty: SRV.tiles.ordered }, SRV.tiles) : null;
+  const s = SRV ? (fn => {
+    // a tile's own figure (ORD_KPI_FIELDS) is the server's sum for that tile; the plain sums read the total line
+    const key = Object.keys(ORD_KPI_FIELDS).find(k => ORD_KPI_FIELDS[k].of === fn);
+    if (key) return Number(SRV.tiles[key]) || 0;
+    try { return Number(fn(srvTot)) || 0; } catch (e) { return 0; }
+  }) : (fn => shown.reduce((a, r) => a + fn(r), 0));
+  const orphan = SRV ? (SRV.orphans || { base: 0, cut: 0, press: 0 }) : ordOrphans();
   const orphanTotal = orphan.base + orphan.cut + orphan.press;
   $('odKpis').innerHTML = ordSrcChips() + ordKpiCards(doneView ? 'Order Console — complete & handed over' : 'Order Console — pending', [
-    [nf(new Set(shown.map(r => r.orderNo)).size), 'Orders', 'doc', 'blue', 'read live' + (ORD.at ? ' · ' + esc(ORD.at) : '')],
-    [nf(shown.length), 'Lines', 'list', 'blue', 'one order, one SKU'],
+    [nf(SRV ? SRV.tiles.orders : new Set(shown.map(r => r.orderNo)).size), 'Orders', 'doc', 'blue', (SRV ? 'from the server' : 'read live') + (ORD.at ? ' · ' + esc(ORD.at) : '')],
+    [nf(SRV ? SRV.tiles.lines : shown.length), 'Lines', 'list', 'blue', 'one order, one SKU'],
     [nf(s(r => r.qty)), 'Ordered', 'box', 'blue', 'pieces asked for'],
   ], s);
 
@@ -31545,7 +31644,7 @@ function renderOrd() {
         ? `<div><span class="pill pill-out" title="${esc('Asked by ' + String(odrPendingOf(r.orderNo, r.sku).by || '').split('@')[0] + ': ' + (odrPendingOf(r.orderNo, r.sku).why || ''))}">delete asked</span></div>`
         : (o => (o && o.status === 'kept'
           ? `<div class="muted" style="font-size:10.5px" title="${esc(o.note || '')}">sales kept it: ${esc(String(o.note || '').slice(0, 40))}</div>` : ''))(
-          (ODR.rows || []).find(x => x && x.id === odrId(r.orderNo, r.sku))));
+          SRV ? (r.cols || {}).odrRow : (ODR.rows || []).find(x => x && x.id === odrId(r.orderNo, r.sku))));
     const cutCell = !r.cutReq ? '<span class="muted">n/a</span>'
       : `${nf(r.cut)}<div class="muted" style="font-size:11px">${r.cutPct.toFixed(0)}%${r.cutDone ? ' ✓' : ''}</div>`;
     return '<tr>'
@@ -31645,14 +31744,16 @@ function renderOrd() {
    * textContent afterwards would wipe the markup, which is exactly what I did first. */
   /* ONE LINE AND A BUTTON. A paragraph of red naming three orders and "and 54 more" is a wall
    * nobody reads — and the answer to it is a window, not a sentence. */
-  const unseen = ordQtyUnseenAll();
+  const unseen = SRV ? new Array(SRV.tiles.qtyChanged || 0).fill(null) : ordQtyUnseenAll();
   $('odMsg').className = orphanTotal ? 'err' : 'muted';
   $('odMsg').innerHTML = (unseen.length
     ? '<button data-ordqtyopen style="padding:3px 10px;font-size:12px;margin-right:8px">'
       + nf(unseen.length) + ' quantity change' + (unseen.length > 1 ? 's' : '') + ' to approve</button>' : '')
     + (ORD.adjErr ? esc('The quantity changes could not be read (' + ORD.adjErr + '). · ') : '')
-    + esc(`${nf(rows.length)} of ${nf(all.length)} line(s)`
-      + (rows.length > ORD_CAP ? ` · showing the newest ${nf(ORD_CAP)}` : '')
+    + esc(`${nf(SRV ? SRV.total : rows.length)} of ${nf(SRV ? SRV.tiles.lines : all.length)} line(s)`
+      + ((SRV ? SRV.total : rows.length) > ORD_CAP ? ` · showing the newest ${nf(ORD_CAP)}` : '')
+      + (SRV ? ' · from the server (release ' + SRV.release + ')' : '')
+      + (typeof ORD_SRV !== 'undefined' && ORD_SRV.cmp ? ' · ' + ORD_SRV.cmp : '')
       + ordKpiNote()
       /* The number is news — those pieces are made and belong to nobody — so it stays. What it
        * means, and where it is split, is in the tooltip. */
@@ -31662,7 +31763,20 @@ function renderOrd() {
       + `(Job Work Register ${nf(orphan.base)}, cutting ${nf(orphan.cut)}, press ${nf(orphan.press)}) — `
       + 'those pieces were made, they just cannot be attributed to an order.'
     : '';
-  ordMoreBtn(rows.length);
+  ordMoreBtn(SRV ? SRV.total : rows.length);
+  /* COMPARE (switch odServer = compare): the page drew its own book; ask the server the same question and say if they agree. */
+  if (typeof ordSrvMode === 'function' && ordSrvMode() === 'compare' && !ORD_SRV.busy) {
+    const key = JSON.stringify(ordSrvQuery());
+    if (ORD_SRV.key !== key) ordSrvLoad().then(() => {
+      if (!ORD_SRV.data) ORD_SRV.cmp = 'server compare: no answer (' + ORD_SRV.err + ')';
+      else {
+        const d = ordSrvCompare(rows.slice(0, 600), Object.assign({}, ORD_SRV.data, { rows: ORD_SRV.data.rows.slice(0, 600) }));
+        ORD_SRV.cmp = d.length ? `server compare: ${d.length} difference(s) — see the console` : 'server compare: the same';
+        if (d.length && typeof console !== 'undefined') console.warn('[order console vs server]', d.slice(0, 50));
+      }
+      renderOrd();
+    });
+  }
   ptImgFill(rows.slice(0, ORD_CAP).map(r => r.sku), false, ptIfTab('ord', renderOrd));
 }
 
@@ -71076,7 +71190,7 @@ const odrId = (no, sku) => 'odr_' + (obUC(no) + '_' + obUC(sku)).replace(/[.#$\[
 const odrCanAsk = () => !spIsVendor() && !!(ME.admin || (ME.tabs || []).indexOf('ord') >= 0);
 const odrCanAnswer = () => !spIsVendor() && !!(ME.admin || (ME.tabs || []).indexOf('so') >= 0);
 const odrPending = () => (ODR.rows || []).filter(r => r && r.status === 'pending');
-const odrPendingOf = (no, sku) => odrPending().find(r => r.id === odrId(no, sku)) || null;
+const odrPendingOf = (no, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(no, sku, 'odrPending') : undefined; return s !== undefined ? s : (odrPending().find(r => r.id === odrId(no, sku)) || null); };
 
 async function odrLoad(force) {
   if (ODR.rows && !force) return ODR.rows;

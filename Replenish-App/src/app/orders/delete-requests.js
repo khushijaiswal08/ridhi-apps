@@ -32,7 +32,7 @@ const odrId = (no, sku) => 'odr_' + (obUC(no) + '_' + obUC(sku)).replace(/[.#$\[
 const odrCanAsk = () => !spIsVendor() && !!(ME.admin || (ME.tabs || []).indexOf('ord') >= 0);
 const odrCanAnswer = () => !spIsVendor() && !!(ME.admin || (ME.tabs || []).indexOf('so') >= 0);
 const odrPending = () => (ODR.rows || []).filter(r => r && r.status === 'pending');
-const odrPendingOf = (no, sku) => odrPending().find(r => r.id === odrId(no, sku)) || null;
+const odrPendingOf = (no, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(no, sku, 'odrPending') : undefined; return s !== undefined ? s : (odrPending().find(r => r.id === odrId(no, sku)) || null); };
 
 async function odrLoad(force) {
   if (ODR.rows && !force) return ODR.rows;

@@ -41,7 +41,7 @@ export interface PageApp {
 
 const EXPORTS = ['ordLines', 'ordDueIndex', 'ptList', 'oalEntry', 'oalKey', 'mdbYnFix', 'shpInsertProduct', 'ordApply', 'ordSrcOf', 'ordBrandOf',
   // the Order Console's own columns and tiles (Phase C)
-  'ordQcOf', 'ordFgAt', 'ordVendorShown', 'ordQtyAdj', 'ordQtyUnseen', 'odrPendingOf', 'odrId', 'ordOrphans'];
+  'ordQcOf', 'ordFgAt', 'ordVendorShown', 'ordQtyAdj', 'ordQtyUnseen', 'odrPendingOf', 'odrId', 'ordOrphans', 'spOf'];
 const STATES = ['PTG', 'PT', 'QC', 'SOX', 'MDBX', 'FLOW', 'ORD', 'FGI', 'VO', 'ODR', 'ORD_IX', 'ORD_KPI_FIELDS'];
 
 export function loadPage(htmlPath: string, s: PageSettings = {}): PageApp {
