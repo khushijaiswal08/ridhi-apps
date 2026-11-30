@@ -12,7 +12,10 @@ export interface Sql {
 
 export class PgDb {
   pool: pg.Pool;
-  constructor(url: string, max = 5) {
+  /** the Firebase project whose sign-ins the database accepts (core.me_email checks iss/aud) */
+  firebaseProject: string;
+  constructor(url: string, max = 5, firebaseProject = 'price-research-48ff3') {
+    this.firebaseProject = firebaseProject;
     // Supabase's pooler uses a certificate Node does not know; the link is still encrypted.
     this.pool = new pg.Pool({ connectionString: url, max, ssl: { rejectUnauthorized: false }, idleTimeoutMillis: 30_000 });
     this.pool.on('error', () => { /* a dropped idle connection: the pool makes a new one */ });
@@ -23,13 +26,21 @@ export class PgDb {
   }
 
   /** Run `work` inside one transaction. Any error rolls everything back and is thrown again.
-   *  `asEmail` makes the database see the signed-in person (core.me_email()), as the browser path does. */
+   *  `asEmail` makes the database see the signed-in person (core.me_email()), as the browser path does — the same claims a
+   *  Firebase sign-in carries, so every rights check and the "who saved" name work exactly as from the page.
+   *  ONLY pass an email the server has just checked from that person's Firebase sign-in token (erp/door.ts does). */
   async tx<T>(work: (sql: Sql) => Promise<T>, asEmail?: string): Promise<T> {
+    if (asEmail !== undefined && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(asEmail)) throw new Error('pg.tx: not an email');
     const c = await this.pool.connect();
     try {
       await c.query('begin');
+      await c.query(`select set_config('statement_timeout', '60000', true)`);   // one action never holds the database longer
       if (asEmail) {
-        await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ email: asEmail, role: 'authenticated' })]);
+        await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({
+          email: asEmail.toLowerCase(), role: 'authenticated',
+          iss: 'https://securetoken.google.com/' + this.firebaseProject, aud: this.firebaseProject,
+        })]);
+        await c.query(`select set_config('request.jwt.claim.role', 'authenticated', true)`);
       }
       const out = await work({ query: async (t, p = []) => (await c.query(t, p)).rows });
       await c.query('commit');
