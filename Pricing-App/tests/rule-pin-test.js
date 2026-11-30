@@ -111,22 +111,39 @@ Object.assign(PINNED.fixAllRows, { 'Title mistake': 211, "Title doesn't follow t
 Object.assign(PINNED.workspace, { tpl: 211 });
 Object.assign(PINNED.levels, { action: 483, healthy: 225, review: 217, monitor: 20 });   // was 476 / 227 / 220 / 22 (critical 55 the same)
 
+/* SIZE ORDER (30 Nov 2026, manager): length × breadth, the bigger number first. The pins above are the rules with that switched OFF
+ * (C.setSizeOrder(false) — smaller first, titles only, "Dimension order inconsistent", Needs attention) and must hold exactly; ON, only the
+ * size order rule and what follows from it move (written with --print): "Size order" 535 — the mock's "good" titles write 60x90, 18x18 is a
+ * square (never), "reversed" ones (90x60) are right now — a "Can wait" (review) level, so listings move from healthy to review. */
+const PINNED_SO = {"rules":{"Secondary images missing":60,"Search terms over the limit":112,"Size order":535,"Title slightly under-optimized":497,"Title mistake":211,"Variation naming inconsistent":138,"Size formatting inconsistent":65,"Important title keyword missing":127,"Amazon shows a different title from yours — yours is not live":78},"levels":null,"workspace":null,"fixAllRows":null};
+
 if (require.main === module) {
+  const Coff = mixedPage();
+  Coff.setSizeOrder(false);
+  const now = ruleCounts(Coff);
   const C = mixedPage();
-  const now = ruleCounts(C);
+  const on = ruleCounts(C);
   if (process.argv.includes('--print')) {
-    const { perListing, perLevel, ...counts } = now;
+    const { perListing, perLevel, ...counts } = on;
     console.log(JSON.stringify(counts));
     process.exit(0);
   }
   let pass = 0, fail = 0;
   const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
   const diff = (a, b) => [...new Set(Object.keys(a).concat(Object.keys(b)))].filter(k => (a[k] || 0) !== (b[k] || 0)).map(k => `${k}: ${b[k] || 0} pinned → ${a[k] || 0} now`).join(' · ');
-  console.log('== the counts are the pinned ones (origin/dev, before Fix all titles) ==');
+  console.log('== the counts are the pinned ones (origin/dev, before Fix all titles) — the 30-Nov size order switched off ==');
   ok(`every rule's count (${Object.keys(PINNED.rules).length} rules)`, !diff(now.rules, PINNED.rules), diff(now.rules, PINNED.rules));
   ok('Listing Health\'s levels', !diff(now.levels, PINNED.levels), diff(now.levels, PINNED.levels));
   ok('the Workspace\'s failing check columns', !diff(now.workspace, PINNED.workspace), diff(now.workspace, PINNED.workspace));
   ok('the Fix all block\'s rows (children per problem row, all families)', !diff(now.fixAllRows, PINNED.fixAllRows), diff(now.fixAllRows, PINNED.fixAllRows));
+  console.log('== the size order rule ON (30 Nov 2026): only it moves ==');
+  ok(`every rule's count with the size order ON (${Object.keys(PINNED_SO.rules).length} rules) — "Size order" ${on.rules['Size order']}`, !diff(on.rules, PINNED_SO.rules), diff(on.rules, PINNED_SO.rules));
+  const moved = Object.keys(on.workspace).filter(k => on.workspace[k] !== now.workspace[k]);
+  ok('…the Workspace columns: only "other" (where the size order lives) moves', moved.every(k => k === 'other'), moved.join());
+  const fx = Object.keys(Object.assign({}, on.fixAllRows, now.fixAllRows)).filter(k => (on.fixAllRows[k] || 0) !== (now.fixAllRows[k] || 0));
+  ok('…the Fix all rows: only "Size order" (was "Dimension order inconsistent") and the titles it now writes bigger-first move', fx.every(k => /^(Size order|Dimension order inconsistent|Title too long|Title slightly under-optimized)$/.test(k)), fx.map(k => `${k} ${now.fixAllRows[k] || 0} → ${on.fixAllRows[k] || 0}`).join(' · '));
+  ok('…the levels: no listing becomes worse than "review" because of it (critical the same, "Can wait")', on.levels.critical === now.levels.critical && (on.levels.action || 0) <= (now.levels.action || 0) + 0, JSON.stringify([now.levels, on.levels]));
+  console.log('  (size order OFF → ON: levels ' + JSON.stringify(now.levels) + ' → ' + JSON.stringify(on.levels) + ' · Fix all rows ' + fx.map(k => `${k} ${now.fixAllRows[k] || 0} → ${on.fixAllRows[k] || 0}`).join(' · ') + ')');
   console.log('== every listing\'s findings = the code of ' + BEFORE + ' (before) ==');
   const DIR = path.join(__dirname, '..', 'src', 'app', 'listing');
   let old = null;

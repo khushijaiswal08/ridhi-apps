@@ -286,6 +286,49 @@ function clFamFill() {
   return out;
 }
 // A field's value came from the family (the clone's attributes or clFamFill) — not typed, not the content, not the new colour / size / shape.
+/* ----- SIZE ORDER of the typed size (30 Nov 2026): length × breadth, the bigger number first — 80x120 → 120x80 (listing-rules.js lrDimPair) ----- */
+function clSizeOrder() {
+  const n = (String(CL.size || '').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  if (n.length !== 2 || n[0] >= n[1] || /\bcm\b/i.test(CL.size)) return null;
+  const to = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(CL.size).text : String(CL.size).replace(/^(\D*)(\d+(?:\.\d+)?)(\D+)(\d+(?:\.\d+)?)/, (m, a, x, mid, y) => a + y + mid + x);
+  return to && to !== CL.size ? { from: `${n[0]}x${n[1]}`, to: `${n[1]}x${n[0]}`, text: to } : null;
+}
+/* ----- LIKELY TYPOS before Check with Amazon (30 Nov 2026) — a suggestion only, one click to take it -----
+ *  "1005 cotton" → "100% Cotton" (a percent typed as a 5); a colour, fabric or material 1–2 letters off one the family already writes
+ *  ("Nature Spring" → "Natural Spring"). [{ k: 'colour' | a field name, label, from, to }] */
+const CL_TYPO_FIELDS = { fabric_type: 'Fabric type', material: 'Material' };
+function clTypos() {
+  const out = [];
+  if (!CL.src) return out;
+  const fam = clFamily();
+  const near = (v, list) => {
+    const a = String(v || '').trim().toLowerCase();
+    if (a.length < 4 || typeof lrEdit !== 'function') return '';
+    let best = '', bd = 3;
+    [...new Set(list.map(x => String(x || '').trim()).filter(Boolean))].forEach(x => {
+      const b = x.toLowerCase();
+      if (b === a || Math.abs(b.length - a.length) > 2) return;
+      const d = lrEdit(a, b, 2);
+      if (d >= 1 && d <= 2 && d < bd) { bd = d; best = x; }
+    });
+    return best;
+  };
+  if (CL.colour) {
+    const to = near(CL.colour, fam.map(m => (m.va || {}).color).concat(CL.srcColour ? [CL.srcColour] : []));
+    if (to) out.push({ k: 'colour', label: 'Colour', from: CL.colour, to });
+  }
+  const a = clAttributes();
+  Object.keys(CL_TYPO_FIELDS).forEach(name => {
+    const v = String((CL.fields || {})[name] != null && String(CL.fields[name]).trim() ? CL.fields[name] : clVal(a[name]) || '').trim();
+    if (!v) return;
+    const pct = v.match(/^(\d{1,3})5\s+([A-Za-z][A-Za-z ]*)$/);
+    if (pct && Number(pct[1]) > 0 && Number(pct[1]) <= 100) { out.push({ k: name, label: CL_TYPO_FIELDS[name], from: v, to: `${Number(pct[1])}% ${pct[2].replace(/\b[a-z]/g, ch => ch.toUpperCase())}` }); return; }
+    const to = near(v, fam.map(m => (m.va || {})[name]));
+    if (to) out.push({ k: name, label: CL_TYPO_FIELDS[name], from: v, to });
+  });
+  return out;
+}
+const clTypoHtml = t => `<div class="cl-typo" style="font-size:11.5px">Did you mean <b>${clEsc(t.to)}</b>? <button type="button" class="ghost im-b" data-cl="typofix" data-cl-k="${clEsc(t.k)}" data-cl-v="${clEsc(t.to)}">Use ${clEsc(t.to)}</button></div>`;
 const clFromFamily = name => !String((CL.fields || {})[name] || '').trim() && !CL_CONTENT.includes(name) && !/^(color|size|item_shape|purchasable_offer|condition_type|parentage_level|child_parent_sku_relationship|variation_theme|externally_assigned_product_identifier)$/.test(name)
   && (clFilled((CL.attrs || {})[name]) || Object.prototype.hasOwnProperty.call(clFamFill(), name));
 
@@ -493,7 +536,7 @@ function clFix(field, text, c, F) {
       // repeat the title, repeats / other brands / another colour, size, shape or season / the 249 bytes out — and the change shown
       const now = clNowOf('kw', F);
       const cl = aiKwClean(c, s.text, now, { F });
-      s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || [];
+      s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || []; s.fixed = cl.fixed || [];
       s.diff = typeof aiKwDiff === 'function' ? aiKwDiff(c, now, s.text, cl.removed, F) : null;
     }
   } catch (e) { /* shown as written; the checks still run */ }
@@ -615,12 +658,16 @@ function clReady(pre) {
     { k: 'pics', warn: true, ok: false, t: 'pictures', why: 'add later in Image Manager', to: 'clSecCreate' },
     { k: 'upc', warn: !upc, ok: !!upc, t: 'UPC / product ID', why: upc ? '' : 'add the new listing\'s own UPC', to: 'clSecReq', opt: !upcReq },
   ];
+  const ty = clTypos(), so = clSizeOrder();
+  if (ty.length || so) items.splice(2, 0, { k: 'typo', warn: true, ok: false, t: `check ${ty.length + (so ? 1 : 0)} possible typo${ty.length + (so ? 1 : 0) === 1 ? '' : 's'}`,
+    why: ty.map(t => `${t.label} "${t.from}" — did you mean ${t.to}?`).concat(so ? [`Size order — ${so.from} should be ${so.to}`] : []).join(' · '), to: so && !ty.length ? 'clSecNew' : ty.some(t => t.k !== 'colour') ? 'clSecReq' : 'clSecNew' });
   const must = items.filter(i => !i.warn && i.k !== 'upc');
   const ready = must.every(i => i.ok);
-  const after = items.filter(i => i.warn).map(i => (i.k === 'pics' ? 'add pictures' : 'add the UPC'));
+  const after = items.filter(i => i.warn && i.k !== 'typo').map(i => (i.k === 'pics' ? 'add pictures' : 'add the UPC'));
+  const typo = items.find(i => i.k === 'typo');
   const todo = must.filter(i => !i.ok);
-  const plain = ready ? `Ready to check with Amazon.${after.length ? ` ${after.length} thing${after.length === 1 ? '' : 's'} to do after: ${after.join(', ')}.` : ''}`
-    : `Not ready yet — ${todo.length} to do: ${todo.map(i => i.t + (i.why ? ` (${i.why.slice(0, 80)})` : '')).join(' · ')}.`;
+  const plain = (typo ? `Check first: ${typo.why}. ` : '') + (ready ? `Ready to check with Amazon.${after.length ? ` ${after.length} thing${after.length === 1 ? '' : 's'} to do after: ${after.join(', ')}.` : ''}`
+    : `Not ready yet — ${todo.length} to do: ${todo.map(i => i.t + (i.why ? ` (${i.why.slice(0, 80)})` : '')).join(' · ')}.`);
   return { items, ready, plain };
 }
 function clReadyHtml(pre) {
@@ -686,9 +733,10 @@ function clDraw() {
   const skuTip = sg && sg.sku !== CL.sku ? `<div style="font-size:11.5px"><button type="button" class="ghost im-b" data-cl="skuuse" data-cl-v="${clEsc(sg.sku)}" title="${clEsc(sg.why)}">Use ${clEsc(sg.sku)}</button>${sg.taken ? ' <span class="err">already a listing of ours</span>' : ''}</div>`
     : sg && sg.sku === CL.sku ? `<div class="muted" style="font-size:11.5px">From ${clEsc(sg.why)}${sg.taken ? ' — <span class="err">already a listing of ours</span>' : ''}</div>` : '';
   const takenNow = CL.sku && clTaken(CL.sku) ? `<div class="err" style="font-size:11.5px">${clEsc(CL.sku)} already exists</div>` : '';
+  const typos = clTypos(), sizeOrd = clSizeOrder();
   const newer = `<div id="clSecNew">` + card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;font-size:12.5px">`
-    + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}</label>`
-    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
+    + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}${typos.filter(t => t.k === 'colour').map(clTypoHtml).join('')}</label>`
+    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${sizeOrd ? `<div class="cl-typo" style="font-size:11.5px">Size order — ${clEsc(sizeOrd.from)} should be ${clEsc(sizeOrd.to)} (length × breadth, bigger first) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="${clEsc(sizeOrd.text)}">Use ${clEsc(sizeOrd.text)}</button></div>` : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
     + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`) + '</div>';
   // --- the required fields ---
   const groups = CL_GROUPS.map(g => {
@@ -699,7 +747,8 @@ function clDraw() {
         + (r.simple && !CL_CONTENT.includes(r.name) && !['color', 'size'].includes(r.name) ? ' ' + (r.simple.enum ? `<select data-cl-field="${clEsc(r.name)}"><option value="">—</option>${r.simple.enum.slice(0, 200).map((v, i) => `<option value="${clEsc(v)}"${String(CL.fields[r.name] || clVal((CL.attrs || {})[r.name])) === String(v) ? ' selected' : ''}>${clEsc((r.simple.enumNames || [])[i] || v)}</option>`).join('')}</select>`
           : `<input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] != null ? CL.fields[r.name] : clVal((CL.attrs || {})[r.name]))}" style="width:220px">`)
           : r.name === 'externally_assigned_product_identifier' ? ` <input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] || '')}" placeholder="the new listing's own UPC" style="width:160px">`
-            : r.filled ? ` <span class="muted">${clEsc(clVal(clAttributes()[r.name]).slice(0, 80))}</span>` : ' <span class="muted">— from the clone, Amazon\'s read, or the content below</span>') + '</div>').join('') + '</div>';
+            : r.filled ? ` <span class="muted">${clEsc(clVal(clAttributes()[r.name]).slice(0, 80))}</span>` : ' <span class="muted">— from the clone, Amazon\'s read, or the content below</span>')
+        + typos.filter(t => t.k === r.name).map(clTypoHtml).join('') + '</div>').join('') + '</div>';
   }).join('');
   const reqNames = new Set((CL.schema && CL.schema.required) || []);
   const extra = Object.keys(clAttributes()).filter(n => !reqNames.has(n));
@@ -788,6 +837,8 @@ function clClick(el) {
   if (act === 'aiuse') return clAiUse(el.dataset.clF);
   if (act === 'aiuseall') return clAiUseAll();
   if (act === 'prep') return clPrepare();
+  if (act === 'typofix') { const k = el.dataset.clK, v = el.dataset.clV || ''; if (k === 'colour') CL.colour = v; else if (k) CL.fields[k] = v; clDraftSoon(); return clDraw(); }
+  if (act === 'sizeuse') { CL.size = el.dataset.clV || CL.size; clDraftSoon(); return clDraw(); }
   if (act === 'skuuse') { CL.sku = el.dataset.clV || CL.sku; clDraftSoon(); return clDraw(); }
   if (act === 'goto') { const n = typeof document !== 'undefined' && document.getElementById ? document.getElementById(el.dataset.clT) : null; if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return n; }
   return null;

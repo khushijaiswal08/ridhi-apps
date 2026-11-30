@@ -16961,7 +16961,7 @@ const LR_DETECTORS = {
   keyword_bytes: { label: 'Search terms over MAX bytes, counting the words only (spaces and ; , . do not count)', params: ['max'] },
   title_length: { label: 'Title length outside MIN–MAX characters', params: ['min', 'max'] },
   size_format: { label: 'A size in the title not written like the approved example', params: ['example'] },
-  dimension_order: { label: 'Larger dimension written first', params: [] },
+  dimension_order: { label: 'Size order: smaller number written first (length × breadth = bigger first)', params: [] },
   variation_naming: { label: 'Siblings write their size differently', params: [] },
   title_template: { label: 'A real mistake in the title: spelling, the shape against the size, a missing part (brand, colour, product, size, Inch), a repeated word — never its word order', params: [] },
   title_keyword: { label: 'Title missing a required word (comma-separated: any one is enough)', params: ['words'] },
@@ -17003,7 +17003,7 @@ const LR_DEFAULT = {
     { id: 'img_type', name: 'Important image type missing', sev: 'action', area: 'Images', detector: 'manual', desc: 'No size infographic, lifestyle, detail image, etc.' },
     { id: 'title_template', name: 'Title mistake', sev: 'action', area: 'Title', detector: 'title_template', desc: 'A spelling mistake, a shape the size contradicts, a missing part (brand, colour, product, size, "Inch") or a word said twice — the title keeps its own format and word order' },
     { id: 'size_format', name: 'Size formatting inconsistent', sev: 'action', area: 'Size', detector: 'size_format', params: { example: '54x54 Inch' }, desc: '54×54, 60X90 Inches, etc. instead of our 54x54 Inch (or the family\'s 54 x 54 Inch)' },
-    { id: 'dim_order', name: 'Dimension order inconsistent', sev: 'action', area: 'Size', detector: 'dimension_order', desc: '36 x 14 instead of CPC-approved 14 x 36, where both describe same item' },
+    { id: 'dim_order', name: 'Size order', sev: 'review', area: 'Size', detector: 'dimension_order', desc: 'Length × breadth, the bigger number first, as Amazon\'s size buttons on our listings: 120x80, 118x70, 90x60 (80x120 is the one to fix); squares as they are' },
     { id: 'title_keyword', name: 'Important title keyword missing', sev: 'action', area: 'Title', detector: 'title_keyword', params: { words: 'Block Print' }, desc: 'e.g. Hand Block Print omitted when required by template' },
     { id: 'bullet_missing', name: 'Missing bullet', sev: 'action', area: 'Content', detector: 'bullets_below', params: { n: 5 }, desc: 'Fewer than required number' },
     { id: 'bullet_structure', name: 'Bullet structure incorrect', sev: 'action', area: 'Content', detector: 'manual', desc: "Doesn't follow CPC standard" },
@@ -17281,7 +17281,7 @@ function lrSizeLoose(text) {
 // Returns [{ text, a, b, c }]: the text as written, the two or three numbers (c is null for W x H). Inc, In and In. read as inch.
 /* ROUND PRODUCTS (22 Nov 2026). On a ROUND product a size is also ONE number with a unit after it — its diameter: "110 Inch", '110"',
  * "70 In", "90 Inches", "180 cm" — returned as { text, a, b: a, c: null, one: true, round: true }, so every rule that compares two
- * numbers reads it as equal (never "smaller number first"). A number with no unit is never a size ("100% Cotton", "Set of 4",
+ * numbers reads it as equal (never "the wrong size order"). A number with no unit is never a size ("100% Cotton", "Set of 4",
  * "4 Seater"), nor one right after of / set / pack ("Set of 4 In Blue"), nor one under 3. On a round product each W x H carries
  * round: true too (two equal numbers are written as the one — lrSizeWant). `round`: lrIsRound(row) where the listing is known;
  * left out, the title alone decides (lrRoundTitle). Every other product: W x H only, exactly as before. */
@@ -17491,6 +17491,56 @@ function lrKwOwnColours(colour) {
   LR_KW_SHADES.forEach(g => { const keys = g.map(lrSwKey); if (keys.some(k => own.has(k))) keys.forEach(k => own.add(k)); });
   return own;
 }
+/* ================= SIZE ORDER — LENGTH × BREADTH, THE BIGGER NUMBER FIRST (manager, 30 Nov 2026) =================
+ * Our sizes are written like Amazon's size buttons on our listings: 120x80, 118x70, 90x60, 70x52 — the bigger number first; squares as they
+ * are (54x54). "120 × 80" is never an error; smaller-first (80x120, 70x118) is the one to fix: "Size order — 80x120 should be 120x80
+ * (length × breadth, bigger first)". ONE rule for titles, bullets, description, search terms and the size attribute, and for every suggestion
+ * Sellora writes (rule-based or ✨ AI): lrDimWrong says it, lrDimPair orders two numbers, lrSizeBigFirst rewrites a text (each size keeps its
+ * own way of writing — "70 x 118 inches" → "118 x 70 inches") and says what it changed. Nothing is sent: the person checks and sends. */
+// LR_SO_ON false = the rules before 30 Nov 2026 exactly (smaller first, titles only, no season / "seater" rule) — the tests' "before"
+let LR_SO_ON = true;
+const LR_DIM_NAME = 'Size order';
+const LR_DIM_DESC = 'Length × breadth, the bigger number first, as Amazon\'s size buttons on our listings: 120x80, 118x70, 90x60 (80x120 is the one to fix); squares as they are';
+const lrDimWrong = size => !!size && size.c == null && !size.one && (LR_SO_ON ? size.a < size.b : size.a > size.b);
+const lrDimPair = (a, b) => (LR_SO_ON ? [Math.max(a, b), Math.min(a, b)] : [Math.min(a, b), Math.max(a, b)]);
+/** A text with every smaller-first size turned round: { text, fixed: [{ from, to }] } — "70 x 118 inches" → "118 x 70 inches". */
+function lrSizeBigFirst(text) {
+  const t0 = String(text == null ? '' : text);
+  const fixed = [];
+  if (!LR_SO_ON || !/\d\s*(?:"|”|″|in\w*\.?|cm)?\s*[x×X*]\s*\d/i.test(t0)) return { text: t0, fixed };
+  let t = t0;
+  hTitleSizes(t0, false).filter(lrDimWrong).forEach(sz => {
+    const to = sz.text.replace(/^(\d+(?:\.\d+)?)([\s\S]*?[x×X*][\s\S]*?)(\d+(?:\.\d+)?)/, (m, a, mid, b) => b + mid + a);
+    if (to !== sz.text && t.includes(sz.text)) { t = t.replace(sz.text, to); fixed.push({ from: sz.text, to }); }
+  });
+  return { text: t, fixed };
+}
+/** Every smaller-first size one listing writes: [{ field (title | bullet N | description | search terms | size attribute), text, from, to, toText }]. */
+function lrDimAll(row) {
+  const out = [];
+  const look = (field, text, round) => hTitleSizes(String(text || ''), round).filter(lrDimWrong).forEach(sz => {
+    const big = lrSizeBigFirst(sz.text).text;
+    out.push({ field, text: sz.text, from: `${sz.a}x${sz.b}`, to: `${sz.b}x${sz.a}`, toText: big });
+  });
+  const title = hTitleText(row);
+  look('title', title, lrIsRound(row, title));
+  const m = LR_SO_ON && row.sku && typeof lmGet === 'function' ? lmGet(row.sku, row.brand) : null;
+  if (m) {
+    (m.bl || []).forEach((b, i) => look(`bullet ${i + 1}`, b, false));
+    look('description', m.d, false);
+    look('search terms', m.kw, false);
+    const va = m.va || {};
+    const sz = Array.isArray(va.size) ? (va.size[0] && va.size[0].value) : va.size;
+    if (sz) look('size attribute', sz, false);
+  }
+  return out;
+}
+// (30 Nov 2026) search-term FRAGMENTS: a word that means nothing alone ("seater" without its number) — never added, and it goes when alone
+const LR_KW_FRAGMENTS = new Set(['seater', 'seaters'].map(lrSwKey));
+// (30 Nov 2026) SEASON WORDS in search terms — one rule (the suggestion-words rule, kw): kept only when the listing says that season
+const LR_KW_SEASON = ['christmas', 'xmas', 'halloween', 'thanksgiving', 'easter', 'valentine', 'valentines', 'hanukkah', 'diwali', 'eid', 'ramadan', 'passover',
+  'fall', 'autumn', 'spring', 'summer', 'winter', 'holiday', 'holidays', 'patrick', 'patricks', 'independence', 'mothers', 'fathers', 'newyear'];
+const LR_KW_SEASON_SET = new Set(LR_KW_SEASON.map(lrSwKey));
 // LOW VALUE in search terms: the title rule's list + these — never ADDED, and the first of the listing's own words to go to fit
 const LR_KW_LOW = LR_SW_LOW.concat(['fun', 'nice', 'cute', 'pretty', 'best', 'cheap', 'new', 'beautiful', 'lovely', 'perfect', 'great', 'cars', 'car', 'cool',
   'good', 'top', 'amazing', 'awesome', 'wonderful', 'super', 'special', 'popular', 'gorgeous', 'fancy', 'classy', 'adorable', 'sale', 'deal', 'discount', 'free']);
@@ -17762,9 +17812,11 @@ function lrSuggestWords(text, o) {
       if (!prev || prev.out) drop(t, 'leftover');
     }
   };
-  const done = () => (leftovers(), { before, after: mode !== 'kw' && !toks.some(t => t.out) && shortText == null ? before : now(), short: shortForms, removed: toks.filter(t => t.out && !t.added).map(t => ({ w: t.raw, why: t.out, i: t.i, risk: t.risk, n: t.n || 0, by: t.by || '' })), toks, risky: toks.filter(t => t.risk).length,
+  const doneRaw = () => (leftovers(), { before, after: mode !== 'kw' && !toks.some(t => t.out) && shortText == null ? before : now(), short: shortForms, removed: toks.filter(t => t.out && !t.added).map(t => ({ w: t.raw, why: t.out, i: t.i, risk: t.risk, n: t.n || 0, by: t.by || '' })), toks, risky: toks.filter(t => t.risk).length,
     added: toks.filter(t => t.added && !t.out).map(t => ({ w: t.w, why: t.addWhy, i: t.i, proven: !!t.proven, replaces: t.replaces || [] })), notAdded: toks.filter(t => t.added && t.out).map(t => ({ w: t.w, why: t.out, i: t.i, proven: !!t.proven })),
     fits: fits(), important: !fits(), cut });
+  // SIZE ORDER (30 Nov 2026): whatever it suggests writes sizes length × breadth, the bigger number first ("70 x 118" → "118 x 70") — said in sized
+  const done = () => { const r = doneRaw(); const big = lrSizeBigFirst(r.after); r.after = big.text; r.sized = big.fixed; return r; };
   if (o.riskOnly) return done();
   const isProt = t => !!t.cls;
   const unit = t => t.cls === 'size' && !/[a-z]/.test(t.k.replace(/x/g, ''));         // a number or a unit of a size: never a "repeat"
@@ -17805,6 +17857,19 @@ function lrSuggestWords(text, o) {
         if (mod || shade) { const id = a.cphr || b.cphr || ++cp; a.cphr = id; b.cphr = id; }
       }
     }
+    // (30 Nov 2026) a lone "seater" (no number before it: "6 seater" stays) is a fragment, not a search — it goes ("leftover")
+    if (kwFix && LR_SO_ON) toks.forEach((t, i) => {
+      if (t.out || t.cls || !LR_KW_FRAGMENTS.has(t.k)) return;
+      let j = i - 1;
+      while (j >= 0 && (!toks[j].k || toks[j].out)) j--;
+      if (j < 0 || !/^\d/.test(toks[j].k)) drop(t, 'leftover');
+    });
+    // (30 Nov 2026) SEASON WORDS — ONE RULE: a season word (fall, holiday, summer, winter, Christmas, Thanksgiving…) stays only when the
+    // listing itself says that season (its title, or o.says: its Item Highlights); otherwise it goes — every season word alike
+    if (kwFix && LR_SO_ON) {
+      const says = new Set(String((o.title || '') + ' ' + (o.says || '')).split(/[^\p{L}\p{N}%]+/u).map(lrSwKey).filter(Boolean));
+      toks.forEach(t => { if (!t.out && !t.cls && t.k && LR_KW_SEASON_SET.has(t.k) && !says.has(t.k)) drop(t, 'season not on this listing'); });
+    }
     // (1 Dec 2026) low-value words go ALWAYS ("low value"), not only to fit — never a protected word, never a word of a colour phrase
     if (kwFix) toks.forEach(t => { if (!t.out && !t.cls && !t.cphr && t.k && LR_KW_LOW_SET.has(t.k)) drop(t, 'low-value word'); });
     if (kwFix) {
@@ -17833,7 +17898,7 @@ function lrSuggestWords(text, o) {
       o.add.forEach(a => {
         const w = String((a && a.w) || '').trim();
         const k = lrSwKey(w);
-        if (!k || /\s/.test(w) || have.has(k) || inTitle.has(k) || LR_SW_STOP_SET.has(k) || LR_KW_LOW_SET.has(k) || LR_SW_ASIN.test(k)) return;
+        if (!k || /\s/.test(w) || have.has(k) || inTitle.has(k) || LR_SW_STOP_SET.has(k) || LR_KW_LOW_SET.has(k) || LR_SW_ASIN.test(k) || (LR_SO_ON && (LR_KW_FRAGMENTS.has(k) || LR_KW_SEASON_SET.has(k)))) return;
         // never another colour, never a misspelt brand (ours or anyone's)
         if (LR_KW_COLOR_SET.has(k) && ownCol.size && !ownCol.has(k)) return;
         if (lrKwBrandSlip(k, slipKeys) || lrKwBrandSlip(k, ourKeys, 2)) return;
@@ -18087,8 +18152,9 @@ const LR_DET = {
     return bad ? `"${bad.text}"` : '';               // the heading reads: Size not in our format: "60×60 Inches" (LR_WHAT_TEXT)
   },
   dimension_order: row => {
-    const wrong = hTitleSizes(hTitleText(row), lrIsRound(row)).find(size => size.c === null && size.a > size.b);
-    return wrong ? `${wrong.a} x ${wrong.b} should be ${wrong.b} x ${wrong.a}` : '';
+    const w = lrDimAll(row)[0];
+    if (!LR_SO_ON) return w ? `${w.from.replace('x', ' x ')} should be ${w.to.replace('x', ' x ')}` : '';
+    return w ? `${w.from} should be ${w.to} (length × breadth, bigger first)${w.field !== 'title' ? ' — in the ' + w.field : ''}` : '';
   },
   variation_value_missing: (row, ctx) => {
     const title = hTitleText(row);
@@ -18157,7 +18223,7 @@ function lrBlockPrintProof(row, ctx) {
  *   repeated   a word said twice ("Tablecloth … Tablecloth") → the second goes
  *   size       written another way than ours ("54×54", "60X90 Inches") → the family's own way ("54x54 Inch" or "54 x 54 Inch"); "Inch"
  *              is never removed
- *   and the existing title rules: the smaller number first, "Block Print", the length limit (the 74–75 short forms), another brand's name.
+ *   and the existing title rules: the size order (length × breadth, the bigger number first), "Block Print", the length limit (the 74–75 short forms), another brand's name.
  * Main functions: lrTitleProblems (what is wrong — the title_template finding), lrTitleFix (the smallest change), lrSizeOurs, lrSpellDict. */
 const LR_TITLE_FORMAT = '{brand} {color} {pattern} {shape} {product} {size}';
 const LR_SPELL_MANY = 10;              // a word this many of our titles use is one we write
@@ -18265,9 +18331,9 @@ function lrSizeOffFamily(size, row, ctx, title) {
   if (spaced) return fam.tight > fam.spaced;
   return fam.spaced > fam.tight && !lrNear(title, ctx.cfg);
 }
-// A size in our format, the family's way, the smaller number first; a short unit ("In", ") kept at 74–75, else "Inch".
+// A size in our format, the family's way, LENGTH × BREADTH = the bigger number first (30 Nov 2026); a short unit ("In", ") kept at 74–75, else "Inch".
 function lrSizeWant(size, row, ctx, title) {
-  const nums = size.c === null ? [Math.min(size.a, size.b), Math.max(size.a, size.b)] : [size.a, size.b, size.c];
+  const nums = size.c === null ? lrDimPair(size.a, size.b) : [size.a, size.b, size.c];
   const unit = (String(size.text).match(LR_UNIT_RE) || [])[1] || '';
   const keep = /^(in\.?|"|”|″)$/i.test(unit) && lrNear(title, ctx.cfg) ? (unit === 'in' || unit === 'in.' ? 'In' : unit) : 'Inch';
   // a ROUND size is one number — also when it was written as two equal ones ("110x110 Inch" → "110 Inch"), never the other way round
@@ -18338,12 +18404,12 @@ function lrTitleFix(row, ctx, o) {
   const probs = lrTitleProblems(r, ctx);
   // 1 a misspelt word, a shape the size contradicts: that word only
   probs.filter(p => p.k === 'spell' || p.k === 'shape').forEach(p => { t = t.replace(new RegExp(`\\b${lrRx(p.from)}\\b`), p.to); fixes.push(p.what); });
-  // 2 the size: our format, the family's way, the smaller number first, "Inch" after it; a round product's: one number ("110 Inch")
+  // 2 the size: our format, the family's way, the bigger number first (length × breadth), "Inch" after it; a round product's: one number ("110 Inch")
   const round = lrIsRound(r, before);
   const size = hTitleSizes(t, round)[0];
   if (size) {
     const ex = ((cfg.issues || []).find(i => i.detector === 'size_format') || {}).params || {};
-    const wrong = !lrSizeOurs(size.text, cfg, t, ex.example) || lrSizeOffFamily(size, r, ctx, t) || (size.c === null && size.a > size.b) || !LR_UNIT_RE.test(size.text) || lrRoundTwo(size);
+    const wrong = !lrSizeOurs(size.text, cfg, t, ex.example) || lrSizeOffFamily(size, r, ctx, t) || lrDimWrong(size) || !LR_UNIT_RE.test(size.text) || lrRoundTwo(size);
     if (wrong) {
       const want = lrSizeWant(size, r, ctx, t);
       if (want !== size.text) { t = t.replace(size.text, want); fixes.push(LR_UNIT_RE.test(size.text) ? `Size: ${size.text} → ${want}` : 'Missing "Inch" after the size'); }
@@ -18368,7 +18434,7 @@ function lrTitleFix(row, ctx, o) {
       const roundOne = round && (nums.length === 1 || (nums.length === 2 && +nums[0] === +nums[1]));
       if (nums.length >= 2 || roundOne) {
         const sz = nums.slice(0, 3).map(Number);
-        const txt = roundOne ? sz[0] + ' Inch' : (sz.length === 2 ? [Math.min(sz[0], sz[1]), Math.max(sz[0], sz[1])] : sz).join(lrSizeSep(r, ctx)) + ' Inch';
+        const txt = roundOne ? sz[0] + ' Inch' : (sz.length === 2 ? lrDimPair(sz[0], sz[1]) : sz).join(lrSizeSep(r, ctx)) + ' Inch';
         const prod = (f.product || []).map(pw => { const m = t.match(new RegExp(`\\b${lrRx(pw)}\\b`, 'i')); return m ? m.index + m[0].length : -1; }).filter(i => i >= 0).sort((a, b) => b - a)[0];
         t = prod != null ? t.slice(0, prod) + ' ' + txt + t.slice(prod) : t + ' ' + txt;
         fixes.push('Missing size');
@@ -19107,8 +19173,9 @@ const LR_FIX_TEXT = {
     return bad ? `Write the size as "${lrSizeWant(bad, row, ctx, title)}" (the family's own way). It says "${bad.text}".` : 'Write the size like "54x54 Inch".';
   },
   dimension_order: (hit, row) => {
-    const wrong = hTitleSizes(hTitleText(row), lrIsRound(row)).find(size => size.c === null && size.a > size.b);
-    return wrong ? `Put the smaller number first: "${wrong.b} x ${wrong.a}".` : 'Put the smaller number first.';
+    const w = lrDimAll(row)[0];
+    if (!LR_SO_ON) return w ? `Put the smaller number first: "${w.to.replace('x', ' x ')}".` : 'Put the smaller number first.';
+    return w ? `Write the size length × breadth, the bigger number first: "${w.toText}" (it says "${w.text}"${w.field !== 'title' ? ' in the ' + w.field : ''}).` : 'Write sizes length × breadth, the bigger number first (120x80).';
   },
   variation_value_missing: (hit, row, ctx) => {
     const group = ctx.parents.get(row.parent + '|' + row.brand);
@@ -19285,7 +19352,10 @@ async function lrLoad() {
        * new default would otherwise stay invisible until somebody pressed Save in the Rules tab. */
       /* NO SEASON RULE (14 Nov 2026): season words are the Season planner's alone (Listing Optimiser), never a Listing Health /
        * Workspace problem. The retired out-of-season rule is dropped from a saved list, so it can neither run nor be saved back. */
-      const saved = (data.issues || LR_DEFAULT.issues).filter(issue => issue.detector !== 'seasonal_keyword');
+      const saved = (data.issues || LR_DEFAULT.issues).filter(issue => issue.detector !== 'seasonal_keyword')
+        // SIZE ORDER (30 Nov 2026): the old "Dimension order inconsistent" (smaller first) is now "Size order" (bigger first)
+        // — and "Can wait": the lowest level (an existing listing is never changed on Amazon; the fix is ready in Fix all titles / the CSV)
+        .map(issue => (issue.detector === 'dimension_order' && LR_SO_ON ? Object.assign({}, issue, { name: LR_DIM_NAME, desc: LR_DIM_DESC, sev: 'review' }) : issue));
       const have = new Set(saved.map(issue => issue.id));
       const added = LR_DEFAULT.issues.filter(issue => !have.has(issue.id));
       LR = { issues: added.concat(saved), templates: data.templates || LR_DEFAULT.templates, events: data.events || LR_DEFAULT.events,
@@ -25283,7 +25353,7 @@ function liWsRender() {
     + (LI_WS.stale ? '<button type="button" class="ghost li-ws-resort" data-li-ws-resort="1" title="New answers from Amazon would put the parents in another order; the list keeps its order until you press this">Sort again</button>' : '')
     + `<button type="button" class="ghost li-ws-sweep" data-li-ws-sweep="${sweeping && !rechecking ? 'stop' : 'go'}"${rechecking ? ' disabled' : ''}`
     + ` title="Reads title, bullets, description and search terms of every live listing in view from Amazon, 20 at a time; listings read within a day are skipped">${sweeping && !rechecking ? 'Stop' : 'Check live listings on Amazon'}</button>`
-    + liWsDlButton(scoped) + '</div></div>';
+    + liWsDlButton(scoped) + liWsSizeDlButton() + '</div></div>';
   // --- the chips (decided above) ---
   const chips = '<div class="li-ws-chips" role="group" aria-label="Show the parents with">' + chipDefs.map(chip =>
     `<button type="button" class="li-ws-chip" data-li-ws-chip="${chip.k}" aria-pressed="${LI_WS.chip === chip.k}"><span class="li-ws-dot li-ws-dot-${chip.dot}"></span>${chip.t}<span class="li-ws-n">${nf(chip.n)}</span></button>`).join('') + '</div>'
@@ -25509,6 +25579,53 @@ function liWsDownloadErrors() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   return sheet;
 }
+
+/* ----- SIZES WRITTEN SMALLER-FIRST (30 Nov 2026) — the size order rule is length × breadth, the bigger number first (listing-rules.js
+ * lrDimAll / lrSizeBigFirst). Nothing changes on Amazon: a sheet of every listing that writes a size smaller-first (title, bullets,
+ * description, search terms, the size attribute) with the bigger-first fix ready — SKU, field, current, suggested — and the counts per brand
+ * and family at the top. In the Workspace / Listing Errors these are "Can wait" (listing-priority.js). ----- */
+function liWsSizeRows(brands) {
+  const out = [];
+  (brands || ['SP', 'CPC']).forEach(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).forEach(row => {
+    let all = [];
+    try { all = typeof lrDimAll === 'function' ? lrDimAll(Object.assign({ brand: b }, row)) : []; } catch (e) { all = []; }
+    if (!all.length) return;
+    let fam = row.parent || '';
+    try { if (row.parent && typeof parentName === 'function') fam = parentName(b, row.parent, row.title) || row.parent; } catch (e) { /* the parent ASIN */ }
+    const seen = new Set();                     // one row per SKU, field and size (a size said three times in the search terms is one row)
+    all.forEach(w => { const k = w.field + '|' + w.text; if (seen.has(k)) return; seen.add(k); out.push({ brand: b, family: fam, parent: row.parent || '', sku: row.sku, field: w.field, current: w.text, suggested: w.toText }); });
+  }));
+  return out;
+}
+function liWsSizeCsv(brands) {
+  const q = v => (typeof v === 'number' ? String(v) : `"${String(v == null ? '' : v).replace(/"/g, '""')}"`);
+  const rows = liWsSizeRows(brands);
+  const count = new Map();
+  rows.forEach(r => { const k = r.brand + '|' + r.family; const c = count.get(k) || { brand: r.brand, family: r.family, skus: new Set(), n: 0 }; c.skus.add(r.sku); c.n++; count.set(k, c); });
+  const byBrand = b => rows.filter(r => r.brand === b);
+  const lines = [['Sizes written smaller-first — the fix is length × breadth, the bigger number first (120x80). Nothing was changed on Amazon.'].map(q).join(','), '',
+    ['Brand', 'Family', 'Listings', 'Sizes to turn round'].map(q).join(',')];
+  ['SP', 'CPC'].filter(b => byBrand(b).length).forEach(b => lines.push([q(BRAND_NAME[b] || b), q('All families'), new Set(byBrand(b).map(r => r.sku)).size, byBrand(b).length].join(',')));
+  [...count.values()].sort((a, b) => b.n - a.n).forEach(c => lines.push([q(BRAND_NAME[c.brand] || c.brand), q(c.family), c.skus.size, c.n].join(',')));
+  lines.push('', ['Brand', 'Family', 'SKU', 'Field', 'Current', 'Suggested'].map(q).join(','));
+  rows.forEach(r => lines.push([BRAND_NAME[r.brand] || r.brand, r.family, r.sku, r.field, r.current, r.suggested].map(q).join(',')));
+  const d = new Date();
+  return { name: `sizes-smaller-first-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.csv`, text: '\ufeff' + lines.join('\r\n') + '\r\n', rows, count: [...count.values()] };
+}
+function liWsSizeDlButton() {
+  return `<button type="button" class="ghost li-ws-dl" data-li-ws-dlsize="1" title="A sheet of every listing that writes a size smaller-first (80x120) with the bigger-first fix (120x80) — SKU, field, current, suggested, and the counts per brand and family. Nothing is changed on Amazon.">⬇ Sizes written smaller-first</button>`;
+}
+function liWsDownloadSizes() {
+  const pick = typeof $ === 'function' && $('hBrandView') ? $('hBrandView').value : 'ALL';
+  const sheet = liWsSizeCsv(pick === 'ALL' ? ['SP', 'CPC'] : [pick]);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([sheet.text], { type: 'text/csv;charset=utf-8' }));
+  a.download = sheet.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return sheet;
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('[data-li-ws-dlsize]')) liWsDownloadSizes(); });
 
 /* ----- the look's own pieces: skeleton, pictures, the "Fix first" line, the pane's toolbar ----- */
 // While the snapshots load: grey pulsing bars where the boxes and the rows will be.
@@ -30683,7 +30800,7 @@ function kfShorten(kw, o) {
     return t.replace(/\s*([,;|])(?:\s*[,;|])+/g, '$1').replace(/\s+([,;|])/g, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s,;|]+|[\s,;|]+$/g, '');
   };
   const after = riskOnly ? cutOut() : r.after;
-  return { before, after, removed: r.removed, added: riskOnly ? [] : (r.added || []), notAdded: riskOnly ? [] : (r.notAdded || []), toks, risky: r.risky, bytesBefore: lrKwBytes(before), bytesAfter: lrKwBytes(after), over,
+  return { before, after, sized: riskOnly ? [] : (r.sized || []), removed: r.removed, added: riskOnly ? [] : (r.added || []), notAdded: riskOnly ? [] : (r.notAdded || []), toks, risky: r.risky, bytesBefore: lrKwBytes(before), bytesAfter: lrKwBytes(after), over,
     fits: !lrKwCheck(after, max).over, cut: r.cut, important: !riskOnly && r.important, max };
 }
 
@@ -30721,7 +30838,7 @@ function kfItemOf(brand, row, ctx, kid) {
 function kfPlan(item) {
   const s = kfShorten(item.kw, { title: item.title, brands: item.brands, others: item.others, add: item.win ? item.win.words : null, proof: item.win ? item.win.proof : null, risk: item.risk, riskOnly: true, facts: item.facts });
   const out = { key: item.key, brand: item.brand, sku: item.sku, asin: item.asin, label: item.label, parent: item.parent, kind: 'kw', ok: false, wait: false, why: '',
-    before: s.before, after: s.after, removed: s.removed, added: s.added, notAdded: s.notAdded, toks: s.toks, b0: s.bytesBefore, b1: s.bytesAfter, max: s.max, cut: s.cut, beforeKw: s.before, over: s.over, risky: s.risky,
+    before: s.before, after: s.after, sized: s.sized || [], removed: s.removed, added: s.added, notAdded: s.notAdded, toks: s.toks, b0: s.bytesBefore, b1: s.bytesAfter, max: s.max, cut: s.cut, beforeKw: s.before, over: s.over, risky: s.risky,
     win: item.win ? { status: item.win.status, ppc: item.win.ppc, type: item.win.type, n: item.win.words.length } : null, skipped: item.win ? item.win.skipped || [] : [] };
   if (!s.over && !s.risky) return Object.assign(out, { why: `already within the limit (${kfNf(s.bytesBefore)} of ${s.max} bytes)${typeof ipgKwRisk === 'function' ? ' and no risky word' : ''}` });
   if (!item.full) return Object.assign(out, { wait: true, why: 'reading the whole search terms from Amazon first' });
@@ -30872,7 +30989,9 @@ function kfDiffHtml(p) {
     return lock ? `<span class="kf-lock" title="protected: ${kfEsc(KF_LOCK[t.cls])}">🔒${kfEsc(t.w || t.raw)}</span>` : kfEsc(t.w || t.raw);
   });
   const added = (p.added || []).map(a => `<ins class="kf-add" title="${kfEsc(a.why)}">+ ${kfEsc(a.w)}</ins>`);
-  return old.concat(added).join(' ');
+  // a size turned round to length × breadth, the bigger number first (30 Nov 2026): said as Fixed
+  const fixed = (p.sized || []).length ? [`<span class="kf-fixed">Fixed: ${p.sized.map(x => kfEsc(x.from + ' → ' + x.to)).join(' · ')}</span>`] : [];
+  return old.concat(added, fixed).join(' ');
 }
 // Under a child's words: every winning word added, with its reason; those the limit took out again.
 function kfAddedHtml(p) {
@@ -31105,7 +31224,7 @@ function kfReport(sku) {
  *   - each part from the child's OWN Amazon facts (the ListingMatch cache, a live read, or a read made for this fix): colour, size, material,
  *     shape — the Listing Rules catalogue only where Amazon has none; brand (Amazon's, else the account's), product word and uses from
  *     Listing Rules. Material: when Amazon's material is the template's ("Cotton" in "100% Cotton") the template's words, else Amazon's own;
- *   - the size written the rule's way ("60 x 90 Inch", the size_format example), the smaller number first ("70 x 108");
+ *   - the size written the rule's way ("60 x 90 Inch", the size_format example), the bigger number first ("108 x 70" — length × breadth, 30 Nov 2026);
  *   - the print ("Block Print") only when the rule asks for it (a sibling's title or the child's own bullets say it — lrBlockPrintProof),
  *     the child's title already says it, or Amazon's pattern attribute does — never on an embroidered piece;
  *   - never a season word (they are the Season planner's); within the title_length rule (75 at most, its minimum): the WORDS that go are
@@ -31152,14 +31271,14 @@ const ttParentOf = row => row.parent || row.asin || row.sku || '—';
 const ttCase = v => { const s = String(v || '').replace(/\s+/g, ' ').trim(); return s && s === s.toLowerCase() ? s.replace(/\b[a-z]/g, ch => ch.toUpperCase()) : s; };
 // The real words of a text, for comparing (three letters or more).
 const ttWords = v => lrNorm(v).split(/[^a-z0-9%]+/).filter(word => word.length > 2);
-// The numbers of a size, smaller first for two ("108 x 70" → [70, 108]); null when the text holds no W x H (or is in cm).
+// The numbers of a size, LENGTH × BREADTH = the bigger first for two (30 Nov 2026: "70 x 108" → [108, 70]); null when the text holds no W x H (or is in cm).
 function ttSizeNums(text) {
   const s = String(text || '');
   if (/\bcm\b|centimet/i.test(s)) return null;
   const m = s.match(/(\d+(?:\.\d+)?)\s*(?:"|”|″|in(?:ch(?:es)?)?\.?)?\s*(?:x|×|X|\*|by)\s*(\d+(?:\.\d+)?)(?:\s*(?:"|”|″|in(?:ch(?:es)?)?\.?)?\s*(?:x|×|X|\*|by)\s*(\d+(?:\.\d+)?))?/);
   if (!m) return null;
   const nums = [+m[1], +m[2]].concat(m[3] ? [+m[3]] : []);
-  return nums.length === 2 ? nums.sort((a, b) => a - b) : nums;
+  return nums.length === 2 ? nums.sort((a, b) => (typeof LR_SO_ON === 'undefined' || LR_SO_ON ? b - a : a - b)) : nums;
 }
 const ttSameNums = (a, b) => !!a && !!b && a.slice().sort((x, y) => x - y).join('x') === b.slice().sort((x, y) => x - y).join('x');
 // The rules in force for these problems, and the length the title_length rule asks for (75 at most).
@@ -31221,7 +31340,7 @@ function ttParts(brand, row, ctx, amz) {
   const dash = title.lastIndexOf(' - ');
   const tColor = dash >= 0 && title.length - dash <= 32 ? title.slice(dash + 3).trim() : '';
   if (parts.color && tColor && !ttWords(tColor).some(word => ttWords(parts.color).includes(word))) clash.push(`colour — the title says “${tColor}”, ${src.color === 'Amazon' ? 'Amazon' : 'the catalogue'} says “${parts.color}”`);
-  // size: Amazon's, else the catalogue's — the rule's way, the smaller number first; a different size in the title: held back
+  // size: Amazon's, else the catalogue's — the rule's way, the bigger number first (length × breadth); a different size in the title: held back
   const aNums = ttSizeNums(ttFact(va, 'size')), cNums = ttSizeNums(cat.size);
   if (aNums && cNums && !ttSameNums(aNums, cNums)) clash.push(`size — Amazon says ${aNums.join(' x ')}, the catalogue says ${cNums.join(' x ')}`);
   const nums = aNums || cNums;
@@ -31366,6 +31485,9 @@ function ttCheck(brand, row, title, ctx, ctx2) {
   const b = ttJudge(now, ctx2 || ctx);
   const fails = [];
   b.forEach((hit, id) => {
+    // a size written smaller-first in ANOTHER field (bullets, description, search terms, the size attribute — "… — in the bullet 2") is
+    // not this title's problem (30 Nov 2026): the size order rule judges every field, a title check only its title
+    if (hit.detector === 'dimension_order' && / — in the /.test(String(hit.detail || ''))) return;
     if (ttIsDet(hit.detector)) fails.push(`still: ${hit.name} — ${hit.detail}`);
     else if (!a.has(id)) fails.push(`would add: ${hit.name} — ${hit.detail}`);
   });
@@ -40869,7 +40991,7 @@ const aiKwMax = c => (typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249);
 /* ----- AN AI TITLE THAT PASSES OUR RULES (30 Nov 2026) -----
  * BEFORE the question: aiTitleFacts gives the AI the facts — the brand, the (new) colour and size, the SHAPE the size says (equal sides =
  * Square, a round size or a round family = Round, else the family's own word: Rectangle / Rectangular / Oblong / Oval), the family's size
- * format ("54x54 Inch" / "54 x 54 Inch", smaller number first, "Inch"), our title in the family's order (Brand · Colour · Hand Block Print ·
+ * format ("54x54 Inch" / "54 x 54 Inch", LENGTH × BREADTH = the bigger number first — 120x80 — "Inch"), our title in the family's order (Brand · Colour · Hand Block Print ·
  * Shape · Product · Size Inch — the old title with only its colour, shape and size changed) and the old values it must never copy.
  * AFTER the answer: aiTitleAutoFix fixes the simple rule breaks itself — "was …" / old values out, the shape word to the size, the size to the
  * family's format, a missing colour / shape / size put back in the family's place — and says what it fixed ("Rectangle → Square"). The card
@@ -40882,6 +41004,8 @@ const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const aiWordRe = (w, flags) => new RegExp(`(^|[^\\p{L}\\p{N}])(${String(w).trim().split(/\s+/).map(aiRx).join('\\s+')})(?=$|[^\\p{L}\\p{N}])`, (flags || 'i') + 'u');
 const aiHasPhrase = (t, w) => !!w && aiWordRe(w).test(String(t || ''));
 const aiCapW = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\b[a-z]/g, ch => ch.toUpperCase()));
+// SIZE ORDER (30 Nov 2026): length × breadth, the bigger number first (listing-rules.js lrDimPair — the one rule)
+const aiBig = (a, b) => (typeof lrDimPair === 'function' ? lrDimPair(a, b) : [Math.max(a, b), Math.min(a, b)]);
 const aiSameNums = (a, b) => a.length === b.length && a.slice().sort((x, y) => x - y).every((n, i) => n === b.slice().sort((x, y) => x - y)[i]);
 /** The family's word for a shape that is not square or round: the old title's, else a sibling's (Oblong / Rectangular / Oval), else Rectangle. */
 function aiFamilyLong(c, title) {
@@ -40916,7 +41040,7 @@ function aiTitleFacts(c, o) {
   const shape = !nums.length ? '' : round ? 'Round' : nums.length === 2 && nums[0] === nums[1] ? 'Square' : nums.length === 2 ? aiFamilyLong(c, title0) : '';
   let sep = 'x';
   try { sep = typeof lrSizeSep === 'function' ? lrSizeSep(row, c.ctx, srcSz ? srcSz.text : '') : 'x'; } catch (e) { sep = 'x'; }
-  const fmt = !nums.length ? '' : round ? `${nums[0]} Inch` : (nums.length === 2 ? [Math.min(nums[0], nums[1]), Math.max(nums[0], nums[1])] : nums).join(sep) + ' Inch';
+  const fmt = !nums.length ? '' : round ? `${nums[0]} Inch` : (nums.length === 2 ? aiBig(nums[0], nums[1]) : nums).join(sep) + ' Inch';
   const srcShape = ((title0.match(AI_SHAPE_RE) || [])[0]) || '';
   const srcColour = aiLine(o.srcColour != null ? o.srcColour : '');
   const old = {
@@ -41027,7 +41151,7 @@ function aiTextSwap(value, F, what) {
         if (!aiSameNums(sz.c == null && !sz.one ? [sz.a, sz.b] : sz.one ? [sz.a] : [sz.a, sz.b, sz.c], oldN)) return;
         const unit = (sz.text.match(/(\s*(?:"|”|″|inc\.?|in\.?|inch(?:es)?|cm))\s*$/i) || [, ''])[1];
         const sp = /\d\s+[x×X*]\s+\d/.test(sz.text) ? ' x ' : 'x';
-        const nn = F.round ? String(F.nums[0]) : (F.nums.length === 2 ? [Math.min(F.nums[0], F.nums[1]), Math.max(F.nums[0], F.nums[1])] : F.nums).join(sp);
+        const nn = F.round ? String(F.nums[0]) : (F.nums.length === 2 ? aiBig(F.nums[0], F.nums[1]) : F.nums).join(sp);
         const to = nn + (unit || (F.round ? ' inches' : ''));
         if (to !== sz.text) { s = s.replace(sz.text, to); fixed.push(`${sz.text} → ${to}`); }
       });
@@ -41040,6 +41164,8 @@ function aiTextSwap(value, F, what) {
         fixed.push(`${aiCapW(v)} → ${F.shape}`);
       });
     }
+    // any size still written smaller-first: turned round, bigger first ("70 x 118 inches" → "118 x 70 inches"), said under Fixed
+    if (typeof lrSizeBigFirst === 'function') { const b = lrSizeBigFirst(s); s = b.text; b.fixed.forEach(x => fixed.push(`${x.from} → ${x.to}`)); }
     // what is still another size or another shape than the new listing's: flagged (never guessed — a cm size is not converted)
     if (F.nums.length && typeof hTitleSizes === 'function') {
       hTitleSizes(s, F.round).forEach(sz => {
@@ -41198,7 +41324,10 @@ function aiKwClean(c, text, before, o) {
     } else if (inPh.has(aiKwKey(w))) drop(i, 'repeated (part of a phrase kept)');
   });
   toks = toks.filter(Boolean);
-  return { text: aiKwUnjoin(toks.join(' '), ph), removed, putBack };
+  // sizes length × breadth, the bigger number first (30 Nov 2026): "80x120" → "120x80", said under Fixed
+  const bf = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(aiKwUnjoin(toks.join(' '), ph)) : { text: aiKwUnjoin(toks.join(' '), ph), fixed: [] };
+  const sized = (r.sized || []).concat(bf.fixed).map(x => `${x.from} → ${x.to}`);
+  return { text: bf.text, removed, putBack, fixed: [...new Set(sized)] };
 }
 /** The change of the search terms against the current text, by units (our phrases kept whole): { kept, removed: [{ w, why }], added: [{ w, why }] }. */
 function aiKwDiff(c, now, after, removed, F) {
@@ -41212,16 +41341,33 @@ function aiKwDiff(c, now, after, removed, F) {
   const winWhy = new Map(win.map(x => [aiKwKey(x.w), x.why || 'winning word']));
   const seen = new Set();
   const once = u => { if (seen.has(u.k)) return false; seen.add(u.k); return true; };
+  // a size only turned round (80x120 → 120x80) is FIXED, not taken out and added
+  const numsKey = w => (String(w).match(/\d+(?:\.\d+)?/g) || []).slice().sort().join('|');
+  const fixed = [];
+  a.filter(u => !bk.has(u.k) && /\d/.test(u.w)).forEach(u => { const m = b.find(v => !ak.has(v.k) && /\d/.test(v.w) && numsKey(v.w) === numsKey(u.w)); if (m) { fixed.push(`${u.w} → ${m.w}`); seen.add(u.k); seen.add(m.k); } });
   return {
+    fixed,
     kept: a.filter(u => bk.has(u.k)).filter(once).map(u => u.w),
     removed: a.filter(u => !bk.has(u.k)).filter(once).map(u => ({ w: u.w, why: why.get(u.k) || 'the AI took it out' })),
     added: b.filter(u => !ak.has(u.k)).filter(once).map(u => ({ w: u.w, why: winWhy.get(u.k) || 'the AI added it' })),
   };
 }
-// The diff in one line: kept · ~~removed~~ (reason) · + added (reason).
-const aiKwDiffHtml = d => (!d ? '' : `<p class="ai-clean ai-kwdiff" data-ai-kwdiff>${d.kept.length ? `Kept: ${d.kept.map(aiEsc).join(', ')}` : 'Kept: nothing'}`
-  + (d.removed.length ? ` · Removed: ${d.removed.map(x => `<s>${aiEsc(x.w)}</s> (${aiEsc(x.why)})`).join(', ')}` : '')
-  + (d.added.length ? ` · Added: ${d.added.map(x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins> (${aiEsc(x.why)})`).join(', ')}` : '') + '</p>');
+// The diff, short (30 Nov 2026): one line of counts — "Kept 31 · Removed 18 · Added 13" — then three short lines (the first few of each), the
+// whole lists folded under "Show details".
+const AI_KW_DIFF_SHORT = 5;
+function aiKwDiffHtml(d) {
+  if (!d) return '';
+  const fx = d.fixed || [];
+  const few = (list, f) => list.slice(0, AI_KW_DIFF_SHORT).map(f).join(', ') + (list.length > AI_KW_DIFF_SHORT ? ` … +${list.length - AI_KW_DIFF_SHORT}` : '');
+  const rm = x => `<s>${aiEsc(x.w)}</s>`, ad = x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins>`;
+  const head = `Kept ${d.kept.length} · Removed ${d.removed.length} · Added ${d.added.length}${fx.length ? ` · Fixed ${fx.length}` : ''}`;
+  const lines = [d.kept.length ? `Kept ${d.kept.length}: ${few(d.kept, aiEsc)}` : 'Kept 0', d.removed.length ? `Removed ${d.removed.length}: ${few(d.removed, rm)}` : 'Removed 0',
+    d.added.length ? `Added ${d.added.length}: ${few(d.added, ad)}` : 'Added 0'].concat(fx.length ? [`Fixed: ${fx.map(aiEsc).join(' · ')}`] : []);
+  const full = `<div>Kept: ${d.kept.map(aiEsc).join(', ') || '—'}</div><div>Removed: ${d.removed.map(x => `${rm(x)} (${aiEsc(x.why)})`).join(', ') || '—'}</div>`
+    + `<div>Added: ${d.added.map(x => `${ad(x)} (${aiEsc(x.why)})`).join(', ') || '—'}</div>`;
+  return `<div class="ai-clean ai-kwdiff" data-ai-kwdiff><b data-ai-kwcount>${head}</b>${lines.map(l => `<div class="ai-kwl">${l}</div>`).join('')}`
+    + `<details class="ai-kwmore"><summary>Show details</summary>${full}</details></div>`;
+}
 
 /** OUR RULES ON A SUGGESTION: { pass, fails: [red, Approve disabled], notes: [amber, to look at] }. field: title | kw | bullets | desc | hl |
  *  aplus. o: { season (name), seasonWords, hlMax, word (the risky word that must be gone), keep (the protected phrases of the old text) }. */
@@ -41438,7 +41584,7 @@ async function aiOpen(btn) {
   if (!reply.ok) { host.innerHTML = /not set up|limit reached/i.test(reply.reason) ? aiQuietHtml(reply.reason) : aiFailHtml(job, reply.reason); return reply; }
   job.text = aiTextOf(job, reply.result || {});
   // search terms: our one rule runs on the AI's answer before it is shown (what it took out is said on the card)
-  if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; job.diff = aiKwDiff(c, job.before, job.text, cl.removed); }
+  if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; job.fixed = cl.fixed || []; job.diff = aiKwDiff(c, job.before, job.text, cl.removed); }
   // a title: the simple rule breaks fixed by Sellora before it is shown (shape to the size, the family's size format, a missing part)
   if (field === 'title') { try { const af = aiTitleAutoFix(job.text, aiTitleFacts(c), c); job.text = af.text; job.fixed = af.fixed; } catch (e) { job.fixed = []; } }
   job.keep =field === 'aplus' || field === 'explain' || field === 'image' || field === 'page' ? [] : aiProtected(Array.isArray(job.before) ? job.before.join(' ') : job.before,
@@ -41990,7 +42136,7 @@ const PR_LEVELS = {
 };
 // The problems that make a listing with stock Critical / Important. Keys: Listing Health's detectors and each screen's own words.
 const PR_CRIT = new Set(['amazon_error', 'amazon_suppressed', 'no_main_image', 'trademark', 'amzerr', 'sup', 'nomain', 'tm']);
-const PR_IMP = new Set(['aplus_missing', 'aplus_draft', 'aplus_rejected', 'keyword_bytes', 'title_template', 'size_format', 'dimension_order', 'title_length', 'title_keyword',
+const PR_IMP = new Set(['aplus_missing', 'aplus_draft', 'aplus_rejected', 'keyword_bytes', 'title_template', 'size_format', 'title_length', 'title_keyword',
   'title_contains', 'variation_naming', 'images_below', 'few', 'wrong_category', 'cat_mixed', 'cat_none', 'cat_rank']);
 let PR = { f: {}, memo: new WeakMap(), memoCtx: null };
 
@@ -42387,6 +42533,49 @@ function clFamFill() {
   return out;
 }
 // A field's value came from the family (the clone's attributes or clFamFill) — not typed, not the content, not the new colour / size / shape.
+/* ----- SIZE ORDER of the typed size (30 Nov 2026): length × breadth, the bigger number first — 80x120 → 120x80 (listing-rules.js lrDimPair) ----- */
+function clSizeOrder() {
+  const n = (String(CL.size || '').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  if (n.length !== 2 || n[0] >= n[1] || /\bcm\b/i.test(CL.size)) return null;
+  const to = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(CL.size).text : String(CL.size).replace(/^(\D*)(\d+(?:\.\d+)?)(\D+)(\d+(?:\.\d+)?)/, (m, a, x, mid, y) => a + y + mid + x);
+  return to && to !== CL.size ? { from: `${n[0]}x${n[1]}`, to: `${n[1]}x${n[0]}`, text: to } : null;
+}
+/* ----- LIKELY TYPOS before Check with Amazon (30 Nov 2026) — a suggestion only, one click to take it -----
+ *  "1005 cotton" → "100% Cotton" (a percent typed as a 5); a colour, fabric or material 1–2 letters off one the family already writes
+ *  ("Nature Spring" → "Natural Spring"). [{ k: 'colour' | a field name, label, from, to }] */
+const CL_TYPO_FIELDS = { fabric_type: 'Fabric type', material: 'Material' };
+function clTypos() {
+  const out = [];
+  if (!CL.src) return out;
+  const fam = clFamily();
+  const near = (v, list) => {
+    const a = String(v || '').trim().toLowerCase();
+    if (a.length < 4 || typeof lrEdit !== 'function') return '';
+    let best = '', bd = 3;
+    [...new Set(list.map(x => String(x || '').trim()).filter(Boolean))].forEach(x => {
+      const b = x.toLowerCase();
+      if (b === a || Math.abs(b.length - a.length) > 2) return;
+      const d = lrEdit(a, b, 2);
+      if (d >= 1 && d <= 2 && d < bd) { bd = d; best = x; }
+    });
+    return best;
+  };
+  if (CL.colour) {
+    const to = near(CL.colour, fam.map(m => (m.va || {}).color).concat(CL.srcColour ? [CL.srcColour] : []));
+    if (to) out.push({ k: 'colour', label: 'Colour', from: CL.colour, to });
+  }
+  const a = clAttributes();
+  Object.keys(CL_TYPO_FIELDS).forEach(name => {
+    const v = String((CL.fields || {})[name] != null && String(CL.fields[name]).trim() ? CL.fields[name] : clVal(a[name]) || '').trim();
+    if (!v) return;
+    const pct = v.match(/^(\d{1,3})5\s+([A-Za-z][A-Za-z ]*)$/);
+    if (pct && Number(pct[1]) > 0 && Number(pct[1]) <= 100) { out.push({ k: name, label: CL_TYPO_FIELDS[name], from: v, to: `${Number(pct[1])}% ${pct[2].replace(/\b[a-z]/g, ch => ch.toUpperCase())}` }); return; }
+    const to = near(v, fam.map(m => (m.va || {})[name]));
+    if (to) out.push({ k: name, label: CL_TYPO_FIELDS[name], from: v, to });
+  });
+  return out;
+}
+const clTypoHtml = t => `<div class="cl-typo" style="font-size:11.5px">Did you mean <b>${clEsc(t.to)}</b>? <button type="button" class="ghost im-b" data-cl="typofix" data-cl-k="${clEsc(t.k)}" data-cl-v="${clEsc(t.to)}">Use ${clEsc(t.to)}</button></div>`;
 const clFromFamily = name => !String((CL.fields || {})[name] || '').trim() && !CL_CONTENT.includes(name) && !/^(color|size|item_shape|purchasable_offer|condition_type|parentage_level|child_parent_sku_relationship|variation_theme|externally_assigned_product_identifier)$/.test(name)
   && (clFilled((CL.attrs || {})[name]) || Object.prototype.hasOwnProperty.call(clFamFill(), name));
 
@@ -42594,7 +42783,7 @@ function clFix(field, text, c, F) {
       // repeat the title, repeats / other brands / another colour, size, shape or season / the 249 bytes out — and the change shown
       const now = clNowOf('kw', F);
       const cl = aiKwClean(c, s.text, now, { F });
-      s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || [];
+      s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || []; s.fixed = cl.fixed || [];
       s.diff = typeof aiKwDiff === 'function' ? aiKwDiff(c, now, s.text, cl.removed, F) : null;
     }
   } catch (e) { /* shown as written; the checks still run */ }
@@ -42716,12 +42905,16 @@ function clReady(pre) {
     { k: 'pics', warn: true, ok: false, t: 'pictures', why: 'add later in Image Manager', to: 'clSecCreate' },
     { k: 'upc', warn: !upc, ok: !!upc, t: 'UPC / product ID', why: upc ? '' : 'add the new listing\'s own UPC', to: 'clSecReq', opt: !upcReq },
   ];
+  const ty = clTypos(), so = clSizeOrder();
+  if (ty.length || so) items.splice(2, 0, { k: 'typo', warn: true, ok: false, t: `check ${ty.length + (so ? 1 : 0)} possible typo${ty.length + (so ? 1 : 0) === 1 ? '' : 's'}`,
+    why: ty.map(t => `${t.label} "${t.from}" — did you mean ${t.to}?`).concat(so ? [`Size order — ${so.from} should be ${so.to}`] : []).join(' · '), to: so && !ty.length ? 'clSecNew' : ty.some(t => t.k !== 'colour') ? 'clSecReq' : 'clSecNew' });
   const must = items.filter(i => !i.warn && i.k !== 'upc');
   const ready = must.every(i => i.ok);
-  const after = items.filter(i => i.warn).map(i => (i.k === 'pics' ? 'add pictures' : 'add the UPC'));
+  const after = items.filter(i => i.warn && i.k !== 'typo').map(i => (i.k === 'pics' ? 'add pictures' : 'add the UPC'));
+  const typo = items.find(i => i.k === 'typo');
   const todo = must.filter(i => !i.ok);
-  const plain = ready ? `Ready to check with Amazon.${after.length ? ` ${after.length} thing${after.length === 1 ? '' : 's'} to do after: ${after.join(', ')}.` : ''}`
-    : `Not ready yet — ${todo.length} to do: ${todo.map(i => i.t + (i.why ? ` (${i.why.slice(0, 80)})` : '')).join(' · ')}.`;
+  const plain = (typo ? `Check first: ${typo.why}. ` : '') + (ready ? `Ready to check with Amazon.${after.length ? ` ${after.length} thing${after.length === 1 ? '' : 's'} to do after: ${after.join(', ')}.` : ''}`
+    : `Not ready yet — ${todo.length} to do: ${todo.map(i => i.t + (i.why ? ` (${i.why.slice(0, 80)})` : '')).join(' · ')}.`);
   return { items, ready, plain };
 }
 function clReadyHtml(pre) {
@@ -42787,9 +42980,10 @@ function clDraw() {
   const skuTip = sg && sg.sku !== CL.sku ? `<div style="font-size:11.5px"><button type="button" class="ghost im-b" data-cl="skuuse" data-cl-v="${clEsc(sg.sku)}" title="${clEsc(sg.why)}">Use ${clEsc(sg.sku)}</button>${sg.taken ? ' <span class="err">already a listing of ours</span>' : ''}</div>`
     : sg && sg.sku === CL.sku ? `<div class="muted" style="font-size:11.5px">From ${clEsc(sg.why)}${sg.taken ? ' — <span class="err">already a listing of ours</span>' : ''}</div>` : '';
   const takenNow = CL.sku && clTaken(CL.sku) ? `<div class="err" style="font-size:11.5px">${clEsc(CL.sku)} already exists</div>` : '';
+  const typos = clTypos(), sizeOrd = clSizeOrder();
   const newer = `<div id="clSecNew">` + card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;font-size:12.5px">`
-    + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}</label>`
-    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
+    + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}${typos.filter(t => t.k === 'colour').map(clTypoHtml).join('')}</label>`
+    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${sizeOrd ? `<div class="cl-typo" style="font-size:11.5px">Size order — ${clEsc(sizeOrd.from)} should be ${clEsc(sizeOrd.to)} (length × breadth, bigger first) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="${clEsc(sizeOrd.text)}">Use ${clEsc(sizeOrd.text)}</button></div>` : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
     + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`) + '</div>';
   // --- the required fields ---
   const groups = CL_GROUPS.map(g => {
@@ -42800,7 +42994,8 @@ function clDraw() {
         + (r.simple && !CL_CONTENT.includes(r.name) && !['color', 'size'].includes(r.name) ? ' ' + (r.simple.enum ? `<select data-cl-field="${clEsc(r.name)}"><option value="">—</option>${r.simple.enum.slice(0, 200).map((v, i) => `<option value="${clEsc(v)}"${String(CL.fields[r.name] || clVal((CL.attrs || {})[r.name])) === String(v) ? ' selected' : ''}>${clEsc((r.simple.enumNames || [])[i] || v)}</option>`).join('')}</select>`
           : `<input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] != null ? CL.fields[r.name] : clVal((CL.attrs || {})[r.name]))}" style="width:220px">`)
           : r.name === 'externally_assigned_product_identifier' ? ` <input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] || '')}" placeholder="the new listing's own UPC" style="width:160px">`
-            : r.filled ? ` <span class="muted">${clEsc(clVal(clAttributes()[r.name]).slice(0, 80))}</span>` : ' <span class="muted">— from the clone, Amazon\'s read, or the content below</span>') + '</div>').join('') + '</div>';
+            : r.filled ? ` <span class="muted">${clEsc(clVal(clAttributes()[r.name]).slice(0, 80))}</span>` : ' <span class="muted">— from the clone, Amazon\'s read, or the content below</span>')
+        + typos.filter(t => t.k === r.name).map(clTypoHtml).join('') + '</div>').join('') + '</div>';
   }).join('');
   const reqNames = new Set((CL.schema && CL.schema.required) || []);
   const extra = Object.keys(clAttributes()).filter(n => !reqNames.has(n));
@@ -42889,6 +43084,8 @@ function clClick(el) {
   if (act === 'aiuse') return clAiUse(el.dataset.clF);
   if (act === 'aiuseall') return clAiUseAll();
   if (act === 'prep') return clPrepare();
+  if (act === 'typofix') { const k = el.dataset.clK, v = el.dataset.clV || ''; if (k === 'colour') CL.colour = v; else if (k) CL.fields[k] = v; clDraftSoon(); return clDraw(); }
+  if (act === 'sizeuse') { CL.size = el.dataset.clV || CL.size; clDraftSoon(); return clDraw(); }
   if (act === 'skuuse') { CL.sku = el.dataset.clV || CL.sku; clDraftSoon(); return clDraw(); }
   if (act === 'goto') { const n = typeof document !== 'undefined' && document.getElementById ? document.getElementById(el.dataset.clT) : null; if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return n; }
   return null;

@@ -11,7 +11,7 @@
  *   - each part from the child's OWN Amazon facts (the ListingMatch cache, a live read, or a read made for this fix): colour, size, material,
  *     shape — the Listing Rules catalogue only where Amazon has none; brand (Amazon's, else the account's), product word and uses from
  *     Listing Rules. Material: when Amazon's material is the template's ("Cotton" in "100% Cotton") the template's words, else Amazon's own;
- *   - the size written the rule's way ("60 x 90 Inch", the size_format example), the smaller number first ("70 x 108");
+ *   - the size written the rule's way ("60 x 90 Inch", the size_format example), the bigger number first ("108 x 70" — length × breadth, 30 Nov 2026);
  *   - the print ("Block Print") only when the rule asks for it (a sibling's title or the child's own bullets say it — lrBlockPrintProof),
  *     the child's title already says it, or Amazon's pattern attribute does — never on an embroidered piece;
  *   - never a season word (they are the Season planner's); within the title_length rule (75 at most, its minimum): the WORDS that go are
@@ -58,14 +58,14 @@ const ttParentOf = row => row.parent || row.asin || row.sku || '—';
 const ttCase = v => { const s = String(v || '').replace(/\s+/g, ' ').trim(); return s && s === s.toLowerCase() ? s.replace(/\b[a-z]/g, ch => ch.toUpperCase()) : s; };
 // The real words of a text, for comparing (three letters or more).
 const ttWords = v => lrNorm(v).split(/[^a-z0-9%]+/).filter(word => word.length > 2);
-// The numbers of a size, smaller first for two ("108 x 70" → [70, 108]); null when the text holds no W x H (or is in cm).
+// The numbers of a size, LENGTH × BREADTH = the bigger first for two (30 Nov 2026: "70 x 108" → [108, 70]); null when the text holds no W x H (or is in cm).
 function ttSizeNums(text) {
   const s = String(text || '');
   if (/\bcm\b|centimet/i.test(s)) return null;
   const m = s.match(/(\d+(?:\.\d+)?)\s*(?:"|”|″|in(?:ch(?:es)?)?\.?)?\s*(?:x|×|X|\*|by)\s*(\d+(?:\.\d+)?)(?:\s*(?:"|”|″|in(?:ch(?:es)?)?\.?)?\s*(?:x|×|X|\*|by)\s*(\d+(?:\.\d+)?))?/);
   if (!m) return null;
   const nums = [+m[1], +m[2]].concat(m[3] ? [+m[3]] : []);
-  return nums.length === 2 ? nums.sort((a, b) => a - b) : nums;
+  return nums.length === 2 ? nums.sort((a, b) => (typeof LR_SO_ON === 'undefined' || LR_SO_ON ? b - a : a - b)) : nums;
 }
 const ttSameNums = (a, b) => !!a && !!b && a.slice().sort((x, y) => x - y).join('x') === b.slice().sort((x, y) => x - y).join('x');
 // The rules in force for these problems, and the length the title_length rule asks for (75 at most).
@@ -127,7 +127,7 @@ function ttParts(brand, row, ctx, amz) {
   const dash = title.lastIndexOf(' - ');
   const tColor = dash >= 0 && title.length - dash <= 32 ? title.slice(dash + 3).trim() : '';
   if (parts.color && tColor && !ttWords(tColor).some(word => ttWords(parts.color).includes(word))) clash.push(`colour — the title says “${tColor}”, ${src.color === 'Amazon' ? 'Amazon' : 'the catalogue'} says “${parts.color}”`);
-  // size: Amazon's, else the catalogue's — the rule's way, the smaller number first; a different size in the title: held back
+  // size: Amazon's, else the catalogue's — the rule's way, the bigger number first (length × breadth); a different size in the title: held back
   const aNums = ttSizeNums(ttFact(va, 'size')), cNums = ttSizeNums(cat.size);
   if (aNums && cNums && !ttSameNums(aNums, cNums)) clash.push(`size — Amazon says ${aNums.join(' x ')}, the catalogue says ${cNums.join(' x ')}`);
   const nums = aNums || cNums;
@@ -272,6 +272,9 @@ function ttCheck(brand, row, title, ctx, ctx2) {
   const b = ttJudge(now, ctx2 || ctx);
   const fails = [];
   b.forEach((hit, id) => {
+    // a size written smaller-first in ANOTHER field (bullets, description, search terms, the size attribute — "… — in the bullet 2") is
+    // not this title's problem (30 Nov 2026): the size order rule judges every field, a title check only its title
+    if (hit.detector === 'dimension_order' && / — in the /.test(String(hit.detail || ''))) return;
     if (ttIsDet(hit.detector)) fails.push(`still: ${hit.name} — ${hit.detail}`);
     else if (!a.has(id)) fails.push(`would add: ${hit.name} — ${hit.detail}`);
   });

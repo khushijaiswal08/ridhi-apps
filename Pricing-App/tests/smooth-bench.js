@@ -79,7 +79,9 @@ function healthPage(opts) {
     + '\n;return { HEALTH, LI_WS, LR_CAT, getLR: () => LR, renderHealth, hCtx, healthOf, reset: () => { H_CTX = null; }, setLoaded: v => { H_LOADED = v; }, setView: v => { H_VIEW = v; }, setSort: s => { H_SORT = s; },'
     + ' setFocus: f => { H_FOCUS = f; }, getRender: () => H_RENDER, lmStoreUse, setSaved: v => { LR_SAVED_AT = v; },'
     + ' liWsRender, liWsPanelOpen, liWsPanelRender, liWsParents, hFocusBar, LR_STALE_DAYS, LR_DAY,'
-    + ' hHealthKept: typeof hHealthKept === "function" ? hHealthKept : null, hHealthUntil: typeof hHealthUntil === "function" ? hHealthUntil : null };';
+    + ' hHealthKept: typeof hHealthKept === "function" ? hHealthKept : null, hHealthUntil: typeof hHealthUntil === "function" ? hHealthUntil : null,'
+    // (30 Nov 2026) the size order switch, as listing-rules-test.js has it (off = the rules before)
+    + ' setSizeOrder: v => { if (typeof LR_SO_ON === "undefined") return; LR_SO_ON = v; [LR_DEFAULT, LR].forEach(c => ((c && c.issues) || []).forEach(i => { if (i.detector === "dimension_order") Object.assign(i, v ? { name: "Size order", sev: "review", desc: LR_DIM_DESC } : { name: "Dimension order inconsistent", sev: "action", desc: "36 x 14 instead of CPC-approved 14 x 36, where both describe same item" }); })); H_CTX = null; } };';
   const C = new Function(...Object.keys(ctx), src)(...Object.values(ctx));
   C.el = el;
   C.lmStoreUse({ get: async () => null, put: async () => true });

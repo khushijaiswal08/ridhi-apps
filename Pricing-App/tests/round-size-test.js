@@ -35,7 +35,7 @@ EXTRA.forEach(r => SAMPLE.push(r));
 Object.assign(CAT.SP, EXTRA_CAT);
 
 const EXPORT = '\n;globalThis.__R = { hTitleSizes, lrIsRound: typeof lrIsRound === "function" ? lrIsRound : null, lrSizeWant, lrTitleFix, lrTitleProblems,'
-  + ' lrRoundTwo: typeof lrRoundTwo === "function" ? lrRoundTwo : null, lrSizeOurs, lrSizeOk, lrSizeLoose, setRound: v => { if (typeof LR_ROUND_ON !== "undefined") LR_ROUND_ON = v; } };';
+  + ' lrRoundTwo: typeof lrRoundTwo === "function" ? lrRoundTwo : null, lrSizeOurs, lrSizeOk, lrSizeLoose, setRound: v => { if (typeof LR_ROUND_ON !== "undefined") LR_ROUND_ON = v; }, setSO: v => { if (typeof LR_SO_ON !== "undefined") LR_SO_ON = v; } };';
 const SRC_NOW = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'listing-rules.js'), 'utf8');
 // the rules just before the round change (744cef8f), when the history is there — for the check that "round OFF" equals them
 let SRC_BEFORE = '';
@@ -112,7 +112,9 @@ console.log('== the whole sample, judged with round sizes OFF (the rules before 
     return out;
   };
   const before = judge(SRC_NOW, false), after = judge(SRC_NOW, true);
-  if (SRC_BEFORE) eq('round sizes OFF judges exactly as the rules before the change (744cef8f) did', judge(SRC_BEFORE, false), before);
+  // (30 Nov 2026) the size order rule (bigger first) came after 744cef8f: its switch off too for this comparison
+  const judgeOld = (src, on) => { const { A, R } = open(src); R.setRound(on); if (R.setSO) R.setSO(false); A.reset(); const ctx = A.hCtx(); const out = {}; A.rows.forEach(r => { out[r.brand + '|' + r.sku] = A.healthOf(r, ctx).found.map(f => f.detector + ': ' + f.detail).sort(); }); R.setRound(true); if (R.setSO) R.setSO(true); return out; };
+  if (SRC_BEFORE) eq('round sizes OFF (and the 30-Nov size order off) judges exactly as the rules before the change (744cef8f) did', judge(SRC_BEFORE, false), judgeOld(SRC_NOW, false));
   const changed = Object.keys(after).filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
   const nonRound = changed.filter(k => !ROUND_SKUS.includes(k.split('|')[1]));
   eq('no finding changes on a non-round listing (the 19 sample listings + the runner)', nonRound, []);

@@ -1275,7 +1275,7 @@ function liWsRender() {
     + (LI_WS.stale ? '<button type="button" class="ghost li-ws-resort" data-li-ws-resort="1" title="New answers from Amazon would put the parents in another order; the list keeps its order until you press this">Sort again</button>' : '')
     + `<button type="button" class="ghost li-ws-sweep" data-li-ws-sweep="${sweeping && !rechecking ? 'stop' : 'go'}"${rechecking ? ' disabled' : ''}`
     + ` title="Reads title, bullets, description and search terms of every live listing in view from Amazon, 20 at a time; listings read within a day are skipped">${sweeping && !rechecking ? 'Stop' : 'Check live listings on Amazon'}</button>`
-    + liWsDlButton(scoped) + '</div></div>';
+    + liWsDlButton(scoped) + liWsSizeDlButton() + '</div></div>';
   // --- the chips (decided above) ---
   const chips = '<div class="li-ws-chips" role="group" aria-label="Show the parents with">' + chipDefs.map(chip =>
     `<button type="button" class="li-ws-chip" data-li-ws-chip="${chip.k}" aria-pressed="${LI_WS.chip === chip.k}"><span class="li-ws-dot li-ws-dot-${chip.dot}"></span>${chip.t}<span class="li-ws-n">${nf(chip.n)}</span></button>`).join('') + '</div>'
@@ -1501,6 +1501,53 @@ function liWsDownloadErrors() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   return sheet;
 }
+
+/* ----- SIZES WRITTEN SMALLER-FIRST (30 Nov 2026) — the size order rule is length × breadth, the bigger number first (listing-rules.js
+ * lrDimAll / lrSizeBigFirst). Nothing changes on Amazon: a sheet of every listing that writes a size smaller-first (title, bullets,
+ * description, search terms, the size attribute) with the bigger-first fix ready — SKU, field, current, suggested — and the counts per brand
+ * and family at the top. In the Workspace / Listing Errors these are "Can wait" (listing-priority.js). ----- */
+function liWsSizeRows(brands) {
+  const out = [];
+  (brands || ['SP', 'CPC']).forEach(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).forEach(row => {
+    let all = [];
+    try { all = typeof lrDimAll === 'function' ? lrDimAll(Object.assign({ brand: b }, row)) : []; } catch (e) { all = []; }
+    if (!all.length) return;
+    let fam = row.parent || '';
+    try { if (row.parent && typeof parentName === 'function') fam = parentName(b, row.parent, row.title) || row.parent; } catch (e) { /* the parent ASIN */ }
+    const seen = new Set();                     // one row per SKU, field and size (a size said three times in the search terms is one row)
+    all.forEach(w => { const k = w.field + '|' + w.text; if (seen.has(k)) return; seen.add(k); out.push({ brand: b, family: fam, parent: row.parent || '', sku: row.sku, field: w.field, current: w.text, suggested: w.toText }); });
+  }));
+  return out;
+}
+function liWsSizeCsv(brands) {
+  const q = v => (typeof v === 'number' ? String(v) : `"${String(v == null ? '' : v).replace(/"/g, '""')}"`);
+  const rows = liWsSizeRows(brands);
+  const count = new Map();
+  rows.forEach(r => { const k = r.brand + '|' + r.family; const c = count.get(k) || { brand: r.brand, family: r.family, skus: new Set(), n: 0 }; c.skus.add(r.sku); c.n++; count.set(k, c); });
+  const byBrand = b => rows.filter(r => r.brand === b);
+  const lines = [['Sizes written smaller-first — the fix is length × breadth, the bigger number first (120x80). Nothing was changed on Amazon.'].map(q).join(','), '',
+    ['Brand', 'Family', 'Listings', 'Sizes to turn round'].map(q).join(',')];
+  ['SP', 'CPC'].filter(b => byBrand(b).length).forEach(b => lines.push([q(BRAND_NAME[b] || b), q('All families'), new Set(byBrand(b).map(r => r.sku)).size, byBrand(b).length].join(',')));
+  [...count.values()].sort((a, b) => b.n - a.n).forEach(c => lines.push([q(BRAND_NAME[c.brand] || c.brand), q(c.family), c.skus.size, c.n].join(',')));
+  lines.push('', ['Brand', 'Family', 'SKU', 'Field', 'Current', 'Suggested'].map(q).join(','));
+  rows.forEach(r => lines.push([BRAND_NAME[r.brand] || r.brand, r.family, r.sku, r.field, r.current, r.suggested].map(q).join(',')));
+  const d = new Date();
+  return { name: `sizes-smaller-first-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.csv`, text: '\ufeff' + lines.join('\r\n') + '\r\n', rows, count: [...count.values()] };
+}
+function liWsSizeDlButton() {
+  return `<button type="button" class="ghost li-ws-dl" data-li-ws-dlsize="1" title="A sheet of every listing that writes a size smaller-first (80x120) with the bigger-first fix (120x80) — SKU, field, current, suggested, and the counts per brand and family. Nothing is changed on Amazon.">⬇ Sizes written smaller-first</button>`;
+}
+function liWsDownloadSizes() {
+  const pick = typeof $ === 'function' && $('hBrandView') ? $('hBrandView').value : 'ALL';
+  const sheet = liWsSizeCsv(pick === 'ALL' ? ['SP', 'CPC'] : [pick]);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([sheet.text], { type: 'text/csv;charset=utf-8' }));
+  a.download = sheet.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return sheet;
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('[data-li-ws-dlsize]')) liWsDownloadSizes(); });
 
 /* ----- the look's own pieces: skeleton, pictures, the "Fix first" line, the pane's toolbar ----- */
 // While the snapshots load: grey pulsing bars where the boxes and the rows will be.

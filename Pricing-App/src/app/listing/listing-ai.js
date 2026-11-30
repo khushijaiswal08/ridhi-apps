@@ -202,7 +202,7 @@ const aiKwMax = c => (typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249);
 /* ----- AN AI TITLE THAT PASSES OUR RULES (30 Nov 2026) -----
  * BEFORE the question: aiTitleFacts gives the AI the facts — the brand, the (new) colour and size, the SHAPE the size says (equal sides =
  * Square, a round size or a round family = Round, else the family's own word: Rectangle / Rectangular / Oblong / Oval), the family's size
- * format ("54x54 Inch" / "54 x 54 Inch", smaller number first, "Inch"), our title in the family's order (Brand · Colour · Hand Block Print ·
+ * format ("54x54 Inch" / "54 x 54 Inch", LENGTH × BREADTH = the bigger number first — 120x80 — "Inch"), our title in the family's order (Brand · Colour · Hand Block Print ·
  * Shape · Product · Size Inch — the old title with only its colour, shape and size changed) and the old values it must never copy.
  * AFTER the answer: aiTitleAutoFix fixes the simple rule breaks itself — "was …" / old values out, the shape word to the size, the size to the
  * family's format, a missing colour / shape / size put back in the family's place — and says what it fixed ("Rectangle → Square"). The card
@@ -215,6 +215,8 @@ const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const aiWordRe = (w, flags) => new RegExp(`(^|[^\\p{L}\\p{N}])(${String(w).trim().split(/\s+/).map(aiRx).join('\\s+')})(?=$|[^\\p{L}\\p{N}])`, (flags || 'i') + 'u');
 const aiHasPhrase = (t, w) => !!w && aiWordRe(w).test(String(t || ''));
 const aiCapW = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\b[a-z]/g, ch => ch.toUpperCase()));
+// SIZE ORDER (30 Nov 2026): length × breadth, the bigger number first (listing-rules.js lrDimPair — the one rule)
+const aiBig = (a, b) => (typeof lrDimPair === 'function' ? lrDimPair(a, b) : [Math.max(a, b), Math.min(a, b)]);
 const aiSameNums = (a, b) => a.length === b.length && a.slice().sort((x, y) => x - y).every((n, i) => n === b.slice().sort((x, y) => x - y)[i]);
 /** The family's word for a shape that is not square or round: the old title's, else a sibling's (Oblong / Rectangular / Oval), else Rectangle. */
 function aiFamilyLong(c, title) {
@@ -249,7 +251,7 @@ function aiTitleFacts(c, o) {
   const shape = !nums.length ? '' : round ? 'Round' : nums.length === 2 && nums[0] === nums[1] ? 'Square' : nums.length === 2 ? aiFamilyLong(c, title0) : '';
   let sep = 'x';
   try { sep = typeof lrSizeSep === 'function' ? lrSizeSep(row, c.ctx, srcSz ? srcSz.text : '') : 'x'; } catch (e) { sep = 'x'; }
-  const fmt = !nums.length ? '' : round ? `${nums[0]} Inch` : (nums.length === 2 ? [Math.min(nums[0], nums[1]), Math.max(nums[0], nums[1])] : nums).join(sep) + ' Inch';
+  const fmt = !nums.length ? '' : round ? `${nums[0]} Inch` : (nums.length === 2 ? aiBig(nums[0], nums[1]) : nums).join(sep) + ' Inch';
   const srcShape = ((title0.match(AI_SHAPE_RE) || [])[0]) || '';
   const srcColour = aiLine(o.srcColour != null ? o.srcColour : '');
   const old = {
@@ -360,7 +362,7 @@ function aiTextSwap(value, F, what) {
         if (!aiSameNums(sz.c == null && !sz.one ? [sz.a, sz.b] : sz.one ? [sz.a] : [sz.a, sz.b, sz.c], oldN)) return;
         const unit = (sz.text.match(/(\s*(?:"|”|″|inc\.?|in\.?|inch(?:es)?|cm))\s*$/i) || [, ''])[1];
         const sp = /\d\s+[x×X*]\s+\d/.test(sz.text) ? ' x ' : 'x';
-        const nn = F.round ? String(F.nums[0]) : (F.nums.length === 2 ? [Math.min(F.nums[0], F.nums[1]), Math.max(F.nums[0], F.nums[1])] : F.nums).join(sp);
+        const nn = F.round ? String(F.nums[0]) : (F.nums.length === 2 ? aiBig(F.nums[0], F.nums[1]) : F.nums).join(sp);
         const to = nn + (unit || (F.round ? ' inches' : ''));
         if (to !== sz.text) { s = s.replace(sz.text, to); fixed.push(`${sz.text} → ${to}`); }
       });
@@ -373,6 +375,8 @@ function aiTextSwap(value, F, what) {
         fixed.push(`${aiCapW(v)} → ${F.shape}`);
       });
     }
+    // any size still written smaller-first: turned round, bigger first ("70 x 118 inches" → "118 x 70 inches"), said under Fixed
+    if (typeof lrSizeBigFirst === 'function') { const b = lrSizeBigFirst(s); s = b.text; b.fixed.forEach(x => fixed.push(`${x.from} → ${x.to}`)); }
     // what is still another size or another shape than the new listing's: flagged (never guessed — a cm size is not converted)
     if (F.nums.length && typeof hTitleSizes === 'function') {
       hTitleSizes(s, F.round).forEach(sz => {
@@ -531,7 +535,10 @@ function aiKwClean(c, text, before, o) {
     } else if (inPh.has(aiKwKey(w))) drop(i, 'repeated (part of a phrase kept)');
   });
   toks = toks.filter(Boolean);
-  return { text: aiKwUnjoin(toks.join(' '), ph), removed, putBack };
+  // sizes length × breadth, the bigger number first (30 Nov 2026): "80x120" → "120x80", said under Fixed
+  const bf = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(aiKwUnjoin(toks.join(' '), ph)) : { text: aiKwUnjoin(toks.join(' '), ph), fixed: [] };
+  const sized = (r.sized || []).concat(bf.fixed).map(x => `${x.from} → ${x.to}`);
+  return { text: bf.text, removed, putBack, fixed: [...new Set(sized)] };
 }
 /** The change of the search terms against the current text, by units (our phrases kept whole): { kept, removed: [{ w, why }], added: [{ w, why }] }. */
 function aiKwDiff(c, now, after, removed, F) {
@@ -545,16 +552,33 @@ function aiKwDiff(c, now, after, removed, F) {
   const winWhy = new Map(win.map(x => [aiKwKey(x.w), x.why || 'winning word']));
   const seen = new Set();
   const once = u => { if (seen.has(u.k)) return false; seen.add(u.k); return true; };
+  // a size only turned round (80x120 → 120x80) is FIXED, not taken out and added
+  const numsKey = w => (String(w).match(/\d+(?:\.\d+)?/g) || []).slice().sort().join('|');
+  const fixed = [];
+  a.filter(u => !bk.has(u.k) && /\d/.test(u.w)).forEach(u => { const m = b.find(v => !ak.has(v.k) && /\d/.test(v.w) && numsKey(v.w) === numsKey(u.w)); if (m) { fixed.push(`${u.w} → ${m.w}`); seen.add(u.k); seen.add(m.k); } });
   return {
+    fixed,
     kept: a.filter(u => bk.has(u.k)).filter(once).map(u => u.w),
     removed: a.filter(u => !bk.has(u.k)).filter(once).map(u => ({ w: u.w, why: why.get(u.k) || 'the AI took it out' })),
     added: b.filter(u => !ak.has(u.k)).filter(once).map(u => ({ w: u.w, why: winWhy.get(u.k) || 'the AI added it' })),
   };
 }
-// The diff in one line: kept · ~~removed~~ (reason) · + added (reason).
-const aiKwDiffHtml = d => (!d ? '' : `<p class="ai-clean ai-kwdiff" data-ai-kwdiff>${d.kept.length ? `Kept: ${d.kept.map(aiEsc).join(', ')}` : 'Kept: nothing'}`
-  + (d.removed.length ? ` · Removed: ${d.removed.map(x => `<s>${aiEsc(x.w)}</s> (${aiEsc(x.why)})`).join(', ')}` : '')
-  + (d.added.length ? ` · Added: ${d.added.map(x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins> (${aiEsc(x.why)})`).join(', ')}` : '') + '</p>');
+// The diff, short (30 Nov 2026): one line of counts — "Kept 31 · Removed 18 · Added 13" — then three short lines (the first few of each), the
+// whole lists folded under "Show details".
+const AI_KW_DIFF_SHORT = 5;
+function aiKwDiffHtml(d) {
+  if (!d) return '';
+  const fx = d.fixed || [];
+  const few = (list, f) => list.slice(0, AI_KW_DIFF_SHORT).map(f).join(', ') + (list.length > AI_KW_DIFF_SHORT ? ` … +${list.length - AI_KW_DIFF_SHORT}` : '');
+  const rm = x => `<s>${aiEsc(x.w)}</s>`, ad = x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins>`;
+  const head = `Kept ${d.kept.length} · Removed ${d.removed.length} · Added ${d.added.length}${fx.length ? ` · Fixed ${fx.length}` : ''}`;
+  const lines = [d.kept.length ? `Kept ${d.kept.length}: ${few(d.kept, aiEsc)}` : 'Kept 0', d.removed.length ? `Removed ${d.removed.length}: ${few(d.removed, rm)}` : 'Removed 0',
+    d.added.length ? `Added ${d.added.length}: ${few(d.added, ad)}` : 'Added 0'].concat(fx.length ? [`Fixed: ${fx.map(aiEsc).join(' · ')}`] : []);
+  const full = `<div>Kept: ${d.kept.map(aiEsc).join(', ') || '—'}</div><div>Removed: ${d.removed.map(x => `${rm(x)} (${aiEsc(x.why)})`).join(', ') || '—'}</div>`
+    + `<div>Added: ${d.added.map(x => `${ad(x)} (${aiEsc(x.why)})`).join(', ') || '—'}</div>`;
+  return `<div class="ai-clean ai-kwdiff" data-ai-kwdiff><b data-ai-kwcount>${head}</b>${lines.map(l => `<div class="ai-kwl">${l}</div>`).join('')}`
+    + `<details class="ai-kwmore"><summary>Show details</summary>${full}</details></div>`;
+}
 
 /** OUR RULES ON A SUGGESTION: { pass, fails: [red, Approve disabled], notes: [amber, to look at] }. field: title | kw | bullets | desc | hl |
  *  aplus. o: { season (name), seasonWords, hlMax, word (the risky word that must be gone), keep (the protected phrases of the old text) }. */
@@ -771,7 +795,7 @@ async function aiOpen(btn) {
   if (!reply.ok) { host.innerHTML = /not set up|limit reached/i.test(reply.reason) ? aiQuietHtml(reply.reason) : aiFailHtml(job, reply.reason); return reply; }
   job.text = aiTextOf(job, reply.result || {});
   // search terms: our one rule runs on the AI's answer before it is shown (what it took out is said on the card)
-  if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; job.diff = aiKwDiff(c, job.before, job.text, cl.removed); }
+  if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; job.fixed = cl.fixed || []; job.diff = aiKwDiff(c, job.before, job.text, cl.removed); }
   // a title: the simple rule breaks fixed by Sellora before it is shown (shape to the size, the family's size format, a missing part)
   if (field === 'title') { try { const af = aiTitleAutoFix(job.text, aiTitleFacts(c), c); job.text = af.text; job.fixed = af.fixed; } catch (e) { job.fixed = []; } }
   job.keep =field === 'aplus' || field === 'explain' || field === 'image' || field === 'page' ? [] : aiProtected(Array.isArray(job.before) ? job.before.join(' ') : job.before,

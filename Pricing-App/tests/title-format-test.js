@@ -12,13 +12,13 @@ const wait = async (cond, n) => { for (let i = 0; i < (n || 400) && !cond(); i++
 const COLOURS = ['Indigo Blue', 'Rust Orange', 'Sage Green', 'Verdant Mist', 'Harvest Gold', 'Rose Pink', 'Slate Grey', 'Ivory White', 'Coral Red', 'Teal Blue', 'Olive Green', 'Plum Purple'];
 const KIDS = [
   { sku: 'A1', t: 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch', color: 'Amber Marigold', size: '54x54', sub: 'Square Tablecloth' },
-  { sku: 'A2', t: 'Ridhi Harbor Blue Hand Block Print Rectange Tablecloth 60x108 Inch', color: 'Harbor Blue', size: '60x108', sub: 'Rectangle Tablecloth' },
-  { sku: 'A3', t: 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 60x90 Inch', color: 'Amber Marigold', size: '60x90', sub: 'Rectangle Tablecloth' },
+  { sku: 'A2', t: 'Ridhi Harbor Blue Hand Block Print Rectange Tablecloth 108x60 Inch', color: 'Harbor Blue', size: '108x60', sub: 'Rectangle Tablecloth' },
+  { sku: 'A3', t: 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 90x60 Inch', color: 'Amber Marigold', size: '90x60', sub: 'Rectangle Tablecloth' },
   { sku: 'A4', t: 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54', color: 'Amber Marigold', size: '54x54', sub: 'Square Tablecloth' },
-  { sku: 'A5', t: 'Ridhi Tablecloth Rectangle Cotton 60x90 Inch Hand Block Print Verdant Mist', color: 'Verdant Mist', size: '60x90', sub: 'Rectangle Tablecloth' },
-].concat(COLOURS.map((c, i) => ({ sku: 'G' + i, t: `Ridhi ${c} Hand Block Print Rectangle Tablecloth 60x90 Inch`, color: c, size: '60x90', sub: 'Rectangle Tablecloth' })));
-const CPC = [{ sku: 'C1', t: 'CPC Sage Green Hand Block Print Rectangle Tablcloth 60x90 Inch', color: 'Sage Green', size: '60x90', sub: 'Rectangle Tablecloth' }]
-  .concat(COLOURS.slice(0, 4).map((c, i) => ({ sku: 'D' + i, t: `CPC ${c} Hand Block Print Rectangle Tablecloth 60x90 Inch`, color: c, size: '60x90', sub: 'Rectangle Tablecloth' })));
+  { sku: 'A5', t: 'Ridhi Tablecloth Rectangle Cotton 90x60 Inch Hand Block Print Verdant Mist', color: 'Verdant Mist', size: '90x60', sub: 'Rectangle Tablecloth' },
+].concat(COLOURS.map((c, i) => ({ sku: 'G' + i, t: `Ridhi ${c} Hand Block Print Rectangle Tablecloth 90x60 Inch`, color: c, size: '90x60', sub: 'Rectangle Tablecloth' })));
+const CPC = [{ sku: 'C1', t: 'CPC Sage Green Hand Block Print Rectangle Tablcloth 90x60 Inch', color: 'Sage Green', size: '90x60', sub: 'Rectangle Tablecloth' }]
+  .concat(COLOURS.slice(0, 4).map((c, i) => ({ sku: 'D' + i, t: `CPC ${c} Hand Block Print Rectangle Tablecloth 90x60 Inch`, color: c, size: '90x60', sub: 'Rectangle Tablecloth' })));
 
 function setup() {
   const C = load({ ws: true, sp: true, fa: true, lh: true, ctx: { imOnly() {}, leOnly() {}, leShow() {}, leListEnsure() {}, imListRender() {} } });
@@ -61,18 +61,18 @@ console.log('== our format is right: no error, no change ==');
   ok('"Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch" → no title error', !h.length, h.map(x => x.name + ': ' + x.detail).join(' | '));
   ok('…and no change suggested', f.after === f.before && !f.fixes.length, JSON.stringify(f));
   const h5 = titleHits('SP', 'A5');
-  ok('a title in ANOTHER word order is not an error either ("Ridhi Tablecloth Rectangle Cotton 60x90 Inch Hand Block Print Verdant Mist") — nothing is reordered', !h5.length && fix('SP', 'A5').after === row('SP', 'A5').title, h5.map(x => x.detail).join(' | '));
+  ok('a title in ANOTHER word order is not an error either ("Ridhi Tablecloth Rectangle Cotton 90x60 Inch Hand Block Print Verdant Mist") — nothing is reordered', !h5.length && fix('SP', 'A5').after === row('SP', 'A5').title, h5.map(x => x.detail).join(' | '));
   ok('every one of the family\'s good titles: no title error', COLOURS.every((c, i) => !titleHits('SP', 'G' + i).length), COLOURS.map((c, i) => titleHits('SP', 'G' + i).map(x => x.detail).join()).filter(Boolean).join(' | '));
 }
 
 console.log('== only real mistakes, the smallest change ==');
 {
   let h = titleHits('SP', 'A2'), f = fix('SP', 'A2');
-  ok('"… Rectange Tablecloth 60x108 Inch" → the error says "Spelling: Rectange → Rectangle"', h.length === 1 && h[0].what === 'Spelling: Rectange → Rectangle', h.map(x => x.what || x.detail).join(' | '));
-  ok('…the fix changes ONLY "Rectange" → "Rectangle", everything else identical', f.after === 'Ridhi Harbor Blue Hand Block Print Rectangle Tablecloth 60x108 Inch' && words(f.before, f.after).join() === 'Rectange→Rectangle', f.after);
+  ok('"… Rectange Tablecloth 108x60 Inch" → the error says "Spelling: Rectange → Rectangle"', h.length === 1 && h[0].what === 'Spelling: Rectange → Rectangle', h.map(x => x.what || x.detail).join(' | '));
+  ok('…the fix changes ONLY "Rectange" → "Rectangle", everything else identical', f.after === 'Ridhi Harbor Blue Hand Block Print Rectangle Tablecloth 108x60 Inch' && words(f.before, f.after).join() === 'Rectange→Rectangle', f.after);
   h = titleHits('SP', 'A3'); f = fix('SP', 'A3');
-  ok('"… Square Tablecloth 60x90 Inch" → "Shape doesn\'t match size: Square → Rectangle"', h.some(x => x.what === "Shape doesn't match size: Square → Rectangle"), h.map(x => x.what || x.detail).join(' | '));
-  ok('…the fix: the shape word only', f.after === 'Ridhi Amber Marigold Hand Block Print Rectangle Tablecloth 60x90 Inch' && words(f.before, f.after).join() === 'Square→Rectangle', f.after);
+  ok('"… Square Tablecloth 90x60 Inch" → "Shape doesn\'t match size: Square → Rectangle"', h.some(x => x.what === "Shape doesn't match size: Square → Rectangle"), h.map(x => x.what || x.detail).join(' | '));
+  ok('…the fix: the shape word only', f.after === 'Ridhi Amber Marigold Hand Block Print Rectangle Tablecloth 90x60 Inch' && words(f.before, f.after).join() === 'Square→Rectangle', f.after);
   h = titleHits('SP', 'A4'); f = fix('SP', 'A4');
   ok('"… Square Tablecloth 54x54" → "Missing "Inch" after the size"', h.some(x => x.what === 'Missing "Inch" after the size'), h.map(x => x.what || x.detail).join(' | '));
   ok('…the fix adds " Inch" only', f.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch' && f.after === f.before + ' Inch', f.after);
@@ -88,8 +88,8 @@ console.log('== only real mistakes, the smallest change ==');
   const r4 = Object.assign({}, row('SP', 'A1'), { parent: '', shownTitle: 'Ridhi Amber Marigold Hand Block Print Square Tablecloth' });
   const f4 = C.lrTitleFix(r4, C.hCtx());
   ok('no size → "Missing size", added after the product, our way, with Inch', C.lrTitleProblems(r4, ctx()).some(p => p.what === 'Missing size') && f4.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch', f4.after);
-  // rule e: the family writes "60x90 Inch" — a child that writes "60 x 90 Inch" is told so, and only the size changes; "Inch" stays
-  const t5 = 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 60 x 90 Inch', g0 = row('SP', 'G0'), was = g0.title, lv = C.LI_WS.live.SP.G0;
+  // rule e: the family writes "90x60 Inch" — a child that writes "90 x 60 Inch" is told so, and only the size changes; "Inch" stays
+  const t5 = 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90 x 60 Inch', g0 = row('SP', 'G0'), was = g0.title, lv = C.LI_WS.live.SP.G0;
   g0.title = g0.content.title = lv.title = lv.catTitle = t5;
   C.LI_WS.liveV++; C.reset();
   const r5 = Object.assign({}, g0, { shownTitle: t5 });
@@ -98,9 +98,9 @@ console.log('== only real mistakes, the smallest change ==');
   C.LI_WS.liveV++; C.reset();
   const f5 = C.lrTitleFix(r5, ctx());
   ok('a size written differently from the family → "Size written differently from the family", the size only, the family\'s way, Inch kept',
-    !!h5 && /^Size written differently from the family: "60 x 90 Inch" — the family writes "60x90 Inch"$/.test(h5.what) && f5.after === 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 60x90 Inch', (h5 && h5.what) + ' · ' + f5.after);
-  const r6 = Object.assign({}, row('SP', 'G0'), { shownTitle: 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 60x90 Inches' });
-  ok('…"Inches" → "Inch" (never removed)', C.lrTitleFix(r6, ctx()).after === 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 60x90 Inch', C.lrTitleFix(r6, ctx()).after);
+    !!h5 && /^Size written differently from the family: "90 x 60 Inch" — the family writes "90x60 Inch"$/.test(h5.what) && f5.after === 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90x60 Inch', (h5 && h5.what) + ' · ' + f5.after);
+  const r6 = Object.assign({}, row('SP', 'G0'), { shownTitle: 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90x60 Inches' });
+  ok('…"Inches" → "Inch" (never removed)', C.lrTitleFix(r6, ctx()).after === 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90x60 Inch', C.lrTitleFix(r6, ctx()).after);
 }
 
 console.log('== colour names and our brand words are never "corrected" ==');
@@ -119,14 +119,14 @@ console.log('== CPC: the same checks, the same Fix ==');
   const rows = C.ttRows('CPC');
   const plans = C.ttPlans('CPC', rows, ctx());
   const p = plans.get('C1');
-  ok('…Fix all titles has it ready to send (not held for "no title template"), the same minimal fix', !!p && p.ok && p.after === 'CPC Sage Green Hand Block Print Rectangle Tablecloth 60x90 Inch' && p.fixes.includes('Spelling: Tablcloth → Tablecloth'), p && JSON.stringify([p.ok, p.why, p.after, p.fixes]));
+  ok('…Fix all titles has it ready to send (not held for "no title template"), the same minimal fix', !!p && p.ok && p.after === 'CPC Sage Green Hand Block Print Rectangle Tablecloth 90x60 Inch' && p.fixes.includes('Spelling: Tablcloth → Tablecloth'), p && JSON.stringify([p.ok, p.why, p.after, p.fixes]));
   const sp = C.ttPlans('SP', C.ttRows('SP'), ctx());
-  ok('Ridhi\'s Fix all titles: Rectange, the shape and the Inch — each its own smallest fix', sp.get('A2').ok && sp.get('A2').after === 'Ridhi Harbor Blue Hand Block Print Rectangle Tablecloth 60x108 Inch'
-    && sp.get('A3').ok && sp.get('A3').after === 'Ridhi Amber Marigold Hand Block Print Rectangle Tablecloth 60x90 Inch' && sp.get('A4').ok && sp.get('A4').after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch'
+  ok('Ridhi\'s Fix all titles: Rectange, the shape and the Inch — each its own smallest fix', sp.get('A2').ok && sp.get('A2').after === 'Ridhi Harbor Blue Hand Block Print Rectangle Tablecloth 108x60 Inch'
+    && sp.get('A3').ok && sp.get('A3').after === 'Ridhi Amber Marigold Hand Block Print Rectangle Tablecloth 90x60 Inch' && sp.get('A4').ok && sp.get('A4').after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch'
     && !sp.has('A1') && !sp.has('A5'), JSON.stringify([...sp.values()].map(x => [x.sku, x.ok, x.after, x.why])));
   const hit = C.healthOf(row('CPC', 'C1'), ctx()).found.find(x => x.detector === 'title_template');
   ok('…and its problem row has the same Fix button as Ridhi\'s (Listing Health)', !!hit && /data-lr-det="title_template"/.test(C.lrProblemHtml(hit, { brand: 'CPC', sku: 'C1' }) || ''), hit && C.lrProblemHtml(hit, { brand: 'CPC', sku: 'C1' }));
-  ok('the fix sentence says what to change, keeping the rest', /Change only that — the title keeps its own words and order: "CPC Sage Green Hand Block Print Rectangle Tablecloth 60x90 Inch"/.test(hit.fix), hit.fix);
+  ok('the fix sentence says what to change, keeping the rest', /Change only that — the title keeps its own words and order: "CPC Sage Green Hand Block Print Rectangle Tablecloth 90x60 Inch"/.test(hit.fix), hit.fix);
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

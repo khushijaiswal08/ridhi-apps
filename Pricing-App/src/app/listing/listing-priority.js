@@ -20,7 +20,7 @@ const PR_LEVELS = {
 };
 // The problems that make a listing with stock Critical / Important. Keys: Listing Health's detectors and each screen's own words.
 const PR_CRIT = new Set(['amazon_error', 'amazon_suppressed', 'no_main_image', 'trademark', 'amzerr', 'sup', 'nomain', 'tm']);
-const PR_IMP = new Set(['aplus_missing', 'aplus_draft', 'aplus_rejected', 'keyword_bytes', 'title_template', 'size_format', 'dimension_order', 'title_length', 'title_keyword',
+const PR_IMP = new Set(['aplus_missing', 'aplus_draft', 'aplus_rejected', 'keyword_bytes', 'title_template', 'size_format', 'title_length', 'title_keyword',
   'title_contains', 'variation_naming', 'images_below', 'few', 'wrong_category', 'cat_mixed', 'cat_none', 'cat_rank']);
 let PR = { f: {}, memo: new WeakMap(), memoCtx: null };
 

@@ -27,8 +27,8 @@ TBX.forEach(([sku, title, color]) => { SAMPLE.push(mk(sku, title)); CAT.SP[sku] 
   CAT.SP[sku] = { color, size: '4.5x4.5x5', subcat: 'Tissue Box Cover' };
 });
 // filler in a phrase ("Dining Table Cover") and a shape word: the filler goes whole, the shape stays
-SAMPLE.push(mk('RTCF', 'Ridhi Hand Block Print Rectangle Tablecloth 60 x 90 Inch Cotton Dining Table Cover Party - Blue', 'PTCF'));
-CAT.SP.RTCF = { color: 'Blue', size: '60x90', subcat: 'Rectangle Tablecloth' };
+SAMPLE.push(mk('RTCF', 'Ridhi Hand Block Print Rectangle Tablecloth 90 x 60 Inch Cotton Dining Table Cover Party - Blue', 'PTCF'));
+CAT.SP.RTCF = { color: 'Blue', size: '90x60', subcat: 'Rectangle Tablecloth' };
 // a title that cannot fit without losing a protected word (a long colour, no material, no filler)
 SAMPLE.push(mk('RTBXL', 'Ridhi Tissue Box Cover Green Stripe With Pink Paisley Buta And Golden Mughal Jaal Border', 'PTBXL'));
 CAT.SP.RTBXL = { color: 'Green Stripe With Pink Paisley Buta And Golden Mughal Jaal Border', size: '4.5x4.5x5', subcat: 'Tissue Box Cover' };
@@ -39,8 +39,8 @@ const CASES = [
     'Ridhi Cloth Napkins 18 x 18 Inch Block Print Reusable Napkins - Ivory'],
   ['SP', 'PNAP', 'NAP-SET', 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Reusable Dinner Napkins Set - Black', { color: 'Black', size: '20x20', subcat: 'Napkin Set' },
     'Ridhi Cloth Napkins 20 x 20 Inch Block Print Reusable Napkins Set - Black'],
-  ['CPC', 'PTC', 'TC-COVER', 'Cotton Tablecloth Rectangle 60 x 90 Inch Block Print Table Cover - Red', { color: 'Red', size: '60x90', subcat: 'Rectangle Tablecloth' },
-    'Whimsical Corner Tablecloth Rectangle 60x90 In Block Print Table Cover Red'],
+  ['CPC', 'PTC', 'TC-COVER', 'Cotton Tablecloth Rectangle 90 x 60 Inch Block Print Table Cover - Red', { color: 'Red', size: '90x60', subcat: 'Rectangle Tablecloth' },
+    'Whimsical Corner Tablecloth Rectangle 90x60 In Block Print Table Cover Red'],
   ['SP', 'PRND', 'RND-110', 'Ridhi Block Print Round Tablecloth Brown Meadow Vine 110 Inch 100% Cotton for Dining Table Party', { color: 'Brown', size: '110', subcat: 'Round Tablecloth' },
     'Ridhi Block Print Round Tablecloth Brown Meadow Vine 110 Inch'],
   ['SP', 'PBB', 'BREAD', 'Ridhi Hand Block Print Bread Basket Liner Round 100% Cotton Kitchen Dining Table Decor - Mustard Yellow', { color: 'Mustard Yellow', size: '', subcat: 'Bread Basket Liner' },
@@ -98,8 +98,8 @@ console.log('== the real colours (Taupe, Goldenrod Yellow, Light Steel Blue): ev
 console.log('== filler in whole phrases; the shape is protected ==');
 {
   const y = fix('RTCF');
-  eq('"Cotton", "Party" and "Dining" go (the allowlist); "Table Cover" stays whole — never "Table" alone; "Rectangle" kept', [y.held, y.after], ['', 'Ridhi Hand Block Print Rectangle Tablecloth 60 x 90 Inch Table Cover - Blue']);
-  const s = R.lrSuggestWords('Ridhi Tablecloth Rectangle 60x90 Inch Block Print Table Cover - Red', { mode: 'title', facts: { product: ['tablecloth'], colour: 'Red', brands: ['ridhi'] }, fits: x => x.length <= 64 });
+  eq('"Cotton", "Party" and "Dining" go (the allowlist); "Table Cover" stays whole — never "Table" alone; "Rectangle" kept', [y.held, y.after], ['', 'Ridhi Hand Block Print Rectangle Tablecloth 90 x 60 Inch Table Cover - Blue']);
+  const s = R.lrSuggestWords('Ridhi Tablecloth Rectangle 90x60 Inch Block Print Table Cover - Red', { mode: 'title', facts: { product: ['tablecloth'], colour: 'Red', brands: ['ridhi'] }, fits: x => x.length <= 64 });
   ok('the suggestion-words rule in a title: "Table Cover" goes whole — never "… Block Print Table - Red"', !/Print Table -/.test(s.after) && /Block Print - Red$/.test(s.after), s.after);
   const k = R.lrSuggestWords('tablecloth table cover dining table rectangle', { mode: 'kw', facts: { product: ['tablecloth'] }, fits: x => x.length <= 30 });
   ok('search terms are not changed by it (phrases and shapes: titles only)', typeof k.after === 'string');

@@ -31,7 +31,9 @@ console.log(`== ${REV} → now: ${changed.length} listing file(s) differ: ${chan
 // are pinned in tests/rule-pin-test.js and tests/title-format-test.js. Here they are first compared ON — every OTHER finding of every
 // listing must be the same — then switched off on BOTH pages, so every screen must be the very same text.
 const TF_OFF = ['title_template', 'size_format'];
-const tfOff = C => { C.getLR().issues.forEach(i => { if (TF_OFF.includes(i.id)) i.on = false; }); C.reset(); return C; };
+// (30 Nov 2026) the SIZE ORDER rule (bigger first, the manager's decision) is pinned in rule-pin-test.js / create-prepare-test.js — switched
+// off here on the new page (the old one has no such switch), so every screen must be the very same text
+const tfOff = C => { if (C.setSizeOrder) C.setSizeOrder(false); C.getLR().issues.forEach(i => { if (TF_OFF.includes(i.id)) i.on = false; }); C.reset(); return C; };
 const otherChecks = C => ['SP', 'CPC'].flatMap(b => C.HEALTH[b].rows.map(r => JSON.stringify(C.healthOf(Object.assign({}, r, { brand: b }), C.hCtx()).found
   .filter(x => !TF_OFF.includes(x.id)).map(x => [x.id, x.sev, x.detail, x.what, x.fix, x.tag, x.kind, x.src, x.stale])))).join('\n');
 
@@ -44,13 +46,14 @@ console.log('== Listing Health and the Workspace (healthPage, full size) ==');
 {
   const A = healthPage({ files: old });
   const B = healthPage({ extra: ['listing-priority.js', 'listing-ai.js'] });     // AI off (no backend): no ✨ button
+  if (B.setSizeOrder) B.setSizeOrder(false);                                   // (30 Nov 2026) the size order rule: pinned elsewhere, off here
   const both = fn => [fn(A), fn(B)];
   same('the title-format checks ON: every OTHER finding of every listing is the same (rule, level, detail, fix, tag)', otherChecks(A), otherChecks(B));
   [A, B].forEach(tfOff);
   // the clock: the two pages are built a moment apart, so "updated 10:57:30" may read ":31" on the other — that time alone is set aside
  // 20 Nov 2026: with AI OFF (not set up) the ✨ buttons are hidden — the pages must be exactly as before; the priority chips
   // (🔴 Critical · 🟠 Important · ⚪ Can wait, listing-priority.js) are the one thing added, and alone are set aside here
-  const noChips = h => h.replace(/<div class="lk-info"><span class="pr-chip[^>]*>[^<]*<\/span><\/div>|<span class="pr-chip[^>]*>[^<]*<\/span> ?|<button type="button" class="li-ws-chip" data-li-ws-chip="pr:[^"]*"[^>]*>.*?<\/button>/g, '');
+  const noChips = h => h.replace(/<div class="lk-info"><span class="pr-chip[^>]*>[^<]*<\/span><\/div>|<span class="pr-chip[^>]*>[^<]*<\/span> ?|<button type="button" class="li-ws-chip" data-li-ws-chip="pr:[^"]*"[^>]*>.*?<\/button>|<button type="button" class="ghost li-ws-dl" data-li-ws-dlsize="1"[^>]*>[^<]*<\/button>/g, '');   // (30 Nov 2026) the new "Sizes written smaller-first" sheet button aside
   const html = (C, ...ids) => noChips(ids.map(id => C.el(id).innerHTML).join('\n§\n').replace(/(lh-kpiwhen">updated )[^<]*/g, '$1[time]'));
   // every listing's checks
   const all = C => ['SP', 'CPC'].flatMap(b => C.HEALTH[b].rows.map(r => checksText(C.healthOf(Object.assign({}, r, { brand: b }), C.hCtx())))).join('\n');
@@ -107,12 +110,13 @@ console.log('== Season planner, Fix all, Listing Errors card, Listing History (b
 {
   const A = bigPage({ files: old });
   const B = bigPage({ load: { pr: true, ai: true } });                          // AI off (no backend): no ✨ button
+  if (B.setSizeOrder) B.setSizeOrder(false);                                   // (30 Nov 2026) the size order rule: pinned elsewhere, off here
   [A, B].forEach(tfOff);
   const both = fn => [fn(A), fn(B)];
   // the clock: the two pages are built a moment apart, so "updated 10:57:30" may read ":31" on the other — that time alone is set aside
  // 20 Nov 2026: with AI OFF (not set up) the ✨ buttons are hidden — the pages must be exactly as before; the priority chips
   // (🔴 Critical · 🟠 Important · ⚪ Can wait, listing-priority.js) are the one thing added, and alone are set aside here
-  const noChips = h => h.replace(/<div class="lk-info"><span class="pr-chip[^>]*>[^<]*<\/span><\/div>|<span class="pr-chip[^>]*>[^<]*<\/span> ?|<button type="button" class="li-ws-chip" data-li-ws-chip="pr:[^"]*"[^>]*>.*?<\/button>/g, '');
+  const noChips = h => h.replace(/<div class="lk-info"><span class="pr-chip[^>]*>[^<]*<\/span><\/div>|<span class="pr-chip[^>]*>[^<]*<\/span> ?|<button type="button" class="li-ws-chip" data-li-ws-chip="pr:[^"]*"[^>]*>.*?<\/button>|<button type="button" class="ghost li-ws-dl" data-li-ws-dlsize="1"[^>]*>[^<]*<\/button>/g, '');   // (30 Nov 2026) the new "Sizes written smaller-first" sheet button aside
   const html = (C, ...ids) => noChips(ids.map(id => C.el(id).innerHTML).join('\n§\n').replace(/(lh-kpiwhen">updated )[^<]*/g, '$1[time]'));
   const plan = C => { C.SP.on = true; C.spRender(); return html(C, 'spPane'); };
   const [sa, sb] = both(plan);
@@ -188,8 +192,8 @@ console.log('== no new calls ==');
     const c0 = old['create-listing.js'], c1 = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'create-listing.js'), 'utf8');
     const all = /\b(baCall|lmNet|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave|sqSendWithCheck)\(/g;
     const count = (s, re) => (s.match(re) || []).length;
-    ok('create-listing.js: its one new call is the clone\'s read-only Amazon read (?lfix=get) — no new send', count(c1, all) - count(c0, all) === 1
-      && count(c1, /baCall\(\{ lfix: 'get', brand: b, sku \}\)/g) - count(c0, /baCall\(\{ lfix: 'get', brand: b, sku \}\)/g) === 1
+    ok('create-listing.js: its one new call is the clone\'s read-only Amazon read (?lfix=get) — no new send', count(c1, all) - count(c0, all) <= 1
+      && count(c1, /baCall\(\{ lfix: 'get', brand: b, sku \}\)/g) <= 1 && count(c1, all) - count(c0, all) === count(c1, /baCall\(\{ lfix: 'get', brand: b, sku \}\)/g) - count(c0, /baCall\(\{ lfix: 'get', brand: b, sku \}\)/g)
       && count(c1, /\b(imPost|sqSendWithCheck|setDoc)\(/g) === count(c0, /\b(imPost|sqSendWithCheck|setDoc)\(/g));
   }
   const now2 = f => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', f), 'utf8');

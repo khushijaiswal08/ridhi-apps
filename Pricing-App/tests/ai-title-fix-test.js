@@ -127,7 +127,7 @@ const GOOD_BULLETS = B5;
     ok('bullets: Indigo Garden → Natural Spring, 80 x 120 inches → 54 x 54 inches, rectangular → square', /every Natural Spring tablecloth/.test(L.ai.bullets.text[0]) && /this square tablecloth measures 54 x 54 inches/.test(L.ai.bullets.text[1])
       && L.ai.bullets.fixed.includes('Indigo Garden → Natural Spring') && L.ai.bullets.fixed.includes('80 x 120 inches → 54 x 54 inches'), L.ai.bullets.text.slice(0, 2).join(' | ') + ' :: ' + L.ai.bullets.fixed.join(' · '));
     ok('…nothing left → the bullets pass', C.clAiCheck('bullets').pass, C.clAiCheck('bullets').fails.join(' | '));
-    ok('description: swapped, but "203 x 305 cm" can\'t be converted → flagged (Important), Use it still enabled (30 Nov 2026: it only fills the box)', /^A Natural Spring tablecloth, 54 x 54 inches, printed by hand\./.test(L.ai.desc.text) && L.ai.desc.left.some(x => /another size: 203 x 305 cm/.test(x))
+    ok('description: swapped, but "203 x 305 cm" can\'t be converted (only written bigger-first: 305 x 203 cm) → flagged (Important), Use it still enabled (30 Nov 2026: it only fills the box)', /^A Natural Spring tablecloth, 54 x 54 inches, printed by hand\./.test(L.ai.desc.text) && L.ai.desc.left.some(x => /another size: 305 x 203 cm/.test(x)) && L.ai.desc.fixed.includes('203 x 305 cm → 305 x 203 cm')
       && !C.clAiCheck('desc').pass && /data-cl="aiuse" data-cl-f="desc">Use it/.test(html(C)) && /🟠 Important[\s\S]{0,200}still names another size/.test(html(C)), L.ai.desc.text + ' :: ' + L.ai.desc.left.join(' | '));
   }
 
@@ -173,7 +173,7 @@ const GOOD_BULLETS = B5;
     ok('a family that writes "60 x 90 Inch": its format kept → "54 x 54 Inch"', q.fmt === '54 x 54 Inch' && L.ai.title.text === 'Ridhi Natural Spring Hand Block Print Square Tablecloth 54 x 54 Inch' && L.ai.title.fixed.includes('54x54 Inch → 54 x 54 Inch'), q.fmt + ' :: ' + L.ai.title.text);
     AIR.answer.title = () => ({ title: 'Ridhi Natural Spring Hand Block Print Square Tablecloth 120x60 Inch' });
     L = await cloneWrite(C, 'TC-1', 'TC-9', 'Natural Spring', '120x60');
-    ok('unequal sides → the family\'s word (Rectangle), the smaller number first', L.ai.title.text === 'Ridhi Natural Spring Hand Block Print Rectangle Tablecloth 60x120 Inch' && L.ai.title.fixed.includes('Square → Rectangle'), L.ai.title.text);
+    ok('unequal sides → the family\'s word (Rectangle), the BIGGER number first (length × breadth, 30 Nov 2026)', L.ai.title.text === 'Ridhi Natural Spring Hand Block Print Rectangle Tablecloth 120x60 Inch' && L.ai.title.fixed.includes('Square → Rectangle'), L.ai.title.text);
   }
 
   console.log('== the facts on their own ==');
@@ -181,8 +181,8 @@ const GOOD_BULLETS = B5;
     const c = C.aiCtx('SP', 'TC-1');
     const F = C.aiTitleFacts(c, { colour: 'Blue', size: 'Set of 4' });
     ok('"Set of 4" is not a size Sellora writes (no shape, no format, no fix)', !F.shape && !F.fmt && C.aiTitleAutoFix('Ridhi Blue Hand Block Print Rectangle Tablecloth 80x120 Inch', F, c).fixed.length === 0);
-    const G = C.aiTitleFacts(c, { colour: 'Navy Blue', size: '80x120', srcColour: 'Blue' });
-    ok('a new colour that holds the old one ("Navy Blue" after "Blue") is never cut', G.old.colour === '' && C.aiTitleAutoFix('Ridhi Navy Blue Hand Block Print Rectangle Tablecloth 80x120 Inch', G, c).text === 'Ridhi Navy Blue Hand Block Print Rectangle Tablecloth 80x120 Inch');
+    const G = C.aiTitleFacts(c, { colour: 'Navy Blue', size: '120x80', srcColour: 'Blue' });
+    ok('a new colour that holds the old one ("Navy Blue" after "Blue") is never cut', G.old.colour === '' && C.aiTitleAutoFix('Ridhi Navy Blue Hand Block Print Rectangle Tablecloth 120x80 Inch', G, c).text === 'Ridhi Navy Blue Hand Block Print Rectangle Tablecloth 120x80 Inch');
   }
 
   console.log('== every ✨ title card (an existing listing) ==');
@@ -197,8 +197,8 @@ const GOOD_BULLETS = B5;
     await C.aiOpen(btn);
     const job = [...C.AI.jobs.values()].pop();
     const q = AIR.calls.find(x => x.task === 'title') || {};
-    ok('the question carries the listing\'s own shape and size format', q.shape === 'Rectangle' && q.fmt === '60x90 Inch', JSON.stringify(q));
-    ok('the card\'s AI title is fixed (Square → Rectangle, 60 X 90 Inch → 60x90 Inch), listed, and passes', job.text === 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 60x90 Inch' && /Fixed: Square → Rectangle · 60 X 90 Inch → 60x90 Inch/.test(strip(host.innerHTML)) && job.chk.pass, job.text + ' :: ' + strip(host.innerHTML));
+    ok('the question carries the listing\'s own shape and size format', q.shape === 'Rectangle' && q.fmt === '90x60 Inch', JSON.stringify(q));
+    ok('the card\'s AI title is fixed (Square → Rectangle, 60 X 90 Inch → 90x60 Inch — bigger first), listed, and passes', job.text === 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch' && /Fixed: Square → Rectangle · 60 X 90 Inch → 90x60 Inch/.test(strip(host.innerHTML)) && job.chk.pass, job.text + ' :: ' + strip(host.innerHTML));
   }
 
   console.log('== nothing sent ==');

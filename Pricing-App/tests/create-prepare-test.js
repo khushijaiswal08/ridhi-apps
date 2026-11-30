@@ -251,6 +251,44 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     ok('…nothing is ever sent: only reads (cache, ?lfix=get)', K.posts.length === 0 && K.asked.every(q => q.cache || q.lfix === 'get' || q.lfix === 'schema'));
   }
 
+  console.log('== (30 Nov 2026) size order bigger first, "seater", seasons, typos, the short keyword diff ==');
+  {
+    const K = await setup();
+    // the real test of 30 Nov: RTC211-80120 → RTC210-80120 at 120x80 — the AI keeps the clone's smaller-first size, adds "seater", a season
+    AIR.answer.title = () => ({ title: 'Ridhi Moss Green Hand Block Print Rectangle Tablecloth 80x120 Inch' });
+    AIR.answer.bullets = () => ({ bullets: BL('Moss Green') });
+    AIR.answer.description = () => ({ description: 'A Moss Green tablecloth, 80 x 120 inches, printed by hand on soft cotton.' });
+    AIR.answer.kw = q => ({ kw: q.now + ' seater fall holiday' });
+    K.clClone('RTC211-80120');
+    Object.assign(K.getCL(), { sku: 'RTC210-80120', colour: 'Moss Green', size: '120x80', price: '39.99' });
+    await K.clPrepare();
+    const L = K.getCL();
+    ok('title "…Tablecloth 120x80 Inch" — the AI\'s 80x120 written bigger-first, under Fixed', L.ai.title.text === 'Ridhi Moss Green Hand Block Print Rectangle Tablecloth 120x80 Inch' && L.ai.title.fixed.includes('80x120 Inch → 120x80 Inch'), L.ai.title.text + ' :: ' + L.ai.title.fixed.join(' · '));
+    ok('search terms keep "120x80" (never 80x120); "seater" alone and the seasons its title does not say (fall, holiday) are gone', /\b120x80\b/.test(L.ai.kw.text) && !/80x120|seater|\bfall\b|holiday/.test(L.ai.kw.text), L.ai.kw.text);
+    ok('bullets / description: "80 x 120 inches" → "120 x 80 inches", under Fixed', /120 x 80 inches/.test(L.ai.bullets.text[1]) && L.ai.bullets.fixed.includes('80 x 120 inches → 120 x 80 inches') && /120 x 80 inches/.test(L.ai.desc.text) && L.ai.desc.fixed.includes('80 x 120 inches → 120 x 80 inches'), L.ai.bullets.fixed.join(' · ') + ' | ' + L.ai.desc.text);
+    const h = html(K), kc = cardOf(h, 'kw');
+    ok('the keyword diff is short: "Kept N · Removed N · Added N", three short lines, the full lists folded under "Show details"', /<b data-ai-kwcount>Kept \d+ · Removed \d+ · Added \d+<\/b>/.test(kc) && (kc.match(/class="ai-kwl"/g) || []).length >= 3
+      && /<details class="ai-kwmore"><summary>Show details<\/summary>/.test(kc), strip(kc).slice(0, 300));
+    fs.writeFileSync(path.join(require('os').tmpdir(), 'cl-sizeorder.html'), h);
+    // the size box: typed smaller-first → said, with a one-click fix
+    L.size = '80x120';
+    const h2 = html(K);
+    ok('the Size box: "80x120" → "Size order — 80x120 should be 120x80 (length × breadth, bigger first)" with "Use 120x80"', /Size order — 80x120 should be 120x80 \(length × breadth, bigger first\) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="120x80">Use 120x80<\/button>/.test(h2));
+    K.clClick({ dataset: { cl: 'sizeuse', clV: '120x80' } });
+    ok('…one click: 120x80', L.size === '120x80');
+    // likely typos before Check with Amazon: a suggestion only, one click to take it
+    L.colour = 'Nature Spring';
+    L.fields.fabric_type = '1005 cotton';
+    const r = K.clReady(), h3 = html(K);
+    ok('"Nature Spring" (the family writes "Natural Spring") → "Did you mean Natural Spring?"; "1005 cotton" → "Did you mean 100% Cotton?"', /Did you mean <b>Natural Spring<\/b>\? <button type="button" class="ghost im-b" data-cl="typofix" data-cl-k="colour" data-cl-v="Natural Spring">/.test(h3)
+      && /Did you mean <b>100% Cotton<\/b>\? <button type="button" class="ghost im-b" data-cl="typofix" data-cl-k="fabric_type" data-cl-v="100% Cotton">/.test(h3), strip(h3).match(/Did you mean[^?]*\?/g));
+    ok('…said before Check with Amazon (a ⚠️ in the checklist and the summary), never blocking', r.items.some(i => i.k === 'typo' && i.warn) && /^Check first: Colour "Nature Spring" — did you mean Natural Spring\? · Fabric type "1005 cotton" — did you mean 100% Cotton\?\. /.test(r.plain), r.plain);
+    K.clClick({ dataset: { cl: 'typofix', clK: 'fabric_type', clV: '100% Cotton' } });
+    K.clClick({ dataset: { cl: 'typofix', clK: 'colour', clV: 'Natural Spring' } });
+    ok('…one click each: 100% Cotton, Natural Spring — and nothing more to say', L.fields.fabric_type === '100% Cotton' && L.colour === 'Natural Spring' && !K.clReady().items.some(i => i.k === 'typo'));
+    ok('…nothing sent', K.posts.length === 0);
+  }
+
   console.log('== nothing sent ==');
   ok('no POST, only cache and schema reads', C.posts.length === 0 && C.asked.every(q => q.cache || q.lfix === 'schema'), JSON.stringify(C.posts) + JSON.stringify(C.asked.filter(q => !q.cache && q.lfix !== 'schema')));
 
