@@ -18,7 +18,8 @@ import { pgFromEnv } from './lib/pg.ts';
 import { AmazonGateway } from './lib/gateway.ts';
 import { DbLimiter } from './lib/limiter.ts';
 import { loadControls } from './lib/controls.ts';
-import { runTask } from './lib/tasks.ts';
+import { runTask, type Task } from './lib/tasks.ts';
+import { PgQueue } from './lib/pg-queue.ts';
 import { LocalQueue, startTimers } from './lib/local-queue.ts';
 import { startServer } from './lib/http-server.ts';
 import { verifyFirebaseIdToken } from './lib/firebase-token.ts';
@@ -46,11 +47,32 @@ const gateway = async () => new AmazonGateway({ env, limiter: new DbLimiter(db),
 const projectId = env('FIREBASE_PROJECT_ID') || 'price-research-48ff3';
 const startedAt = new Date().toISOString();
 
-const queue = new LocalQueue(t => runTask(t, { jobs: JOBS, env, db, gateway }), {
-  concurrency: Number(env('QUEUE_CONCURRENCY')) || 2,
-  log,
-});
-const timers = startTimers(TIMERS, t => queue.enqueue(t), { runAtStart: env('RUN_AT_START') !== 'no', log });
+const runOne = (t: Task) => runTask(t, { jobs: JOBS, env, db, gateway });
+const qOpts = { concurrency: Number(env('QUEUE_CONCURRENCY')) || 2, log };
+const runAtStart = env('RUN_AT_START') !== 'no';
+
+// QUEUE=durable keeps tasks and timers in the database (schema pgboss), so a restart loses nothing.
+// Anything else: the in-memory queue, as before.
+let timers: string[];
+let queueStats: () => object;
+const dbUrl = env('DATABASE_URL') || env('SUPABASE_DB_URL');
+if (env('QUEUE') === 'durable' && dbUrl) {
+  const pq = new PgQueue(dbUrl, runOne, qOpts);
+  await pq.start();
+  timers = await pq.startTimers(TIMERS, { runAtStart, log });
+  let last: object = { durable: true };
+  const refresh = async () => { last = await pq.stats(); };
+  await refresh();
+  setInterval(refresh, 15_000).unref();
+  queueStats = () => last;
+  const bye = async () => { await pq.stop().catch(() => {}); process.exit(0); };
+  process.once('SIGINT', bye);
+  process.once('SIGTERM', bye);
+} else {
+  const lq = new LocalQueue(runOne, qOpts);
+  timers = startTimers(TIMERS, t => lq.enqueue(t), { runAtStart, log });
+  queueStats = () => ({ durable: false, ...lq.stats() });
+}
 
 const port = Number(env('PORT')) || 8080;
 const host = env('HOST') || '127.0.0.1';
@@ -60,7 +82,7 @@ await startServer({
   erpRules: rulesFromDb(new Db(SUPABASE_URL, env('SUPABASE_SERVICE_KEY'), 'core')),
   apiRoutes: ROUTES,
   saveRoutes: SAVE_ROUTES,
-  health: () => ({ startedAt, timers, queue: queue.stats(), database: dbCheck }),
+  health: () => ({ startedAt, timers, queue: queueStats(), database: dbCheck }),
 }, port, host);
 
 log({ msg: `R-one backend running on http://${host}:${port}`, timers, check: `http://${host}:${port}/health` });
