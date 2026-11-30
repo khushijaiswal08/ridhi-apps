@@ -24,6 +24,22 @@ export const SOURCES: { path: string; put: (app: PageApp, raw: any) => void }[] 
   { path: 'pt_cutRequired', put: (a, v) => a.set('ORD', { req: v || {} }) },
 ];
 
+/** What the Order Console's other columns read (Phase C): QC issues, the finished-goods ledger, vendor orders and the
+ *  vendor names, delete requests — loaded the way the page loads them (ensureOrd, fgiLoad, ensureVo, odrLoad). */
+export const CONSOLE_SOURCES: typeof SOURCES = [
+  { path: 'pt_qcIssuance', put: (a, v) => a.set('QC', { issue: a.list(v) }) },
+  { path: 'pt_fgiLedger', put: (a, v) => a.set('FGI', { rows: a.list(v) }) },
+  { path: 'pt_vendorOrders', put: (a, v) => {
+    const rows: any[] = [];
+    for (const [code, orders] of Object.entries((v as Record<string, any>) || {})) {
+      for (const o of Object.values(orders || {})) if (o && typeof o === 'object') rows.push({ vendorCode: code, ...(o as object) });
+    }
+    a.set('VO', { rows });
+  } },
+  { path: 'pt_vendorMap', put: (a, v) => a.set('VO', { map: v || {} }) },
+  { path: 'pt_obDeleteReqs', put: (a, v) => a.set('ODR', { rows: a.list(v).filter((r: any) => r && r.id) }) },
+];
+
 function tryFix(a: PageApp, r: any) { try { return a.call('mdbYnFix', r); } catch { return r; } }
 
 export interface AlertEntry { [k: string]: unknown; id: string }

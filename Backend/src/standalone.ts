@@ -31,7 +31,7 @@ import { TIMERS } from './jobs/timers.ts';
 import { makeOrderAlertsJob, alertsMode as alertsModeOf } from './jobs/order-alerts-job.ts';
 import { livePageSource } from './erp/deployed-page.ts';
 import { RegistersCache } from './erp/registers-cache.ts';
-import { SOURCES } from './erp/order-alerts.ts';
+import { SOURCES, CONSOLE_SOURCES } from './erp/order-alerts.ts';
 import { OrderLinesService } from './erp/order-lines.ts';
 
 const env = processEnv;
@@ -61,7 +61,8 @@ const timerList = [...TIMERS];
 const fsPath = (rel: string) => new URL(rel, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 // ONE copy of the registers and ONE live-page source, shared by the alert job and the Order Console read
 const erpCache = pgdb && (alertsMode !== 'off' || linesOn)
-  ? new RegistersCache(pgdb, [...SOURCES.map(s => s.path), 'pt_baseDone', 'pt_orderAlerts']) : null;
+  ? new RegistersCache(pgdb, [...SOURCES.map(s => s.path), 'pt_baseDone', 'pt_orderAlerts',
+    ...(linesOn ? CONSOLE_SOURCES.map(s => s.path) : [])]) : null;
 const erpPage = env('ERP_PAGE') ? env('ERP_PAGE') : livePageSource(fsPath('../..'), fsPath('../.erp-pages'),
   { onError: e => log({ warn: 'could not read the live ERP release; using the last one', error: String((e as Error)?.message || e).slice(0, 200) }) });
 const erpPageFn = () => (typeof erpPage === 'string' ? { path: erpPage, sha: '' } : erpPage());
