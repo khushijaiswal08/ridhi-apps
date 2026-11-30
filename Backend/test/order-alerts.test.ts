@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeBase, diffEntries, fingerprint } from '../src/erp/order-alerts.ts';
+import { patchRecord } from '../src/erp/registers-cache.ts';
+
+test('a changed record from the feed lands at its key; null takes it out; a day/id key goes one level down', () => {
+  const list: any = { a: { q: 1 }, '2026-11-01': { x: { q: 2 } } };
+  patchRecord(list, 'a', { q: 9 });
+  patchRecord(list, 'b', { q: 3 });
+  patchRecord(list, '2026-11-01/x', null);
+  patchRecord(list, '2026-11-02/y', { q: 4 });
+  assert.deepEqual(list, { a: { q: 9 }, b: { q: 3 }, '2026-11-01': {}, '2026-11-02': { y: { q: 4 } } });
+});
 
 test('Job Work is the open entries plus every completed day, the open part winning', () => {
   const done = { '2026-11-01': { a: { receivedPieces: 5, x: 1 } }, '_ver': { '2026-11-01': 3 }, '2026-11-02': { b: { receivedPieces: 2 } } };
