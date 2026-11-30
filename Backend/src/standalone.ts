@@ -30,6 +30,9 @@ import { JOBS } from './jobs/index.ts';
 import { TIMERS } from './jobs/timers.ts';
 import { makeOrderAlertsJob, alertsMode as alertsModeOf } from './jobs/order-alerts-job.ts';
 import { livePageSource } from './erp/deployed-page.ts';
+import { RegistersCache } from './erp/registers-cache.ts';
+import { SOURCES } from './erp/order-alerts.ts';
+import { OrderLinesService } from './erp/order-lines.ts';
 
 const env = processEnv;
 const log = (line: object) => console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
@@ -52,17 +55,25 @@ const startedAt = new Date().toISOString();
 /* ORDER ALERT LIST (jobs/order-alerts-job.ts): scheduled only when ALERTS_JOB is 'dry' or 'write' and the database link is
  * there. Off by default. 'write' changes live ERP data: never set it without Umesh's yes. */
 const alertsMode = alertsModeOf(env('ALERTS_JOB'));
+const linesOn = env('ORDER_LINES') === 'on';
 const jobs = { ...JOBS };
 const timerList = [...TIMERS];
-if (alertsMode !== 'off' && pgdb) {
+const fsPath = (rel: string) => new URL(rel, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+// ONE copy of the registers and ONE live-page source, shared by the alert job and the Order Console read
+const erpCache = pgdb && (alertsMode !== 'off' || linesOn)
+  ? new RegistersCache(pgdb, [...SOURCES.map(s => s.path), 'pt_baseDone', 'pt_orderAlerts']) : null;
+const erpPage = env('ERP_PAGE') ? env('ERP_PAGE') : livePageSource(fsPath('../..'), fsPath('../.erp-pages'),
+  { onError: e => log({ warn: 'could not read the live ERP release; using the last one', error: String((e as Error)?.message || e).slice(0, 200) }) });
+const erpPageFn = () => (typeof erpPage === 'string' ? { path: erpPage, sha: '' } : erpPage());
+const erpStorage: Record<string, string> = env('ALERTS_LINE_HOLD') === '1' ? { lineHold: '1' } : {};
+/* ORDER CONSOLE READ (erp/order-lines.ts): POST /erp/read/order-lines answers only when ORDER_LINES=on. Read only. */
+const orderLines = erpCache && linesOn ? new OrderLinesService({ cache: erpCache, page: erpPageFn, storage: erpStorage }) : undefined;
+if (alertsMode !== 'off' && pgdb && erpCache) {
   jobs['order-alerts'] = makeOrderAlertsJob({
-    pg: pgdb, mode: alertsMode, log,
+    pg: pgdb, mode: alertsMode, log, cache: erpCache,
     // the page code the staff run: the commit tagged live-site (ERP_PAGE = a fixed file instead, for tests)
-    pagePath: env('ERP_PAGE') || livePageSource(
-      new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-      new URL('../.erp-pages', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-      { onError: e => log({ job: 'order-alerts', warn: 'could not read the live ERP release; using the last one', error: String((e as Error)?.message || e).slice(0, 200) }) }),
-    storage: env('ALERTS_LINE_HOLD') === '1' ? { lineHold: '1' } : {},
+    pagePath: erpPageFn,
+    storage: erpStorage,
   });
   timerList.push({ name: 'orderalerts', schedule: 'every 5 minutes', tasks: () => [{ job: 'order-alerts' }] });
 }
@@ -101,6 +112,7 @@ await startServer({
   erpRules: rulesFromDb(new Db(SUPABASE_URL, env('SUPABASE_SERVICE_KEY'), 'core')),
   apiRoutes: ROUTES,
   saveRoutes: SAVE_ROUTES,
+  orderLines,
   health: () => ({ startedAt, timers, queue: queueStats(), database: dbCheck }),
 }, port, host);
 

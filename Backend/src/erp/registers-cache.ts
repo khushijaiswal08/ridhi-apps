@@ -84,14 +84,22 @@ export class RegistersCache {
     }
   }
 
-  /** Every list, one after another. Answers the lists that failed (empty = all fine). */
-  async refresh(): Promise<string[]> {
-    const failed: string[] = [];
-    for (const r of this.regs) {
-      const s = await this.refreshOne(r);
-      this.last[r] = s;
-      if (s.mode === 'failed') failed.push(r);
+  private running: Promise<string[]> | null = null;
+
+  /** Every list, one after another. Answers the lists that failed (empty = all fine). Callers at the same moment (the alert
+   *  job and a screen's read) share one refresh, so two never patch the same list at once. */
+  refresh(): Promise<string[]> {
+    if (!this.running) {
+      this.running = (async () => {
+        const failed: string[] = [];
+        for (const r of this.regs) {
+          const s = await this.refreshOne(r);
+          this.last[r] = s;
+          if (s.mode === 'failed') failed.push(r);
+        }
+        return failed;
+      })().finally(() => { this.running = null; });
     }
-    return failed;
+    return this.running;
   }
 }

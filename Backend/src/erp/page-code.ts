@@ -30,15 +30,15 @@ export interface PageSettings {
 }
 
 export interface PageApp {
-  set(name: 'PTG' | 'PT' | 'QC' | 'SOX' | 'MDBX' | 'FLOW', patch: object): void;
+  set(name: 'PTG' | 'PT' | 'QC' | 'SOX' | 'MDBX' | 'FLOW' | 'ORD', patch: object): void;
   get(name: string): any;
   call<T = any>(fn: string, ...args: unknown[]): T;
   /** ptList as the page writes it: a stored list (object keyed by id) → the page's array */
   list(raw: unknown): any[];
 }
 
-const EXPORTS = ['ordLines', 'ordDueIndex', 'ptList', 'oalEntry', 'oalKey', 'mdbYnFix', 'shpInsertProduct'];
-const STATES = ['PTG', 'PT', 'QC', 'SOX', 'MDBX', 'FLOW', 'ORD_IX'];
+const EXPORTS = ['ordLines', 'ordDueIndex', 'ptList', 'oalEntry', 'oalKey', 'mdbYnFix', 'shpInsertProduct', 'ordApply', 'ordSrcOf', 'ordBrandOf'];
+const STATES = ['PTG', 'PT', 'QC', 'SOX', 'MDBX', 'FLOW', 'ORD', 'ORD_IX'];
 
 export function loadPage(htmlPath: string, s: PageSettings = {}): PageApp {
   const html = readFileSync(htmlPath, 'utf8').replace(/\r\n/g, '\n');
@@ -68,8 +68,9 @@ export function loadPage(htmlPath: string, s: PageSettings = {}): PageApp {
     set: (_t, k, v) => { real[k as string] = v; return true; },
   });
   const ret = '{' + EXPORTS.map(n => `${n}: typeof ${n} === 'function' ? ${n} : undefined`).join(', ')
-    + ', __get: n => ({' + STATES.map(n => `${n}: () => ${n}`).join(', ') + '}[n] || (() => undefined))()'
-    + ', __set: (n, v) => { ' + STATES.map(n => `if (n === '${n}') ${n} = v;`).join(' ') + ' } }';
+    // a state the page does not declare (an older release) reads as undefined and is never written
+    + ', __get: n => ({' + STATES.map(n => `${n}: () => (typeof ${n} === 'undefined' ? undefined : ${n})`).join(', ') + '}[n] || (() => undefined))()'
+    + ', __set: (n, v) => { ' + STATES.map(n => `if (n === '${n}' && typeof ${n} !== 'undefined') ${n} = v;`).join(' ') + ' } }';
   // eslint-disable-next-line no-new-func
   const run = new Function('G', `with (G) {\n${block}\n;return ${ret};\n}`);
   let app: any;
@@ -81,10 +82,12 @@ export function loadPage(htmlPath: string, s: PageSettings = {}): PageApp {
       stubbed.add(m[1]);
     }
   }
-  for (const n of ['ordLines', 'ptList', 'oalEntry']) if (typeof app[n] !== 'function') throw new Error(`page-code: ${n} is not in the page`);
+  // what every use needs; a use that needs more (oalEntry, ordApply) is refused by call() with the missing name
+  for (const n of ['ordLines', 'ptList']) if (typeof app[n] !== 'function') throw new Error(`page-code: ${n} is not in the page`);
 
   return {
-    set(name, patch) { app.__set(name, Object.assign({}, app.__get(name) || {}, patch)); if (name !== 'SOX' && name !== 'FLOW') app.__set('ORD_IX', {}); else app.__set('ORD_IX', {}); },
+    // any change of data clears the page's own order-line cache, so the next ordLines() works the lines out again
+    set(name, patch) { app.__set(name, Object.assign({}, app.__get(name) || {}, patch)); app.__set('ORD_IX', {}); },
     get(name) { return app.__get(name); },
     call(fn, ...args) { if (typeof app[fn] !== 'function') throw new Error(`page-code: ${fn} is not in the page`); return app[fn](...args); },
     list(raw) { return app.ptList(raw); },
