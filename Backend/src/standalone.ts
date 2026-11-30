@@ -114,6 +114,8 @@ await startServer({
   apiRoutes: ROUTES,
   saveRoutes: SAVE_ROUTES,
   orderLines,
+  // all-or-nothing actions (due receive) run as the signed-in person over the direct link; off without DATABASE_URL
+  erpTx: pgdb ? (work, email) => pgdb.tx(work, email) : undefined,
   health: () => ({ startedAt, timers, queue: queueStats(), database: dbCheck }),
 }, port, host);
 
