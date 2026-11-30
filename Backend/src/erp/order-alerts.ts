@@ -20,6 +20,8 @@ export const SOURCES: { path: string; put: (app: PageApp, raw: any) => void }[] 
   { path: 'pt_customSkus', put: (a, v) => a.set('MDBX', { custom: a.list(v) }) },
   { path: 'pt_salesOrders', put: (a, v) => a.set('SOX', { rows: a.list(v) }) },
   { path: 'pt_ppc', put: (a, v) => a.set('FLOW', { ppc: v || {} }) },
+  // the per-SKU "needs cutting" override the Order Console reads (ordCutReq)
+  { path: 'pt_cutRequired', put: (a, v) => a.set('ORD', { req: v || {} }) },
 ];
 
 function tryFix(a: PageApp, r: any) { try { return a.call('mdbYnFix', r); } catch { return r; } }
