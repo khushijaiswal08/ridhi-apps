@@ -84,7 +84,7 @@ function kfShorten(kw, o) {
     return t.replace(/\s*([,;|])(?:\s*[,;|])+/g, '$1').replace(/\s+([,;|])/g, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s,;|]+|[\s,;|]+$/g, '');
   };
   const after = riskOnly ? cutOut() : r.after;
-  return { before, after, removed: r.removed, added: riskOnly ? [] : (r.added || []), notAdded: riskOnly ? [] : (r.notAdded || []), toks, risky: r.risky, bytesBefore: lrKwBytes(before), bytesAfter: lrKwBytes(after), over,
+  return { before, after, sized: riskOnly ? [] : (r.sized || []), removed: r.removed, added: riskOnly ? [] : (r.added || []), notAdded: riskOnly ? [] : (r.notAdded || []), toks, risky: r.risky, bytesBefore: lrKwBytes(before), bytesAfter: lrKwBytes(after), over,
     fits: !lrKwCheck(after, max).over, cut: r.cut, important: !riskOnly && r.important, max };
 }
 
@@ -122,7 +122,7 @@ function kfItemOf(brand, row, ctx, kid) {
 function kfPlan(item) {
   const s = kfShorten(item.kw, { title: item.title, brands: item.brands, others: item.others, add: item.win ? item.win.words : null, proof: item.win ? item.win.proof : null, risk: item.risk, riskOnly: true, facts: item.facts });
   const out = { key: item.key, brand: item.brand, sku: item.sku, asin: item.asin, label: item.label, parent: item.parent, kind: 'kw', ok: false, wait: false, why: '',
-    before: s.before, after: s.after, removed: s.removed, added: s.added, notAdded: s.notAdded, toks: s.toks, b0: s.bytesBefore, b1: s.bytesAfter, max: s.max, cut: s.cut, beforeKw: s.before, over: s.over, risky: s.risky,
+    before: s.before, after: s.after, sized: s.sized || [], removed: s.removed, added: s.added, notAdded: s.notAdded, toks: s.toks, b0: s.bytesBefore, b1: s.bytesAfter, max: s.max, cut: s.cut, beforeKw: s.before, over: s.over, risky: s.risky,
     win: item.win ? { status: item.win.status, ppc: item.win.ppc, type: item.win.type, n: item.win.words.length } : null, skipped: item.win ? item.win.skipped || [] : [] };
   if (!s.over && !s.risky) return Object.assign(out, { why: `already within the limit (${kfNf(s.bytesBefore)} of ${s.max} bytes)${typeof ipgKwRisk === 'function' ? ' and no risky word' : ''}` });
   if (!item.full) return Object.assign(out, { wait: true, why: 'reading the whole search terms from Amazon first' });
@@ -273,7 +273,9 @@ function kfDiffHtml(p) {
     return lock ? `<span class="kf-lock" title="protected: ${kfEsc(KF_LOCK[t.cls])}">🔒${kfEsc(t.w || t.raw)}</span>` : kfEsc(t.w || t.raw);
   });
   const added = (p.added || []).map(a => `<ins class="kf-add" title="${kfEsc(a.why)}">+ ${kfEsc(a.w)}</ins>`);
-  return old.concat(added).join(' ');
+  // a size turned round to length × breadth, the bigger number first (30 Nov 2026): said as Fixed
+  const fixed = (p.sized || []).length ? [`<span class="kf-fixed">Fixed: ${p.sized.map(x => kfEsc(x.from + ' → ' + x.to)).join(' · ')}</span>`] : [];
+  return old.concat(added, fixed).join(' ');
 }
 // Under a child's words: every winning word added, with its reason; those the limit took out again.
 function kfAddedHtml(p) {

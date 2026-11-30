@@ -1251,6 +1251,13 @@
   #paneFcast .fo-hl { margin: 0 0 10px; font-size: clamp(28px, 3.6vw, 42px); line-height: 1.12; font-weight: 700; letter-spacing: -.025em; }
   #paneFcast .fo-hl-r { font-size: .55em; font-weight: 500; letter-spacing: 0; color: var(--fo-muted); white-space: nowrap; }
   #paneFcast .fo-sub { margin: 0; color: var(--fo-muted); font-size: 13px; }
+  /* fresh stock (30 Nov 2026): Stock as of … green within 24 h, amber older; the run / wait / test words beside it */
+  #paneFcast .fo-rs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: 13px; color: var(--fo-muted); }
+  #paneFcast .fo-rs-b { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-weight: 600; font-size: 12.5px; }
+  #paneFcast .fo-rs-b.is-fresh { background: var(--fo-green-bg); color: var(--fo-green); }
+  #paneFcast .fo-rs-b.is-old { background: var(--fo-amber-bg); color: var(--fo-amber); }
+  #paneFcast .fo-rs-t { display: inline-flex; align-items: center; gap: 6px; }
+  #paneFcast .fo-btn small { font-size: 11px; font-weight: 500; }
   #paneFcast .fo-warn { display: inline-block; margin: 10px 0 0; padding: 6px 12px; border-radius: 10px; background: var(--fo-amber-bg); color: var(--fo-ink); font-size: 13px; box-shadow: inset 3px 0 0 var(--fo-amber); }
   #paneFcast .fo-sizes-l { margin: -26px 0 36px; font-size: 13px; color: var(--fo-muted); }
   #paneFcast .fo-sizes-l b { color: var(--fo-ink); }
@@ -5377,6 +5384,20 @@
   .cl-amz{font-size:12.5px}
   .cl-amz.is-ok{color:var(--ok)}
   .cl-more summary{cursor:pointer;font-size:12px;color:var(--accent-ink)}
+  /* Create Listing readiness checklist (30 Nov 2026): sticky at the top, one chip per part (a click goes there), the plain summary under it */
+  .cl-ready{background:var(--card,var(--bg));box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .cl-rd-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .cl-rd{display:inline-flex;align-items:center;gap:4px;width:auto;min-height:0;margin:0;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .cl-rd small{font-weight:400;color:var(--muted)}
+  .cl-rd.is-ok{border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+  .cl-rd.is-warn{border-color:color-mix(in srgb,var(--warn) 55%,transparent);background:var(--warn-bg)}
+  .cl-rd.is-no{border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad-ink)}
+  .cl-rd-go{margin-left:auto}
+  .cl-rd-sum{margin-top:6px;font-size:12.5px;font-weight:600}
+  .cl-ready.is-ready .cl-rd-sum{color:var(--ok)}
+  .cl-fam{font-size:10.5px;font-weight:600;padding:0 6px;border-radius:999px;background:var(--accent-bg,var(--warn-bg));color:var(--accent-ink);white-space:nowrap}
+  .cl-amz-go{width:auto;padding:5px 14px}
+  .ai-kwdiff ins{text-decoration:none}
   /* 🔴 Critical · 🟠 Important · ⚪ Can wait (listing-priority.js): the same small pill as the screens' own chips — inside the Family / A+ / IP panes
      their fc-chip; elsewhere this one (same size, the level colours) */
   .pr-chip:not(.fc-chip):not(.im-chip){display:inline-block;font-size:11px;font-weight:600;line-height:1.5;padding:0 6px;border-radius:999px;white-space:nowrap;vertical-align:middle;margin-right:4px;border:1px solid var(--line);background:var(--card);color:var(--muted)}

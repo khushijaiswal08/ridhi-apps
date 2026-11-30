@@ -24,11 +24,11 @@ const KIDS = {
   // OUR TITLE FORMAT (20 Nov 2026): a title in its own word order is not an error — T1 now holds a real mistake, a misspelt word
   T1: { title: 'Ridhi Cloth Napkns 100% Cotton 18 x 18 Inch Block Print - Rust', cat: { color: 'Rust', size: '18x18' }, want: ['title_template'] },
   S1: { title: 'Ridhi Cloth Napkins 100% Cotton 20x20 Inches Block Print - Navy', cat: { color: 'Navy', size: '20x20' }, want: ['size_format'] },
-  D1: { title: 'Ridhi Cloth Napkins 100% Cotton 20 x 14 Inch Block Print - Teal', cat: { color: 'Teal', size: '14x20' }, want: ['dimension_order'] },
+  D1: { title: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print - Teal', cat: { color: 'Teal', size: '20x14' }, want: ['dimension_order'] },
   O1: { title: 'Ridhi Cloth Napkins Cotton 18 x 18 Inch Block Print - Pink', cat: { color: 'Pink', size: '18x18' }, want: ['title_length'] },
   L1: { title: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Reusable Dinner Napkins for Kitchen Party - Ivory', cat: { color: 'Ivory', size: '18x18' }, want: ['title_length'] },
   K1: { title: 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Reusable Dinner - Mustard', cat: { color: 'Mustard', size: '20x20' }, want: ['title_keyword'] },
-  A1: { title: 'Napkins Ridhi Cotton 20x14 - Plum', cat: { color: 'Plum', size: '14x20' }, want: ['dimension_order', 'title_keyword', 'title_length', 'title_template'] },   // no unit: "Missing Inch" (title_template)
+  A1: { title: 'Napkins Ridhi Cotton 14x20 - Plum', cat: { color: 'Plum', size: '20x14' }, want: ['dimension_order', 'title_keyword', 'title_length', 'title_template'] },   // no unit: "Missing Inch" (title_template)
   M1: { title: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Reusable Dinner Napkins for Party - Olive', cat: { color: 'Olive', size: '18x18' }, amz: { material: '' } },
   C1: { title: 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Reusable Dinner Napkins Set - Black', cat: { color: 'Black', size: '20x20' }, amz: { color: 'Red' } },
   X1: { title: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Reusable Napkins - Indigo Blue and Rust Orange Stripe', cat: { color: 'Indigo Blue and Rust Orange Stripe', size: '18x18' } },
@@ -127,7 +127,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const groups = C.faGroups('SP', 'PB', kids);
     const tt = groups.filter(g => g.kind === 'ttl');
     ok('every title problem is a "ttl" row (one per problem, "Title too long" its own)', tt.length >= 5 && tt.some(g => g.key === 'title' && g.name === 'Title too long') && tt.some(g => g.name === 'Size formatting inconsistent')
-      && tt.some(g => g.name === 'Dimension order inconsistent') && tt.some(g => g.name === 'Title mistake') && tt.some(g => g.name === 'Important title keyword missing') && tt.some(g => g.name === 'Title slightly under-optimized'),
+      && tt.some(g => g.name === 'Size order') && tt.some(g => g.name === 'Title mistake') && tt.some(g => g.name === 'Important title keyword missing') && tt.some(g => g.name === 'Title slightly under-optimized'),
       groups.map(g => g.key + ':' + g.kind + ':' + g.kids.length).join(' '));
     const html = C.faBlockHtml('SP', 'PB');
     const n = C.ttRows('SP').filter(r => r.row.parent === 'PB').length;
@@ -153,7 +153,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const expect = {
       T1: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print - Rust',
       S1: 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print - Navy',
-      D1: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print - Teal',
+      D1: 'Ridhi Cloth Napkins 100% Cotton 20 x 14 Inch Block Print - Teal',
       // THE REMOVE-ALLOWLIST (22 Nov 2026): too long → only the material, the approved filler (whole phrases), the 74–75 short forms and —
       // last — the shape go; every other word stays ("Dinner" goes, "Napkins" stays; "Napkins Set" stays whole)
       L1: 'Ridhi Cloth Napkins 18 x 18 Inch Block Print Reusable Napkins - Ivory',
@@ -165,7 +165,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const diff = (x, y) => { const a = x.split(' '), b = y.split(' '); return a.length === b.length ? a.filter((w, i) => w !== b[i]).length : -1; };
     ok('each keeps its own words in its own order: T1 only "Napkns" → "Napkins", D1 only the numbers swapped, S1 only its size', diff(KIDS.T1.title, p('T1').after) === 1 && diff(KIDS.D1.title, p('D1').after) === 2
       && p('S1').after === KIDS.S1.title.replace('20x20 Inches', '20 x 20 Inch'), [p('T1').after, p('D1').after, p('S1').after].join(' | '));
-    ok('the size the family\'s way ("20 x 20 Inch", not "20x20 Inches"), the smaller number first ("14 x 20", not "20 x 14")', p('S1').after.includes('20 x 20 Inch ') && p('D1').after.includes('14 x 20 Inch') && p('A1').after.includes('14 x 20 Inch'));
+    ok('the size the family\'s way ("20 x 20 Inch", not "20x20 Inches"), the BIGGER number first — length × breadth, 30 Nov 2026 ("20 x 14", not "14 x 20")', p('S1').after.includes('20 x 20 Inch ') && p('D1').after.includes('20 x 14 Inch') && p('A1').after.includes('20 x 14 Inch'));
     ok('"Block Print" added where the family says it (K1, A1), in its place in our order (before the product)', /Ridhi Block Print Cloth Napkins/.test(p('K1').after) && /Ridhi Block Print Cotton/.test(p('A1').after), p('K1').after + ' | ' + p('A1').after);
     ok('too long: the suggestion-words rule takes words out, its order kept (L1, M1, C1 — the colour the title says stays: C1 "Black")', ['L1', 'M1', 'C1'].every(s0 => p(s0).after.length <= 75) && /- Black$/.test(p('C1').after));
     ok('nothing invented: a title under 60 is not padded (O1, 58 characters) — held, "add words by hand"', !p('O1').ok && /^58 characters, under 60 — add words by hand in Listing Errors/.test(p('O1').why), p('O1').why);
@@ -181,7 +181,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     ok('every rule again on every new title: no title rule fails, nothing new fails', Object.keys(expect).every(sku => C.ttCheck('SP', C.HEALTH.SP.rows.find(r => r.sku === sku), p(sku).after, C.hCtx(), ctx2).pass));
 
     console.log('== held back, with the reason — nothing guessed, nothing reordered ==');
-    ok('A1: its mistakes corrected in place (Inch, 14 x 20, Block Print) — but its brand is not at the start, so it is held for a person (Sellora never reorders)', !p('A1').ok && /the brand is not at the start/.test(p('A1').why) && /^Napkins Ridhi/.test(p('A1').after), p('A1').why + ' · ' + p('A1').after);
+    ok('A1: its mistakes corrected in place (Inch, 20 x 14, Block Print) — but its brand is not at the start, so it is held for a person (Sellora never reorders)', !p('A1').ok && /the brand is not at the start/.test(p('A1').why) && /^Napkins Ridhi/.test(p('A1').after), p('A1').why + ' · ' + p('A1').after);
     // THE REMOVE-ALLOWLIST: X1 loses its material and "Reusable" — every other word (its second "Napkins", its long colour) stays, and it is
     // still over 75 → no suggestion: "Can't fit: needs a manual title"
     ok('X1: only the allowlist may go ("100% Cotton", "Reusable") — still over 75 with the rest → held back: "Can\'t fit: needs a manual title", nothing suggested',
@@ -213,15 +213,15 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     C.ttInput({ dataset: { ttEdit: 'SP|S1' }, value: 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Set - Navy' });
     chk = C.ttRunCheck(C.TT.run, planOf(C, 'S1'));
     ok('…edited again so it passes → ✓', chk.pass, chk.fails.join(' | '));
-    C.ttInput({ dataset: { ttEdit: 'SP|D1' }, value: 'Ridhi Cloth Napkins 100% Cotton 20 x 14 Inch Block Print - Teal' });
-    ok('D1 edited back to "20 x 14" → ✕ Dimension order', C.ttRunCheck(C.TT.run, planOf(C, 'D1')).fails.some(f => /Dimension order/.test(f)));
+    C.ttInput({ dataset: { ttEdit: 'SP|D1' }, value: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print - Teal' });
+    ok('D1 edited back to "14 x 20" → ✕ Size order', C.ttRunCheck(C.TT.run, planOf(C, 'D1')).fails.some(f => /Size order/.test(f)));
 
     console.log('== Check with Amazon & send → the one send path ==');
     C.ttGo();
     await C.SQ.run.checked;
     const sq = C.SQ.run;
     ok(`Amazon checks the ${n - 4} that pass (D1's failing edit held back with its reason), nothing sent yet`, patchCalls(C, false).length === n - 4 && patchCalls(C, true).length === 0 && sq.jobs.length === n - 4
-      && !sq.jobs.some(j => j.sku === 'D1') && sq.opts.held.some(h => h.sku === 'D1' && /the edited title fails: still: Dimension order/.test(h.why)) && C.SQ.screens.slice(-1)[0] === 'Titles · Fix all', sq.opts.held.map(h => h.sku + ': ' + h.why).join(' | '));
+      && !sq.jobs.some(j => j.sku === 'D1') && sq.opts.held.some(h => h.sku === 'D1' && /the edited title fails: still: Size order/.test(h.why)) && C.SQ.screens.slice(-1)[0] === 'Titles · Fix all', sq.opts.held.map(h => h.sku + ': ' + h.why).join(' | '));
     ok('the edited S1 goes as edited; each patch is only that child\'s item_name', patchCalls(C, false).find(c => c.sku === 'S1').patches[0].value[0].value === 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Set - Navy'
       && patchCalls(C, false).every(c => c.patches.length === 1 && c.patches[0].path === '/attributes/item_name' && c.productType === 'NAPKIN'));
     await C.sqApprove();
@@ -321,19 +321,19 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
       C.HEALTH.SP.rows.push({ brand: 'SP', parent: 'TCP', sku, asin: 'B0' + sku, title, qty: 5, price: 40, status: 'Active', channel: 'AFN', aplus: true, aplusAt: now, checked: now, content: { titleLen: title.length, images: 8, bullets: 5, descLen: 300, title } });
       C.setCat('SP', { [sku]: { subcat: 'Rectangle Tablecloth', color, size } });
     };
-    add('TC1', 'Ridhi Rectangle Tablecloth 60 x 102 Inch Cotton Dining Table Cover - Mustard', 'Mustard', '60x102');
-    add('TC2', 'Ridhi Tablecloth Rectangle 100% Cotton 60 x 90 Inch Hand Block Print - Red', 'Red', '60x90');
+    add('TC1', 'Ridhi Rectangle Tablecloth 102 x 60 Inch Cotton Dining Table Cover - Mustard', 'Mustard', '102x60');
+    add('TC2', 'Ridhi Tablecloth Rectangle 100% Cotton 90 x 60 Inch Hand Block Print - Red', 'Red', '90x60');
     C.reset();
     const tc = (sku, color, size) => C.ttBuild('SP', C.HEALTH.SP.rows.find(r => r.sku === sku), C.hCtx(), { va: { color, size, material: 'Cotton', item_shape: 'Rectangle' } });
-    const b1 = tc('TC1', 'Mustard', '60x102');
+    const b1 = tc('TC1', 'Mustard', '102x60');
     // OUR TITLE FORMAT (20 Nov 2026): its own words and order; "Hand Block Print" (the family's words) put in its place, whole — "Hand" never dropped
     ok('TC1: "Hand Block Print" (as its sibling writes it) added before the shape, whole; to fit 75 "Cotton" and "Dining" go (the allowlist), "Table Cover" stays whole, then the 74–75 short forms; the shape stays; its own order kept',
-      b1.after === 'Ridhi Hand Block Print Rectangle Tablecloth 60x102 Inch Table Cover Mustard' && !b1.why && b1.fixWhat.includes('Missing "Hand Block Print"'), b1.after + ' · ' + b1.after.length + ' · ' + b1.why);
-    const b2 = tc('TC2', 'Red', '60x90');
-    ok('…a title with no mistake is left exactly as it is', b2.after === 'Ridhi Tablecloth Rectangle 100% Cotton 60 x 90 Inch Hand Block Print - Red' && /no mistake/.test(b2.why), b2.after + ' · ' + b2.why);
-    C.TT.read.set('SP|TC1', { va: { color: 'Mustard', size: '60x102', material: 'Cotton', item_shape: 'Rectangle' }, pt: 'TABLECLOTH', at: now });
+      b1.after === 'Ridhi Hand Block Print Rectangle Tablecloth 102x60 Inch Table Cover Mustard' && !b1.why && b1.fixWhat.includes('Missing "Hand Block Print"'), b1.after + ' · ' + b1.after.length + ' · ' + b1.why);
+    const b2 = tc('TC2', 'Red', '90x60');
+    ok('…a title with no mistake is left exactly as it is', b2.after === 'Ridhi Tablecloth Rectangle 100% Cotton 90 x 60 Inch Hand Block Print - Red' && /no mistake/.test(b2.why), b2.after + ' · ' + b2.why);
+    C.TT.read.set('SP|TC1', { va: { color: 'Mustard', size: '102x60', material: 'Cotton', item_shape: 'Rectangle' }, pt: 'TABLECLOTH', at: now });
     const p1 = C.ttPlans('SP', C.ttRows('SP').filter(r => r.row.parent === 'TCP'), C.hCtx()).get('TC1');
-    ok('…and it passes every title rule — ready to send', p1 && p1.ok && p1.after === 'Ridhi Hand Block Print Rectangle Tablecloth 60x102 Inch Table Cover Mustard', p1 && (p1.why || p1.after));
+    ok('…and it passes every title rule — ready to send', p1 && p1.ok && p1.after === 'Ridhi Hand Block Print Rectangle Tablecloth 102x60 Inch Table Cover Mustard', p1 && (p1.why || p1.after));
   }
 
   console.log('== the rules re-check holds a new title back ==');

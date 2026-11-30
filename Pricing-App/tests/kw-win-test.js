@@ -162,11 +162,12 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
     const firstCut = order.findIndex(x => x.why === 'cut to fit' || x.why === 'in the title');
     const lastLow = Math.max(order.map(x => x.why).lastIndexOf('low-value word'), order.map(x => x.why).lastIndexOf('leftover'));
     const addCut = order.filter(x => x.why === 'limit');
-    ok('…then the ADDED words, the weakest first ("boho", then "farmhouse"), before any of the listing\'s own words is cut — a bestseller word only takes room left over', lastLow < firstCut
-      && r.toks.filter(t => t.added).sort((a, b) => a.n - b.n).map(t => t.w).join() === 'boho,farmhouse' && order.findIndex(x => x.why === 'cut to fit') > -1, JSON.stringify([r.notAdded, addCut]));
-    // (1 Dec 2026) low value and the leftovers (style, for, her, the, a) go first — so only 4 of its own words are cut to fit, and the
-    // bestseller words (they never push its own words out) find no room left
-    ok('…the listing\'s own words keep their place: only 4 cut to fit (bridal, shower, anniversary, festive); boho and farmhouse not added (no room)', r.removed.filter(x => x.why === 'cut to fit').map(x => x.w).join() === 'bridal,shower,anniversary,festive' && r.notAdded.map(a => a.w).sort().join() === 'boho,farmhouse' && !r.added.length && fits(r.after) && r.removed.filter(x => x.why === 'leftover').map(x => x.w).join() === 'style,for,her,the,a', JSON.stringify([r.after, r.removed.filter(x => /leftover|cut/.test(x.why)).map(x => x.w)]));
+    // (30 Nov 2026) the season words its title does not say (thanksgiving, christmas, holiday, spring, summer) go — ONE season rule — so
+    // the text fits without cutting any of its own words; then the ADDED words take the room left, the weakest ("boho") out for the limit
+    ok('…then the ADDED words, the weakest first ("boho"), before any of the listing\'s own words is cut — a bestseller word only takes room left over', firstCut === -1 && lastLow > -1
+      && addCut.map(x => x.w).join() === '' && r.notAdded.map(a => a.w).join() === 'boho' && r.added.map(a => a.w).join() === 'farmhouse', JSON.stringify([r.notAdded, r.added, addCut]));
+    ok('…the listing\'s own words keep their place: NONE cut to fit — the season words its title does not say went first (one rule); farmhouse added, boho not (no room)', !r.removed.some(x => x.why === 'cut to fit')
+      && r.removed.filter(x => x.why === 'season not on this listing').map(x => x.w).join() === 'thanksgiving,christmas,holiday,spring,summer' && fits(r.after) && r.removed.filter(x => x.why === 'leftover').map(x => x.w).join() === 'style,for,her,the,a', JSON.stringify([r.after, r.removed.filter(x => /leftover|cut|season/.test(x.why)).map(x => x.w)]));
     ok('…and only then the listing\'s own ordinary words, from the end — never our brand or an important word', !r.removed.some(x => x.why === 'cut to fit' && /^(ridhi|hand|block|print|tablecloth|cotton|indigo|blue|rectangular|dining|kitchen)$/.test(x.w)), JSON.stringify(r.removed.filter(x => x.why === 'cut to fit').map(x => x.w)));
     let kwNS = 'ridhi cpc whimsical corner hand block print blockprint handmade napkins cotton sage green dinner kitchen dining washable reusable wrinkle free';
     for (let i = 10; bytes(kwNS) <= 260; i++) kwNS += ` ${i}x${i}`;
@@ -181,7 +182,7 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
     const it = C2.kfItemOf('SP', C2.HEALTH.SP.rows.find(x => x.sku === T1.sku), C2.hCtx(), null);
     const plan = C2.kfPlan(it);
     ok('Fix all search terms (kfPlan) sends only generic_keyword — the title, bullets and description are never in the patch', plan.ok && plan.patches.length === 1 && plan.patches[0].path === '/attributes/generic_keyword' && plan.b1 <= 249, JSON.stringify([plan.ok, plan.why, plan.patches]));
-    ok('its plan of the over-limit tablecloth: "Shorten to 248 bytes" (no room left for a bestseller word)', /^Shorten to 248 bytes$/.test(plan.what) && !plan.added.length, plan.what);
+    ok('its plan of the over-limit tablecloth: "Shorten to 247 bytes · + 1 winning word" (30 Nov 2026: the season words its title does not say went, so one bestseller word fits)', /^Shorten to 247 bytes · \+ 1 winning word$/.test(plan.what) && plan.added.length === 1, plan.what);
   }
 
   console.log('== the preview (Fix all search terms popup): + added with why, struck words with their reason, 🔒 protected, bytes ==');
@@ -259,6 +260,7 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
     if (!before) ok('(the rules before this change, 91c70039, are not in this checkout — skipped)', true);
     else {
       const A = load({ src: before }), B = load({});
+      B.setSizeOrder(false);                    // 30 Nov 2026: the size order / season / "seater" rules off = the rules before them exactly
       const titles = ['Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 60x90 Inch Farmhouse Dining Kitchen Housewarming Gift For Her Cotton Linen',
         'Whimsical Corner Sage Green Hand Block Print Cloth Napkins 18x18 Inch Set of 6 Dinner Napkins Wedding Party Reusable Washable Cotton',
         'Ridhi Ridhi Napkins Napkins Cotton Cotton Blue Square 20 x 20 Inch', 'CPC Floral Table Runner 14 x 72 Inch Hand Block Print Cotton Wedding Decor Party'];
@@ -321,10 +323,12 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
     P.kfPreview([P.kfItemOf('SP', P.HEALTH.SP.rows.find(x => x.sku === T1.sku), P.hCtx(), null)], { title: 'T1', brand: 'SP', parent: T1.parent });
     await settle();
     const html = P.el('spModalBox').innerHTML.replace(/&#39;/g, "'");
-    // the over-limit tablecloth: the proven words take the room of its own words with no orders — "farmhouse" replaces "buffet, banquet"
-    ok('preview: "+ farmhouse (PPC: 14 orders from \'farmhouse tablecloth\' in 30 days) replaces buffet, banquet (no orders)", the replaced word struck "replaced by farmhouse (no orders)", and the data line "📈 Proven in our ads: … 30 days"',
-      /<ins class="kf-add">\+ farmhouse<\/ins> <span class="muted">\(PPC: 14 orders from 'farmhouse tablecloth' in 30 days\)<\/span> <span class="kf-repl">replaces buffet, banquet \(no orders\)<\/span>/.test(html)
-      && /<s class="kf-cut" title="replaced by farmhouse \(no orders\)">banquet<\/s>/.test(html)
+    // the over-limit tablecloth: (30 Nov 2026) its season words the title does not say went first, so "farmhouse" fits in the room left; the
+    // next proven word ("bistro") takes the room of one of its own words with no orders — "replaces festive"
+    ok('preview: "+ farmhouse (PPC: 14 orders from \'farmhouse tablecloth\' in 30 days)" in the room left, "+ bistro … replaces festive (no orders)", the replaced word struck "replaced by bistro (no orders)", and the data line "📈 Proven in our ads: … 30 days"',
+      /<ins class="kf-add">\+ farmhouse<\/ins> <span class="muted">\(PPC: 14 orders from 'farmhouse tablecloth' in 30 days\)<\/span><\/li>/.test(html)
+      && /<ins class="kf-add">\+ bistro<\/ins> <span class="muted">\(PPC: 3 orders from 'bistro tablecloth' in 30 days\)<\/span> <span class="kf-repl">replaces festive \(no orders\)<\/span>/.test(html)
+      && /<s class="kf-cut" title="replaced by bistro \(no orders\)">festive<\/s>/.test(html)
       && /📈 Proven in our ads: Sponsored Products search terms, 30 days up to 25 Nov 2026 \(nightly\)/.test(strip(html)), (html.match(/kf-adds[\s\S]{0,500}/) || [''])[0] + strip(html).slice(0, 300));
     P.kfClick({ dataset: { kf: 'cancel' } });
     // the panel's tab
@@ -414,6 +418,7 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
     if (!before) ok('(the rules before this change, dae39d46, are not in this checkout — skipped)', true);
     else {
       const A = load({ src: before }), B = load({});
+      B.setSizeOrder(false);                    // 30 Nov 2026: the size order / season / "seater" rules off = the rules before them exactly
       const texts = [T1.kw, N1.kw, 'ridhi ridhi napkins etopia style dinner gift for her washable', 'napkins sage green cotton hot pink light blue fun cute rhidi 18x18 20x20', 'cpc cotton print club whimsical corner napkins pottery barn style organic'];
       const add = [{ w: 'farmhouse', why: "PPC: 14 orders from 'farmhouse tablecloth' in 30 days", proven: true }, { w: 'boho', why: 'used by 9 of the top 25 bestsellers' }, { w: 'wedding', why: 'used by 8 of the top 20 bestsellers' }];
       const run = (X, t, L) => { const r = X.lrSuggestWords(t, { mode: 'kw', facts: X.lrSwFacts({ brand: L.brand, sku: L.sku }, null, null, { title: L.title, pt: L.pt }), title: L.title, brands: ['ridhi', 'cpc', 'whimsical corner', 'cotton print club'], others: ['Etopia', 'Angry Orange', 'Maison'], add, proof: ['picnic'], fits });

@@ -1281,6 +1281,13 @@
   #paneFcast .fo-hl { margin: 0 0 10px; font-size: clamp(28px, 3.6vw, 42px); line-height: 1.12; font-weight: 700; letter-spacing: -.025em; }
   #paneFcast .fo-hl-r { font-size: .55em; font-weight: 500; letter-spacing: 0; color: var(--fo-muted); white-space: nowrap; }
   #paneFcast .fo-sub { margin: 0; color: var(--fo-muted); font-size: 13px; }
+  /* fresh stock (30 Nov 2026): Stock as of … green within 24 h, amber older; the run / wait / test words beside it */
+  #paneFcast .fo-rs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: 13px; color: var(--fo-muted); }
+  #paneFcast .fo-rs-b { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-weight: 600; font-size: 12.5px; }
+  #paneFcast .fo-rs-b.is-fresh { background: var(--fo-green-bg); color: var(--fo-green); }
+  #paneFcast .fo-rs-b.is-old { background: var(--fo-amber-bg); color: var(--fo-amber); }
+  #paneFcast .fo-rs-t { display: inline-flex; align-items: center; gap: 6px; }
+  #paneFcast .fo-btn small { font-size: 11px; font-weight: 500; }
   #paneFcast .fo-warn { display: inline-block; margin: 10px 0 0; padding: 6px 12px; border-radius: 10px; background: var(--fo-amber-bg); color: var(--fo-ink); font-size: 13px; box-shadow: inset 3px 0 0 var(--fo-amber); }
   #paneFcast .fo-sizes-l { margin: -26px 0 36px; font-size: 13px; color: var(--fo-muted); }
   #paneFcast .fo-sizes-l b { color: var(--fo-ink); }
@@ -5407,6 +5414,20 @@
   .cl-amz{font-size:12.5px}
   .cl-amz.is-ok{color:var(--ok)}
   .cl-more summary{cursor:pointer;font-size:12px;color:var(--accent-ink)}
+  /* Create Listing readiness checklist (30 Nov 2026): sticky at the top, one chip per part (a click goes there), the plain summary under it */
+  .cl-ready{background:var(--card,var(--bg));box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .cl-rd-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .cl-rd{display:inline-flex;align-items:center;gap:4px;width:auto;min-height:0;margin:0;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .cl-rd small{font-weight:400;color:var(--muted)}
+  .cl-rd.is-ok{border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+  .cl-rd.is-warn{border-color:color-mix(in srgb,var(--warn) 55%,transparent);background:var(--warn-bg)}
+  .cl-rd.is-no{border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad-ink)}
+  .cl-rd-go{margin-left:auto}
+  .cl-rd-sum{margin-top:6px;font-size:12.5px;font-weight:600}
+  .cl-ready.is-ready .cl-rd-sum{color:var(--ok)}
+  .cl-fam{font-size:10.5px;font-weight:600;padding:0 6px;border-radius:999px;background:var(--accent-bg,var(--warn-bg));color:var(--accent-ink);white-space:nowrap}
+  .cl-amz-go{width:auto;padding:5px 14px}
+  .ai-kwdiff ins{text-decoration:none}
   /* 🔴 Critical · 🟠 Important · ⚪ Can wait (listing-priority.js): the same small pill as the screens' own chips — inside the Family / A+ / IP panes
      their fc-chip; elsewhere this one (same size, the level colours) */
   .pr-chip:not(.fc-chip):not(.im-chip){display:inline-block;font-size:11px;font-weight:600;line-height:1.5;padding:0 6px;border-radius:999px;white-space:nowrap;vertical-align:middle;margin-right:4px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
@@ -17334,7 +17355,7 @@ const LR_DETECTORS = {
   keyword_bytes: { label: 'Search terms over MAX bytes, counting the words only (spaces and ; , . do not count)', params: ['max'] },
   title_length: { label: 'Title length outside MIN–MAX characters', params: ['min', 'max'] },
   size_format: { label: 'A size in the title not written like the approved example', params: ['example'] },
-  dimension_order: { label: 'Larger dimension written first', params: [] },
+  dimension_order: { label: 'Size order: smaller number written first (length × breadth = bigger first)', params: [] },
   variation_naming: { label: 'Siblings write their size differently', params: [] },
   title_template: { label: 'A real mistake in the title: spelling, the shape against the size, a missing part (brand, colour, product, size, Inch), a repeated word — never its word order', params: [] },
   title_keyword: { label: 'Title missing a required word (comma-separated: any one is enough)', params: ['words'] },
@@ -17376,7 +17397,7 @@ const LR_DEFAULT = {
     { id: 'img_type', name: 'Important image type missing', sev: 'action', area: 'Images', detector: 'manual', desc: 'No size infographic, lifestyle, detail image, etc.' },
     { id: 'title_template', name: 'Title mistake', sev: 'action', area: 'Title', detector: 'title_template', desc: 'A spelling mistake, a shape the size contradicts, a missing part (brand, colour, product, size, "Inch") or a word said twice — the title keeps its own format and word order' },
     { id: 'size_format', name: 'Size formatting inconsistent', sev: 'action', area: 'Size', detector: 'size_format', params: { example: '54x54 Inch' }, desc: '54×54, 60X90 Inches, etc. instead of our 54x54 Inch (or the family\'s 54 x 54 Inch)' },
-    { id: 'dim_order', name: 'Dimension order inconsistent', sev: 'action', area: 'Size', detector: 'dimension_order', desc: '36 x 14 instead of CPC-approved 14 x 36, where both describe same item' },
+    { id: 'dim_order', name: 'Size order', sev: 'review', area: 'Size', detector: 'dimension_order', desc: 'Length × breadth, the bigger number first, as Amazon\'s size buttons on our listings: 120x80, 118x70, 90x60 (80x120 is the one to fix); squares as they are' },
     { id: 'title_keyword', name: 'Important title keyword missing', sev: 'action', area: 'Title', detector: 'title_keyword', params: { words: 'Block Print' }, desc: 'e.g. Hand Block Print omitted when required by template' },
     { id: 'bullet_missing', name: 'Missing bullet', sev: 'action', area: 'Content', detector: 'bullets_below', params: { n: 5 }, desc: 'Fewer than required number' },
     { id: 'bullet_structure', name: 'Bullet structure incorrect', sev: 'action', area: 'Content', detector: 'manual', desc: "Doesn't follow CPC standard" },
@@ -17654,7 +17675,7 @@ function lrSizeLoose(text) {
 // Returns [{ text, a, b, c }]: the text as written, the two or three numbers (c is null for W x H). Inc, In and In. read as inch.
 /* ROUND PRODUCTS (22 Nov 2026). On a ROUND product a size is also ONE number with a unit after it — its diameter: "110 Inch", '110"',
  * "70 In", "90 Inches", "180 cm" — returned as { text, a, b: a, c: null, one: true, round: true }, so every rule that compares two
- * numbers reads it as equal (never "smaller number first"). A number with no unit is never a size ("100% Cotton", "Set of 4",
+ * numbers reads it as equal (never "the wrong size order"). A number with no unit is never a size ("100% Cotton", "Set of 4",
  * "4 Seater"), nor one right after of / set / pack ("Set of 4 In Blue"), nor one under 3. On a round product each W x H carries
  * round: true too (two equal numbers are written as the one — lrSizeWant). `round`: lrIsRound(row) where the listing is known;
  * left out, the title alone decides (lrRoundTitle). Every other product: W x H only, exactly as before. */
@@ -17864,6 +17885,56 @@ function lrKwOwnColours(colour) {
   LR_KW_SHADES.forEach(g => { const keys = g.map(lrSwKey); if (keys.some(k => own.has(k))) keys.forEach(k => own.add(k)); });
   return own;
 }
+/* ================= SIZE ORDER — LENGTH × BREADTH, THE BIGGER NUMBER FIRST (manager, 30 Nov 2026) =================
+ * Our sizes are written like Amazon's size buttons on our listings: 120x80, 118x70, 90x60, 70x52 — the bigger number first; squares as they
+ * are (54x54). "120 × 80" is never an error; smaller-first (80x120, 70x118) is the one to fix: "Size order — 80x120 should be 120x80
+ * (length × breadth, bigger first)". ONE rule for titles, bullets, description, search terms and the size attribute, and for every suggestion
+ * Sellora writes (rule-based or ✨ AI): lrDimWrong says it, lrDimPair orders two numbers, lrSizeBigFirst rewrites a text (each size keeps its
+ * own way of writing — "70 x 118 inches" → "118 x 70 inches") and says what it changed. Nothing is sent: the person checks and sends. */
+// LR_SO_ON false = the rules before 30 Nov 2026 exactly (smaller first, titles only, no season / "seater" rule) — the tests' "before"
+let LR_SO_ON = true;
+const LR_DIM_NAME = 'Size order';
+const LR_DIM_DESC = 'Length × breadth, the bigger number first, as Amazon\'s size buttons on our listings: 120x80, 118x70, 90x60 (80x120 is the one to fix); squares as they are';
+const lrDimWrong = size => !!size && size.c == null && !size.one && (LR_SO_ON ? size.a < size.b : size.a > size.b);
+const lrDimPair = (a, b) => (LR_SO_ON ? [Math.max(a, b), Math.min(a, b)] : [Math.min(a, b), Math.max(a, b)]);
+/** A text with every smaller-first size turned round: { text, fixed: [{ from, to }] } — "70 x 118 inches" → "118 x 70 inches". */
+function lrSizeBigFirst(text) {
+  const t0 = String(text == null ? '' : text);
+  const fixed = [];
+  if (!LR_SO_ON || !/\d\s*(?:"|”|″|in\w*\.?|cm)?\s*[x×X*]\s*\d/i.test(t0)) return { text: t0, fixed };
+  let t = t0;
+  hTitleSizes(t0, false).filter(lrDimWrong).forEach(sz => {
+    const to = sz.text.replace(/^(\d+(?:\.\d+)?)([\s\S]*?[x×X*][\s\S]*?)(\d+(?:\.\d+)?)/, (m, a, mid, b) => b + mid + a);
+    if (to !== sz.text && t.includes(sz.text)) { t = t.replace(sz.text, to); fixed.push({ from: sz.text, to }); }
+  });
+  return { text: t, fixed };
+}
+/** Every smaller-first size one listing writes: [{ field (title | bullet N | description | search terms | size attribute), text, from, to, toText }]. */
+function lrDimAll(row) {
+  const out = [];
+  const look = (field, text, round) => hTitleSizes(String(text || ''), round).filter(lrDimWrong).forEach(sz => {
+    const big = lrSizeBigFirst(sz.text).text;
+    out.push({ field, text: sz.text, from: `${sz.a}x${sz.b}`, to: `${sz.b}x${sz.a}`, toText: big });
+  });
+  const title = hTitleText(row);
+  look('title', title, lrIsRound(row, title));
+  const m = LR_SO_ON && row.sku && typeof lmGet === 'function' ? lmGet(row.sku, row.brand) : null;
+  if (m) {
+    (m.bl || []).forEach((b, i) => look(`bullet ${i + 1}`, b, false));
+    look('description', m.d, false);
+    look('search terms', m.kw, false);
+    const va = m.va || {};
+    const sz = Array.isArray(va.size) ? (va.size[0] && va.size[0].value) : va.size;
+    if (sz) look('size attribute', sz, false);
+  }
+  return out;
+}
+// (30 Nov 2026) search-term FRAGMENTS: a word that means nothing alone ("seater" without its number) — never added, and it goes when alone
+const LR_KW_FRAGMENTS = new Set(['seater', 'seaters'].map(lrSwKey));
+// (30 Nov 2026) SEASON WORDS in search terms — one rule (the suggestion-words rule, kw): kept only when the listing says that season
+const LR_KW_SEASON = ['christmas', 'xmas', 'halloween', 'thanksgiving', 'easter', 'valentine', 'valentines', 'hanukkah', 'diwali', 'eid', 'ramadan', 'passover',
+  'fall', 'autumn', 'spring', 'summer', 'winter', 'holiday', 'holidays', 'patrick', 'patricks', 'independence', 'mothers', 'fathers', 'newyear'];
+const LR_KW_SEASON_SET = new Set(LR_KW_SEASON.map(lrSwKey));
 // LOW VALUE in search terms: the title rule's list + these — never ADDED, and the first of the listing's own words to go to fit
 const LR_KW_LOW = LR_SW_LOW.concat(['fun', 'nice', 'cute', 'pretty', 'best', 'cheap', 'new', 'beautiful', 'lovely', 'perfect', 'great', 'cars', 'car', 'cool',
   'good', 'top', 'amazing', 'awesome', 'wonderful', 'super', 'special', 'popular', 'gorgeous', 'fancy', 'classy', 'adorable', 'sale', 'deal', 'discount', 'free']);
@@ -18135,9 +18206,11 @@ function lrSuggestWords(text, o) {
       if (!prev || prev.out) drop(t, 'leftover');
     }
   };
-  const done = () => (leftovers(), { before, after: mode !== 'kw' && !toks.some(t => t.out) && shortText == null ? before : now(), short: shortForms, removed: toks.filter(t => t.out && !t.added).map(t => ({ w: t.raw, why: t.out, i: t.i, risk: t.risk, n: t.n || 0, by: t.by || '' })), toks, risky: toks.filter(t => t.risk).length,
+  const doneRaw = () => (leftovers(), { before, after: mode !== 'kw' && !toks.some(t => t.out) && shortText == null ? before : now(), short: shortForms, removed: toks.filter(t => t.out && !t.added).map(t => ({ w: t.raw, why: t.out, i: t.i, risk: t.risk, n: t.n || 0, by: t.by || '' })), toks, risky: toks.filter(t => t.risk).length,
     added: toks.filter(t => t.added && !t.out).map(t => ({ w: t.w, why: t.addWhy, i: t.i, proven: !!t.proven, replaces: t.replaces || [] })), notAdded: toks.filter(t => t.added && t.out).map(t => ({ w: t.w, why: t.out, i: t.i, proven: !!t.proven })),
     fits: fits(), important: !fits(), cut });
+  // SIZE ORDER (30 Nov 2026): whatever it suggests writes sizes length × breadth, the bigger number first ("70 x 118" → "118 x 70") — said in sized
+  const done = () => { const r = doneRaw(); const big = lrSizeBigFirst(r.after); r.after = big.text; r.sized = big.fixed; return r; };
   if (o.riskOnly) return done();
   const isProt = t => !!t.cls;
   const unit = t => t.cls === 'size' && !/[a-z]/.test(t.k.replace(/x/g, ''));         // a number or a unit of a size: never a "repeat"
@@ -18178,6 +18251,19 @@ function lrSuggestWords(text, o) {
         if (mod || shade) { const id = a.cphr || b.cphr || ++cp; a.cphr = id; b.cphr = id; }
       }
     }
+    // (30 Nov 2026) a lone "seater" (no number before it: "6 seater" stays) is a fragment, not a search — it goes ("leftover")
+    if (kwFix && LR_SO_ON) toks.forEach((t, i) => {
+      if (t.out || t.cls || !LR_KW_FRAGMENTS.has(t.k)) return;
+      let j = i - 1;
+      while (j >= 0 && (!toks[j].k || toks[j].out)) j--;
+      if (j < 0 || !/^\d/.test(toks[j].k)) drop(t, 'leftover');
+    });
+    // (30 Nov 2026) SEASON WORDS — ONE RULE: a season word (fall, holiday, summer, winter, Christmas, Thanksgiving…) stays only when the
+    // listing itself says that season (its title, or o.says: its Item Highlights); otherwise it goes — every season word alike
+    if (kwFix && LR_SO_ON) {
+      const says = new Set(String((o.title || '') + ' ' + (o.says || '')).split(/[^\p{L}\p{N}%]+/u).map(lrSwKey).filter(Boolean));
+      toks.forEach(t => { if (!t.out && !t.cls && t.k && LR_KW_SEASON_SET.has(t.k) && !says.has(t.k)) drop(t, 'season not on this listing'); });
+    }
     // (1 Dec 2026) low-value words go ALWAYS ("low value"), not only to fit — never a protected word, never a word of a colour phrase
     if (kwFix) toks.forEach(t => { if (!t.out && !t.cls && !t.cphr && t.k && LR_KW_LOW_SET.has(t.k)) drop(t, 'low-value word'); });
     if (kwFix) {
@@ -18206,7 +18292,7 @@ function lrSuggestWords(text, o) {
       o.add.forEach(a => {
         const w = String((a && a.w) || '').trim();
         const k = lrSwKey(w);
-        if (!k || /\s/.test(w) || have.has(k) || inTitle.has(k) || LR_SW_STOP_SET.has(k) || LR_KW_LOW_SET.has(k) || LR_SW_ASIN.test(k)) return;
+        if (!k || /\s/.test(w) || have.has(k) || inTitle.has(k) || LR_SW_STOP_SET.has(k) || LR_KW_LOW_SET.has(k) || LR_SW_ASIN.test(k) || (LR_SO_ON && (LR_KW_FRAGMENTS.has(k) || LR_KW_SEASON_SET.has(k)))) return;
         // never another colour, never a misspelt brand (ours or anyone's)
         if (LR_KW_COLOR_SET.has(k) && ownCol.size && !ownCol.has(k)) return;
         if (lrKwBrandSlip(k, slipKeys) || lrKwBrandSlip(k, ourKeys, 2)) return;
@@ -18460,8 +18546,9 @@ const LR_DET = {
     return bad ? `"${bad.text}"` : '';               // the heading reads: Size not in our format: "60×60 Inches" (LR_WHAT_TEXT)
   },
   dimension_order: row => {
-    const wrong = hTitleSizes(hTitleText(row), lrIsRound(row)).find(size => size.c === null && size.a > size.b);
-    return wrong ? `${wrong.a} x ${wrong.b} should be ${wrong.b} x ${wrong.a}` : '';
+    const w = lrDimAll(row)[0];
+    if (!LR_SO_ON) return w ? `${w.from.replace('x', ' x ')} should be ${w.to.replace('x', ' x ')}` : '';
+    return w ? `${w.from} should be ${w.to} (length × breadth, bigger first)${w.field !== 'title' ? ' — in the ' + w.field : ''}` : '';
   },
   variation_value_missing: (row, ctx) => {
     const title = hTitleText(row);
@@ -18530,7 +18617,7 @@ function lrBlockPrintProof(row, ctx) {
  *   repeated   a word said twice ("Tablecloth … Tablecloth") → the second goes
  *   size       written another way than ours ("54×54", "60X90 Inches") → the family's own way ("54x54 Inch" or "54 x 54 Inch"); "Inch"
  *              is never removed
- *   and the existing title rules: the smaller number first, "Block Print", the length limit (the 74–75 short forms), another brand's name.
+ *   and the existing title rules: the size order (length × breadth, the bigger number first), "Block Print", the length limit (the 74–75 short forms), another brand's name.
  * Main functions: lrTitleProblems (what is wrong — the title_template finding), lrTitleFix (the smallest change), lrSizeOurs, lrSpellDict. */
 const LR_TITLE_FORMAT = '{brand} {color} {pattern} {shape} {product} {size}';
 const LR_SPELL_MANY = 10;              // a word this many of our titles use is one we write
@@ -18638,9 +18725,9 @@ function lrSizeOffFamily(size, row, ctx, title) {
   if (spaced) return fam.tight > fam.spaced;
   return fam.spaced > fam.tight && !lrNear(title, ctx.cfg);
 }
-// A size in our format, the family's way, the smaller number first; a short unit ("In", ") kept at 74–75, else "Inch".
+// A size in our format, the family's way, LENGTH × BREADTH = the bigger number first (30 Nov 2026); a short unit ("In", ") kept at 74–75, else "Inch".
 function lrSizeWant(size, row, ctx, title) {
-  const nums = size.c === null ? [Math.min(size.a, size.b), Math.max(size.a, size.b)] : [size.a, size.b, size.c];
+  const nums = size.c === null ? lrDimPair(size.a, size.b) : [size.a, size.b, size.c];
   const unit = (String(size.text).match(LR_UNIT_RE) || [])[1] || '';
   const keep = /^(in\.?|"|”|″)$/i.test(unit) && lrNear(title, ctx.cfg) ? (unit === 'in' || unit === 'in.' ? 'In' : unit) : 'Inch';
   // a ROUND size is one number — also when it was written as two equal ones ("110x110 Inch" → "110 Inch"), never the other way round
@@ -18711,12 +18798,12 @@ function lrTitleFix(row, ctx, o) {
   const probs = lrTitleProblems(r, ctx);
   // 1 a misspelt word, a shape the size contradicts: that word only
   probs.filter(p => p.k === 'spell' || p.k === 'shape').forEach(p => { t = t.replace(new RegExp(`\\b${lrRx(p.from)}\\b`), p.to); fixes.push(p.what); });
-  // 2 the size: our format, the family's way, the smaller number first, "Inch" after it; a round product's: one number ("110 Inch")
+  // 2 the size: our format, the family's way, the bigger number first (length × breadth), "Inch" after it; a round product's: one number ("110 Inch")
   const round = lrIsRound(r, before);
   const size = hTitleSizes(t, round)[0];
   if (size) {
     const ex = ((cfg.issues || []).find(i => i.detector === 'size_format') || {}).params || {};
-    const wrong = !lrSizeOurs(size.text, cfg, t, ex.example) || lrSizeOffFamily(size, r, ctx, t) || (size.c === null && size.a > size.b) || !LR_UNIT_RE.test(size.text) || lrRoundTwo(size);
+    const wrong = !lrSizeOurs(size.text, cfg, t, ex.example) || lrSizeOffFamily(size, r, ctx, t) || lrDimWrong(size) || !LR_UNIT_RE.test(size.text) || lrRoundTwo(size);
     if (wrong) {
       const want = lrSizeWant(size, r, ctx, t);
       if (want !== size.text) { t = t.replace(size.text, want); fixes.push(LR_UNIT_RE.test(size.text) ? `Size: ${size.text} → ${want}` : 'Missing "Inch" after the size'); }
@@ -18741,7 +18828,7 @@ function lrTitleFix(row, ctx, o) {
       const roundOne = round && (nums.length === 1 || (nums.length === 2 && +nums[0] === +nums[1]));
       if (nums.length >= 2 || roundOne) {
         const sz = nums.slice(0, 3).map(Number);
-        const txt = roundOne ? sz[0] + ' Inch' : (sz.length === 2 ? [Math.min(sz[0], sz[1]), Math.max(sz[0], sz[1])] : sz).join(lrSizeSep(r, ctx)) + ' Inch';
+        const txt = roundOne ? sz[0] + ' Inch' : (sz.length === 2 ? lrDimPair(sz[0], sz[1]) : sz).join(lrSizeSep(r, ctx)) + ' Inch';
         const prod = (f.product || []).map(pw => { const m = t.match(new RegExp(`\\b${lrRx(pw)}\\b`, 'i')); return m ? m.index + m[0].length : -1; }).filter(i => i >= 0).sort((a, b) => b - a)[0];
         t = prod != null ? t.slice(0, prod) + ' ' + txt + t.slice(prod) : t + ' ' + txt;
         fixes.push('Missing size');
@@ -19480,8 +19567,9 @@ const LR_FIX_TEXT = {
     return bad ? `Write the size as "${lrSizeWant(bad, row, ctx, title)}" (the family's own way). It says "${bad.text}".` : 'Write the size like "54x54 Inch".';
   },
   dimension_order: (hit, row) => {
-    const wrong = hTitleSizes(hTitleText(row), lrIsRound(row)).find(size => size.c === null && size.a > size.b);
-    return wrong ? `Put the smaller number first: "${wrong.b} x ${wrong.a}".` : 'Put the smaller number first.';
+    const w = lrDimAll(row)[0];
+    if (!LR_SO_ON) return w ? `Put the smaller number first: "${w.to.replace('x', ' x ')}".` : 'Put the smaller number first.';
+    return w ? `Write the size length × breadth, the bigger number first: "${w.toText}" (it says "${w.text}"${w.field !== 'title' ? ' in the ' + w.field : ''}).` : 'Write sizes length × breadth, the bigger number first (120x80).';
   },
   variation_value_missing: (hit, row, ctx) => {
     const group = ctx.parents.get(row.parent + '|' + row.brand);
@@ -19658,7 +19746,10 @@ async function lrLoad() {
        * new default would otherwise stay invisible until somebody pressed Save in the Rules tab. */
       /* NO SEASON RULE (14 Nov 2026): season words are the Season planner's alone (Listing Optimiser), never a Listing Health /
        * Workspace problem. The retired out-of-season rule is dropped from a saved list, so it can neither run nor be saved back. */
-      const saved = (data.issues || LR_DEFAULT.issues).filter(issue => issue.detector !== 'seasonal_keyword');
+      const saved = (data.issues || LR_DEFAULT.issues).filter(issue => issue.detector !== 'seasonal_keyword')
+        // SIZE ORDER (30 Nov 2026): the old "Dimension order inconsistent" (smaller first) is now "Size order" (bigger first)
+        // — and "Can wait": the lowest level (an existing listing is never changed on Amazon; the fix is ready in Fix all titles / the CSV)
+        .map(issue => (issue.detector === 'dimension_order' && LR_SO_ON ? Object.assign({}, issue, { name: LR_DIM_NAME, desc: LR_DIM_DESC, sev: 'review' }) : issue));
       const have = new Set(saved.map(issue => issue.id));
       const added = LR_DEFAULT.issues.filter(issue => !have.has(issue.id));
       LR = { issues: added.concat(saved), templates: data.templates || LR_DEFAULT.templates, events: data.events || LR_DEFAULT.events,
@@ -25656,7 +25747,7 @@ function liWsRender() {
     + (LI_WS.stale ? '<button type="button" class="ghost li-ws-resort" data-li-ws-resort="1" title="New answers from Amazon would put the parents in another order; the list keeps its order until you press this">Sort again</button>' : '')
     + `<button type="button" class="ghost li-ws-sweep" data-li-ws-sweep="${sweeping && !rechecking ? 'stop' : 'go'}"${rechecking ? ' disabled' : ''}`
     + ` title="Reads title, bullets, description and search terms of every live listing in view from Amazon, 20 at a time; listings read within a day are skipped">${sweeping && !rechecking ? 'Stop' : 'Check live listings on Amazon'}</button>`
-    + liWsDlButton(scoped) + '</div></div>';
+    + liWsDlButton(scoped) + liWsSizeDlButton() + '</div></div>';
   // --- the chips (decided above) ---
   const chips = '<div class="li-ws-chips" role="group" aria-label="Show the parents with">' + chipDefs.map(chip =>
     `<button type="button" class="li-ws-chip" data-li-ws-chip="${chip.k}" aria-pressed="${LI_WS.chip === chip.k}"><span class="li-ws-dot li-ws-dot-${chip.dot}"></span>${chip.t}<span class="li-ws-n">${nf(chip.n)}</span></button>`).join('') + '</div>'
@@ -25882,6 +25973,53 @@ function liWsDownloadErrors() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   return sheet;
 }
+
+/* ----- SIZES WRITTEN SMALLER-FIRST (30 Nov 2026) — the size order rule is length × breadth, the bigger number first (listing-rules.js
+ * lrDimAll / lrSizeBigFirst). Nothing changes on Amazon: a sheet of every listing that writes a size smaller-first (title, bullets,
+ * description, search terms, the size attribute) with the bigger-first fix ready — SKU, field, current, suggested — and the counts per brand
+ * and family at the top. In the Workspace / Listing Errors these are "Can wait" (listing-priority.js). ----- */
+function liWsSizeRows(brands) {
+  const out = [];
+  (brands || ['SP', 'CPC']).forEach(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).forEach(row => {
+    let all = [];
+    try { all = typeof lrDimAll === 'function' ? lrDimAll(Object.assign({ brand: b }, row)) : []; } catch (e) { all = []; }
+    if (!all.length) return;
+    let fam = row.parent || '';
+    try { if (row.parent && typeof parentName === 'function') fam = parentName(b, row.parent, row.title) || row.parent; } catch (e) { /* the parent ASIN */ }
+    const seen = new Set();                     // one row per SKU, field and size (a size said three times in the search terms is one row)
+    all.forEach(w => { const k = w.field + '|' + w.text; if (seen.has(k)) return; seen.add(k); out.push({ brand: b, family: fam, parent: row.parent || '', sku: row.sku, field: w.field, current: w.text, suggested: w.toText }); });
+  }));
+  return out;
+}
+function liWsSizeCsv(brands) {
+  const q = v => (typeof v === 'number' ? String(v) : `"${String(v == null ? '' : v).replace(/"/g, '""')}"`);
+  const rows = liWsSizeRows(brands);
+  const count = new Map();
+  rows.forEach(r => { const k = r.brand + '|' + r.family; const c = count.get(k) || { brand: r.brand, family: r.family, skus: new Set(), n: 0 }; c.skus.add(r.sku); c.n++; count.set(k, c); });
+  const byBrand = b => rows.filter(r => r.brand === b);
+  const lines = [['Sizes written smaller-first — the fix is length × breadth, the bigger number first (120x80). Nothing was changed on Amazon.'].map(q).join(','), '',
+    ['Brand', 'Family', 'Listings', 'Sizes to turn round'].map(q).join(',')];
+  ['SP', 'CPC'].filter(b => byBrand(b).length).forEach(b => lines.push([q(BRAND_NAME[b] || b), q('All families'), new Set(byBrand(b).map(r => r.sku)).size, byBrand(b).length].join(',')));
+  [...count.values()].sort((a, b) => b.n - a.n).forEach(c => lines.push([q(BRAND_NAME[c.brand] || c.brand), q(c.family), c.skus.size, c.n].join(',')));
+  lines.push('', ['Brand', 'Family', 'SKU', 'Field', 'Current', 'Suggested'].map(q).join(','));
+  rows.forEach(r => lines.push([BRAND_NAME[r.brand] || r.brand, r.family, r.sku, r.field, r.current, r.suggested].map(q).join(',')));
+  const d = new Date();
+  return { name: `sizes-smaller-first-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.csv`, text: '\ufeff' + lines.join('\r\n') + '\r\n', rows, count: [...count.values()] };
+}
+function liWsSizeDlButton() {
+  return `<button type="button" class="ghost li-ws-dl" data-li-ws-dlsize="1" title="A sheet of every listing that writes a size smaller-first (80x120) with the bigger-first fix (120x80) — SKU, field, current, suggested, and the counts per brand and family. Nothing is changed on Amazon.">⬇ Sizes written smaller-first</button>`;
+}
+function liWsDownloadSizes() {
+  const pick = typeof $ === 'function' && $('hBrandView') ? $('hBrandView').value : 'ALL';
+  const sheet = liWsSizeCsv(pick === 'ALL' ? ['SP', 'CPC'] : [pick]);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([sheet.text], { type: 'text/csv;charset=utf-8' }));
+  a.download = sheet.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return sheet;
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('[data-li-ws-dlsize]')) liWsDownloadSizes(); });
 
 /* ----- the look's own pieces: skeleton, pictures, the "Fix first" line, the pane's toolbar ----- */
 // While the snapshots load: grey pulsing bars where the boxes and the rows will be.
@@ -31056,7 +31194,7 @@ function kfShorten(kw, o) {
     return t.replace(/\s*([,;|])(?:\s*[,;|])+/g, '$1').replace(/\s+([,;|])/g, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s,;|]+|[\s,;|]+$/g, '');
   };
   const after = riskOnly ? cutOut() : r.after;
-  return { before, after, removed: r.removed, added: riskOnly ? [] : (r.added || []), notAdded: riskOnly ? [] : (r.notAdded || []), toks, risky: r.risky, bytesBefore: lrKwBytes(before), bytesAfter: lrKwBytes(after), over,
+  return { before, after, sized: riskOnly ? [] : (r.sized || []), removed: r.removed, added: riskOnly ? [] : (r.added || []), notAdded: riskOnly ? [] : (r.notAdded || []), toks, risky: r.risky, bytesBefore: lrKwBytes(before), bytesAfter: lrKwBytes(after), over,
     fits: !lrKwCheck(after, max).over, cut: r.cut, important: !riskOnly && r.important, max };
 }
 
@@ -31094,7 +31232,7 @@ function kfItemOf(brand, row, ctx, kid) {
 function kfPlan(item) {
   const s = kfShorten(item.kw, { title: item.title, brands: item.brands, others: item.others, add: item.win ? item.win.words : null, proof: item.win ? item.win.proof : null, risk: item.risk, riskOnly: true, facts: item.facts });
   const out = { key: item.key, brand: item.brand, sku: item.sku, asin: item.asin, label: item.label, parent: item.parent, kind: 'kw', ok: false, wait: false, why: '',
-    before: s.before, after: s.after, removed: s.removed, added: s.added, notAdded: s.notAdded, toks: s.toks, b0: s.bytesBefore, b1: s.bytesAfter, max: s.max, cut: s.cut, beforeKw: s.before, over: s.over, risky: s.risky,
+    before: s.before, after: s.after, sized: s.sized || [], removed: s.removed, added: s.added, notAdded: s.notAdded, toks: s.toks, b0: s.bytesBefore, b1: s.bytesAfter, max: s.max, cut: s.cut, beforeKw: s.before, over: s.over, risky: s.risky,
     win: item.win ? { status: item.win.status, ppc: item.win.ppc, type: item.win.type, n: item.win.words.length } : null, skipped: item.win ? item.win.skipped || [] : [] };
   if (!s.over && !s.risky) return Object.assign(out, { why: `already within the limit (${kfNf(s.bytesBefore)} of ${s.max} bytes)${typeof ipgKwRisk === 'function' ? ' and no risky word' : ''}` });
   if (!item.full) return Object.assign(out, { wait: true, why: 'reading the whole search terms from Amazon first' });
@@ -31245,7 +31383,9 @@ function kfDiffHtml(p) {
     return lock ? `<span class="kf-lock" title="protected: ${kfEsc(KF_LOCK[t.cls])}">🔒${kfEsc(t.w || t.raw)}</span>` : kfEsc(t.w || t.raw);
   });
   const added = (p.added || []).map(a => `<ins class="kf-add" title="${kfEsc(a.why)}">+ ${kfEsc(a.w)}</ins>`);
-  return old.concat(added).join(' ');
+  // a size turned round to length × breadth, the bigger number first (30 Nov 2026): said as Fixed
+  const fixed = (p.sized || []).length ? [`<span class="kf-fixed">Fixed: ${p.sized.map(x => kfEsc(x.from + ' → ' + x.to)).join(' · ')}</span>`] : [];
+  return old.concat(added, fixed).join(' ');
 }
 // Under a child's words: every winning word added, with its reason; those the limit took out again.
 function kfAddedHtml(p) {
@@ -31478,7 +31618,7 @@ function kfReport(sku) {
  *   - each part from the child's OWN Amazon facts (the ListingMatch cache, a live read, or a read made for this fix): colour, size, material,
  *     shape — the Listing Rules catalogue only where Amazon has none; brand (Amazon's, else the account's), product word and uses from
  *     Listing Rules. Material: when Amazon's material is the template's ("Cotton" in "100% Cotton") the template's words, else Amazon's own;
- *   - the size written the rule's way ("60 x 90 Inch", the size_format example), the smaller number first ("70 x 108");
+ *   - the size written the rule's way ("60 x 90 Inch", the size_format example), the bigger number first ("108 x 70" — length × breadth, 30 Nov 2026);
  *   - the print ("Block Print") only when the rule asks for it (a sibling's title or the child's own bullets say it — lrBlockPrintProof),
  *     the child's title already says it, or Amazon's pattern attribute does — never on an embroidered piece;
  *   - never a season word (they are the Season planner's); within the title_length rule (75 at most, its minimum): the WORDS that go are
@@ -31525,14 +31665,14 @@ const ttParentOf = row => row.parent || row.asin || row.sku || '—';
 const ttCase = v => { const s = String(v || '').replace(/\s+/g, ' ').trim(); return s && s === s.toLowerCase() ? s.replace(/\b[a-z]/g, ch => ch.toUpperCase()) : s; };
 // The real words of a text, for comparing (three letters or more).
 const ttWords = v => lrNorm(v).split(/[^a-z0-9%]+/).filter(word => word.length > 2);
-// The numbers of a size, smaller first for two ("108 x 70" → [70, 108]); null when the text holds no W x H (or is in cm).
+// The numbers of a size, LENGTH × BREADTH = the bigger first for two (30 Nov 2026: "70 x 108" → [108, 70]); null when the text holds no W x H (or is in cm).
 function ttSizeNums(text) {
   const s = String(text || '');
   if (/\bcm\b|centimet/i.test(s)) return null;
   const m = s.match(/(\d+(?:\.\d+)?)\s*(?:"|”|″|in(?:ch(?:es)?)?\.?)?\s*(?:x|×|X|\*|by)\s*(\d+(?:\.\d+)?)(?:\s*(?:"|”|″|in(?:ch(?:es)?)?\.?)?\s*(?:x|×|X|\*|by)\s*(\d+(?:\.\d+)?))?/);
   if (!m) return null;
   const nums = [+m[1], +m[2]].concat(m[3] ? [+m[3]] : []);
-  return nums.length === 2 ? nums.sort((a, b) => a - b) : nums;
+  return nums.length === 2 ? nums.sort((a, b) => (typeof LR_SO_ON === 'undefined' || LR_SO_ON ? b - a : a - b)) : nums;
 }
 const ttSameNums = (a, b) => !!a && !!b && a.slice().sort((x, y) => x - y).join('x') === b.slice().sort((x, y) => x - y).join('x');
 // The rules in force for these problems, and the length the title_length rule asks for (75 at most).
@@ -31594,7 +31734,7 @@ function ttParts(brand, row, ctx, amz) {
   const dash = title.lastIndexOf(' - ');
   const tColor = dash >= 0 && title.length - dash <= 32 ? title.slice(dash + 3).trim() : '';
   if (parts.color && tColor && !ttWords(tColor).some(word => ttWords(parts.color).includes(word))) clash.push(`colour — the title says “${tColor}”, ${src.color === 'Amazon' ? 'Amazon' : 'the catalogue'} says “${parts.color}”`);
-  // size: Amazon's, else the catalogue's — the rule's way, the smaller number first; a different size in the title: held back
+  // size: Amazon's, else the catalogue's — the rule's way, the bigger number first (length × breadth); a different size in the title: held back
   const aNums = ttSizeNums(ttFact(va, 'size')), cNums = ttSizeNums(cat.size);
   if (aNums && cNums && !ttSameNums(aNums, cNums)) clash.push(`size — Amazon says ${aNums.join(' x ')}, the catalogue says ${cNums.join(' x ')}`);
   const nums = aNums || cNums;
@@ -31739,6 +31879,9 @@ function ttCheck(brand, row, title, ctx, ctx2) {
   const b = ttJudge(now, ctx2 || ctx);
   const fails = [];
   b.forEach((hit, id) => {
+    // a size written smaller-first in ANOTHER field (bullets, description, search terms, the size attribute — "… — in the bullet 2") is
+    // not this title's problem (30 Nov 2026): the size order rule judges every field, a title check only its title
+    if (hit.detector === 'dimension_order' && / — in the /.test(String(hit.detail || ''))) return;
     if (ttIsDet(hit.detector)) fails.push(`still: ${hit.name} — ${hit.detail}`);
     else if (!a.has(id)) fails.push(`would add: ${hit.name} — ${hit.detail}`);
   });
@@ -41148,7 +41291,7 @@ async function aiAsk(task, brand, sku, opts) {
   if (opts.words && opts.words.length) params.words = list(opts.words);
   if (opts.avoid && opts.avoid.length) params.avoid = list(opts.avoid);
   if (opts.win && opts.win.length) params.win = list(opts.win);          // search terms: the winning words (kw-win.js), best first
-  ['field', 'season', 'word', 'code', 'tpl', 'max', 'hlmax', 'pt', 'style', 'newsku', 'colour', 'size'].forEach(k => { if (opts[k] != null && opts[k] !== '') params[k] = String(opts[k]).slice(0, 200); });
+  ['field', 'season', 'word', 'code', 'tpl', 'max', 'hlmax', 'pt', 'style', 'newsku', 'colour', 'size', 'shape', 'fmt', 'order', 'was', 'now'].forEach(k => { if (opts[k] != null && opts[k] !== '') params[k] = String(opts[k]).slice(0, k === 'now' ? 600 : 200); });
   if (opts.d) params.d = (typeof opts.d === 'string' ? opts.d : JSON.stringify(opts.d)).slice(0, 8000);      // a page task's facts: numbers, ids, rule names
   const key = JSON.stringify(params);
   if (AI.memo.has(key)) return AI.memo.get(key);
@@ -41238,6 +41381,203 @@ function aiOurBrands(c, text) {
 }
 const aiTitleLimits = c => (typeof ttLimits === 'function' ? ttLimits(c.cfg) : { min: 60, max: 75 });
 const aiKwMax = c => (typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249);
+
+/* ----- AN AI TITLE THAT PASSES OUR RULES (30 Nov 2026) -----
+ * BEFORE the question: aiTitleFacts gives the AI the facts — the brand, the (new) colour and size, the SHAPE the size says (equal sides =
+ * Square, a round size or a round family = Round, else the family's own word: Rectangle / Rectangular / Oblong / Oval), the family's size
+ * format ("54x54 Inch" / "54 x 54 Inch", LENGTH × BREADTH = the bigger number first — 120x80 — "Inch"), our title in the family's order (Brand · Colour · Hand Block Print ·
+ * Shape · Product · Size Inch — the old title with only its colour, shape and size changed) and the old values it must never copy.
+ * AFTER the answer: aiTitleAutoFix fixes the simple rule breaks itself — "was …" / old values out, the shape word to the size, the size to the
+ * family's format, a missing colour / shape / size put back in the family's place — and says what it fixed ("Rectangle → Square"). The card
+ * then re-checks with the same rules (aiCheck); "Use it" is enabled when nothing red is left. aiTextSwap does the same for bullets and the
+ * description of a new listing: the old colour / size / shape → the new ones, and any other size or shape left is flagged. Nothing is sent. */
+const AI_SHAPE_RE = /\b(?:square|rectangle|rectangular|oblong|round|circle|circular|oval)\b/gi;
+const AI_ROUND_SIZE_RE = /\b(?:round|dia(?:meter|\.)?|circle)\b|Ø/i;
+const aiNums = s => (String(s || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
+const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const aiWordRe = (w, flags) => new RegExp(`(^|[^\\p{L}\\p{N}])(${String(w).trim().split(/\s+/).map(aiRx).join('\\s+')})(?=$|[^\\p{L}\\p{N}])`, (flags || 'i') + 'u');
+const aiHasPhrase = (t, w) => !!w && aiWordRe(w).test(String(t || ''));
+const aiCapW = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\b[a-z]/g, ch => ch.toUpperCase()));
+// SIZE ORDER (30 Nov 2026): length × breadth, the bigger number first (listing-rules.js lrDimPair — the one rule)
+const aiBig = (a, b) => (typeof lrDimPair === 'function' ? lrDimPair(a, b) : [Math.max(a, b), Math.min(a, b)]);
+const aiSameNums = (a, b) => a.length === b.length && a.slice().sort((x, y) => x - y).every((n, i) => n === b.slice().sort((x, y) => x - y)[i]);
+/** The family's word for a shape that is not square or round: the old title's, else a sibling's (Oblong / Rectangular / Oval), else Rectangle. */
+function aiFamilyLong(c, title) {
+  const of = t => ((String(t || '').match(/\b(rectangle|rectangular|oblong|oval)\b/i) || [])[1] || '');
+  let w = of(title);
+  if (!w && c && c.row && c.row.parent && c.ctx && c.ctx.rows) {
+    const n = {};
+    c.ctx.rows.forEach(r => { if (r.parent === c.row.parent) { const s = of(typeof hTitleText === 'function' ? hTitleText(r) : r.title); if (s) n[s.toLowerCase()] = (n[s.toLowerCase()] || 0) + 1; } });
+    w = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+  }
+  return w ? aiCapW(w.toLowerCase()) : 'Rectangle';
+}
+/** The facts of the title to write. o (Create Listing): { colour, size, srcTitle, srcColour, srcSize } — the new values and the clone's;
+ *  left out: the listing's own (c.facts, c.now.title). → { brand, colour, size, nums, shape, round, fmt, sep, order, old: { colour, size, shape } }. */
+function aiTitleFacts(c, o) {
+  o = o || {};
+  const f = c.facts || {};
+  const row = c.fresh || c.row || {};
+  const title0 = String(o.srcTitle != null ? o.srcTitle : (c.now && c.now.title) || '');
+  let brand = '';
+  try { brand = typeof lrBrandName === 'function' ? lrBrandName(row, c.cfg) : ''; } catch (e) { brand = ''; }
+  const colour = aiLine(o.colour != null && o.colour !== '' ? o.colour : f.colour || '');
+  const sizeIn = String(o.size != null && o.size !== '' ? o.size : f.size || '');
+  let famRound = false;
+  try { famRound = typeof lrIsRound === 'function' ? lrIsRound(row, title0) : /\bround\b/i.test(title0); } catch (e) { famRound = false; }
+  const srcSz = typeof hTitleSizes === 'function' ? hTitleSizes(title0, famRound)[0] : null;
+  // a size Sellora can write our way: two or three numbers, or a round one ("70", "70 Inch", "70 Round") — never "Set of 4", never cm
+  let nums = /\bcm\b/i.test(sizeIn) ? [] : aiNums(sizeIn);
+  const oneRound = nums.length === 1 && /^\s*\d+(?:\.\d+)?\s*(?:inch(?:es)?|in\.?|"|”|″)?\s*(?:round|dia(?:meter)?\.?)?\s*$/i.test(sizeIn);
+  const round = oneRound || (nums.length >= 1 && AI_ROUND_SIZE_RE.test(sizeIn)) || (famRound && (nums.length === 1 || (nums.length === 2 && nums[0] === nums[1])));
+  if (!round && nums.length < 2) nums = [];
+  const shape = !nums.length ? '' : round ? 'Round' : nums.length === 2 && nums[0] === nums[1] ? 'Square' : nums.length === 2 ? aiFamilyLong(c, title0) : '';
+  let sep = 'x';
+  try { sep = typeof lrSizeSep === 'function' ? lrSizeSep(row, c.ctx, srcSz ? srcSz.text : '') : 'x'; } catch (e) { sep = 'x'; }
+  const fmt = !nums.length ? '' : round ? `${nums[0]} Inch` : (nums.length === 2 ? aiBig(nums[0], nums[1]) : nums).join(sep) + ' Inch';
+  const srcShape = ((title0.match(AI_SHAPE_RE) || [])[0]) || '';
+  const srcColour = aiLine(o.srcColour != null ? o.srcColour : '');
+  const old = {
+    colour: srcColour && srcColour.toLowerCase() !== colour.toLowerCase() && !aiHasPhrase(colour, srcColour) ? srcColour : '',
+    size: srcSz && nums.length && !aiSameNums(aiNums(srcSz.text), nums) ? srcSz.text : o.srcSize && nums.length && !aiSameNums(aiNums(o.srcSize), nums) ? String(o.srcSize) : '',
+    shape: srcShape && shape && srcShape.toLowerCase() !== shape.toLowerCase() ? aiCapW(srcShape.toLowerCase()) : '',
+  };
+  // our title in the family's order: the old title with only its colour, shape and size changed (Brand · Colour · Print · Shape · Product · Size)
+  let order = title0;
+  if (order) {
+    if (old.colour && aiHasPhrase(order, old.colour)) order = order.replace(aiWordRe(old.colour), (m, p) => p + aiCapW(colour));
+    else if (colour && !aiHasPhrase(order, colour) && brand && aiHasPhrase(order, brand)) order = order.replace(aiWordRe(brand), (m, p, b) => `${p}${b} ${aiCapW(colour)}`);
+    if (shape) { const sm = order.match(AI_SHAPE_RE); if (sm) order = order.replace(sm[0], shape); }
+    if (srcSz && fmt) order = order.replace(srcSz.text, fmt);
+    order = order.replace(/\s{2,}/g, ' ').trim();
+  }
+  return { brand, colour, size: fmt || sizeIn, nums, shape, round, fmt, sep, order, old, famShape: !!srcShape };
+}
+/** The words the backend gets with a title question (aiAsk params): shape, fmt (the family's size format), order (our title), was (old values). */
+function aiTitleParams(F) {
+  if (!F) return {};
+  const was = [F.old.colour, F.old.size, F.old.shape].filter(Boolean).join(' | ');
+  return Object.assign({}, F.shape ? { shape: F.shape } : {}, F.fmt ? { fmt: F.fmt } : {}, F.order ? { order: F.order } : {}, was ? { was } : {});
+}
+// Where a missing part goes: after the brand (colour), before the product (shape), after the product (size).
+function aiProductAt(c, t) {
+  const prods = ((c.facts && c.facts.product) || []).concat((c.facts && c.facts.names) || []).filter(Boolean).sort((a, b) => String(b).length - String(a).length);
+  for (const p of prods) { const m = String(t).match(aiWordRe(p)); if (m) return { s: m.index + m[1].length, e: m.index + m[1].length + m[2].length }; }
+  return null;
+}
+/** The simple rule breaks of an AI title, fixed by Sellora: → { text, fixed: ['Rectangle → Square', '54 × 54 → 54x54 Inch', …] }. */
+function aiTitleAutoFix(text, F, c) {
+  let t = aiLine(text);
+  const fixed = [];
+  if (!t || !F) return { text: t, fixed };
+  c = c || {};
+  // 1 "(was …)" and "was <old value>": out
+  t = t.replace(/\s*[([]\s*(?:was|previously|formerly|old|replaces?)\b[^)\]]*[)\]]/gi, m => { fixed.push(`Removed "${aiLine(m)}"`); return ''; });
+  [F.old.colour, F.old.size, F.old.shape].filter(Boolean).forEach(v => {
+    t = t.replace(new RegExp(`\\s*[-–,]?\\s*\\b(?:was|previously|formerly)\\s+${aiRx(v)}`, 'gi'), m => { fixed.push(`Removed "${aiLine(m).replace(/^[-–,]\s*/, '')}"`); return ''; });
+  });
+  // 2 the old colour: → the new one (or out when the new one is there too)
+  if (F.old.colour && aiHasPhrase(t, F.old.colour)) {
+    if (F.colour && !aiHasPhrase(t, F.colour)) { t = t.replace(aiWordRe(F.old.colour), (m, p) => p + aiCapW(F.colour)); fixed.push(`${F.old.colour} → ${aiCapW(F.colour)}`); }
+    t = t.replace(aiWordRe(F.old.colour, 'gi'), (m, p) => { fixed.push(`Removed old colour "${F.old.colour}"`); return p; });
+  }
+  // 3 the shape word: the one the size says (one of them; a second one out); none while the family writes one → put in before the product
+  if (F.shape) {
+    let first = true;
+    t = t.replace(AI_SHAPE_RE, w => {
+      if (!first) { fixed.push(`Removed second shape "${w}"`); return ''; }
+      first = false;
+      if (w.toLowerCase() === F.shape.toLowerCase()) return w;
+      fixed.push(`${aiCapW(w.toLowerCase())} → ${F.shape}`);
+      return F.shape;
+    });
+    if (first && F.famShape) {
+      const p = aiProductAt(c, t);
+      if (p) { t = t.slice(0, p.s) + F.shape + ' ' + t.slice(p.s); fixed.push(`Added shape: ${F.shape}`); }
+    }
+  }
+  // 4 the size: the family's format and order; another size (the old one) → the new one, a second one out
+  if (F.fmt) {
+    const sizes = typeof hTitleSizes === 'function' ? hTitleSizes(t, F.round) : [];
+    let have = false;
+    sizes.forEach(s => {
+      const same = aiSameNums(aiNums(s.text), F.nums) || (F.round && s.a === F.nums[0] && s.b === F.nums[0]);
+      if ((same || !have) && !have) {
+        if (s.text !== F.fmt) { t = t.replace(s.text, F.fmt); fixed.push(`${s.text} → ${F.fmt}`); }
+        have = true;
+      } else if (s.text !== F.fmt || have) { t = t.replace(s.text, ''); fixed.push(`Removed old size "${s.text}"`); }
+    });
+    t = t.replace(new RegExp(`(${aiRx(F.fmt)})(\\s+(?:inch(?:es)?|in\\.?|"))+(?![\\p{L}])`, 'iu'), '$1');   // "54x54 Inch Inch"
+    if (!have) {
+      const p = aiProductAt(c, t);
+      t = p ? t.slice(0, p.e) + ' ' + F.fmt + t.slice(p.e) : t + ' ' + F.fmt;
+      fixed.push(`Added size: ${F.fmt}`);
+    }
+  }
+  // 5 the colour missing: after the brand (the family's place), else first
+  if (F.colour && !aiHasPhrase(t, F.colour)) {
+    const m = F.brand ? t.match(aiWordRe(F.brand)) : null;
+    t = m ? t.slice(0, m.index + m[1].length + m[2].length) + ' ' + aiCapW(F.colour) + t.slice(m.index + m[1].length + m[2].length) : aiCapW(F.colour) + ' ' + t;
+    fixed.push(`Added colour: ${aiCapW(F.colour)}`);
+  }
+  t = t.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/([-–,])\s*$/, '').replace(/\(\s*\)/g, '').trim();
+  return { text: t, fixed: [...new Set(fixed)] };
+}
+/** Bullets / description of a new listing: the old colour, size and shape → the new ones (each text as it writes them), and whatever
+ *  other size or shape is left, flagged. value: a string or a list. → { value, fixed: [], left: ['bullet 3 still names 305 x 203 cm'] }. */
+function aiTextSwap(value, F, what) {
+  const list = Array.isArray(value) ? value.slice() : [String(value == null ? '' : value)];
+  const fixed = [], left = [];
+  if (!F) return { value, fixed, left };
+  const out = list.map((s0, i) => {
+    let s = String(s0 || '');
+    const where = Array.isArray(value) ? `bullet ${i + 1}` : what || 'the description';
+    if (F.old.colour && F.colour && aiHasPhrase(s, F.old.colour)) {
+      s = s.replace(aiWordRe(F.old.colour, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.colour.toLowerCase() : aiCapW(F.colour)));
+      // "An Indigo …" → "A Natural …" (and back): the article before the colour follows its first letter
+      const vowel = /^[aeiou]/i.test(F.colour);
+      s = s.replace(new RegExp(`\\b(an?)(\\s+)(${aiRx(F.colour)})`, 'gi'), (m, a, sp, w) => (vowel ? (a[0] === 'A' ? 'An' : 'an') : (a[0] === 'A' ? 'A' : 'a')) + sp + w);
+      fixed.push(`${F.old.colour} → ${aiCapW(F.colour)}`);
+    }
+    const oldN = aiNums(F.old.size);
+    if (oldN.length && F.nums.length && typeof hTitleSizes === 'function') {
+      hTitleSizes(s, false).concat(F.round || oldN.length === 1 ? hTitleSizes(s, true).filter(x => x.one) : []).forEach(sz => {
+        if (!aiSameNums(sz.c == null && !sz.one ? [sz.a, sz.b] : sz.one ? [sz.a] : [sz.a, sz.b, sz.c], oldN)) return;
+        const unit = (sz.text.match(/(\s*(?:"|”|″|inc\.?|in\.?|inch(?:es)?|cm))\s*$/i) || [, ''])[1];
+        const sp = /\d\s+[x×X*]\s+\d/.test(sz.text) ? ' x ' : 'x';
+        const nn = F.round ? String(F.nums[0]) : (F.nums.length === 2 ? aiBig(F.nums[0], F.nums[1]) : F.nums).join(sp);
+        const to = nn + (unit || (F.round ? ' inches' : ''));
+        if (to !== sz.text) { s = s.replace(sz.text, to); fixed.push(`${sz.text} → ${to}`); }
+      });
+    }
+    if (F.old.shape && F.shape) {
+      const variants = F.old.shape.toLowerCase() === 'rectangle' ? ['rectangular', 'rectangle'] : [F.old.shape];
+      variants.forEach(v => {
+        if (!aiHasPhrase(s, v)) return;
+        s = s.replace(aiWordRe(v, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.shape.toLowerCase() : F.shape));
+        fixed.push(`${aiCapW(v)} → ${F.shape}`);
+      });
+    }
+    // any size still written smaller-first: turned round, bigger first ("70 x 118 inches" → "118 x 70 inches"), said under Fixed
+    if (typeof lrSizeBigFirst === 'function') { const b = lrSizeBigFirst(s); s = b.text; b.fixed.forEach(x => fixed.push(`${x.from} → ${x.to}`)); }
+    // what is still another size or another shape than the new listing's: flagged (never guessed — a cm size is not converted)
+    if (F.nums.length && typeof hTitleSizes === 'function') {
+      hTitleSizes(s, F.round).forEach(sz => {
+        const n = sz.one ? [sz.a] : sz.c == null ? [sz.a, sz.b] : [sz.a, sz.b, sz.c];
+        if (!aiSameNums(n, F.nums) && !(F.round && n.length === 2 && n[0] === F.nums[0] && n[1] === F.nums[0])) left.push(`${where} still names another size: ${sz.text}`);
+      });
+    }
+    if (F.shape) (s.match(AI_SHAPE_RE) || []).forEach(w => {
+      const k = w.toLowerCase(), want = F.shape.toLowerCase();
+      const fine = k === want || (want === 'round' && /^(circle|circular)$/.test(k)) || (want === 'rectangle' && k === 'rectangular') || (want === 'rectangular' && k === 'rectangle');
+      if (!fine) left.push(`${where} still says "${w}" (the new size is ${F.shape})`);
+    });
+    if (F.old.colour && aiHasPhrase(s, F.old.colour)) left.push(`${where} still names the old colour ${F.old.colour}`);
+    return s;
+  });
+  return { value: Array.isArray(value) ? out : out[0], fixed: [...new Set(fixed)], left: [...new Set(left)] };
+}
+const aiFixedHtml = fixed => (fixed && fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${fixed.map(aiEsc).join(' · ')}</p>` : '');
 // The words this listing may take (kw-win.js): proven in our own ads first (by orders), then the bestseller words; [] without any data.
 function aiWinWords(c, before) { return aiWinAll(c, before).words; }
 // …the whole answer: { words, proof (the listing's own words with evidence — a proven word never pushes those out) }.
@@ -41246,6 +41586,15 @@ function aiWinAll(c, before) {
   const r = c.row || {};       // its ASIN, family and price (Create Listing: the listing it is copied from — the same family)
   try { const w = kwWinFor({ brand: c.brand, sku: c.sku, asin: r.asin || c.asin, parent: r.parent, price: r.price, title: c.now.title, kw: String(before == null ? c.now.kw : before), facts: c.facts, pt: c.pt, cfg: c.cfg }); return { words: w.words || [], proof: w.proof || [] }; } catch (e) { return { words: [], proof: [] }; }
 }
+/* SEARCH TERMS FROM THE AI = CORRECT, NOT REWRITE (30 Nov 2026). The AI gets the CURRENT search terms (Create Listing: the clone's, with the
+ * new colour / size / shape swapped in) and is asked for the fewest changes; then Sellora:
+ *   - keeps PHRASES together: "hand block print", "block print", "hand printed", the colour phrase ("natural spring"); our two-word brands are kept whole by the rule itself
+ *     — each is one unit for every rule below (never half of it cut, a lone "print" beside "hand block print" is the repeat that goes);
+ *   - lets the important words repeat the title, once each: print, block print, hand block print, blockprint, hand, handmade, hand printed
+ *     and our brands (Ridhi, Whimsical Corner, CPC, Cotton Print Club) — "already in the title" is never an issue for an AI suggestion;
+ *   - silently takes out: repeats, other brands, another colour / size, a shape the size contradicts (54x54 → "rectangular" goes), an
+ *     out-of-season name, and what is over 249 bytes (the rule's own order);
+ *   - shows the change against the current text: kept · removed (reason) · + added (reason) — aiKwDiff. */
 /** THE AI'S SEARCH TERMS THROUGH OUR RULE (27 Nov 2026; 2 Dec 2026: put back + the product checks), before the answer is shown:
  *  1 PUT BACK every 🔒 protected word of the search terms before (our brands, hand block print, its product, shape, own colour, size,
  *    material, use words) the AI left out — next to the word it stood beside, else at the end (a size counts as there when its numbers
@@ -41254,13 +41603,38 @@ function aiWinAll(c, before) {
  *    every suggestion (listing-rules.js lrSuggestWords): repeats, other brands, another colour / size, low value, leftovers, a title
  *    word it added, then the 249-byte limit — a protected word never goes.
  *  → { text, removed: [{ w, why }], putBack: [{ w, why }] } (both said on the card). */
-function aiKwClean(c, text, before) {
+const AI_KW_PHRASES = ['hand block printed', 'hand block print', 'block printed', 'block print', 'hand printed', 'hand print'];      // our two-word brands are kept whole by the rule itself
+const AI_KW_TITLE_OK = ['print', 'printed', 'block', 'blockprint', 'hand', 'handmade', 'handprinted', 'ridhi', 'cpc'];
+const AI_KW_SHAPES = new Set(['square', 'rectangle', 'rectangular', 'oblong', 'round', 'circle', 'circular', 'oval']);
+// The phrases of one listing, longest first: ours, and its own colour when it is more than one word.
+function aiKwPhrases(c, F) {
+  const col = aiLine((F && F.colour) || (c && c.facts && c.facts.colour) || '');
+  const list = AI_KW_PHRASES.concat(/\s/.test(col) ? [col.toLowerCase()] : []);
+  return [...new Set(list)].sort((a, b) => b.length - a.length);
+}
+const aiKwJoin = (text, ph) => ph.reduce((t, p) => t.replace(aiWordRe(p, 'gi'), (m, pre, w) => pre + w.replace(/\s+/g, '-')), String(text || ''));
+const aiKwUnjoin = (text, ph) => ph.reduce((t, p) => t.replace(new RegExp(`(^|[\\s,;|])(${p.split(/\s+/).map(aiRx).join('-')})(?=$|[\\s,;|])`, 'gi'), (m, pre, w) => pre + w.replace(/-/g, ' ')), String(text || ''));
+const aiKwKey = w => (typeof lrSwKey === 'function' ? lrSwKey(w) : String(w).toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, ''));
+// A shape word that the new size does not say (54x54 is Square: "rectangular", "oblong" go; Round keeps "circle" / "circular").
+function aiKwShapeWrong(k, shape) {
+  if (!shape || !AI_KW_SHAPES.has(k)) return false;
+  const want = shape.toLowerCase();
+  if (k === want) return false;
+  if (want === 'round' && (k === 'circle' || k === 'circular')) return false;
+  if ((want === 'rectangle' || want === 'rectangular' || want === 'oblong') && (k === 'rectangle' || k === 'rectangular' || k === 'oblong')) return false;
+  return true;
+}
+function aiKwClean(c, text, before, o) {
+  o = o || {};
   if (typeof lrSuggestWords !== 'function') return { text: String(text || ''), removed: [], putBack: [] };
+  let F = o.F || null;
+  if (!F) { try { F = aiTitleFacts(c); } catch (e) { F = null; } }
+  const ph = aiKwPhrases(c, F);
   const max = aiKwMax(c);
-  const bef = String(before == null ? '' : before);
+  const bef = aiKwJoin(before == null ? '' : before, ph);
   const brands = typeof lrBrandWords === 'function' ? lrBrandWords(c.fresh, c.cfg) : [];
   const strip = w => String(w).replace(/^[^\p{L}\p{N}%]+|[^\p{L}\p{N}%"”″]+$/gu, '');
-  let words = String(text || '').split(/[\s,;|]+/).filter(Boolean);
+  let words = aiKwJoin(text, ph).split(/[\s,;|]+/).filter(Boolean);
   const putBack = [], pre = [];
   try {
     // 1 put back the protected words of the search terms before that the answer left out
@@ -41269,7 +41643,7 @@ function aiKwClean(c, text, before) {
     const nums = () => new Set(words.join(' ').match(/\d+(?:\.\d+)?/g) || []);
     const seen = new Set();
     bt.forEach((t, idx) => {
-      if (!t.cls || seen.has(t.k)) return;
+      if (!t.cls || seen.has(t.k) || /-/.test(t.w)) return;           // one of our joined phrases: step 1b puts it back, whole and in place
       seen.add(t.k);
       // a size: the whole size ("70 x 118 inch") when one of its numbers is gone from the answer — never a lone "x" or "inch"
       if (t.cls === 'size') {
@@ -41293,20 +41667,100 @@ function aiKwClean(c, text, before) {
       words.splice(at, 0, t.w);
       putBack.push({ w: t.w, why: 'protected, put back' });
     });
+    // 1b one of OUR phrases the text had ("hand block print") and the answer dropped or cut ("block print" left): back, whole, in its place
+    bef.split(/[\s,;|]+/).filter(w => /-/.test(w) && AI_KW_PHRASES.includes(w.toLowerCase().replace(/-/g, ' '))).forEach(w => {
+      if (words.some(x => aiKwKey(x) === aiKwKey(w))) return;
+      const full = w.toLowerCase().split('-');
+      const part = words.findIndex(x => /-/.test(x) && full.join(' ').includes(x.toLowerCase().split('-').join(' ')));
+      if (part >= 0) {
+        const had = words[part].toLowerCase().split('-');
+        words[part] = w;
+        putBack.push({ w: full.filter(x => !had.includes(x)).join(' '), why: 'protected, put back' });
+        return;
+      }
+      words.push(w);
+      putBack.push({ w: w.replace(/-/g, ' '), why: 'protected, put back' });
+    });
     // 2 the words it added that are not this product
     if (typeof kwAiNotThis === 'function') {
       const no = kwAiNotThis({ brand: c.brand, sku: c.sku, title: c.now.title, kw: bef, facts: c.facts, cfg: c.cfg }, words);
-      words = words.filter((w, i) => { if (!no.has(i)) return true; pre.push({ w: strip(w), why: no.get(i) }); return false; });
+      words = words.filter((w, i) => { if (!no.has(i)) return true; pre.push({ w: strip(w).replace(/-/g, ' '), why: no.get(i) }); return false; });
     }
   } catch (e) { /* the rule below still runs on the answer as written */ }
   let r;
   try {
-    r = lrSuggestWords(words.join(' '), { mode: 'kw', facts: c.facts, title: c.now.title, brands: typeof lrBrandWords === 'function' ? lrBrandWords(c.fresh, c.cfg) : [],
-      others: typeof kwOthers === 'function' ? kwOthers(c.cfg) : [], had: bef,
+    // the important words may repeat the title (given as "had"): never taken out as "in the title"
+    r = lrSuggestWords(words.join(' '), { mode: 'kw', facts: c.facts, title: c.now.title, brands,
+      others: typeof kwOthers === 'function' ? kwOthers(c.cfg) : [], had: bef + ' ' + AI_KW_TITLE_OK.join(' '),
       risk: typeof ipgKwRisk === 'function' && c.sku ? ipgKwRisk(c.brand, c.sku, c.fresh, c.cfg) : null, fits: t => !lrKwCheck(t, max).over });
-  } catch (e) { return { text: words.join(' '), removed: pre, putBack }; }
-  // only important words left and still over: nothing protected is cut — the checks say it is over the limit (Use is not enabled)
-  return { text: r.after, removed: pre.concat(r.removed.map(x => ({ w: x.w, why: typeof kwWhyLabel === 'function' ? kwWhyLabel(x.why) : x.why }))), putBack };
+  } catch (e) { return { text: aiKwUnjoin(words.join(' '), ph), removed: pre, putBack }; }
+  const removed = pre.concat(r.removed.map(x => ({ w: String(x.w).replace(/-/g, ' '), why: typeof kwWhyLabel === 'function' ? kwWhyLabel(x.why) : x.why })));
+  // 3 always (not only to fit): a shape the size contradicts, an out-of-season name, a lone word of a phrase that is kept
+  let toks = String(r.after || '').split(/\s+/).filter(Boolean);
+  const drop = (i, why) => { removed.push({ w: toks[i].replace(/-/g, ' '), why }); toks[i] = ''; };
+  toks.forEach((w, i) => { if (aiKwShapeWrong(aiKwKey(w), F && F.shape)) drop(i, `wrong shape (${F.fmt || 'the size'} is ${F.shape})`); });
+  try {
+    const cfg = c.cfg || {};
+    (cfg.events || []).forEach(ev => {
+      if (typeof lrSeasonState !== 'function' || !lrSeasonState(ev, new Date(), cfg.events).expired || typeof lrWords !== 'function') return;
+      const keys = new Set(lrWords(ev.words).map(aiKwKey));
+      toks.forEach((w, i) => { if (w && keys.has(aiKwKey(w))) drop(i, `out of season (${ev.name})`); });
+    });
+  } catch (e) { /* the season rule could not be read */ }
+  const inPh = new Set(), phKeys = [];
+  toks.forEach(w => { if (w && /-/.test(w)) { const parts = w.toLowerCase().split('-'); phKeys.push(parts); parts.forEach(p => inPh.add(aiKwKey(p))); } });
+  toks.forEach((w, i) => {
+    if (!w) return;
+    if (/-/.test(w)) {
+      const parts = w.toLowerCase().split('-');
+      const bigger = phKeys.find(q => q.length > parts.length && q.join(' ').includes(parts.join(' ')));
+      if (bigger) drop(i, `repeated (in “${bigger.join(' ')}”)`);
+    } else if (inPh.has(aiKwKey(w))) drop(i, 'repeated (part of a phrase kept)');
+  });
+  toks = toks.filter(Boolean);
+  // sizes length × breadth, the bigger number first (30 Nov 2026): "80x120" → "120x80", said under Fixed
+  const bf = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(aiKwUnjoin(toks.join(' '), ph)) : { text: aiKwUnjoin(toks.join(' '), ph), fixed: [] };
+  const sized = (r.sized || []).concat(bf.fixed).map(x => `${x.from} → ${x.to}`);
+  return { text: bf.text, removed, putBack, fixed: [...new Set(sized)] };
+}
+/** The change of the search terms against the current text, by units (our phrases kept whole): { kept, removed: [{ w, why }], added: [{ w, why }] }. */
+function aiKwDiff(c, now, after, removed, F) {
+  const ph = aiKwPhrases(c, F);
+  const units = t => aiKwJoin(t, ph).split(/[\s,;|]+/).filter(Boolean).map(w => ({ w: w.replace(/-/g, ' '), k: aiKwKey(w) })).filter(u => u.k);
+  const a = units(now), b = units(after);
+  const bk = new Set(b.map(u => u.k)), ak = new Set(a.map(u => u.k));
+  const why = new Map((removed || []).map(x => [aiKwKey(x.w), x.why]));
+  let win = [];
+  try { win = typeof aiWinAll === 'function' ? aiWinAll(c, now).words || [] : []; } catch (e) { win = []; }
+  const winWhy = new Map(win.map(x => [aiKwKey(x.w), x.why || 'winning word']));
+  const seen = new Set();
+  const once = u => { if (seen.has(u.k)) return false; seen.add(u.k); return true; };
+  // a size only turned round (80x120 → 120x80) is FIXED, not taken out and added
+  const numsKey = w => (String(w).match(/\d+(?:\.\d+)?/g) || []).slice().sort().join('|');
+  const fixed = [];
+  a.filter(u => !bk.has(u.k) && /\d/.test(u.w)).forEach(u => { const m = b.find(v => !ak.has(v.k) && /\d/.test(v.w) && numsKey(v.w) === numsKey(u.w)); if (m) { fixed.push(`${u.w} → ${m.w}`); seen.add(u.k); seen.add(m.k); } });
+  return {
+    fixed,
+    kept: a.filter(u => bk.has(u.k)).filter(once).map(u => u.w),
+    removed: a.filter(u => !bk.has(u.k)).filter(once).map(u => ({ w: u.w, why: why.get(u.k) || 'the AI took it out' })),
+    added: b.filter(u => !ak.has(u.k)).filter(once).map(u => ({ w: u.w, why: winWhy.get(u.k) || 'the AI added it' })),
+  };
+}
+// The diff, short (30 Nov 2026): one line of counts — "Kept 31 · Removed 18 · Added 13" — then three short lines (the first few of each), the
+// whole lists folded under "Show details".
+const AI_KW_DIFF_SHORT = 5;
+function aiKwDiffHtml(d) {
+  if (!d) return '';
+  const fx = d.fixed || [];
+  const few = (list, f) => list.slice(0, AI_KW_DIFF_SHORT).map(f).join(', ') + (list.length > AI_KW_DIFF_SHORT ? ` … +${list.length - AI_KW_DIFF_SHORT}` : '');
+  const rm = x => `<s>${aiEsc(x.w)}</s>`, ad = x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins>`;
+  const head = `Kept ${d.kept.length} · Removed ${d.removed.length} · Added ${d.added.length}${fx.length ? ` · Fixed ${fx.length}` : ''}`;
+  const lines = [d.kept.length ? `Kept ${d.kept.length}: ${few(d.kept, aiEsc)}` : 'Kept 0', d.removed.length ? `Removed ${d.removed.length}: ${few(d.removed, rm)}` : 'Removed 0',
+    d.added.length ? `Added ${d.added.length}: ${few(d.added, ad)}` : 'Added 0'].concat(fx.length ? [`Fixed: ${fx.map(aiEsc).join(' · ')}`] : []);
+  const full = `<div>Kept: ${d.kept.map(aiEsc).join(', ') || '—'}</div><div>Removed: ${d.removed.map(x => `${rm(x)} (${aiEsc(x.why)})`).join(', ') || '—'}</div>`
+    + `<div>Added: ${d.added.map(x => `${ad(x)} (${aiEsc(x.why)})`).join(', ') || '—'}</div>`;
+  return `<div class="ai-clean ai-kwdiff" data-ai-kwdiff><b data-ai-kwcount>${head}</b>${lines.map(l => `<div class="ai-kwl">${l}</div>`).join('')}`
+    + `<details class="ai-kwmore"><summary>Show details</summary>${full}</details></div>`;
 }
 
 /** OUR RULES ON A SUGGESTION: { pass, fails: [red, Approve disabled], notes: [amber, to look at] }. field: title | kw | bullets | desc | hl |
@@ -41344,7 +41798,10 @@ function aiCheck(c, field, value, o) {
     const inTitle = new Set(String(c.now.title).split(/[^\p{L}\p{N}%]+/u).filter(w => w.length > 2).map(key));
     // OUR WORD RULES (27 Nov 2026): our brands and the important words may stay though the title has them; any other title word is wasted
     const prot = new Set(aiProtected(t, 'kw', c.facts).flatMap(p => p.keys));
-    const dup = [...new Set(words.filter(w => w.length > 2 && inTitle.has(key(w)) && !prot.has(key(w))).map(w => w.toLowerCase()))];
+    // the important words (print, block print, hand block print, hand, handmade, hand printed) and our brands may repeat the title; for an
+    // AI suggestion (o.ai) a title word is never an issue at all (30 Nov 2026)
+    const okT = new Set(AI_KW_TITLE_OK.map(key).concat(typeof lrBrandWords === 'function' ? (() => { try { return lrBrandWords(c.fresh || c.row || {}, c.cfg).flatMap(b => String(b).split(/\s+/)).map(key); } catch (e) { return []; } })() : []));
+    const dup = o.ai ? [] : [...new Set(words.filter(w => w.length > 2 && inTitle.has(key(w)) && !prot.has(key(w)) && !okT.has(key(w))).map(w => w.toLowerCase()))];
     if (dup.length) add(fails, `already in the title: ${dup.slice(0, 8).join(', ')}`);
     const seen = new Map();
     words.forEach(w => { const k = key(w); if (k && !/^\d/.test(k)) seen.set(k, (seen.get(k) || 0) + 1); });
@@ -41453,10 +41910,12 @@ function aiOptsFor(task, field, c, x, before) {
   if (field === 'title') {
     o.max = aiTitleLimits(c).max;
     try { const tpl = typeof lrTemplateFor === 'function' ? lrTemplateFor(c.row, c.cfg) : null; if (tpl && tpl.template) o.tpl = tpl.template; } catch (e) { /* the backend's default order */ }
+    try { Object.assign(o, aiTitleParams(aiTitleFacts(c))); } catch (e) { /* asked without them */ }   // the shape, size format and our order
   }
   if (field === 'kw') {
     o.max = aiKwMax(c);
-    o.win = aiWinWords(c, before).slice(0, 25).map(e => e.w);            // the winning words it may use (our ads, then the bestseller words), best first
+    o.win = aiWinWords(c, before).slice(0, 25).map(e => e.w);
+    o.now = Array.isArray(before) ? before.join(' ') : String(before || '');   // correct these, not a rewrite (30 Nov 2026)            // the winning words it may use (our ads, then the bestseller words), best first
   }
   if (task === 'season') { o.season = x.season; o.hlmax = x.hlmax; }
   if (task === 'ip_rewrite') o.word = x.word;
@@ -41519,7 +41978,9 @@ async function aiOpen(btn) {
   if (!reply.ok) { host.innerHTML = /not set up|limit reached/i.test(reply.reason) ? aiQuietHtml(reply.reason) : aiFailHtml(job, reply.reason); return reply; }
   job.text = aiTextOf(job, reply.result || {});
   // search terms: our one rule runs on the AI's answer before it is shown (what it took out is said on the card)
-  if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; }
+  if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; job.fixed = cl.fixed || []; job.diff = aiKwDiff(c, job.before, job.text, cl.removed); }
+  // a title: the simple rule breaks fixed by Sellora before it is shown (shape to the size, the family's size format, a missing part)
+  if (field === 'title') { try { const af = aiTitleAutoFix(job.text, aiTitleFacts(c), c); job.text = af.text; job.fixed = af.fixed; } catch (e) { job.fixed = []; } }
   job.keep =field === 'aplus' || field === 'explain' || field === 'image' || field === 'page' ? [] : aiProtected(Array.isArray(job.before) ? job.before.join(' ') : job.before,
     field === 'kw' ? 'kw' : field === 'hl' ? 'hl' : 'title', c.facts);
   if (field === 'bullets' || field === 'desc') job.keep = [];      // a rewrite of the bullets / description keeps the facts, not each word
@@ -41546,7 +42007,7 @@ function aiTextOf(job, r) {
 function aiRecheck(job) {
   if (job.field === 'explain' || job.field === 'image' || job.field === 'page') { job.chk = { pass: true, fails: [], notes: [] }; return job.chk; }
   const o = { keep: job.keep, word: job.task === 'ip_rewrite' ? job.x.wk || job.x.word : '', season: job.task === 'season' ? job.x.season : '', seasonWords: job.x.swords || [],
-    hlMax: job.x.hlmax };
+    hlMax: job.x.hlmax, ai: true };
   job.chk = aiCheck(job.c, job.field === 'aplus' ? 'aplus' : job.field, job.text, o);
   return job.chk;
 }
@@ -41569,14 +42030,23 @@ function aiActHtml(job) {
   const tip = job.chk.pass ? '' : ` title="${aiEsc('Fix what is red first: ' + job.chk.fails.join(' · '))}"`;
   if (job.field === 'explain' || job.field === 'image') return '';
   if (job.field === 'aplus') return `<button type="button" class="sp-main" data-ai-act="copy" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Copy A+ text</button><span class="muted ai-hint">A+ is made in Seller Central → A+ Content Manager; paste it there.</span>`;
-  if (job.use === 'lc') return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Use AI version</button><span class="muted ai-hint">Fills the box above — Check and Apply as always.</span>`;
-  if (job.use === 'tt' || job.use === 'kf') return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Use AI version</button><span class="muted ai-hint">Puts it in this row — then Check with Amazon &amp; send as always.</span>`;
-  if (job.use === 'ipg' && (job.field === 'title' || job.field === 'kw')) return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Use in Fix all ${job.field === 'kw' ? 'search terms' : 'titles'}</button>`;
+  // the buttons that only FILL a box or a row: always enabled (30 Nov 2026) — "Approve & send" still waits for the rules
+  if (job.use === 'lc') return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}">Use AI version</button><span class="muted ai-hint">Fills the box above — Check and Apply as always.</span>`;
+  if (job.use === 'tt' || job.use === 'kf') return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}">Use AI version</button><span class="muted ai-hint">Puts it in this row — then Check with Amazon &amp; send as always.</span>`;
+  if (job.use === 'ipg' && (job.field === 'title' || job.field === 'kw')) return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}">Use in Fix all ${job.field === 'kw' ? 'search terms' : 'titles'}</button>`;
   return `<button type="button" class="sp-main" data-ai-act="approve" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Approve &amp; send</button><span class="muted ai-hint">Amazon checks it first; you see before → after.</span>`;
 }
 // The checks, as the suggestions show them: ✓ passes / ✕ red reasons, and amber notes.
-const aiChkHtml = chk => `<div class="tt-chk ai-chk${chk.pass ? '' : ' is-bad'}" data-ai-chk>${chk.pass ? '✓ Passes every rule we check' : '✕ ' + aiEsc(chk.fails.join(' · '))}</div>`
+// What is still wrong, in plain words (30 Nov 2026): "Still wrong by house style: … → change to …" (the fix our rules would make, when one exists).
+const aiStillText = (fails, fixTo) => `Still wrong by house style: ${fails.join(' · ')}${fixTo ? ` → change to “${fixTo}”` : ''}`;
+const aiJobFixTo = job => (job && job.field === 'title' && job.chk && !job.chk.pass ? aiTitleFixTo(job.c, aiLine(job.text)) : '');
+const aiChkHtml = (chk, fixTo) => `<div class="tt-chk ai-chk${chk.pass ? '' : ' is-bad'}" data-ai-chk>${chk.pass ? '✓ Passes every rule we check' : '✕ ' + aiEsc(aiStillText(chk.fails, fixTo))}</div>`
   + (chk.notes.length ? `<div class="ai-note">• ${aiEsc(chk.notes.join(' · '))}</div>` : '');
+/** The title our rules would make of an AI title that still breaks one (lrTitleFix — the smallest change), '' when there is none. */
+function aiTitleFixTo(c, t) {
+  if (typeof lrTitleFix !== 'function' || !c || !c.ctx || !t) return '';
+  try { const r = lrTitleFix(Object.assign({}, c.row || {}, { shownTitle: t }), c.ctx, { title: t }); return r && !r.held && r.after && r.after !== t ? r.after : ''; } catch (e) { return ''; }
+}
 /** One card: old and AI side by side, the checks, the action, the cost. */
 function aiCardHtml(job) {
   const r = (job.reply && job.reply.result) || {};
@@ -41606,7 +42076,8 @@ function aiCardHtml(job) {
     + `<details class="kf-ed"><summary>Edit the AI text</summary><textarea data-ai-edit="${aiEsc(job.id)}" rows="${rows}" spellcheck="false">${aiEsc(val)}</textarea>${job.field === 'bullets' ? '<small class="muted">One bullet per line.</small>' : ''}</details></div></div>`
     + (job.putBack && job.putBack.length ? `<p class="ai-clean ai-put">Put back: ${job.putBack.map(x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins> (${aiEsc(x.why)})`).join(', ')}</p>` : '')
     + (job.cleaned && job.cleaned.length ? `<p class="muted ai-clean">Our rules took out of the AI's answer: ${job.cleaned.slice(0, 12).map(x => `<s>${aiEsc(x.w)}</s> (${aiEsc(x.why)})`).join(', ')}${job.cleaned.length > 12 ? ` +${job.cleaned.length - 12}` : ''}</p>` : '')
-    + `<div data-ai-chks>${aiChkHtml(job.chk)}</div><div class="ai-a">${aiActHtml(job)}</div>` + foot;
+    + aiFixedHtml(job.fixed) + aiKwDiffHtml(job.diff)
+    + `<div data-ai-chks>${aiChkHtml(job.chk, aiJobFixTo(job))}</div><div class="ai-a">${aiActHtml(job)}</div>` + foot;
 }
 // The card follows an edit of the AI text: its length, its checks, its button (the box being typed in keeps its place).
 function aiEdited(el) {
@@ -41622,7 +42093,7 @@ function aiEdited(el) {
   const nw = card.querySelector('[data-ai-new]');
   if (nw) nw.innerHTML = aiMarkHtml(job.before, job.text);
   const chks = card.querySelector('[data-ai-chks]');
-  if (chks) chks.innerHTML = aiChkHtml(job.chk);
+  if (chks) chks.innerHTML = aiChkHtml(job.chk, aiJobFixTo(job));
   const act = card.querySelector('.ai-a');
   if (act) act.innerHTML = aiActHtml(job);
   return null;
@@ -41673,7 +42144,9 @@ function aiSay(job, text) {
 }
 /** Use AI version: into the screen it came from — Listing Content's box, a Fix all row, or the Fix all popup of IP & Trademark Guard. */
 function aiUse(job) {
-  if (!job.chk || !job.chk.pass) return null;
+  // USE IS ALWAYS ALLOWED (30 Nov 2026): it only fills a box or a row — what is still wrong is said on the card, and the box's own checks
+  // and the send's Amazon check follow as always
+  if (!job || job.text == null) return null;
   aiMarkUsed(job.brand, job.sku, job.text);
   if (job.use === 'lc') return aiUseLc(job);
   if (job.use === 'tt' || job.use === 'kf') return aiUseRow(job.use, job.x.key, job.text);
@@ -42057,7 +42530,7 @@ const PR_LEVELS = {
 };
 // The problems that make a listing with stock Critical / Important. Keys: Listing Health's detectors and each screen's own words.
 const PR_CRIT = new Set(['amazon_error', 'amazon_suppressed', 'no_main_image', 'trademark', 'amzerr', 'sup', 'nomain', 'tm']);
-const PR_IMP = new Set(['aplus_missing', 'aplus_draft', 'aplus_rejected', 'keyword_bytes', 'title_template', 'size_format', 'dimension_order', 'title_length', 'title_keyword',
+const PR_IMP = new Set(['aplus_missing', 'aplus_draft', 'aplus_rejected', 'keyword_bytes', 'title_template', 'size_format', 'title_length', 'title_keyword',
   'title_contains', 'variation_naming', 'images_below', 'few', 'wrong_category', 'cat_mixed', 'cat_none', 'cat_rank']);
 let PR = { f: {}, memo: new WeakMap(), memoCtx: null };
 
@@ -42208,7 +42681,7 @@ let CL_STORE = null;              // the draft store (IndexedDB; tests give thei
 let CL_SAVE_T = 0;
 
 function clBlank() {
-  return { brand: 'SP', src: '', srcTitle: '', pt: '', parentSku: '', parentAsin: '', theme: '', attrs: {}, readAll: false, srcColour: '', srcSize: '',
+  return { brand: 'SP', src: '', cloned: '', srcTitle: '', pt: '', parentSku: '', parentAsin: '', theme: '', attrs: {}, readAll: false, srcColour: '', srcSize: '',
     sku: '', colour: '', size: '', price: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '', fields: {},
     schema: null, msg: '', amz: null, sent: null, savedAt: 0, ai: {}, busy: '' };
 }
@@ -42247,7 +42720,8 @@ function clDraftSoon() { clearTimeout(CL_SAVE_T); CL_SAVE_T = setTimeout(clDraft
 async function clDraftLoad() {
   let d = null;
   try { d = await clStore().get(); } catch (e) { d = null; }
-  if (d && typeof d === 'object') { CL = Object.assign(clBlank(), d, { busy: '', amz: null, msg: `Draft restored (saved ${new Date(d.savedAt || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}).` }); return true; }
+  if (d && typeof d === 'object') { if (d.pt && d.src && d.cloned == null) d.cloned = d.src;   // a draft from before 30 Nov: its clone is its SKU box
+    CL = Object.assign(clBlank(), d, { busy: '', amz: null, msg: `Draft restored (saved ${new Date(d.savedAt || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}).` }); return true; }
   return false;
 }
 async function clDraftClear() {
@@ -42264,25 +42738,80 @@ async function clDraftClear() {
  * ============================================================================================ */
 // The research / costing records Sellora keeps for new products (none yet: the option is greyed out, never invented).
 const clResearch = () => (typeof RESEARCH_SAVED !== 'undefined' && Array.isArray(RESEARCH_SAVED) ? RESEARCH_SAVED : []);
-/** Clone from the ListingMatch cache: product type, parent, theme, the variation and content values, the attributes it holds. */
-function clClone(srcSku) {
+/** CLONE (fixed 30 Nov 2026). Create Listing never loaded the listing cache itself: a clone found the SKU only when another screen had
+ *  already loaded a fresh copy (under 24 h) — else "not in the auto refresh data". Now:
+ *    1 the cache in memory → copied at once (as before);
+ *    2 not loaded yet → "Loading listings…": this browser's saved copy (lmEnsure), then the backend's copy being read (lmRefresh);
+ *    3 still not there → read straight from Amazon (?lfix=get — read-only), every attribute;
+ *    4 "not found" only when Amazon has no such SKU for this brand either.
+ *  Returns true at once when the cache holds it (step 1), else a promise of true / false. */
+function clClone(srcSku, o) {
+  o = o || {};
   const b = CL.brand;
   const sku = String(srcSku || '').trim();
-  const m = typeof lmGet === 'function' ? lmGet(sku, b) : null;
-  if (!m) { CL.msg = `${sku || 'That SKU'} is not in the auto refresh data of ${b === 'CPC' ? 'CPC' : 'Ridhi'} — check the brand and the SKU.`; return false; }
+  if (!sku) { CL.msg = 'Type the SKU to copy.'; return false; }
+  const m = !o.amazon && typeof lmGet === 'function' ? lmGet(sku, b) : null;
+  if (m) return clCloneTake(sku, m, false);
+  return (async () => {
+    let got = null;
+    if (!o.amazon && typeof lmEnsure === 'function') {
+      CL.busy = 'load'; CL.msg = 'Loading listings…'; clDraw();
+      try { await lmEnsure(); } catch (e) { /* the backend's copy next */ }
+      got = typeof lmGet === 'function' ? lmGet(sku, b) : null;
+      if (!got && typeof lmRefresh === 'function') {
+        try { await Promise.race([Promise.resolve(lmRefresh()), new Promise(r => setTimeout(r, CL_LOAD_WAIT_MS))]); } catch (e) { /* Amazon next */ }
+        got = typeof lmGet === 'function' ? lmGet(sku, b) : null;
+      }
+    }
+    if (got) { CL.busy = ''; clCloneTake(sku, got, false); clDraw(); return true; }
+    // not in the cache (or the cache could not be read): straight from Amazon — a read, nothing is changed there
+    CL.busy = 'load'; CL.msg = `Reading ${sku} from Amazon (read-only)…`; clDraw();
+    let r = null;
+    try { r = typeof baCall === 'function' ? await baCall({ lfix: 'get', brand: b, sku }) : null; } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+    CL.busy = '';
+    const brandName = b === 'CPC' ? 'CPC' : 'Ridhi';
+    if (!r || !r.ok || !r.attributes || !Object.keys(r.attributes).length) {
+      CL.msg = `${sku} was not found: it is not in the auto refresh data of ${brandName}, and Amazon has no SKU ${sku} for ${brandName} either${r && r.error ? ` (${String(r.error).slice(0, 160)})` : ''} — check the brand and the SKU.`;
+      clDraw();
+      return false;
+    }
+    clCloneTake(sku, clFromAmazon(sku, b, r), true);
+    clDraw();
+    return true;
+  })();
+}
+const CL_LOAD_WAIT_MS = 20000;            // how long a clone waits for the backend's copy of the listing cache before asking Amazon
+// Amazon's own read of a listing (?lfix=get) in the shape of a ListingMatch record (lmGet), plus every attribute.
+function clFromAmazon(sku, b, r) {
+  const A = r.attributes || {};
+  const one = k => { const v = (A[k] || [])[0]; return v && v.value != null ? String(v.value) : ''; };
+  const row = ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).find(x => x.sku === sku);
+  const rel = (A.child_parent_sku_relationship || [])[0] || {};
+  return { sku, pt: r.productType || '', t: one('item_name') || r.title || '', bl: (A.bullet_point || []).map(x => String(x.value || '')).filter(Boolean), d: one('product_description'),
+    kw: (A.generic_keyword || []).map(x => String(x.value || '')).filter(Boolean).join(' '), psku: rel.parent_sku || '', theme: ((A.variation_theme || [])[0] || {}).name || '',
+    itk: one('item_type_keyword'), va: { color: one('color'), size: one('size') }, cat: { pa: row && row.parent ? [row.parent] : [] }, attrs: A };
+}
+// The clone itself: product type, parent, theme, the variation and content values, the attributes it holds (Amazon's read: all of them).
+function clCloneTake(sku, m, fromAmazon) {
   const va = m.va || {};
-  const attrs = {};
-  Object.keys(va).forEach(k => { if (va[k]) attrs[k] = [clOne(va[k])]; });
-  if (m.itk) attrs.item_type_keyword = [clOne(m.itk)];
-  Object.assign(CL, { src: sku, srcTitle: m.t || '', pt: m.pt || '', parentSku: m.psku || '', parentAsin: ((m.cat && m.cat.pa) || [])[0] || '', theme: m.theme || '', attrs, readAll: false,
+  let attrs = {};
+  if (fromAmazon) Object.keys(m.attrs || {}).forEach(k => { if (!CL_NEVER_COPY.test(k)) attrs[k] = JSON.parse(JSON.stringify(m.attrs[k])); });
+  else {
+    Object.keys(va).forEach(k => { if (va[k]) attrs[k] = [clOne(va[k])]; });
+    if (m.itk) attrs.item_type_keyword = [clOne(m.itk)];
+  }
+  Object.assign(CL, { src: sku, cloned: sku, srcTitle: m.t || '', pt: m.pt || '', parentSku: m.psku || '', parentAsin: ((m.cat && m.cat.pa) || [])[0] || '', theme: m.theme || '', attrs, readAll: !!fromAmazon,
     srcColour: va.color || '', srcSize: va.size || '', title: m.t || '', bullets: (m.bl || []).concat(['', '', '', '', '']).slice(0, Math.max(5, (m.bl || []).length)), desc: m.d || '', kw: m.kw || '',
     colour: '', size: '', sku: '', amz: null, sent: null, ai: {}, schema: CL.schema && CL.schema.pt === m.pt ? CL.schema : null,
-    msg: `Copied from ${sku}: product type ${m.pt || '—'}${m.psku ? ', parent ' + m.psku : ''}${m.theme ? ', theme ' + m.theme : ''}. Type the new SKU, its colour / size and price — or read every attribute from Amazon.` });
+    msg: fromAmazon ? `Copied from ${sku}, read from Amazon (it is not in the listing cache): product type ${m.pt || '—'}${m.psku ? ', parent ' + m.psku : ''}${m.theme ? ', theme ' + m.theme : ''}, every attribute (pictures and the product identifier are not copied). Type the new SKU, its colour / size and price.`
+      : `Copied from ${sku}: product type ${m.pt || '—'}${m.psku ? ', parent ' + m.psku : ''}${m.theme ? ', theme ' + m.theme : ''}. Type the new SKU, its colour / size and price — or read every attribute from Amazon.` });
   clDraftSoon();
   return true;
 }
-/** "Read every attribute from Amazon" (a click): the source listing's whole attribute set (?lfix=get) — not its pictures, not its product id. */
+/** "Read every attribute from Amazon" (a click): the source listing's whole attribute set (?lfix=get) — not its pictures, not its product id.
+ *  Before a clone (a SKU typed, nothing copied yet): the clone itself, read from Amazon. */
 async function clReadAll() {
+  if (CL.src && CL.cloned !== CL.src) return clClone(CL.src, { amazon: true });
   if (!CL.src || typeof baCall !== 'function') return null;
   CL.busy = 'read';
   clDraw();
@@ -42335,6 +42864,13 @@ function clSimple(shape) {
 function clAttributes() {
   const a = JSON.parse(JSON.stringify(CL.attrs || {}));
   Object.keys(a).forEach(k => { if (CL_NEVER_COPY.test(k) && k !== 'externally_assigned_product_identifier') delete a[k]; });
+  // the clone's colour / size never go with the new listing: only what is typed (below)
+  delete a.color; delete a.size;
+  // the safe fields the family agrees on, where the clone holds none (brand, fabric, material, origin, dangerous goods, care, pattern, style)
+  Object.entries(clFamFill()).forEach(([k, v]) => { if (!clFilled(a[k])) a[k] = v; });
+  // item_shape from the NEW size (30 Nov 2026 — the same shape rule as the AI title): Square for 54x54, Round for a round size
+  const F = clF();
+  if (F && F.shape && (a.item_shape || F.famShape)) a.item_shape = [clOne(F.shape)];
   Object.entries(CL.fields || {}).forEach(([k, v]) => { if (String(v).trim()) a[k] = k === 'externally_assigned_product_identifier' ? [{ type: 'upc', value: String(v).trim() }] : [clOne(String(v).trim())]; });
   if (CL.title) a.item_name = [clOne(CL.title)];
   const bl = (CL.bullets || []).map(s => String(s).trim()).filter(Boolean);
@@ -42353,14 +42889,114 @@ function clAttributes() {
   if (!a.condition_type) a.condition_type = [{ value: 'new_new' }];
   return a;
 }
-// The required fields and where each one stands: [{ name, title, group, filled, simple }].
+// The required fields and where each one stands: [{ name, title, group, filled, simple, fam }] — fam: the value came from the family
+// (the clone or its siblings), not typed here.
 function clRequired() {
   if (!CL.schema) return [];
   const a = clAttributes();
   return CL.schema.required.map(name => {
     const shape = CL.schema.shapes[name] || {};
-    return { name, title: shape.title || name, group: clGroupOf(name), filled: clFilled(a[name]), simple: clSimple(shape), shape };
+    const filled = clFilled(a[name]);
+    return { name, title: shape.title || name, group: clGroupOf(name), filled, simple: clSimple(shape), shape, fam: filled && clFromFamily(name) };
   });
+}
+
+/* ----- PREPARED FROM THE FAMILY (30 Nov 2026): only what is safe, never invented — unknown stays Missing ----- */
+const CL_FAM_SAFE = ['brand', 'fabric_type', 'material', 'country_of_origin', 'supplier_declared_dg_hz_regulation', 'care_instructions', 'pattern', 'pattern_name', 'style', 'style_name'];
+const CL_FAM_PLAIN = /^(country_of_origin|supplier_declared_dg_hz_regulation)$/;     // a code, no language tag
+// The family's listings (the clone's siblings under the same parent) as Sellora holds them.
+function clFamily() {
+  if (!CL.parentAsin || typeof lmGet !== 'function') return [];
+  return ((typeof HEALTH !== 'undefined' && HEALTH[CL.brand] && HEALTH[CL.brand].rows) || []).filter(r => r.parent === CL.parentAsin).map(r => lmGet(r.sku, CL.brand)).filter(Boolean);
+}
+/** The safe fields the clone does not hold, from the family: { name: attribute value }. Brand = the brand; dangerous goods = Not Applicable
+ *  (when the schema allows it); fabric, material, origin, care, pattern, style = the value every sibling that has one agrees on. */
+function clFamFill() {
+  const out = {};
+  if (!CL.src) return out;
+  const has = k => clFilled((CL.attrs || {})[k]);
+  const allowed = (name, v) => { const s = CL.schema && CL.schema.shapes && CL.schema.shapes[name]; const e = s && clSimple(s) && clSimple(s).enum; return !e || e.map(x => String(x).toLowerCase()).includes(String(v).toLowerCase()); };
+  const put = (name, v) => { out[name] = [CL_FAM_PLAIN.test(name) ? { value: v } : clOne(v)]; };
+  if (!has('brand')) { let b = ''; try { b = typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, (typeof LR !== 'undefined' && LR) || LR_DEFAULT) : ''; } catch (e) { b = ''; } if (b) put('brand', b); }
+  if (!has('supplier_declared_dg_hz_regulation') && allowed('supplier_declared_dg_hz_regulation', 'not_applicable')) put('supplier_declared_dg_hz_regulation', 'not_applicable');
+  const fam = clFamily();
+  CL_FAM_SAFE.filter(n => n !== 'brand' && n !== 'supplier_declared_dg_hz_regulation' && !has(n)).forEach(n => {
+    const vals = [...new Set(fam.map(m => String(((m.va || {})[n]) || '').trim()).filter(Boolean))];
+    if (vals.length === 1 && allowed(n, vals[0])) put(n, vals[0]);
+  });
+  return out;
+}
+// A field's value came from the family (the clone's attributes or clFamFill) — not typed, not the content, not the new colour / size / shape.
+/* ----- SIZE ORDER of the typed size (30 Nov 2026): length × breadth, the bigger number first — 80x120 → 120x80 (listing-rules.js lrDimPair) ----- */
+function clSizeOrder() {
+  const n = (String(CL.size || '').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  if (n.length !== 2 || n[0] >= n[1] || /\bcm\b/i.test(CL.size)) return null;
+  const to = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(CL.size).text : String(CL.size).replace(/^(\D*)(\d+(?:\.\d+)?)(\D+)(\d+(?:\.\d+)?)/, (m, a, x, mid, y) => a + y + mid + x);
+  return to && to !== CL.size ? { from: `${n[0]}x${n[1]}`, to: `${n[1]}x${n[0]}`, text: to } : null;
+}
+/* ----- LIKELY TYPOS before Check with Amazon (30 Nov 2026) — a suggestion only, one click to take it -----
+ *  "1005 cotton" → "100% Cotton" (a percent typed as a 5); a colour, fabric or material 1–2 letters off one the family already writes
+ *  ("Nature Spring" → "Natural Spring"). [{ k: 'colour' | a field name, label, from, to }] */
+const CL_TYPO_FIELDS = { fabric_type: 'Fabric type', material: 'Material' };
+function clTypos() {
+  const out = [];
+  if (!CL.src) return out;
+  const fam = clFamily();
+  const near = (v, list) => {
+    const a = String(v || '').trim().toLowerCase();
+    if (a.length < 4 || typeof lrEdit !== 'function') return '';
+    let best = '', bd = 3;
+    [...new Set(list.map(x => String(x || '').trim()).filter(Boolean))].forEach(x => {
+      const b = x.toLowerCase();
+      if (b === a || Math.abs(b.length - a.length) > 2) return;
+      const d = lrEdit(a, b, 2);
+      if (d >= 1 && d <= 2 && d < bd) { bd = d; best = x; }
+    });
+    return best;
+  };
+  if (CL.colour) {
+    const to = near(CL.colour, fam.map(m => (m.va || {}).color).concat(CL.srcColour ? [CL.srcColour] : []));
+    if (to) out.push({ k: 'colour', label: 'Colour', from: CL.colour, to });
+  }
+  const a = clAttributes();
+  Object.keys(CL_TYPO_FIELDS).forEach(name => {
+    const v = String((CL.fields || {})[name] != null && String(CL.fields[name]).trim() ? CL.fields[name] : clVal(a[name]) || '').trim();
+    if (!v) return;
+    const pct = v.match(/^(\d{1,3})5\s+([A-Za-z][A-Za-z ]*)$/);
+    if (pct && Number(pct[1]) > 0 && Number(pct[1]) <= 100) { out.push({ k: name, label: CL_TYPO_FIELDS[name], from: v, to: `${Number(pct[1])}% ${pct[2].replace(/\b[a-z]/g, ch => ch.toUpperCase())}` }); return; }
+    const to = near(v, fam.map(m => (m.va || {})[name]));
+    if (to) out.push({ k: name, label: CL_TYPO_FIELDS[name], from: v, to });
+  });
+  return out;
+}
+const clTypoHtml = t => `<div class="cl-typo" style="font-size:11.5px">Did you mean <b>${clEsc(t.to)}</b>? <button type="button" class="ghost im-b" data-cl="typofix" data-cl-k="${clEsc(t.k)}" data-cl-v="${clEsc(t.to)}">Use ${clEsc(t.to)}</button></div>`;
+const clFromFamily = name => !String((CL.fields || {})[name] || '').trim() && !CL_CONTENT.includes(name) && !/^(color|size|item_shape|purchasable_offer|condition_type|parentage_level|child_parent_sku_relationship|variation_theme|externally_assigned_product_identifier)$/.test(name)
+  && (clFilled((CL.attrs || {})[name]) || Object.prototype.hasOwnProperty.call(clFamFill(), name));
+
+/* ----- THE NEW SKU FROM THE FAMILY'S PATTERN (30 Nov 2026) — RTC211-6090 (60x90) → RTC211-5454 for 54x54. Only once the new colour and
+ *  size are typed and the SKU was really copied; only the size pattern — never "the next number" (that gave RTC211-80121). ----- */
+const clTaken = sku => !!sku && (['SP', 'CPC'].some(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).some(r => r.sku === sku)) || (typeof lmGet === 'function' && !!lmGet(sku)));
+/** → { sku, why, taken } or null. */
+function clSkuSuggest() {
+  if (!CL.src || CL.cloned !== CL.src || !CL.colour || !CL.size) return null;
+  const F = clF();
+  const src = String(CL.src);
+  // the clone's size: its size attribute, else the size its title names
+  let old = (String(CL.srcSize || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
+  if (!old.length && typeof hTitleSizes === 'function') { const t = hTitleSizes(CL.srcTitle || '')[0]; if (t) old = t.one ? [t.a] : t.c == null ? [t.a, t.b] : [t.a, t.b, t.c]; }
+  if (F && F.nums && F.nums.length && old.length) {
+    const forms = old.length === 1 ? [String(old[0])] : [old.join(''), old.slice().reverse().join(''), old.slice().sort((x, y) => x - y).join(''), old.slice().sort((x, y) => y - x).join('')];
+    for (const f of [...new Set(forms)]) {
+      const m = src.match(new RegExp(`(^|[^0-9])(${f})(?![0-9])`));
+      if (!m) continue;
+      // the new size in the same order the old one was written in the SKU (smaller first when it was)
+      const smallFirst = old.length === 1 || f === old.slice().sort((x, y) => x - y).join('');
+      const n = F.round ? [F.nums[0]] : F.nums.slice().sort((x, y) => (smallFirst ? x - y : y - x));
+      const sku = src.slice(0, m.index + m[1].length) + n.join('') + src.slice(m.index + m[0].length);
+      if (sku !== src) return { sku, why: `the family's pattern: ${src} is ${CL.srcSize}`, taken: clTaken(sku) };
+    }
+  }
+  return null;                        // no size in the clone's SKU: no suggestion (the person types it)
 }
 
 /* ============================================================================================
@@ -42374,9 +43010,25 @@ function clCtx() {
   const row = Object.assign({}, srcRow || {}, { brand: b, sku, title: CL.title, shownTitle: CL.title, submittedTitle: CL.title, qty: null,
     content: Object.assign({}, (srcRow && srcRow.content) || {}, { title: CL.title, titleLen: CL.title.length }) });
   delete row._h;
-  return Object.assign(c, { sku, row, fresh: row, rows: !!(c.rows && srcRow), pt: CL.pt, asin: '',
+  // the NEW colour and size only (30 Nov 2026): an empty box is empty — the clone's value is a grey placeholder, never used by a check or the AI
+  const out = Object.assign(c, { sku, row, fresh: row, rows: !!(c.rows && srcRow), pt: CL.pt, asin: '',
     now: { title: CL.title, bullets: CL.bullets.slice(), desc: CL.desc, kw: CL.kw, hl: [] },
-    facts: Object.assign({}, c.facts || {}, CL.colour ? { colour: CL.colour } : {}, CL.size ? { size: CL.size } : {}) });
+    facts: Object.assign({}, c.facts || {}, { colour: CL.colour || '', size: CL.size || '' }) });
+  // …and the shape its new size says (Square for 54x54), for the word rules
+  if (CL.size && typeof aiTitleFacts === 'function') {
+    try { const F = clTitleFacts(out); if (F && F.shape) out.facts.shape = /oblong|rectangular/i.test(F.shape) ? 'rectangle' : F.shape.toLowerCase(); } catch (e) { /* the clone's shape */ }
+  } else if (!CL.size) out.facts.shape = '';
+  return out;
+}
+// The new listing's title facts, worked out once per colour / size (clCtx inside clWithCat — the catalogue sees the new listing).
+function clF() {
+  if (!CL.src || !CL.size || typeof aiTitleFacts !== 'function') return null;
+  const k = [CL.brand, CL.src, CL.colour, CL.size, CL.srcTitle, CL.srcColour, CL.srcSize].join('|');
+  if (clF.k === k && clF.v) return clF.v;
+  let v = null;
+  try { v = clWithCat(() => clTitleFacts(clCtx())); } catch (e) { v = null; }
+  clF.k = k; clF.v = v;
+  return v;
 }
 // The new listing in the catalogue while it is judged (the title template is matched by the catalogue's sub-category), then out again.
 function clWithCat(fn) {
@@ -42386,17 +43038,23 @@ function clWithCat(fn) {
   if (!cats || !src) return fn();
   const had = Object.prototype.hasOwnProperty.call(cats[b], sku);
   const was = cats[b][sku];
-  cats[b][sku] = Object.assign({}, src, CL.colour ? { color: CL.colour } : {}, CL.size ? { size: CL.size } : {});
+  cats[b][sku] = Object.assign({}, src, { color: CL.colour || '', size: CL.size || '' });
   try { return fn(); } finally { if (had) cats[b][sku] = was; else delete cats[b][sku]; }
 }
 // The protected words a new title keeps: the clone's (its brand, product, shape, material, print) with the new colour and size.
 function clKeep(c) {
   if (typeof aiProtected !== 'function') return [];
-  const base = aiProtected(CL.srcTitle || '', 'title', c.facts).filter(p => p.cls !== 'colour' && p.cls !== 'size');
+  // the shape goes with the size (30 Nov 2026): a new size of another shape keeps the NEW shape word, never the clone's
+  const F = CL.size ? clTitleFacts(c) : null;
+  const newShape = F && F.shape && F.famShape ? F.shape : '';
+  const base = aiProtected(CL.srcTitle || '', 'title', c.facts).filter(p => p.cls !== 'colour' && p.cls !== 'size' && !(newShape && p.cls === 'shape'));
+  if (newShape) base.push({ text: newShape, cls: 'shape', keys: [typeof lrSwKey === 'function' ? lrSwKey(newShape) : newShape.toLowerCase()] });
   if (CL.colour) base.push({ text: CL.colour, cls: 'colour', keys: CL.colour.split(/\s+/).map(w => (typeof lrSwKey === 'function' ? lrSwKey(w) : w.toLowerCase())).filter(Boolean) });
   if (CL.size) base.push({ text: CL.size, cls: 'size', keys: [] });
   return base;
 }
+// The new listing's title facts (listing-ai.js aiTitleFacts): its colour and size, the shape its size says, the family's size format and order.
+const clTitleFacts = c => (typeof aiTitleFacts === 'function' ? aiTitleFacts(c, { colour: CL.colour, size: CL.size, srcTitle: CL.srcTitle, srcColour: CL.srcColour, srcSize: CL.srcSize }) : null);
 const clTidy = list => list.map(f => String(f).replace(/^(still|would add): /, ''));
 /** The four content fields judged: { title, bullets, desc, kw } — each { pass, fails, notes }. */
 function clChecks() {
@@ -42414,13 +43072,24 @@ function clChecks() {
   });
 }
 // A failed check's priority (listing-priority.js), as if the listing were live: a trademark is Critical, a broken rule Important.
-function clPrio(fails, field) {
-  if (typeof prLevel !== 'function' || !fails.length) return '';
+function clPrioKeys(fails, field) {
   const keys = [];
   if (fails.some(f => /another brand|risky word/i.test(f))) keys.push('tm');
   if (field === 'title') keys.push('title_template');
   if (field === 'kw' && fails.some(f => /bytes/.test(f))) keys.push('keyword_bytes');
-  return typeof prChipHtml === 'function' ? prChipHtml(prLevel({ stock: null, live: true, problems: keys })) : '';
+  if (fails.some(f => /still (?:names|says)/.test(f))) keys.push('size_format');      // an old size / shape / colour left in the text (30 Nov 2026)
+  return keys;
+}
+function clPrio(fails, field) {
+  if (typeof prLevel !== 'function' || !fails.length) return '';
+  return typeof prChipHtml === 'function' ? prChipHtml(prLevel({ stock: null, live: true, problems: clPrioKeys(fails, field) })) : '';
+}
+// An AI suggestion may be used when no Important or Critical issue is left (30 Nov 2026); without the priority file: when it passes.
+function clAiOk(chk, field) {
+  if (!chk) return false;
+  if (chk.pass) return true;
+  if (typeof prLevel !== 'function') return false;
+  return prLevel({ stock: null, live: true, problems: clPrioKeys(chk.fails, field) }) === 'wait';
 }
 
 /* ============================================================================================
@@ -42437,14 +43106,17 @@ function clPreSubmit() {
   if (CL.parentSku) {
     const sib = ['SP', 'CPC'].flatMap(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).filter(r => r.parent && r.parent === CL.parentAsin).map(r => lmGet && lmGet(r.sku, b)).filter(Boolean));
     const same = sib.find(m => String((m.va || {}).color || '').toLowerCase() === CL.colour.toLowerCase() && String((m.va || {}).size || '').toLowerCase() === CL.size.toLowerCase());
-    add((CL.colour || CL.size) && !same, 'Its own colour / size in the family', !(CL.colour || CL.size) ? 'type the new colour or size' : same ? `${same.sku} already has this colour and size` : '');
+    add(CL.colour && CL.size && !same, 'Its own colour / size in the family', !CL.colour && !CL.size ? 'type the new colour / size' : !CL.colour ? 'type the new colour' : !CL.size ? 'type the new size' : same ? `${same.sku} already has this colour and size` : '');
   }
   const req = clRequired();
   const miss = req.filter(r => !r.filled);
   add(!!CL.schema && !miss.length, 'Every required field filled', !CL.schema ? 'read the required fields first' : miss.length ? `${miss.length} missing: ${miss.slice(0, 6).map(r => r.title).join(', ')}` : '');
+  out[out.length - 1].k = 'req';
   const chk = clChecks();
   [['title', 'The title passes our title rules'], ['bullets', 'The bullets pass'], ['desc', 'The description passes'], ['kw', 'The search terms pass']].forEach(([k, t]) => add(chk[k].pass, t, chk[k].fails.join(' · ')));
-  return { checks: out, pass: out.every(x => x.ok), chk };
+  // "Check with Amazon" may run before the UPC and the pictures (the person adds those after); Create still needs every field
+  const reqAmz = !!CL.schema && !miss.some(r => r.name !== 'externally_assigned_product_identifier');
+  return { checks: out, pass: out.every(x => x.ok), amzPass: out.every(x => x.ok || (x.k === 'req' && reqAmz)), chk, req, miss };
 }
 /** "Check with Amazon": Amazon's VALIDATION_PREVIEW of the whole new listing (nothing is created). The test site cannot ask. */
 async function clAmazonCheck() {
@@ -42464,7 +43136,7 @@ async function clAmazonCheck() {
 /** Create: THE ONE SEND PATH — Amazon's check → the person approves → send → read again → Listing History "Created". */
 function clCreate() {
   const pre = clPreSubmit();
-  if (!pre.pass || clTestSite() || typeof sqSendWithCheck !== 'function') return null;
+  if (!pre.pass || clTestSite() || typeof sqSendWithCheck !== 'function') return null;     // Create: every check, the UPC too
   const job = { brand: CL.brand, sku: CL.sku, asin: '', label: CL.title || CL.sku,
     body: { lcreate: 'put', brand: CL.brand, sku: CL.sku, productType: CL.pt, attributes: clAttributes() },
     changes: [{ field: 'Created', old: '', new: CL.title, attr: '' }] };
@@ -42487,35 +43159,72 @@ function clClose() {
 /* ============================================================================================
  * 6. ✨ AI WRITE — the shared aiAsk, the approved house style (hidden until AI is set up)
  * ============================================================================================ */
-async function clAiWrite() {
-  if (typeof aiAsk !== 'function' || typeof aiOn !== 'function' || !aiOn() || !CL.src) return null;
-  CL.busy = 'ai';
+const CL_AI_FIELDS = [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']];
+// The clone's text of a field, with the new colour / size / shape swapped in (what the AI is asked to CORRECT, not rewrite).
+function clNowOf(field, F) {
+  const v = field === 'bullets' ? CL.bullets.map(s => String(s).trim()).filter(Boolean) : String(CL[field] || '');
+  if (!F || typeof aiTextSwap !== 'function') return v;
+  try { return aiTextSwap(v, F, field === 'kw' ? 'the search terms' : undefined).value; } catch (e) { return v; }
+}
+/** Sellora's own fixes on a field's text — the AI's answer, or (no AI) the clone's text: { text, fixed, left, diff, cleaned }. */
+function clFix(field, text, c, F) {
+  const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
+  try {
+    if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
+    else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
+    else if (field === 'kw' && typeof aiKwClean === 'function') {
+      // search terms: corrected against the CURRENT ones (the clone's, new colour / size / shape in): phrases whole, the important words may
+      // repeat the title, repeats / other brands / another colour, size, shape or season / the 249 bytes out — and the change shown
+      const now = clNowOf('kw', F);
+      const cl = aiKwClean(c, s.text, now, { F });
+      s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || []; s.fixed = cl.fixed || [];
+      s.diff = typeof aiKwDiff === 'function' ? aiKwDiff(c, now, s.text, cl.removed, F) : null;
+    }
+  } catch (e) { /* shown as written; the checks still run */ }
+  return s;
+}
+async function clAiWrite(o) {
+  o = o || {};
+  const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
+  if ((!ai && !o.prep) || !CL.src) return null;
+  CL.busy = o.prep ? 'prep' : 'ai';
   clDraw();
   const c = clWithCat(() => clCtx());
   const words = clKeep(c).map(p => p.text);
   const avoid = typeof aiAvoid === 'function' ? aiAvoid(c) : [];
   const style = typeof aiStyleParam === 'function' ? aiStyleParam(CL.pt) : '';
-  const base = { words, avoid, style, newsku: CL.sku || 'NEW', colour: CL.colour, size: CL.size };
+  // the facts first (30 Nov 2026): the shape the new size says, the family's size format, our title order, the old values never to copy
+  const F = clWithCat(() => clTitleFacts(c));
+  const tp = typeof aiTitleParams === 'function' ? aiTitleParams(F) : {};
+  const base = Object.assign({ words, avoid, style, newsku: CL.sku || 'NEW', colour: CL.colour, size: CL.size }, tp.shape ? { shape: tp.shape } : {}, tp.fmt ? { fmt: tp.fmt } : {}, tp.was ? { was: tp.was } : {});
   let tpl = '';
   try { const t = typeof lrTemplateFor === 'function' ? lrTemplateFor(Object.assign({}, c.row, { sku: CL.src }), c.cfg) : null; tpl = t && t.template ? t.template : ''; } catch (e) { tpl = ''; }
   CL.ai = {};
-  for (const [task, field] of [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']]) {
-    // search terms: the winning words of its product type go with the question (kw-win.js — our ads, the bestseller scout; none without data)
-    if (task === 'kw' && typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without them */ } }
-    const extra = task === 'title' ? { max: 75, tpl } : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [] } : {};
-    const r = await aiAsk(task, CL.brand, CL.src, Object.assign({}, base, extra));
-    if (!r.ok) { CL.ai[field] = { err: r.reason }; if (/not set up|limit reached/i.test(r.reason || '')) break; continue; }
-    const v = r.result || {};
-    // search terms: our one rule runs on the answer first (repeats, other brands, title words it added, the limit) — listing-ai.js aiKwClean
-    const kwClean = task === 'kw' && typeof aiKwClean === 'function' ? aiKwClean(c, v.kw, CL.kw) : null;
-    CL.ai[field] = { text: task === 'title' ? v.title : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description : kwClean ? kwClean.text : v.kw, style: r.style || null, cost: r.costUsd,
-      cleaned: kwClean ? kwClean.removed : [], putBack: kwClean ? kwClean.putBack || [] : [] };
+  let off = !ai;
+  for (const [task, field] of CL_AI_FIELDS) {
+    let r = null;
+    if (!off) {
+      // search terms: the winning words of its product type go with the question (kw-win.js — our ads, the bestseller scout; none without data)
+      if (task === 'kw' && typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without them */ } }
+      const extra = task === 'title' ? Object.assign({ max: 75, tpl }, tp.order ? { order: tp.order } : {})
+        : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [], now: clNowOf('kw', F) } : {};
+      r = await aiAsk(task, CL.brand, CL.src, Object.assign({}, base, extra));
+      if (!r.ok && /not set up|limit reached/i.test(r.reason || '')) off = true;
+    }
+    if (r && r.ok) {
+      const v = r.result || {};
+      const text = task === 'title' ? v.title || '' : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description || '' : v.kw || '';
+      CL.ai[field] = Object.assign(clFix(field, text, c, F), { style: r.style || null, cost: r.costUsd, by: 'ai' });
+    } else if (o.prep) {
+      // Prepare listing without the AI (not set up, or it failed): the clone's own text, fixed by the same rules
+      CL.ai[field] = Object.assign(clFix(field, clNowOf(field, field === 'kw' ? F : null), c, F), { by: 'rules', why: r && r.reason ? r.reason : '' });
+    } else CL.ai[field] = { err: (r && r.reason) || 'AI not set up yet' };
   }
   CL.busy = '';
   clDraw();
   return CL.ai;
 }
-// A suggestion judged by the same rules as the field (it can be used only when it passes).
+// A suggestion judged by the same rules as the field — shown in plain words, never blocking (Use it only fills the box).
 function clAiCheck(field) {
   const s = CL.ai[field];
   if (!s || s.err) return null;
@@ -42523,18 +43232,91 @@ function clAiCheck(field) {
   Object.assign(CL, { [field === 'title' ? 'title' : field === 'bullets' ? 'bullets' : field === 'desc' ? 'desc' : 'kw']: field === 'bullets' ? (s.text || []).concat(['', '', '', '', '']).slice(0, 5) : s.text });
   const r = clChecks()[field];
   Object.assign(CL, was);
+  // a suggested search term that the title also says is never an issue (30 Nov 2026)
+  if (field === 'kw') { r.fails = r.fails.filter(f => !/already in the title/.test(f)); r.pass = !r.fails.length; }
+  // what Sellora could not fix by itself (another size in cm, another shape word) is said too
+  if (s.left && s.left.length) { r.fails = r.fails.concat(s.left.filter(x => !r.fails.includes(x))); r.pass = false; }
   return r;
 }
-function clAiUse(field) {
+/** Use it: ALWAYS (30 Nov 2026) — it only fills the box; the box's own checks and the pre-submit check follow. */
+function clAiUse(field, quiet) {
   const s = CL.ai[field];
-  const chk = clAiCheck(field);
-  if (!s || !chk || !chk.pass) return null;
+  if (!s || s.err || s.text == null) return null;
   if (field === 'bullets') CL.bullets = (s.text || []).concat(['', '', '', '', '']).slice(0, Math.max(5, (s.text || []).length));
   else CL[field] = s.text;
-  CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
+  if (field === 'kw') CL.kwNote = null;
+  if (s.by === 'ai') CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
+  s.used = true;
+  if (!quiet) { clDraftSoon(); clDraw(); }
+  return true;
+}
+/** Use all: every suggestion into its box. */
+function clAiUseAll() {
+  const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length;
+  CL.msg = n ? `${n} suggestion${n === 1 ? '' : 's'} put in the boxes — the checks below follow them.` : CL.msg;
   clDraftSoon();
   clDraw();
-  return true;
+  return n;
+}
+/** ✨ PREPARE LISTING (30 Nov 2026), one click after the clone and the new colour / size / price: the SKU from the family's pattern (when
+ *  the box is empty), the required fields (read once), the safe fields from the family, item_shape from the size, and the title, bullets,
+ *  description and search terms in one go (the AI when it is set up, else the clone's text) — each fixed by our rules, each with its own
+ *  Use it, plus Use all. Nothing is sent: Check with Amazon → approve stays the only way. */
+async function clPrepare() {
+  if (!CL.src) { CL.msg = 'Copy a SKU first.'; clDraw(); return null; }
+  if (!CL.colour || !CL.size) { CL.msg = `Type the new ${!CL.colour && !CL.size ? 'colour and size' : !CL.colour ? 'colour' : 'size'} first — the clone's is only shown grey.`; clDraw(); return null; }
+  CL.busy = 'prep';
+  clDraw();
+  if (!CL.sku) { const sg = clSkuSuggest(); if (sg) { CL.sku = sg.sku; CL.skuSug = sg; } }
+  if (!CL.schema && CL.pt) { await clSchemaRead(); CL.busy = 'prep'; }
+  await clAiWrite({ prep: true });
+  CL.prepared = Date.now();
+  const n = Object.values(CL.ai).filter(s => s && !s.err).length;
+  CL.msg = `Prepared: ${n} of 4 texts suggested${Object.values(CL.ai).some(s => s && s.by === 'rules') ? ' (from the clone, fixed by our rules — the AI is not set up)' : ''}. Use each one, or Use all.`;
+  CL.busy = '';
+  clDraftSoon();
+  clDraw();
+  return CL.ai;
+}
+
+/* ----- THE READINESS CHECKLIST (30 Nov 2026) — sticky at the top; a click goes to the part ----- */
+function clReady(pre) {
+  pre = pre || clPreSubmit();
+  const by = t => pre.checks.find(x => x.t === t) || { ok: true, why: '' };
+  const skuC = by('A new SKU'), own = CL.parentSku ? by('Its own colour / size in the family') : { ok: !!(CL.colour && CL.size), why: 'type the new colour / size' };
+  const req = pre.req || [];
+  const reqNoUpc = req.filter(r => r.name !== 'externally_assigned_product_identifier');
+  const upcReq = req.find(r => r.name === 'externally_assigned_product_identifier');
+  const upc = String((CL.fields || {}).externally_assigned_product_identifier || '').trim();
+  const items = [
+    { k: 'sku', ok: skuC.ok, t: 'SKU', why: skuC.why, to: 'clSecNew' },
+    { k: 'csp', ok: own.ok && Number(CL.price) > 0, t: 'colour / size / price', why: !own.ok ? own.why : Number(CL.price) > 0 ? '' : 'type the price', to: 'clSecNew' },
+    { k: 'req', ok: !!CL.schema && reqNoUpc.every(r => r.filled), t: CL.schema ? `required fields (${reqNoUpc.filter(r => r.filled).length} of ${reqNoUpc.length})` : 'required fields', why: CL.schema ? reqNoUpc.filter(r => !r.filled).map(r => r.title).slice(0, 4).join(', ') : 'read them', to: 'clSecReq' },
+    { k: 'title', ok: pre.chk.title.pass, t: 'title', why: pre.chk.title.fails.join(' · '), to: 'clSecTitle' },
+    { k: 'bullets', ok: pre.chk.bullets.pass, t: 'bullets', why: pre.chk.bullets.fails.join(' · '), to: 'clSecBullets' },
+    { k: 'desc', ok: pre.chk.desc.pass, t: 'description', why: pre.chk.desc.fails.join(' · '), to: 'clSecDesc' },
+    { k: 'kw', ok: pre.chk.kw.pass, t: 'keywords', why: pre.chk.kw.fails.join(' · '), to: 'clSecKw' },
+    { k: 'pics', warn: true, ok: false, t: 'pictures', why: 'add later in Image Manager', to: 'clSecCreate' },
+    { k: 'upc', warn: !upc, ok: !!upc, t: 'UPC / product ID', why: upc ? '' : 'add the new listing\'s own UPC', to: 'clSecReq', opt: !upcReq },
+  ];
+  const ty = clTypos(), so = clSizeOrder();
+  if (ty.length || so) items.splice(2, 0, { k: 'typo', warn: true, ok: false, t: `check ${ty.length + (so ? 1 : 0)} possible typo${ty.length + (so ? 1 : 0) === 1 ? '' : 's'}`,
+    why: ty.map(t => `${t.label} "${t.from}" — did you mean ${t.to}?`).concat(so ? [`Size order — ${so.from} should be ${so.to}`] : []).join(' · '), to: so && !ty.length ? 'clSecNew' : ty.some(t => t.k !== 'colour') ? 'clSecReq' : 'clSecNew' });
+  const must = items.filter(i => !i.warn && i.k !== 'upc');
+  const ready = must.every(i => i.ok);
+  const after = items.filter(i => i.warn && i.k !== 'typo').map(i => (i.k === 'pics' ? 'add pictures' : 'add the UPC'));
+  const typo = items.find(i => i.k === 'typo');
+  const todo = must.filter(i => !i.ok);
+  const plain = (typo ? `Check first: ${typo.why}. ` : '') + (ready ? `Ready to check with Amazon.${after.length ? ` ${after.length} thing${after.length === 1 ? '' : 's'} to do after: ${after.join(', ')}.` : ''}`
+    : `Not ready yet — ${todo.length} to do: ${todo.map(i => i.t + (i.why ? ` (${i.why.slice(0, 80)})` : '')).join(' · ')}.`);
+  return { items, ready, plain };
+}
+function clReadyHtml(pre) {
+  const r = clReady(pre);
+  const chip = i => `<button type="button" class="cl-rd ${i.ok ? 'is-ok' : i.warn ? 'is-warn' : 'is-no'}" data-cl="goto" data-cl-t="${i.to}" title="${clEsc(i.why || '')}">${i.ok ? '✅' : i.warn ? '⚠️' : '✕'} ${clEsc(i.t)}${i.warn && i.why ? ` <small>${clEsc(i.why)}</small>` : ''}</button>`;
+  const prep = CL.src ? `<button type="button" class="ghost im-b ai-btn" data-cl="prep"${CL.busy ? ' disabled' : ''} title="${clEsc(!CL.colour || !CL.size ? 'Type the new colour and size first' : 'The SKU, the required fields from the family and the four texts, in one go — nothing is sent')}">${CL.busy === 'prep' ? '✨ Preparing…' : '✨ Prepare listing'}</button>` : '';
+  return `<div class="card cl-card cl-ready${r.ready ? ' is-ready' : ''}" id="clReady" style="position:sticky;top:0;z-index:6;padding:8px 14px;margin-bottom:10px">`
+    + `<div class="cl-rd-row">${r.items.map(chip).join('')}<span class="cl-rd-go">${prep}</span></div><div class="cl-rd-sum" data-cl-sum>${clEsc(r.plain)}</div></div>`;
 }
 
 /* ============================================================================================
@@ -42549,9 +43331,17 @@ function clAiHtml(field) {
   if (s.err) return `<div class="ai-quiet">✨ ${clEsc(s.err)}</div>`;
   const chk = clAiCheck(field);
   const text = Array.isArray(s.text) ? s.text.map((b, i) => `${i + 1}. ${b}`).join('\n') : s.text;
-  const line = typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
-  return `<div class="ai-card cl-ai"><div class="ai-h"><b>✨ AI suggestion</b></div><div class="tt-new ai-txt">${clEsc(text)}</div>${clChkHtml(chk, field)}`
-    + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}"${chk && chk.pass ? '' : ' disabled'}>Use it</button></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
+  const line = s.by === 'rules' ? `From ${CL.src}'s own text, fixed by our rules${s.why ? ' — the AI: ' + s.why : ''}` : typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
+  const fixedLine = s.fixed && s.fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${s.fixed.map(clEsc).join(' · ')}</p>` : '';
+  const diff = field === 'kw' && s.diff && typeof aiKwDiffHtml === 'function' ? aiKwDiffHtml(s.diff) : '';
+  // what is still wrong, in plain words — never blocking (Use it only fills the box)
+  let fixTo = '';
+  if (chk && !chk.pass && field === 'title' && typeof aiTitleFixTo === 'function') { try { fixTo = clWithCat(() => aiTitleFixTo(clCtx(), s.text)); } catch (e) { fixTo = ''; } }
+  const still = !chk ? '' : chk.pass ? '<div class="tt-chk">✓ Passes every rule we check</div>'
+    : `<div class="tt-chk is-bad">${clPrio(chk.fails, field)} ${clEsc(typeof aiStillText === 'function' ? aiStillText(chk.fails, fixTo) : 'Still wrong by house style: ' + chk.fails.join(' · '))}</div>`;
+  const head = s.by === 'rules' ? '✨ Prepared suggestion' : '✨ AI suggestion';
+  return `<div class="ai-card cl-ai" data-cl-ai="${field}"><div class="ai-h"><b>${head}</b>${s.used ? ' <span class="muted">· in the box</span>' : ''}</div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${diff}${still}`
+    + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}">Use it</button><span class="muted ai-hint">Fills the box — the checks follow it.</span></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
 }
 function clDraw() {
   const box = typeof $ === 'function' ? $('clPane') : null;
@@ -42572,51 +43362,61 @@ function clDraw() {
   // --- start ---
   const start = card('1 · Start', `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">`
     + `<div><div style="font-size:12.5px;font-weight:600">Clone an existing SKU</div><div class="muted" style="font-size:11.5px;margin-bottom:4px">A new colour or size in a family: copies its product type, parent, theme and attributes.</div>`
-    + `${input('src', CL.src, 'SKU to copy, e.g. RTC14-1')} <button type="button" class="ghost im-b" data-cl="clone">Copy from this SKU</button>`
-    + (CL.src && CL.pt ? ` <button type="button" class="ghost im-b" data-cl="readall"${CL.busy === 'read' ? ' disabled' : ''}>${CL.busy === 'read' ? 'Reading…' : CL.readAll ? 'Read again from Amazon' : 'Read every attribute from Amazon'}</button>` : '') + '</div>'
+    + `${input('src', CL.src, 'SKU to copy, e.g. RTC14-1')} <button type="button" class="ghost im-b" data-cl="clone"${CL.busy === 'load' ? ' disabled' : ''}>${CL.busy === 'load' ? 'Copying…' : 'Copy from this SKU'}</button>`
+    + (CL.src ? ` <button type="button" class="ghost im-b" data-cl="readall"${CL.busy === 'read' || CL.busy === 'load' ? ' disabled' : ''} title="A read of the listing on Amazon — nothing is changed there">${CL.busy === 'read' ? 'Reading…' : CL.readAll && CL.cloned === CL.src ? 'Read again from Amazon' : 'Read every attribute from Amazon'}</button>` : '') + (CL.busy === 'load' ? ' <span class="muted" style="font-size:12px"><span class="spin"></span>' + clEsc(CL.msg) + '</span>' : '') + '</div>'
     + `<div><div style="font-size:12.5px;font-weight:600">From a Research product</div>`
     + (research.length ? `<select data-cl-in="research">${research.map((r, i) => `<option value="${i}">${clEsc(r.name || r.title || 'Research ' + (i + 1))}</option>`).join('')}</select>`
       : '<button type="button" class="ghost im-b" disabled title="Sellora keeps no saved research or costing record yet">No research records yet</button>') + '</div></div>');
   // --- the new listing ---
-  const newer = card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;font-size:12.5px">`
-    + `<label>New SKU<br>${input('sku', CL.sku, 'e.g. RTC14-9')}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}</label>`
-    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
-    + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`);
+  // the clone's colour / size: only a grey placeholder — an empty box says so, and no check or AI reads the placeholder
+  const need = t => `<div class="cl-need" style="font-size:11.5px;color:var(--warn, #b45309)">Type the new ${t}</div>`;
+  const sg = CL.src ? clSkuSuggest() : null;
+  const skuTip = sg && sg.sku !== CL.sku ? `<div style="font-size:11.5px"><button type="button" class="ghost im-b" data-cl="skuuse" data-cl-v="${clEsc(sg.sku)}" title="${clEsc(sg.why)}">Use ${clEsc(sg.sku)}</button>${sg.taken ? ' <span class="err">already a listing of ours</span>' : ''}</div>`
+    : sg && sg.sku === CL.sku ? `<div class="muted" style="font-size:11.5px">From ${clEsc(sg.why)}${sg.taken ? ' — <span class="err">already a listing of ours</span>' : ''}</div>` : '';
+  const takenNow = CL.sku && clTaken(CL.sku) ? `<div class="err" style="font-size:11.5px">${clEsc(CL.sku)} already exists</div>` : '';
+  const typos = clTypos(), sizeOrd = clSizeOrder();
+  const newer = `<div id="clSecNew">` + card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;font-size:12.5px">`
+    + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}${typos.filter(t => t.k === 'colour').map(clTypoHtml).join('')}</label>`
+    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${sizeOrd ? `<div class="cl-typo" style="font-size:11.5px">Size order — ${clEsc(sizeOrd.from)} should be ${clEsc(sizeOrd.to)} (length × breadth, bigger first) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="${clEsc(sizeOrd.text)}">Use ${clEsc(sizeOrd.text)}</button></div>` : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
+    + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`) + '</div>';
   // --- the required fields ---
   const groups = CL_GROUPS.map(g => {
     const list = req.filter(r => r.group === g);
     if (!list.length) return '';
     return `<div class="cl-g"><div class="cl-gh">${g} <span class="muted">${list.filter(r => r.filled).length} of ${list.length} filled</span></div>`
-      + list.map(r => `<div class="cl-f">${clChip(r.filled, r.filled ? 'Filled' : 'Missing')} <b>${clEsc(r.title)}</b> <span class="muted ui-mono">${clEsc(r.name)}</span>`
+      + list.map(r => `<div class="cl-f">${clChip(r.filled, r.filled ? 'Filled' : 'Missing')} <b>${clEsc(r.title)}</b> <span class="muted ui-mono">${clEsc(r.name)}</span>${r.fam ? ' <span class="cl-fam" title="Copied from the family (the SKU you cloned or its sizes and colours) — change it if this one differs">from family</span>' : ''}`
         + (r.simple && !CL_CONTENT.includes(r.name) && !['color', 'size'].includes(r.name) ? ' ' + (r.simple.enum ? `<select data-cl-field="${clEsc(r.name)}"><option value="">—</option>${r.simple.enum.slice(0, 200).map((v, i) => `<option value="${clEsc(v)}"${String(CL.fields[r.name] || clVal((CL.attrs || {})[r.name])) === String(v) ? ' selected' : ''}>${clEsc((r.simple.enumNames || [])[i] || v)}</option>`).join('')}</select>`
           : `<input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] != null ? CL.fields[r.name] : clVal((CL.attrs || {})[r.name]))}" style="width:220px">`)
           : r.name === 'externally_assigned_product_identifier' ? ` <input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] || '')}" placeholder="the new listing's own UPC" style="width:160px">`
-            : r.filled ? ` <span class="muted">${clEsc(clVal(clAttributes()[r.name]).slice(0, 80))}</span>` : ' <span class="muted">— from the clone, Amazon\'s read, or the content below</span>') + '</div>').join('') + '</div>';
+            : r.filled ? ` <span class="muted">${clEsc(clVal(clAttributes()[r.name]).slice(0, 80))}</span>` : ' <span class="muted">— from the clone, Amazon\'s read, or the content below</span>')
+        + typos.filter(t => t.k === r.name).map(clTypoHtml).join('') + '</div>').join('') + '</div>';
   }).join('');
   const reqNames = new Set((CL.schema && CL.schema.required) || []);
   const extra = Object.keys(clAttributes()).filter(n => !reqNames.has(n));
-  const reqCard = card('3 · Required fields', CL.schema
-    ? groups + (extra.length ? `<details class="cl-more"><summary>Good to fill (${extra.length})</summary><div class="muted" style="font-size:12px">${extra.map(n => clEsc(n)).join(', ')}</div></details>` : '')
+  const allA = clAttributes();
+  const reqCard = `<div id="clSecReq">` + card('3 · Required fields', CL.schema
+    ? groups + (extra.length ? `<details class="cl-more"><summary>Good to fill (${extra.length})</summary><div class="muted" style="font-size:12px">${extra.map(n => `${clEsc(n)}${n === 'item_shape' || clFromFamily(n) ? ': <b>' + clEsc(clVal(allA[n]).slice(0, 40)) + '</b>' : ''}`).join(', ')}</div></details>` : '')
     : `<button type="button" class="ghost im-b" data-cl="schema"${CL.pt && CL.busy !== 'schema' ? '' : ' disabled'}>${CL.busy === 'schema' ? 'Reading…' : 'Read the required fields'}</button> <span class="muted" style="font-size:12px">${CL.pt ? 'From Amazon\'s schema for ' + clEsc(CL.pt) + ' (kept with the draft).' : 'Clone a SKU first.'}</span>`,
-    CL.schema ? `${req.filter(r => r.filled).length} of ${req.length} filled` : '');
+    CL.schema ? `${req.filter(r => r.filled).length} of ${req.length} filled` : '') + '</div>';
   // --- the content ---
   const aiBtn = typeof aiOn === 'function' && aiOn() && CL.src ? ` <button type="button" class="ghost im-b ai-btn" data-cl="ai"${CL.busy === 'ai' ? ' disabled' : ''}>${CL.busy === 'ai' ? '✨ Writing…' : '✨ AI write'}</button>` : '';
-  const content = card('4 · Content' + aiBtn,
-    `<div class="cl-c"><b>Title</b> <span class="muted">${CL.title.length} characters</span><textarea data-cl-in="title" rows="2" style="width:100%">${clEsc(CL.title)}</textarea>${clChkHtml(chk.title, 'title')}${clAiHtml('title')}</div>`
-    + `<div class="cl-c"><b>Bullet points</b>${CL.bullets.map((b, i) => `<textarea data-cl-in="bullet" data-cl-i="${i}" rows="2" style="width:100%">${clEsc(b)}</textarea>`).join('')}${clChkHtml(chk.bullets, 'bullets')}${clAiHtml('bullets')}</div>`
-    + `<div class="cl-c"><b>Description</b> <span class="muted">${CL.desc.length} characters</span><textarea data-cl-in="desc" rows="4" style="width:100%">${clEsc(CL.desc)}</textarea>${clChkHtml(chk.desc, 'desc')}${clAiHtml('desc')}</div>`
-    + `<div class="cl-c"><b>Search terms</b> <span class="muted">${typeof lrKwBytes === 'function' ? lrKwBytes(CL.kw) : CL.kw.length} bytes of words</span> <button type="button" class="ghost im-b" data-cl="kwsug" title="Our word rules on the text in the box, and the winning words of its product type added when they fit">Suggest search terms</button><textarea data-cl-in="kw" rows="2" style="width:100%">${clEsc(CL.kw)}</textarea>${clKwNoteHtml()}${clChkHtml(chk.kw, 'kw')}${clAiHtml('kw')}</div>`,
+  const useAll = Object.values(CL.ai || {}).some(s => s && !s.err) ? ' <button type="button" class="sp-main" data-cl="aiuseall" style="width:auto;padding:4px 12px">Use all</button>' : '';
+  const content = card('4 · Content' + aiBtn + useAll,
+    `<div class="cl-c" id="clSecTitle"><b>Title</b> <span class="muted">${CL.title.length} characters</span><textarea data-cl-in="title" rows="2" style="width:100%">${clEsc(CL.title)}</textarea>${clChkHtml(chk.title, 'title')}${clAiHtml('title')}</div>`
+    + `<div class="cl-c" id="clSecBullets"><b>Bullet points</b>${CL.bullets.map((b, i) => `<textarea data-cl-in="bullet" data-cl-i="${i}" rows="2" style="width:100%">${clEsc(b)}</textarea>`).join('')}${clChkHtml(chk.bullets, 'bullets')}${clAiHtml('bullets')}</div>`
+    + `<div class="cl-c" id="clSecDesc"><b>Description</b> <span class="muted">${CL.desc.length} characters</span><textarea data-cl-in="desc" rows="4" style="width:100%">${clEsc(CL.desc)}</textarea>${clChkHtml(chk.desc, 'desc')}${clAiHtml('desc')}</div>`
+    + `<div class="cl-c" id="clSecKw"><b>Search terms</b> <span class="muted">${typeof lrKwBytes === 'function' ? lrKwBytes(CL.kw) : CL.kw.length} bytes of words</span> <button type="button" class="ghost im-b" data-cl="kwsug" title="Our word rules on the text in the box, and the winning words of its product type added when they fit">Suggest search terms</button><textarea data-cl-in="kw" rows="2" style="width:100%">${clEsc(CL.kw)}</textarea>${clKwNoteHtml()}${clChkHtml(chk.kw, 'kw')}${clAiHtml('kw')}</div>`,
     'checked by the same rules as every suggestion');
   // --- the pre-submit check and Create ---
   const amz = CL.amz ? `<div class="cl-amz ${CL.amz.test ? 'muted' : CL.amz.ok ? 'is-ok' : 'err'}">${clEsc(CL.amz.text)}</div>` : '';
   const checks = card('5 · Pre-submit check', `<ul class="cl-checks">${pre.checks.map(x => `<li>${clChip(x.ok, x.t)}${x.why ? ` <span class="muted">— ${clEsc(x.why)}</span>` : ''}</li>`).join('')}</ul>`
-    + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="ghost im-b" data-cl="amz"${pre.pass && CL.busy !== 'amz' ? '' : ' disabled'}>${CL.busy === 'amz' ? 'Checking…' : 'Check with Amazon'}</button>${amz}</div>`,
-    pre.pass ? 'all our checks pass' : 'every one must pass');
+    + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="${pre.amzPass ? 'sp-main cl-amz-go' : 'ghost im-b'}" data-cl="amz"${pre.amzPass && CL.busy !== 'amz' ? '' : ' disabled'} title="Amazon's own check of the whole listing — nothing is created">${CL.busy === 'amz' ? 'Checking…' : 'Check with Amazon'}</button>${amz}</div>`,
+    pre.pass ? 'all our checks pass' : pre.amzPass ? 'ready for Amazon\'s check — Create also needs the UPC' : 'every one must pass');
   const after = CL.sent ? `<div style="margin-top:8px;font-size:12.5px">${CL.sent.state === 'accepted' ? '✅ Created on Amazon' : CL.sent.state === 'working' ? '⏳ Amazon is still working on it' : '✕ ' + clEsc(CL.sent.why || CL.sent.state)} — ${clEsc(CL.sent.sku)}</div>`
     + (CL.sent.state === 'accepted' || CL.sent.state === 'working' ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="ghost im-b" data-cl="pics">Add pictures in Image Manager</button><button type="button" class="ghost im-b" data-cl="close" title="A new SKU cannot be put back: this sets its quantity to 0, through Amazon's check">Close this listing</button></div>` : '') : '';
-  const create = card('6 · Create', `<button type="button" data-cl="create" style="width:auto;padding:6px 14px"${pre.pass && !test ? '' : ' disabled'}>Create on Amazon</button> `
-    + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`);
-  box.innerHTML = `<div class="cl-wrap">${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
+  const create = '<div id="clSecCreate">' + card('6 · Create', `<button type="button" data-cl="create" style="width:auto;padding:6px 14px"${pre.pass && !test ? '' : ' disabled'}>Create on Amazon</button> `
+    + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`) + '</div>';
+  box.innerHTML = `<div class="cl-wrap">${CL.src ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
 }
 
 /* ----- the screen's typing and clicks ----- */
@@ -42666,7 +43466,7 @@ function clClick(el) {
       clDraw();
     })();
   }
-  if (act === 'clone') { const v = (typeof document !== 'undefined' && document.querySelector && document.querySelector('[data-cl-in="src"]')) ? document.querySelector('[data-cl-in="src"]').value : CL.src; clClone(v); return clDraw(); }
+  if (act === 'clone') { const v = (typeof document !== 'undefined' && document.querySelector && document.querySelector('[data-cl-in="src"]')) ? document.querySelector('[data-cl-in="src"]').value : CL.src; const r = clClone(v); clDraw(); return r; }
   if (act === 'readall') return clReadAll();
   if (act === 'schema') return clSchemaRead();
   if (act === 'amz') return clAmazonCheck();
@@ -42676,6 +43476,12 @@ function clClick(el) {
   if (act === 'clear') return clDraftClear();
   if (act === 'ai') return clAiWrite();
   if (act === 'aiuse') return clAiUse(el.dataset.clF);
+  if (act === 'aiuseall') return clAiUseAll();
+  if (act === 'prep') return clPrepare();
+  if (act === 'typofix') { const k = el.dataset.clK, v = el.dataset.clV || ''; if (k === 'colour') CL.colour = v; else if (k) CL.fields[k] = v; clDraftSoon(); return clDraw(); }
+  if (act === 'sizeuse') { CL.size = el.dataset.clV || CL.size; clDraftSoon(); return clDraw(); }
+  if (act === 'skuuse') { CL.sku = el.dataset.clV || CL.sku; clDraftSoon(); return clDraw(); }
+  if (act === 'goto') { const n = typeof document !== 'undefined' && document.getElementById ? document.getElementById(el.dataset.clT) : null; if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return n; }
   return null;
 }
 /** Opening the screen: the draft kept in this browser comes back; nothing is read from Amazon or asked of the AI. */
@@ -75518,7 +76324,9 @@ function foStockOf(asin, b, o) {
       });
       if (!s.in || !Object.values(s.in).some(v => Array.isArray(v))) parts = null;   // a total only: no working / shipped / receiving split
     }
-    return { n, at: String(s.at || '').slice(0, 10), src: 'FBA stock', inb, parts };
+    // reserved / on-hand (30 Nov 2026): only when the stock data carries them (s.rs / s.oh: sku → units); never used for the cover
+    const sumOf = mm => (mm && typeof mm === 'object' ? (s.skuOf[asin] || []).filter(k => k in s.m).reduce((t, k) => t + (Number(mm[k]) || 0), 0) : null);
+    return { n, at: String(s.at || '').slice(0, 10), src: 'FBA stock', inb, parts, res: sumOf(s.rs), oh: sumOf(s.oh) };
   }
   const a = o.age && o.age[b];
   const rows = a && a.rows ? a.rows.filter(r => String(r.asin || '').toUpperCase() === asin) : [];
@@ -75546,7 +76354,7 @@ function foKid(asin, b, o, ctx) {
   let after = 0;
   if (byDay) for (let d = alAdd(weeks[weeks.length - 1], 7); d <= ctx.last; d = alAdd(d, 1)) after += dU(d);
   const u8 = s.slice(-8).reduce((t, x) => t + x.u, 0) + after;
-  const k = { asin, brand: b, s, first, hist, u8, after, stock: st ? st.n : null, stockAt: st ? st.at : '', stockSrc: st ? st.src : '', inbound: st ? st.inb : null, inbParts: st ? st.parts : null, skus, title: info.title || '' };
+  const k = { asin, brand: b, s, first, hist, u8, after, stock: st ? st.n : null, stockAt: st ? st.at : '', stockSrc: st ? st.src : '', inbound: st ? st.inb : null, inbParts: st ? st.parts : null, stockRes: st && st.res != null ? st.res : null, stockOh: st && st.oh != null ? st.oh : null, skus, title: info.title || '' };
   if (first < 0) { s.forEach(x => { x.skip = 'pre'; }); return k; }
   const medAll = alMedian(s.slice(first).filter(x => ctx.held(b, x.wk)).map(x => x.u));
   const lam = alMedian(s.slice(Math.max(first, s.length - FO_M.back)).map(x => x.u)) / 7;
@@ -75757,6 +76565,8 @@ function foFamily(g, o, ctx, sIdx, rule) {
   f.inbPart = inbKnown.length > 0 && inbKnown.length < known.length;
   f.inbParts = inbKnown.length && inbKnown.every(k => k.inbParts) ? [0, 1, 2].map(j => inbKnown.reduce((t, k) => t + k.inbParts[j], 0)) : null;
   f.supply = known.length ? known.reduce((t, k) => t + k.stock + (k.inbound || 0), 0) : null;
+  f.stockRes = known.length && known.every(k => k.stockRes != null) ? known.reduce((t, k) => t + k.stockRes, 0) : null;
+  f.stockOh = known.length && known.every(k => k.stockOh != null) ? known.reduce((t, k) => t + k.stockOh, 0) : null;
   f.u8 = kids.reduce((t, k) => t + k.u8, 0);
   const zero = { likely: 0, high: 0, outHigh: ctx.today, outLikely: ctx.today };
   if (fit.ok && known.length) {
@@ -75946,7 +76756,9 @@ function foBarHtml() {
     + `<span id="foMsg" class="muted" role="status">${alEsc(FO.msg)}</span>`
     + `<div class="fo-bar-r"><button type="button" class="fo-btn" data-fo-act="settings" aria-expanded="${FO.setOpen}" aria-controls="foSet">⚙ Settings</button>`
     + `<button type="button" class="fo-btn" data-fo-act="csv"${FO.data ? '' : ' disabled'}>⬇ CSV</button>`
-    + `<button type="button" class="fo-btn" data-fo-act="refresh"${FO.busy ? ' disabled' : ''}>${FO.busy ? 'Reading…' : 'Refresh'}</button></div></header>`;
+    + foRsBtnHtml()
+    + `<button type="button" class="fo-btn" data-fo-act="refresh"${FO.busy ? ' disabled' : ''}>${FO.busy ? 'Reading…' : 'Refresh'}</button></div></header>`
+    + `<p class="fo-rs" id="foRs" role="status">${foRsLineHtml()}</p>`;
 }
 function foSetHtml(r) {
   const S = Object.assign({}, FO_DEF, FO.store.settings || {});
@@ -76219,7 +77031,7 @@ function foDrawerHtml(h) {
     + `<div class="fo-dr-b">${x.r ? `<div class="fo-dr-chart" id="foChart" role="img" aria-label="Units a week: the last 26 weeks, the next 13 forecast with its range${fam.m && fam.m.seasonOk ? ', and last year\'s pattern' : ''}"></div>`
       + `<label class="fo-tog fo-ly"><input type="checkbox" data-fo-ly${FO.drLy ? ' checked' : ''}${fam.m && fam.m.seasonOk ? '' : ' disabled'}> Last year's pattern (brand)</label>` : ''}`
     + `<p class="fo-story">${alEsc(foStory(x, fam))}</p>${foTaskBtn(x, fam, 'fo-btn fo-dr-tk', '+ Task: ' + (foOut(x.status) ? 'reorder now' : 'reorder'))}`
-    + `<div class="fo-tiles">${tiles}${stockT}${coverT}${outT}</div>${inbNote}`
+    + `<div class="fo-tiles">${tiles}${stockT}${coverT}${outT}</div>${foAvailHtml(x)}${inbNote}`
     + (c && c.high != null && c.likely !== c.high ? `<p class="fo-note">Stock lasts ${foN(c.high)}–${c.likely == null ? '180+' : foN(c.likely)} days (${foN(c.high)} if sales are high) · lead time ${fam.lead} days${fam.soon ? `, “soon” ${fam.soon} days after` : ''}.</p>` : '')
     + `<section class="fo-dr-sec"><h4>Why this confidence</h4>${why}</section>${kids}${alLink}</div>`;
 }
@@ -76373,6 +77185,7 @@ function foStart() {
     const act = t.dataset.foAct;
     if (act === 'close') { foDrawerClose(); return; }
     if (act === 'refresh') { FO.msg = ''; const p = foLoad(true); foRender(); await p; foRender(); return; }
+    if (act === 'rstock') { foRsGo(true); return; }
     if (act === 'more') { FO.shown += FO_PAGE * 2; foRender(); return; }
     if (act === 'inactive') { FO.inactive = !FO.inactive; foRender(); return; }
     if (act === 'settings') { FO.setOpen = !FO.setOpen; foRender(); const i = document.querySelector('#foPane [data-fo-set]'); if (FO.setOpen && i) i.focus(); return; }
@@ -76442,8 +77255,177 @@ async function ensureFcast() {
   foRender();
   await foLoad();
   if (foShown()) foRender();
+  foRsAuto();                                                             // stock older than 24 h: today's, in the background (live only)
   // Sales Alerts' own result, for the drawer's "Open in Sales Alerts" (its cached reads only, after the page is up)
   if (typeof alLoad === 'function' && foMay('salert') && typeof AL !== 'undefined' && !AL.data && !AL.busy) setTimeout(() => { alLoad().then(() => { if (FO.dr && foShown()) foDrawerPaint(); }).catch(() => {}); }, 400);
+}
+
+/* ----- FRESH STOCK (30 Nov 2026): today's FBA stock, by itself when the saved one is older than 24 hours -----
+ * READ-ONLY on Amazon: the very FBA stock report Listing Health and Parent Listing Review pull (pollReport age create/poll), saved with
+ * the same saveStockDoc (stock/{brand}: m = sku → AVAILABLE (fulfillable) units, n, at, in). Opening Forecast on the LIVE site with a
+ * saved stock older than 24 h starts it in the background; "Refresh stock" does the same on demand. ONE AT A TIME FOR THE WHOLE TEAM:
+ * history/forecast_stock = { state run|done|fail, id, by, at, beat }. Another browser's run still beating (10 min) → this one waits and
+ * re-reads the stock; a run finished in the last hour → the stock is only re-read. Two starting together: each writes its id, waits
+ * 1.5 s and reads it back — the one whose id is still there pulls, the other waits. TEST SITE / LOCALHOST: no pull (backend calls are
+ * off) — "Test site — stock refreshes on live Sellora", the saved stock stays. Reserved / on-hand are shown when the stock data carries
+ * them (rs / oh, sku → units; a backend job may add them) and are never used for the cover. */
+const FO_RS = { doc: ['history', 'forecast_stock'], stale: 24 * 36e5, recent: 36e5, beatMs: 10 * 6e4, poll: 20000, confirm: 1500, waitMax: 20 * 6e4,
+  me: Math.random().toString(36).slice(2, 10) };
+const FO_RS_TEST = 'Test site — stock refreshes on live Sellora';
+const FO_RS_RUN = 'Getting today\'s stock from Amazon… (1–3 min)';
+const foRsTest = () => (typeof window !== 'undefined' && !!window.__TEST_ERP) || (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|0\.0\.0\.0|)$/.test(location.hostname || ''));
+const foRsMay = () => foMay('health') || foMay('age');            // stock/{brand} may be written by these (firestore.rules)
+const foRsBrandsAll = () => ['SP', 'CPC'].filter(b => typeof myBrands !== 'function' || myBrands().includes(b));
+const foRsS = () => FO.rs || (FO.rs = { run: false, wait: false, err: '', note: '', lock: null });
+/** The saved stock's time (ms) for one brand, null when there is none. */
+function foRsAtOf(b) {
+  const s = typeof VI !== 'undefined' && VI.data && VI.data.stock ? VI.data.stock[b] : null;
+  const t = s && s.at ? Date.parse(s.at) : NaN;
+  return isFinite(t) ? t : null;
+}
+/** The brands whose saved stock is missing or older than 24 hours. */
+const foRsStale = now => foRsBrandsAll().filter(b => { const t = foRsAtOf(b); return t == null || (now || Date.now()) - t > FO_RS.stale; });
+/** The view's stock time: the OLDEST of its brands (Both = Ridhi and CPC). */
+function foRsViewAt(view) {
+  const ts = (view === 'ALL' ? ['SP', 'CPC'] : [view]).map(foRsAtOf).filter(t => t != null);
+  return ts.length ? Math.min(...ts) : null;
+}
+const foRsWhen = t => { try { return foIST.format(new Date(t)).replace(',', '') + ' IST'; } catch (e) { return ''; } };
+/** "Stock as of 30 Nov 10:40 IST" — green within 24 h, amber older ("may be out of date"); then the run / wait / error / test words. */
+function foRsLineHtml(now) {
+  const S = foRsS(), t = foRsViewAt(FO.brand);
+  const fresh = t != null && (now || Date.now()) - t <= FO_RS.stale;
+  const badge = t == null ? '<span class="fo-rs-b is-old">No stock data</span>'
+    : `<span class="fo-rs-b ${fresh ? 'is-fresh' : 'is-old'}">Stock as of ${alEsc(foRsWhen(t))}${fresh ? '' : ' — may be out of date'}</span>`;
+  let tail = '';
+  if (foRsTest()) tail = FO_RS_TEST;
+  else if (S.run || S.wait) tail = `<span class="spin" aria-hidden="true"></span> ${FO_RS_RUN}${S.wait && S.lock && S.lock.by ? ' — started by ' + alEsc(S.lock.by) : ''}`;
+  else if (S.err) tail = `Could not get today's stock: ${alEsc(S.err)} — the saved stock is shown.`;
+  else if (S.note) tail = alEsc(S.note);
+  return badge + (tail ? ` <span class="fo-rs-t">${tail}</span>` : '');
+}
+function foRsBtnHtml() {
+  const S = foRsS(), L = S.lock;
+  const last = L && L.state === 'done' && L.at ? `Last refresh ${foRsWhen(L.at)}${L.by ? ' by ' + L.by : ''}` : 'No refresh recorded yet';
+  const why = foRsTest() ? FO_RS_TEST : !foRsMay() ? 'Needs Listing Health or Inventory Age access' : last;
+  const off = S.run || S.wait || foRsTest() || !foRsMay();
+  return `<button type="button" class="fo-btn" data-fo-act="rstock" title="${alEsc(why)}"${off ? ' disabled' : ''}>${S.run || S.wait ? 'Getting stock…' : 'Refresh stock'}${L && L.state === 'done' && L.at ? ` <small class="muted">${alEsc(foRsWhen(L.at).replace(/^\d+ \w+ /, ''))}</small>` : ''}</button>`;
+}
+/** Just the stock line and the button (a run ticks without drawing the whole page). */
+function foRsPaint() {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  const line = document.getElementById('foRs'); if (line) line.innerHTML = foRsLineHtml();
+  const b = document.querySelector && document.querySelector('#foPane [data-fo-act="rstock"]');
+  if (b && b.outerHTML !== undefined) b.outerHTML = foRsBtnHtml();
+}
+async function foRsLockRead() {
+  try { const snap = await getDoc(doc(db, FO_RS.doc[0], FO_RS.doc[1])); return snap.exists() ? snap.data() : null; } catch (e) { return null; }
+}
+async function foRsLockWrite(v) { try { await setDoc(doc(db, FO_RS.doc[0], FO_RS.doc[1]), v); return true; } catch (e) { return false; } }
+const foRsSleep = ms => new Promise(r => setTimeout(r, ms));
+/** One brand's stock document read again into the Forecast's data (its SKU list kept). */
+async function foRsReadStock(b) {
+  if (typeof VI === 'undefined' || !VI.data) return;
+  const snap = await getDoc(doc(db, 'stock', b));
+  if (!snap.exists()) return;
+  const s = snap.data(), old = (VI.data.stock || {})[b];
+  foRsPut(b, { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, at: s.at && s.at.toDate ? s.at.toDate().toISOString() : '', rs: s.rs || null, oh: s.oh || null }, old);
+}
+function foRsPut(b, v, old) {
+  let skuOf = old && old.skuOf;
+  if (!skuOf) { skuOf = {}; ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).forEach(r => { const a = String(r.asin || '').toUpperCase(); if (a && r.sku) (skuOf[a] || (skuOf[a] = [])).push(r.sku); }); }
+  VI.data.stock = VI.data.stock || {};
+  VI.data.stock[b] = Object.assign(v, { skuOf });
+  VI.res = {}; VI.v++;                                                   // the Forecast's result is worked out again from this stock
+}
+/** A run in another browser still beating (or just started), and one finished in the last hour. */
+const foRsBusy = (L, now) => !!L && L.state === 'run' && L.id !== FO_RS.me && now - (Number(L.beat || L.at) || 0) < FO_RS.beatMs;
+const foRsRecent = (L, now) => !!L && L.state === 'done' && now - (Number(L.at) || 0) < FO_RS.recent;
+/** Opening Forecast: today's stock when the saved one is older than 24 h (live site only, one browser at a time). */
+async function foRsAuto() {
+  const S = foRsS();
+  if (!S.lock) { S.lock = await foRsLockRead(); foRsPaint(); }
+  if (foRsTest() || S.run || S.wait || typeof VI === 'undefined' || !VI.data || !foRsStale().length) return;
+  if (!foRsMay()) return foRsBusy(S.lock, Date.now()) ? foRsWait() : undefined;   // may not pull: only wait for a colleague's run
+  return foRsGo(false);
+}
+/** Refresh: manual = the button (every brand), else only the brands older than 24 h. */
+async function foRsGo(manual) {
+  const S = foRsS();
+  if (S.run || S.wait) return;
+  if (foRsTest()) { S.note = FO_RS_TEST; foRsPaint(); return; }
+  if (!foRsMay()) return;
+  S.err = ''; S.note = '';
+  S.run = true; foRsPaint();
+  try {
+    let L = await foRsLockRead();
+    let now = Date.now();
+    if (foRsBusy(L, now)) { S.run = false; S.lock = L; return await foRsWait(); }
+    if (foRsRecent(L, now)) {                                            // someone got it in the last hour: read it, never pull again
+      S.lock = L;
+      await Promise.all(foRsBrandsAll().map(b => foRsReadStock(b).catch(() => {})));
+      S.note = `Stock was refreshed ${foRsWhen(L.at)}${L.by ? ' by ' + L.by : ''} — read again.`;
+      return;
+    }
+    const brands = manual ? foRsBrandsAll() : foRsStale(now);
+    if (!brands.length) return;
+    const mine = { state: 'run', id: FO_RS.me, by: alWho(), at: now, beat: now, brands };
+    await foRsLockWrite(mine);
+    await foRsSleep(FO_RS.confirm);                                      // two browsers at once: the id still there pulls
+    L = await foRsLockRead();
+    if (L && L.id !== FO_RS.me && foRsBusy(L, Date.now())) { S.run = false; S.lock = L; return await foRsWait(); }
+    S.lock = mine;
+    const failed = [];
+    let lastBeat = Date.now();
+    for (const b of brands) {
+      try {
+        const report = await pollReport({ age: 'create', brand: b }, { age: 'poll', brand: b }, () => {
+          if (Date.now() - lastBeat > 6e4) { lastBeat = Date.now(); foRsLockWrite(Object.assign({}, mine, { beat: lastBeat })); }
+        });
+        const map = {}, rs = {}, oh = {};
+        let hasRs = false, hasOh = false;
+        (report.rows || []).forEach(row => {
+          if (!row.sku) return;
+          map[row.sku] = row.available || 0;                             // AVAILABLE = fulfillable (InventoryAge.gs availCol)
+          if (row.reserved != null) { rs[row.sku] = Number(row.reserved) || 0; hasRs = true; }
+          if (row.onhand != null) { oh[row.sku] = Number(row.onhand) || 0; hasOh = true; }
+        });
+        const inMap = stockInMap(report.rows);
+        await saveStockDoc(b, map, inMap);
+        if (VI.data) foRsPut(b, { m: map, in: inMap, at: new Date().toISOString(), rs: hasRs ? rs : null, oh: hasOh ? oh : null }, (VI.data && VI.data.stock || {})[b]);
+      } catch (e) { failed.push(`${FO_BRAND[b] || b}: ${(e && e.message) || e}`); }
+    }
+    const end = Date.now();
+    S.lock = failed.length === brands.length ? Object.assign({}, mine, { state: 'fail', at: end, beat: end, err: failed.join('; ') }) : Object.assign({}, mine, { state: 'done', at: end, beat: end });
+    await foRsLockWrite(S.lock);
+    if (failed.length) S.err = failed.join('; ');
+  } catch (e) { S.err = String((e && e.message) || e); }
+  finally { S.run = false; if (foShown()) foRender(); else foRsPaint(); }
+}
+/** Another browser is getting it: read the lock again every 20 s; when it is done (or stopped beating), read the stock. */
+async function foRsWait() {
+  const S = foRsS();
+  S.wait = true; foRsPaint();
+  try {
+    const t0 = Date.now();
+    for (;;) {
+      await foRsSleep(FO_RS.poll);
+      const L = await foRsLockRead();
+      S.lock = L;
+      if (!foRsBusy(L, Date.now()) || Date.now() - t0 > FO_RS.waitMax) break;
+      foRsPaint();
+    }
+    await Promise.all(foRsBrandsAll().map(b => foRsReadStock(b).catch(() => {})));
+    if (S.lock && S.lock.state === 'fail') S.err = S.lock.err || 'the other refresh failed';
+  } finally { S.wait = false; if (foShown()) foRender(); else foRsPaint(); }
+}
+/** The drawer's stock line: "Available 320 · Reserved 20 · On-hand 344" (reserved / on-hand when known). */
+function foAvailHtml(x) {
+  if (!x || x.stock == null) return '';
+  const p = [`Available ${foN(x.stock)}`];
+  if (x.stockRes != null) p.push(`Reserved ${foN(x.stockRes)}`);
+  if (x.stockOh != null) p.push(`On-hand ${foN(x.stockOh)}`);
+  return `<p class="fo-note fo-avail">${p.join(' · ')} <span class="muted">— cover and run-out use the available units</span></p>`;
 }
 
 /* ----- ⬇ CSV: every family and its SKUs, every number on the page ----- */

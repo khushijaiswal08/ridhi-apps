@@ -168,7 +168,9 @@ function foStockOf(asin, b, o) {
       });
       if (!s.in || !Object.values(s.in).some(v => Array.isArray(v))) parts = null;   // a total only: no working / shipped / receiving split
     }
-    return { n, at: String(s.at || '').slice(0, 10), src: 'FBA stock', inb, parts };
+    // reserved / on-hand (30 Nov 2026): only when the stock data carries them (s.rs / s.oh: sku → units); never used for the cover
+    const sumOf = mm => (mm && typeof mm === 'object' ? (s.skuOf[asin] || []).filter(k => k in s.m).reduce((t, k) => t + (Number(mm[k]) || 0), 0) : null);
+    return { n, at: String(s.at || '').slice(0, 10), src: 'FBA stock', inb, parts, res: sumOf(s.rs), oh: sumOf(s.oh) };
   }
   const a = o.age && o.age[b];
   const rows = a && a.rows ? a.rows.filter(r => String(r.asin || '').toUpperCase() === asin) : [];
@@ -196,7 +198,7 @@ function foKid(asin, b, o, ctx) {
   let after = 0;
   if (byDay) for (let d = alAdd(weeks[weeks.length - 1], 7); d <= ctx.last; d = alAdd(d, 1)) after += dU(d);
   const u8 = s.slice(-8).reduce((t, x) => t + x.u, 0) + after;
-  const k = { asin, brand: b, s, first, hist, u8, after, stock: st ? st.n : null, stockAt: st ? st.at : '', stockSrc: st ? st.src : '', inbound: st ? st.inb : null, inbParts: st ? st.parts : null, skus, title: info.title || '' };
+  const k = { asin, brand: b, s, first, hist, u8, after, stock: st ? st.n : null, stockAt: st ? st.at : '', stockSrc: st ? st.src : '', inbound: st ? st.inb : null, inbParts: st ? st.parts : null, stockRes: st && st.res != null ? st.res : null, stockOh: st && st.oh != null ? st.oh : null, skus, title: info.title || '' };
   if (first < 0) { s.forEach(x => { x.skip = 'pre'; }); return k; }
   const medAll = alMedian(s.slice(first).filter(x => ctx.held(b, x.wk)).map(x => x.u));
   const lam = alMedian(s.slice(Math.max(first, s.length - FO_M.back)).map(x => x.u)) / 7;
@@ -407,6 +409,8 @@ function foFamily(g, o, ctx, sIdx, rule) {
   f.inbPart = inbKnown.length > 0 && inbKnown.length < known.length;
   f.inbParts = inbKnown.length && inbKnown.every(k => k.inbParts) ? [0, 1, 2].map(j => inbKnown.reduce((t, k) => t + k.inbParts[j], 0)) : null;
   f.supply = known.length ? known.reduce((t, k) => t + k.stock + (k.inbound || 0), 0) : null;
+  f.stockRes = known.length && known.every(k => k.stockRes != null) ? known.reduce((t, k) => t + k.stockRes, 0) : null;
+  f.stockOh = known.length && known.every(k => k.stockOh != null) ? known.reduce((t, k) => t + k.stockOh, 0) : null;
   f.u8 = kids.reduce((t, k) => t + k.u8, 0);
   const zero = { likely: 0, high: 0, outHigh: ctx.today, outLikely: ctx.today };
   if (fit.ok && known.length) {
@@ -596,7 +600,9 @@ function foBarHtml() {
     + `<span id="foMsg" class="muted" role="status">${alEsc(FO.msg)}</span>`
     + `<div class="fo-bar-r"><button type="button" class="fo-btn" data-fo-act="settings" aria-expanded="${FO.setOpen}" aria-controls="foSet">⚙ Settings</button>`
     + `<button type="button" class="fo-btn" data-fo-act="csv"${FO.data ? '' : ' disabled'}>⬇ CSV</button>`
-    + `<button type="button" class="fo-btn" data-fo-act="refresh"${FO.busy ? ' disabled' : ''}>${FO.busy ? 'Reading…' : 'Refresh'}</button></div></header>`;
+    + foRsBtnHtml()
+    + `<button type="button" class="fo-btn" data-fo-act="refresh"${FO.busy ? ' disabled' : ''}>${FO.busy ? 'Reading…' : 'Refresh'}</button></div></header>`
+    + `<p class="fo-rs" id="foRs" role="status">${foRsLineHtml()}</p>`;
 }
 function foSetHtml(r) {
   const S = Object.assign({}, FO_DEF, FO.store.settings || {});
@@ -869,7 +875,7 @@ function foDrawerHtml(h) {
     + `<div class="fo-dr-b">${x.r ? `<div class="fo-dr-chart" id="foChart" role="img" aria-label="Units a week: the last 26 weeks, the next 13 forecast with its range${fam.m && fam.m.seasonOk ? ', and last year\'s pattern' : ''}"></div>`
       + `<label class="fo-tog fo-ly"><input type="checkbox" data-fo-ly${FO.drLy ? ' checked' : ''}${fam.m && fam.m.seasonOk ? '' : ' disabled'}> Last year's pattern (brand)</label>` : ''}`
     + `<p class="fo-story">${alEsc(foStory(x, fam))}</p>${foTaskBtn(x, fam, 'fo-btn fo-dr-tk', '+ Task: ' + (foOut(x.status) ? 'reorder now' : 'reorder'))}`
-    + `<div class="fo-tiles">${tiles}${stockT}${coverT}${outT}</div>${inbNote}`
+    + `<div class="fo-tiles">${tiles}${stockT}${coverT}${outT}</div>${foAvailHtml(x)}${inbNote}`
     + (c && c.high != null && c.likely !== c.high ? `<p class="fo-note">Stock lasts ${foN(c.high)}–${c.likely == null ? '180+' : foN(c.likely)} days (${foN(c.high)} if sales are high) · lead time ${fam.lead} days${fam.soon ? `, “soon” ${fam.soon} days after` : ''}.</p>` : '')
     + `<section class="fo-dr-sec"><h4>Why this confidence</h4>${why}</section>${kids}${alLink}</div>`;
 }
@@ -1023,6 +1029,7 @@ function foStart() {
     const act = t.dataset.foAct;
     if (act === 'close') { foDrawerClose(); return; }
     if (act === 'refresh') { FO.msg = ''; const p = foLoad(true); foRender(); await p; foRender(); return; }
+    if (act === 'rstock') { foRsGo(true); return; }
     if (act === 'more') { FO.shown += FO_PAGE * 2; foRender(); return; }
     if (act === 'inactive') { FO.inactive = !FO.inactive; foRender(); return; }
     if (act === 'settings') { FO.setOpen = !FO.setOpen; foRender(); const i = document.querySelector('#foPane [data-fo-set]'); if (FO.setOpen && i) i.focus(); return; }
@@ -1092,8 +1099,177 @@ async function ensureFcast() {
   foRender();
   await foLoad();
   if (foShown()) foRender();
+  foRsAuto();                                                             // stock older than 24 h: today's, in the background (live only)
   // Sales Alerts' own result, for the drawer's "Open in Sales Alerts" (its cached reads only, after the page is up)
   if (typeof alLoad === 'function' && foMay('salert') && typeof AL !== 'undefined' && !AL.data && !AL.busy) setTimeout(() => { alLoad().then(() => { if (FO.dr && foShown()) foDrawerPaint(); }).catch(() => {}); }, 400);
+}
+
+/* ----- FRESH STOCK (30 Nov 2026): today's FBA stock, by itself when the saved one is older than 24 hours -----
+ * READ-ONLY on Amazon: the very FBA stock report Listing Health and Parent Listing Review pull (pollReport age create/poll), saved with
+ * the same saveStockDoc (stock/{brand}: m = sku → AVAILABLE (fulfillable) units, n, at, in). Opening Forecast on the LIVE site with a
+ * saved stock older than 24 h starts it in the background; "Refresh stock" does the same on demand. ONE AT A TIME FOR THE WHOLE TEAM:
+ * history/forecast_stock = { state run|done|fail, id, by, at, beat }. Another browser's run still beating (10 min) → this one waits and
+ * re-reads the stock; a run finished in the last hour → the stock is only re-read. Two starting together: each writes its id, waits
+ * 1.5 s and reads it back — the one whose id is still there pulls, the other waits. TEST SITE / LOCALHOST: no pull (backend calls are
+ * off) — "Test site — stock refreshes on live Sellora", the saved stock stays. Reserved / on-hand are shown when the stock data carries
+ * them (rs / oh, sku → units; a backend job may add them) and are never used for the cover. */
+const FO_RS = { doc: ['history', 'forecast_stock'], stale: 24 * 36e5, recent: 36e5, beatMs: 10 * 6e4, poll: 20000, confirm: 1500, waitMax: 20 * 6e4,
+  me: Math.random().toString(36).slice(2, 10) };
+const FO_RS_TEST = 'Test site — stock refreshes on live Sellora';
+const FO_RS_RUN = 'Getting today\'s stock from Amazon… (1–3 min)';
+const foRsTest = () => (typeof window !== 'undefined' && !!window.__TEST_ERP) || (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|0\.0\.0\.0|)$/.test(location.hostname || ''));
+const foRsMay = () => foMay('health') || foMay('age');            // stock/{brand} may be written by these (firestore.rules)
+const foRsBrandsAll = () => ['SP', 'CPC'].filter(b => typeof myBrands !== 'function' || myBrands().includes(b));
+const foRsS = () => FO.rs || (FO.rs = { run: false, wait: false, err: '', note: '', lock: null });
+/** The saved stock's time (ms) for one brand, null when there is none. */
+function foRsAtOf(b) {
+  const s = typeof VI !== 'undefined' && VI.data && VI.data.stock ? VI.data.stock[b] : null;
+  const t = s && s.at ? Date.parse(s.at) : NaN;
+  return isFinite(t) ? t : null;
+}
+/** The brands whose saved stock is missing or older than 24 hours. */
+const foRsStale = now => foRsBrandsAll().filter(b => { const t = foRsAtOf(b); return t == null || (now || Date.now()) - t > FO_RS.stale; });
+/** The view's stock time: the OLDEST of its brands (Both = Ridhi and CPC). */
+function foRsViewAt(view) {
+  const ts = (view === 'ALL' ? ['SP', 'CPC'] : [view]).map(foRsAtOf).filter(t => t != null);
+  return ts.length ? Math.min(...ts) : null;
+}
+const foRsWhen = t => { try { return foIST.format(new Date(t)).replace(',', '') + ' IST'; } catch (e) { return ''; } };
+/** "Stock as of 30 Nov 10:40 IST" — green within 24 h, amber older ("may be out of date"); then the run / wait / error / test words. */
+function foRsLineHtml(now) {
+  const S = foRsS(), t = foRsViewAt(FO.brand);
+  const fresh = t != null && (now || Date.now()) - t <= FO_RS.stale;
+  const badge = t == null ? '<span class="fo-rs-b is-old">No stock data</span>'
+    : `<span class="fo-rs-b ${fresh ? 'is-fresh' : 'is-old'}">Stock as of ${alEsc(foRsWhen(t))}${fresh ? '' : ' — may be out of date'}</span>`;
+  let tail = '';
+  if (foRsTest()) tail = FO_RS_TEST;
+  else if (S.run || S.wait) tail = `<span class="spin" aria-hidden="true"></span> ${FO_RS_RUN}${S.wait && S.lock && S.lock.by ? ' — started by ' + alEsc(S.lock.by) : ''}`;
+  else if (S.err) tail = `Could not get today's stock: ${alEsc(S.err)} — the saved stock is shown.`;
+  else if (S.note) tail = alEsc(S.note);
+  return badge + (tail ? ` <span class="fo-rs-t">${tail}</span>` : '');
+}
+function foRsBtnHtml() {
+  const S = foRsS(), L = S.lock;
+  const last = L && L.state === 'done' && L.at ? `Last refresh ${foRsWhen(L.at)}${L.by ? ' by ' + L.by : ''}` : 'No refresh recorded yet';
+  const why = foRsTest() ? FO_RS_TEST : !foRsMay() ? 'Needs Listing Health or Inventory Age access' : last;
+  const off = S.run || S.wait || foRsTest() || !foRsMay();
+  return `<button type="button" class="fo-btn" data-fo-act="rstock" title="${alEsc(why)}"${off ? ' disabled' : ''}>${S.run || S.wait ? 'Getting stock…' : 'Refresh stock'}${L && L.state === 'done' && L.at ? ` <small class="muted">${alEsc(foRsWhen(L.at).replace(/^\d+ \w+ /, ''))}</small>` : ''}</button>`;
+}
+/** Just the stock line and the button (a run ticks without drawing the whole page). */
+function foRsPaint() {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  const line = document.getElementById('foRs'); if (line) line.innerHTML = foRsLineHtml();
+  const b = document.querySelector && document.querySelector('#foPane [data-fo-act="rstock"]');
+  if (b && b.outerHTML !== undefined) b.outerHTML = foRsBtnHtml();
+}
+async function foRsLockRead() {
+  try { const snap = await getDoc(doc(db, FO_RS.doc[0], FO_RS.doc[1])); return snap.exists() ? snap.data() : null; } catch (e) { return null; }
+}
+async function foRsLockWrite(v) { try { await setDoc(doc(db, FO_RS.doc[0], FO_RS.doc[1]), v); return true; } catch (e) { return false; } }
+const foRsSleep = ms => new Promise(r => setTimeout(r, ms));
+/** One brand's stock document read again into the Forecast's data (its SKU list kept). */
+async function foRsReadStock(b) {
+  if (typeof VI === 'undefined' || !VI.data) return;
+  const snap = await getDoc(doc(db, 'stock', b));
+  if (!snap.exists()) return;
+  const s = snap.data(), old = (VI.data.stock || {})[b];
+  foRsPut(b, { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, at: s.at && s.at.toDate ? s.at.toDate().toISOString() : '', rs: s.rs || null, oh: s.oh || null }, old);
+}
+function foRsPut(b, v, old) {
+  let skuOf = old && old.skuOf;
+  if (!skuOf) { skuOf = {}; ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).forEach(r => { const a = String(r.asin || '').toUpperCase(); if (a && r.sku) (skuOf[a] || (skuOf[a] = [])).push(r.sku); }); }
+  VI.data.stock = VI.data.stock || {};
+  VI.data.stock[b] = Object.assign(v, { skuOf });
+  VI.res = {}; VI.v++;                                                   // the Forecast's result is worked out again from this stock
+}
+/** A run in another browser still beating (or just started), and one finished in the last hour. */
+const foRsBusy = (L, now) => !!L && L.state === 'run' && L.id !== FO_RS.me && now - (Number(L.beat || L.at) || 0) < FO_RS.beatMs;
+const foRsRecent = (L, now) => !!L && L.state === 'done' && now - (Number(L.at) || 0) < FO_RS.recent;
+/** Opening Forecast: today's stock when the saved one is older than 24 h (live site only, one browser at a time). */
+async function foRsAuto() {
+  const S = foRsS();
+  if (!S.lock) { S.lock = await foRsLockRead(); foRsPaint(); }
+  if (foRsTest() || S.run || S.wait || typeof VI === 'undefined' || !VI.data || !foRsStale().length) return;
+  if (!foRsMay()) return foRsBusy(S.lock, Date.now()) ? foRsWait() : undefined;   // may not pull: only wait for a colleague's run
+  return foRsGo(false);
+}
+/** Refresh: manual = the button (every brand), else only the brands older than 24 h. */
+async function foRsGo(manual) {
+  const S = foRsS();
+  if (S.run || S.wait) return;
+  if (foRsTest()) { S.note = FO_RS_TEST; foRsPaint(); return; }
+  if (!foRsMay()) return;
+  S.err = ''; S.note = '';
+  S.run = true; foRsPaint();
+  try {
+    let L = await foRsLockRead();
+    let now = Date.now();
+    if (foRsBusy(L, now)) { S.run = false; S.lock = L; return await foRsWait(); }
+    if (foRsRecent(L, now)) {                                            // someone got it in the last hour: read it, never pull again
+      S.lock = L;
+      await Promise.all(foRsBrandsAll().map(b => foRsReadStock(b).catch(() => {})));
+      S.note = `Stock was refreshed ${foRsWhen(L.at)}${L.by ? ' by ' + L.by : ''} — read again.`;
+      return;
+    }
+    const brands = manual ? foRsBrandsAll() : foRsStale(now);
+    if (!brands.length) return;
+    const mine = { state: 'run', id: FO_RS.me, by: alWho(), at: now, beat: now, brands };
+    await foRsLockWrite(mine);
+    await foRsSleep(FO_RS.confirm);                                      // two browsers at once: the id still there pulls
+    L = await foRsLockRead();
+    if (L && L.id !== FO_RS.me && foRsBusy(L, Date.now())) { S.run = false; S.lock = L; return await foRsWait(); }
+    S.lock = mine;
+    const failed = [];
+    let lastBeat = Date.now();
+    for (const b of brands) {
+      try {
+        const report = await pollReport({ age: 'create', brand: b }, { age: 'poll', brand: b }, () => {
+          if (Date.now() - lastBeat > 6e4) { lastBeat = Date.now(); foRsLockWrite(Object.assign({}, mine, { beat: lastBeat })); }
+        });
+        const map = {}, rs = {}, oh = {};
+        let hasRs = false, hasOh = false;
+        (report.rows || []).forEach(row => {
+          if (!row.sku) return;
+          map[row.sku] = row.available || 0;                             // AVAILABLE = fulfillable (InventoryAge.gs availCol)
+          if (row.reserved != null) { rs[row.sku] = Number(row.reserved) || 0; hasRs = true; }
+          if (row.onhand != null) { oh[row.sku] = Number(row.onhand) || 0; hasOh = true; }
+        });
+        const inMap = stockInMap(report.rows);
+        await saveStockDoc(b, map, inMap);
+        if (VI.data) foRsPut(b, { m: map, in: inMap, at: new Date().toISOString(), rs: hasRs ? rs : null, oh: hasOh ? oh : null }, (VI.data && VI.data.stock || {})[b]);
+      } catch (e) { failed.push(`${FO_BRAND[b] || b}: ${(e && e.message) || e}`); }
+    }
+    const end = Date.now();
+    S.lock = failed.length === brands.length ? Object.assign({}, mine, { state: 'fail', at: end, beat: end, err: failed.join('; ') }) : Object.assign({}, mine, { state: 'done', at: end, beat: end });
+    await foRsLockWrite(S.lock);
+    if (failed.length) S.err = failed.join('; ');
+  } catch (e) { S.err = String((e && e.message) || e); }
+  finally { S.run = false; if (foShown()) foRender(); else foRsPaint(); }
+}
+/** Another browser is getting it: read the lock again every 20 s; when it is done (or stopped beating), read the stock. */
+async function foRsWait() {
+  const S = foRsS();
+  S.wait = true; foRsPaint();
+  try {
+    const t0 = Date.now();
+    for (;;) {
+      await foRsSleep(FO_RS.poll);
+      const L = await foRsLockRead();
+      S.lock = L;
+      if (!foRsBusy(L, Date.now()) || Date.now() - t0 > FO_RS.waitMax) break;
+      foRsPaint();
+    }
+    await Promise.all(foRsBrandsAll().map(b => foRsReadStock(b).catch(() => {})));
+    if (S.lock && S.lock.state === 'fail') S.err = S.lock.err || 'the other refresh failed';
+  } finally { S.wait = false; if (foShown()) foRender(); else foRsPaint(); }
+}
+/** The drawer's stock line: "Available 320 · Reserved 20 · On-hand 344" (reserved / on-hand when known). */
+function foAvailHtml(x) {
+  if (!x || x.stock == null) return '';
+  const p = [`Available ${foN(x.stock)}`];
+  if (x.stockRes != null) p.push(`Reserved ${foN(x.stockRes)}`);
+  if (x.stockOh != null) p.push(`On-hand ${foN(x.stockOh)}`);
+  return `<p class="fo-note fo-avail">${p.join(' · ')} <span class="muted">— cover and run-out use the available units</span></p>`;
 }
 
 /* ----- ⬇ CSV: every family and its SKUs, every number on the page ----- */

@@ -162,7 +162,9 @@ var AI_SYSTEM = [
   '   brand\'s name, over FACTS.max characters (75 unless told otherwise). NEVER remove "Inch". NEVER put the words in another order. Our',
   '   format is Brand · Colour · Hand Block Print · Shape · Product · Size Inch, e.g. "Ridhi Amber Marigold Hand Block Print Square',
   '   Tablecloth 54x54 Inch" — a title already like that needs no change. FACTS.template only names the parts; it is not an order to',
-  '   follow. Write the size the way the title (or its family) already does ("54x54 Inch" or "54 x 54 Inch"), the smaller number first.',
+  '   follow. Write the size the way the title (or its family) already does ("54x54 Inch" or "54 x 54 Inch"), length x breadth:',
+  '   the BIGGER number first, as Amazon\'s size buttons on our listings (120x80, 118x70, 90x60; squares 54x54) — in the title, bullets,',
+  '   description and search terms alike; never 80x120 (30 Nov 2026).',
   'BULLETS (task bullets): exactly 5 bullets, each 150–250 characters, each a different point (size and what is included; material and',
   '   feel; the hand block print; care as FACTS states it; uses and occasions). Start each with a short capitalised lead phrase and a colon.',
   'DESCRIPTION (task description): 600–1500 characters of plain sentences in 2–4 short paragraphs separated by a blank line; no bullet marks.',
@@ -175,6 +177,11 @@ var AI_SYSTEM = [
   '   title. Then add the words of FACTS.winningWords (searches other brands win; best first) that are missing, then the customer search',
   '   words that brought sales and are not in the title; then synonyms, uses, rooms, other spellings (table cloth / tablecloth).',
   '   No season words (the season planner adds those).',
+  '   CORRECT, NOT REWRITE (30 Nov 2026): FACTS.searchTermsNow are the CURRENT search terms (for a new listing: the cloned ones with the',
+  '   new colour / size / shape already in). Change as few words as possible: keep every word that breaks no rule, in its order; take out',
+  '   only what breaks a rule; add new words at the end. Keep phrases together (hand block print, block print, hand printed, a colour',
+  '   phrase). The important words (print, block print, hand block print, blockprint, hand, handmade, hand printed) and our brands may',
+  '   repeat the title, once each. Never a shape the size does not say (FACTS.shape: 54x54 is Square — no "rectangular" or "oblong").',
   'SEASON (task season): field hl = Item Highlights for the season FACTS.season: one text of at most FACTS.hlMax characters that names',
   '   the season once and keeps the product\'s own facts; field title = a title as above that also names the season once. Never a sale word.',
   'A+ TEXT (task aplus_text): a headline (at most 80 characters) and 3 or 4 blocks, each a heading (at most 60 characters) and a body',
@@ -194,6 +201,11 @@ var AI_SYSTEM = [
 '',
 'NEW LISTING: when FACTS.newListing is given, write for a NEW listing made from this one (the same product in its own colour or',
 '   size): use FACTS.colour and FACTS.size — never the old listing\'s colour or size — and every other fact as it is.',
+'TITLE FACTS (30 Nov 2026): FACTS.shape is the shape the size says (equal sides = Square, a round size = Round, else the family\'s',
+'   word) — write that shape, never another. FACTS.sizeFormat is how this family writes a size ("54x54 Inch") — write the size exactly',
+'   so. FACTS.titleOrder is our title in this family\'s word order (Brand · Colour · Hand Block Print · Shape · Product · Size Inch) —',
+'   keep that order. FACTS.neverUse are the OLD colour / size / shape — never write them, and never write "was …" or "(old …)".',
+'   In bullets and the description use the same new colour, size and shape.',
 '',
 'READ-ONLY ANSWERS (only from FACTS — when a fact is missing, say which one is missing; never guess a number or a cause):',
 'FIX FIRST (task fix_first): from FACTS.items pick the best 10 to fix today (Critical before Important, then the most sales or stock)',
@@ -375,6 +387,13 @@ function aiFacts_(task, brand, sku, asin, p) {
       if (p.colour) f.colour = aiCut_(p.colour, 60);
       if (p.size) f.size = aiCut_(p.size, 40);
     }
+    // TITLE FACTS (30 Nov 2026, Sellora works them out): the shape from the size, the family's size format, our order, the old values
+    if (p.shape) f.shape = aiCut_(p.shape, 30);
+    if (p.fmt) f.sizeFormat = aiCut_(p.fmt, 40);
+    if (p.order && (task === 'title' || task === 'season')) f.titleOrder = aiCut_(p.order, 200);
+    if (p.was) f.neverUse = aiList_(p.was, 6);
+    // search terms to CORRECT (30 Nov 2026): Sellora sends the current ones (a new listing: the clone's with its new colour / size / shape)
+    if (p.now && task === 'kw') f.searchTermsNow = String(p.now).replace(/\s+/g, ' ').trim().slice(0, 600);
     if (task === 'title' || task === 'season') {
       f.max = Math.min(200, Math.max(60, Number(p.max) || 75));
       f.template = String(p.tpl || '{brand} {product} {shape} {material} {size} {pattern} - {color}').slice(0, 200);

@@ -40,7 +40,7 @@ let CL_STORE = null;              // the draft store (IndexedDB; tests give thei
 let CL_SAVE_T = 0;
 
 function clBlank() {
-  return { brand: 'SP', src: '', srcTitle: '', pt: '', parentSku: '', parentAsin: '', theme: '', attrs: {}, readAll: false, srcColour: '', srcSize: '',
+  return { brand: 'SP', src: '', cloned: '', srcTitle: '', pt: '', parentSku: '', parentAsin: '', theme: '', attrs: {}, readAll: false, srcColour: '', srcSize: '',
     sku: '', colour: '', size: '', price: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '', fields: {},
     schema: null, msg: '', amz: null, sent: null, savedAt: 0, ai: {}, busy: '' };
 }
@@ -79,7 +79,8 @@ function clDraftSoon() { clearTimeout(CL_SAVE_T); CL_SAVE_T = setTimeout(clDraft
 async function clDraftLoad() {
   let d = null;
   try { d = await clStore().get(); } catch (e) { d = null; }
-  if (d && typeof d === 'object') { CL = Object.assign(clBlank(), d, { busy: '', amz: null, msg: `Draft restored (saved ${new Date(d.savedAt || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}).` }); return true; }
+  if (d && typeof d === 'object') { if (d.pt && d.src && d.cloned == null) d.cloned = d.src;   // a draft from before 30 Nov: its clone is its SKU box
+    CL = Object.assign(clBlank(), d, { busy: '', amz: null, msg: `Draft restored (saved ${new Date(d.savedAt || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}).` }); return true; }
   return false;
 }
 async function clDraftClear() {
@@ -96,25 +97,80 @@ async function clDraftClear() {
  * ============================================================================================ */
 // The research / costing records Sellora keeps for new products (none yet: the option is greyed out, never invented).
 const clResearch = () => (typeof RESEARCH_SAVED !== 'undefined' && Array.isArray(RESEARCH_SAVED) ? RESEARCH_SAVED : []);
-/** Clone from the ListingMatch cache: product type, parent, theme, the variation and content values, the attributes it holds. */
-function clClone(srcSku) {
+/** CLONE (fixed 30 Nov 2026). Create Listing never loaded the listing cache itself: a clone found the SKU only when another screen had
+ *  already loaded a fresh copy (under 24 h) — else "not in the auto refresh data". Now:
+ *    1 the cache in memory → copied at once (as before);
+ *    2 not loaded yet → "Loading listings…": this browser's saved copy (lmEnsure), then the backend's copy being read (lmRefresh);
+ *    3 still not there → read straight from Amazon (?lfix=get — read-only), every attribute;
+ *    4 "not found" only when Amazon has no such SKU for this brand either.
+ *  Returns true at once when the cache holds it (step 1), else a promise of true / false. */
+function clClone(srcSku, o) {
+  o = o || {};
   const b = CL.brand;
   const sku = String(srcSku || '').trim();
-  const m = typeof lmGet === 'function' ? lmGet(sku, b) : null;
-  if (!m) { CL.msg = `${sku || 'That SKU'} is not in the auto refresh data of ${b === 'CPC' ? 'CPC' : 'Ridhi'} — check the brand and the SKU.`; return false; }
+  if (!sku) { CL.msg = 'Type the SKU to copy.'; return false; }
+  const m = !o.amazon && typeof lmGet === 'function' ? lmGet(sku, b) : null;
+  if (m) return clCloneTake(sku, m, false);
+  return (async () => {
+    let got = null;
+    if (!o.amazon && typeof lmEnsure === 'function') {
+      CL.busy = 'load'; CL.msg = 'Loading listings…'; clDraw();
+      try { await lmEnsure(); } catch (e) { /* the backend's copy next */ }
+      got = typeof lmGet === 'function' ? lmGet(sku, b) : null;
+      if (!got && typeof lmRefresh === 'function') {
+        try { await Promise.race([Promise.resolve(lmRefresh()), new Promise(r => setTimeout(r, CL_LOAD_WAIT_MS))]); } catch (e) { /* Amazon next */ }
+        got = typeof lmGet === 'function' ? lmGet(sku, b) : null;
+      }
+    }
+    if (got) { CL.busy = ''; clCloneTake(sku, got, false); clDraw(); return true; }
+    // not in the cache (or the cache could not be read): straight from Amazon — a read, nothing is changed there
+    CL.busy = 'load'; CL.msg = `Reading ${sku} from Amazon (read-only)…`; clDraw();
+    let r = null;
+    try { r = typeof baCall === 'function' ? await baCall({ lfix: 'get', brand: b, sku }) : null; } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+    CL.busy = '';
+    const brandName = b === 'CPC' ? 'CPC' : 'Ridhi';
+    if (!r || !r.ok || !r.attributes || !Object.keys(r.attributes).length) {
+      CL.msg = `${sku} was not found: it is not in the auto refresh data of ${brandName}, and Amazon has no SKU ${sku} for ${brandName} either${r && r.error ? ` (${String(r.error).slice(0, 160)})` : ''} — check the brand and the SKU.`;
+      clDraw();
+      return false;
+    }
+    clCloneTake(sku, clFromAmazon(sku, b, r), true);
+    clDraw();
+    return true;
+  })();
+}
+const CL_LOAD_WAIT_MS = 20000;            // how long a clone waits for the backend's copy of the listing cache before asking Amazon
+// Amazon's own read of a listing (?lfix=get) in the shape of a ListingMatch record (lmGet), plus every attribute.
+function clFromAmazon(sku, b, r) {
+  const A = r.attributes || {};
+  const one = k => { const v = (A[k] || [])[0]; return v && v.value != null ? String(v.value) : ''; };
+  const row = ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).find(x => x.sku === sku);
+  const rel = (A.child_parent_sku_relationship || [])[0] || {};
+  return { sku, pt: r.productType || '', t: one('item_name') || r.title || '', bl: (A.bullet_point || []).map(x => String(x.value || '')).filter(Boolean), d: one('product_description'),
+    kw: (A.generic_keyword || []).map(x => String(x.value || '')).filter(Boolean).join(' '), psku: rel.parent_sku || '', theme: ((A.variation_theme || [])[0] || {}).name || '',
+    itk: one('item_type_keyword'), va: { color: one('color'), size: one('size') }, cat: { pa: row && row.parent ? [row.parent] : [] }, attrs: A };
+}
+// The clone itself: product type, parent, theme, the variation and content values, the attributes it holds (Amazon's read: all of them).
+function clCloneTake(sku, m, fromAmazon) {
   const va = m.va || {};
-  const attrs = {};
-  Object.keys(va).forEach(k => { if (va[k]) attrs[k] = [clOne(va[k])]; });
-  if (m.itk) attrs.item_type_keyword = [clOne(m.itk)];
-  Object.assign(CL, { src: sku, srcTitle: m.t || '', pt: m.pt || '', parentSku: m.psku || '', parentAsin: ((m.cat && m.cat.pa) || [])[0] || '', theme: m.theme || '', attrs, readAll: false,
+  let attrs = {};
+  if (fromAmazon) Object.keys(m.attrs || {}).forEach(k => { if (!CL_NEVER_COPY.test(k)) attrs[k] = JSON.parse(JSON.stringify(m.attrs[k])); });
+  else {
+    Object.keys(va).forEach(k => { if (va[k]) attrs[k] = [clOne(va[k])]; });
+    if (m.itk) attrs.item_type_keyword = [clOne(m.itk)];
+  }
+  Object.assign(CL, { src: sku, cloned: sku, srcTitle: m.t || '', pt: m.pt || '', parentSku: m.psku || '', parentAsin: ((m.cat && m.cat.pa) || [])[0] || '', theme: m.theme || '', attrs, readAll: !!fromAmazon,
     srcColour: va.color || '', srcSize: va.size || '', title: m.t || '', bullets: (m.bl || []).concat(['', '', '', '', '']).slice(0, Math.max(5, (m.bl || []).length)), desc: m.d || '', kw: m.kw || '',
     colour: '', size: '', sku: '', amz: null, sent: null, ai: {}, schema: CL.schema && CL.schema.pt === m.pt ? CL.schema : null,
-    msg: `Copied from ${sku}: product type ${m.pt || '—'}${m.psku ? ', parent ' + m.psku : ''}${m.theme ? ', theme ' + m.theme : ''}. Type the new SKU, its colour / size and price — or read every attribute from Amazon.` });
+    msg: fromAmazon ? `Copied from ${sku}, read from Amazon (it is not in the listing cache): product type ${m.pt || '—'}${m.psku ? ', parent ' + m.psku : ''}${m.theme ? ', theme ' + m.theme : ''}, every attribute (pictures and the product identifier are not copied). Type the new SKU, its colour / size and price.`
+      : `Copied from ${sku}: product type ${m.pt || '—'}${m.psku ? ', parent ' + m.psku : ''}${m.theme ? ', theme ' + m.theme : ''}. Type the new SKU, its colour / size and price — or read every attribute from Amazon.` });
   clDraftSoon();
   return true;
 }
-/** "Read every attribute from Amazon" (a click): the source listing's whole attribute set (?lfix=get) — not its pictures, not its product id. */
+/** "Read every attribute from Amazon" (a click): the source listing's whole attribute set (?lfix=get) — not its pictures, not its product id.
+ *  Before a clone (a SKU typed, nothing copied yet): the clone itself, read from Amazon. */
 async function clReadAll() {
+  if (CL.src && CL.cloned !== CL.src) return clClone(CL.src, { amazon: true });
   if (!CL.src || typeof baCall !== 'function') return null;
   CL.busy = 'read';
   clDraw();
@@ -167,6 +223,13 @@ function clSimple(shape) {
 function clAttributes() {
   const a = JSON.parse(JSON.stringify(CL.attrs || {}));
   Object.keys(a).forEach(k => { if (CL_NEVER_COPY.test(k) && k !== 'externally_assigned_product_identifier') delete a[k]; });
+  // the clone's colour / size never go with the new listing: only what is typed (below)
+  delete a.color; delete a.size;
+  // the safe fields the family agrees on, where the clone holds none (brand, fabric, material, origin, dangerous goods, care, pattern, style)
+  Object.entries(clFamFill()).forEach(([k, v]) => { if (!clFilled(a[k])) a[k] = v; });
+  // item_shape from the NEW size (30 Nov 2026 — the same shape rule as the AI title): Square for 54x54, Round for a round size
+  const F = clF();
+  if (F && F.shape && (a.item_shape || F.famShape)) a.item_shape = [clOne(F.shape)];
   Object.entries(CL.fields || {}).forEach(([k, v]) => { if (String(v).trim()) a[k] = k === 'externally_assigned_product_identifier' ? [{ type: 'upc', value: String(v).trim() }] : [clOne(String(v).trim())]; });
   if (CL.title) a.item_name = [clOne(CL.title)];
   const bl = (CL.bullets || []).map(s => String(s).trim()).filter(Boolean);
@@ -185,14 +248,114 @@ function clAttributes() {
   if (!a.condition_type) a.condition_type = [{ value: 'new_new' }];
   return a;
 }
-// The required fields and where each one stands: [{ name, title, group, filled, simple }].
+// The required fields and where each one stands: [{ name, title, group, filled, simple, fam }] — fam: the value came from the family
+// (the clone or its siblings), not typed here.
 function clRequired() {
   if (!CL.schema) return [];
   const a = clAttributes();
   return CL.schema.required.map(name => {
     const shape = CL.schema.shapes[name] || {};
-    return { name, title: shape.title || name, group: clGroupOf(name), filled: clFilled(a[name]), simple: clSimple(shape), shape };
+    const filled = clFilled(a[name]);
+    return { name, title: shape.title || name, group: clGroupOf(name), filled, simple: clSimple(shape), shape, fam: filled && clFromFamily(name) };
   });
+}
+
+/* ----- PREPARED FROM THE FAMILY (30 Nov 2026): only what is safe, never invented — unknown stays Missing ----- */
+const CL_FAM_SAFE = ['brand', 'fabric_type', 'material', 'country_of_origin', 'supplier_declared_dg_hz_regulation', 'care_instructions', 'pattern', 'pattern_name', 'style', 'style_name'];
+const CL_FAM_PLAIN = /^(country_of_origin|supplier_declared_dg_hz_regulation)$/;     // a code, no language tag
+// The family's listings (the clone's siblings under the same parent) as Sellora holds them.
+function clFamily() {
+  if (!CL.parentAsin || typeof lmGet !== 'function') return [];
+  return ((typeof HEALTH !== 'undefined' && HEALTH[CL.brand] && HEALTH[CL.brand].rows) || []).filter(r => r.parent === CL.parentAsin).map(r => lmGet(r.sku, CL.brand)).filter(Boolean);
+}
+/** The safe fields the clone does not hold, from the family: { name: attribute value }. Brand = the brand; dangerous goods = Not Applicable
+ *  (when the schema allows it); fabric, material, origin, care, pattern, style = the value every sibling that has one agrees on. */
+function clFamFill() {
+  const out = {};
+  if (!CL.src) return out;
+  const has = k => clFilled((CL.attrs || {})[k]);
+  const allowed = (name, v) => { const s = CL.schema && CL.schema.shapes && CL.schema.shapes[name]; const e = s && clSimple(s) && clSimple(s).enum; return !e || e.map(x => String(x).toLowerCase()).includes(String(v).toLowerCase()); };
+  const put = (name, v) => { out[name] = [CL_FAM_PLAIN.test(name) ? { value: v } : clOne(v)]; };
+  if (!has('brand')) { let b = ''; try { b = typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, (typeof LR !== 'undefined' && LR) || LR_DEFAULT) : ''; } catch (e) { b = ''; } if (b) put('brand', b); }
+  if (!has('supplier_declared_dg_hz_regulation') && allowed('supplier_declared_dg_hz_regulation', 'not_applicable')) put('supplier_declared_dg_hz_regulation', 'not_applicable');
+  const fam = clFamily();
+  CL_FAM_SAFE.filter(n => n !== 'brand' && n !== 'supplier_declared_dg_hz_regulation' && !has(n)).forEach(n => {
+    const vals = [...new Set(fam.map(m => String(((m.va || {})[n]) || '').trim()).filter(Boolean))];
+    if (vals.length === 1 && allowed(n, vals[0])) put(n, vals[0]);
+  });
+  return out;
+}
+// A field's value came from the family (the clone's attributes or clFamFill) — not typed, not the content, not the new colour / size / shape.
+/* ----- SIZE ORDER of the typed size (30 Nov 2026): length × breadth, the bigger number first — 80x120 → 120x80 (listing-rules.js lrDimPair) ----- */
+function clSizeOrder() {
+  const n = (String(CL.size || '').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  if (n.length !== 2 || n[0] >= n[1] || /\bcm\b/i.test(CL.size)) return null;
+  const to = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(CL.size).text : String(CL.size).replace(/^(\D*)(\d+(?:\.\d+)?)(\D+)(\d+(?:\.\d+)?)/, (m, a, x, mid, y) => a + y + mid + x);
+  return to && to !== CL.size ? { from: `${n[0]}x${n[1]}`, to: `${n[1]}x${n[0]}`, text: to } : null;
+}
+/* ----- LIKELY TYPOS before Check with Amazon (30 Nov 2026) — a suggestion only, one click to take it -----
+ *  "1005 cotton" → "100% Cotton" (a percent typed as a 5); a colour, fabric or material 1–2 letters off one the family already writes
+ *  ("Nature Spring" → "Natural Spring"). [{ k: 'colour' | a field name, label, from, to }] */
+const CL_TYPO_FIELDS = { fabric_type: 'Fabric type', material: 'Material' };
+function clTypos() {
+  const out = [];
+  if (!CL.src) return out;
+  const fam = clFamily();
+  const near = (v, list) => {
+    const a = String(v || '').trim().toLowerCase();
+    if (a.length < 4 || typeof lrEdit !== 'function') return '';
+    let best = '', bd = 3;
+    [...new Set(list.map(x => String(x || '').trim()).filter(Boolean))].forEach(x => {
+      const b = x.toLowerCase();
+      if (b === a || Math.abs(b.length - a.length) > 2) return;
+      const d = lrEdit(a, b, 2);
+      if (d >= 1 && d <= 2 && d < bd) { bd = d; best = x; }
+    });
+    return best;
+  };
+  if (CL.colour) {
+    const to = near(CL.colour, fam.map(m => (m.va || {}).color).concat(CL.srcColour ? [CL.srcColour] : []));
+    if (to) out.push({ k: 'colour', label: 'Colour', from: CL.colour, to });
+  }
+  const a = clAttributes();
+  Object.keys(CL_TYPO_FIELDS).forEach(name => {
+    const v = String((CL.fields || {})[name] != null && String(CL.fields[name]).trim() ? CL.fields[name] : clVal(a[name]) || '').trim();
+    if (!v) return;
+    const pct = v.match(/^(\d{1,3})5\s+([A-Za-z][A-Za-z ]*)$/);
+    if (pct && Number(pct[1]) > 0 && Number(pct[1]) <= 100) { out.push({ k: name, label: CL_TYPO_FIELDS[name], from: v, to: `${Number(pct[1])}% ${pct[2].replace(/\b[a-z]/g, ch => ch.toUpperCase())}` }); return; }
+    const to = near(v, fam.map(m => (m.va || {})[name]));
+    if (to) out.push({ k: name, label: CL_TYPO_FIELDS[name], from: v, to });
+  });
+  return out;
+}
+const clTypoHtml = t => `<div class="cl-typo" style="font-size:11.5px">Did you mean <b>${clEsc(t.to)}</b>? <button type="button" class="ghost im-b" data-cl="typofix" data-cl-k="${clEsc(t.k)}" data-cl-v="${clEsc(t.to)}">Use ${clEsc(t.to)}</button></div>`;
+const clFromFamily = name => !String((CL.fields || {})[name] || '').trim() && !CL_CONTENT.includes(name) && !/^(color|size|item_shape|purchasable_offer|condition_type|parentage_level|child_parent_sku_relationship|variation_theme|externally_assigned_product_identifier)$/.test(name)
+  && (clFilled((CL.attrs || {})[name]) || Object.prototype.hasOwnProperty.call(clFamFill(), name));
+
+/* ----- THE NEW SKU FROM THE FAMILY'S PATTERN (30 Nov 2026) — RTC211-6090 (60x90) → RTC211-5454 for 54x54. Only once the new colour and
+ *  size are typed and the SKU was really copied; only the size pattern — never "the next number" (that gave RTC211-80121). ----- */
+const clTaken = sku => !!sku && (['SP', 'CPC'].some(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).some(r => r.sku === sku)) || (typeof lmGet === 'function' && !!lmGet(sku)));
+/** → { sku, why, taken } or null. */
+function clSkuSuggest() {
+  if (!CL.src || CL.cloned !== CL.src || !CL.colour || !CL.size) return null;
+  const F = clF();
+  const src = String(CL.src);
+  // the clone's size: its size attribute, else the size its title names
+  let old = (String(CL.srcSize || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
+  if (!old.length && typeof hTitleSizes === 'function') { const t = hTitleSizes(CL.srcTitle || '')[0]; if (t) old = t.one ? [t.a] : t.c == null ? [t.a, t.b] : [t.a, t.b, t.c]; }
+  if (F && F.nums && F.nums.length && old.length) {
+    const forms = old.length === 1 ? [String(old[0])] : [old.join(''), old.slice().reverse().join(''), old.slice().sort((x, y) => x - y).join(''), old.slice().sort((x, y) => y - x).join('')];
+    for (const f of [...new Set(forms)]) {
+      const m = src.match(new RegExp(`(^|[^0-9])(${f})(?![0-9])`));
+      if (!m) continue;
+      // the new size in the same order the old one was written in the SKU (smaller first when it was)
+      const smallFirst = old.length === 1 || f === old.slice().sort((x, y) => x - y).join('');
+      const n = F.round ? [F.nums[0]] : F.nums.slice().sort((x, y) => (smallFirst ? x - y : y - x));
+      const sku = src.slice(0, m.index + m[1].length) + n.join('') + src.slice(m.index + m[0].length);
+      if (sku !== src) return { sku, why: `the family's pattern: ${src} is ${CL.srcSize}`, taken: clTaken(sku) };
+    }
+  }
+  return null;                        // no size in the clone's SKU: no suggestion (the person types it)
 }
 
 /* ============================================================================================
@@ -206,9 +369,25 @@ function clCtx() {
   const row = Object.assign({}, srcRow || {}, { brand: b, sku, title: CL.title, shownTitle: CL.title, submittedTitle: CL.title, qty: null,
     content: Object.assign({}, (srcRow && srcRow.content) || {}, { title: CL.title, titleLen: CL.title.length }) });
   delete row._h;
-  return Object.assign(c, { sku, row, fresh: row, rows: !!(c.rows && srcRow), pt: CL.pt, asin: '',
+  // the NEW colour and size only (30 Nov 2026): an empty box is empty — the clone's value is a grey placeholder, never used by a check or the AI
+  const out = Object.assign(c, { sku, row, fresh: row, rows: !!(c.rows && srcRow), pt: CL.pt, asin: '',
     now: { title: CL.title, bullets: CL.bullets.slice(), desc: CL.desc, kw: CL.kw, hl: [] },
-    facts: Object.assign({}, c.facts || {}, CL.colour ? { colour: CL.colour } : {}, CL.size ? { size: CL.size } : {}) });
+    facts: Object.assign({}, c.facts || {}, { colour: CL.colour || '', size: CL.size || '' }) });
+  // …and the shape its new size says (Square for 54x54), for the word rules
+  if (CL.size && typeof aiTitleFacts === 'function') {
+    try { const F = clTitleFacts(out); if (F && F.shape) out.facts.shape = /oblong|rectangular/i.test(F.shape) ? 'rectangle' : F.shape.toLowerCase(); } catch (e) { /* the clone's shape */ }
+  } else if (!CL.size) out.facts.shape = '';
+  return out;
+}
+// The new listing's title facts, worked out once per colour / size (clCtx inside clWithCat — the catalogue sees the new listing).
+function clF() {
+  if (!CL.src || !CL.size || typeof aiTitleFacts !== 'function') return null;
+  const k = [CL.brand, CL.src, CL.colour, CL.size, CL.srcTitle, CL.srcColour, CL.srcSize].join('|');
+  if (clF.k === k && clF.v) return clF.v;
+  let v = null;
+  try { v = clWithCat(() => clTitleFacts(clCtx())); } catch (e) { v = null; }
+  clF.k = k; clF.v = v;
+  return v;
 }
 // The new listing in the catalogue while it is judged (the title template is matched by the catalogue's sub-category), then out again.
 function clWithCat(fn) {
@@ -218,17 +397,23 @@ function clWithCat(fn) {
   if (!cats || !src) return fn();
   const had = Object.prototype.hasOwnProperty.call(cats[b], sku);
   const was = cats[b][sku];
-  cats[b][sku] = Object.assign({}, src, CL.colour ? { color: CL.colour } : {}, CL.size ? { size: CL.size } : {});
+  cats[b][sku] = Object.assign({}, src, { color: CL.colour || '', size: CL.size || '' });
   try { return fn(); } finally { if (had) cats[b][sku] = was; else delete cats[b][sku]; }
 }
 // The protected words a new title keeps: the clone's (its brand, product, shape, material, print) with the new colour and size.
 function clKeep(c) {
   if (typeof aiProtected !== 'function') return [];
-  const base = aiProtected(CL.srcTitle || '', 'title', c.facts).filter(p => p.cls !== 'colour' && p.cls !== 'size');
+  // the shape goes with the size (30 Nov 2026): a new size of another shape keeps the NEW shape word, never the clone's
+  const F = CL.size ? clTitleFacts(c) : null;
+  const newShape = F && F.shape && F.famShape ? F.shape : '';
+  const base = aiProtected(CL.srcTitle || '', 'title', c.facts).filter(p => p.cls !== 'colour' && p.cls !== 'size' && !(newShape && p.cls === 'shape'));
+  if (newShape) base.push({ text: newShape, cls: 'shape', keys: [typeof lrSwKey === 'function' ? lrSwKey(newShape) : newShape.toLowerCase()] });
   if (CL.colour) base.push({ text: CL.colour, cls: 'colour', keys: CL.colour.split(/\s+/).map(w => (typeof lrSwKey === 'function' ? lrSwKey(w) : w.toLowerCase())).filter(Boolean) });
   if (CL.size) base.push({ text: CL.size, cls: 'size', keys: [] });
   return base;
 }
+// The new listing's title facts (listing-ai.js aiTitleFacts): its colour and size, the shape its size says, the family's size format and order.
+const clTitleFacts = c => (typeof aiTitleFacts === 'function' ? aiTitleFacts(c, { colour: CL.colour, size: CL.size, srcTitle: CL.srcTitle, srcColour: CL.srcColour, srcSize: CL.srcSize }) : null);
 const clTidy = list => list.map(f => String(f).replace(/^(still|would add): /, ''));
 /** The four content fields judged: { title, bullets, desc, kw } — each { pass, fails, notes }. */
 function clChecks() {
@@ -246,13 +431,24 @@ function clChecks() {
   });
 }
 // A failed check's priority (listing-priority.js), as if the listing were live: a trademark is Critical, a broken rule Important.
-function clPrio(fails, field) {
-  if (typeof prLevel !== 'function' || !fails.length) return '';
+function clPrioKeys(fails, field) {
   const keys = [];
   if (fails.some(f => /another brand|risky word/i.test(f))) keys.push('tm');
   if (field === 'title') keys.push('title_template');
   if (field === 'kw' && fails.some(f => /bytes/.test(f))) keys.push('keyword_bytes');
-  return typeof prChipHtml === 'function' ? prChipHtml(prLevel({ stock: null, live: true, problems: keys })) : '';
+  if (fails.some(f => /still (?:names|says)/.test(f))) keys.push('size_format');      // an old size / shape / colour left in the text (30 Nov 2026)
+  return keys;
+}
+function clPrio(fails, field) {
+  if (typeof prLevel !== 'function' || !fails.length) return '';
+  return typeof prChipHtml === 'function' ? prChipHtml(prLevel({ stock: null, live: true, problems: clPrioKeys(fails, field) })) : '';
+}
+// An AI suggestion may be used when no Important or Critical issue is left (30 Nov 2026); without the priority file: when it passes.
+function clAiOk(chk, field) {
+  if (!chk) return false;
+  if (chk.pass) return true;
+  if (typeof prLevel !== 'function') return false;
+  return prLevel({ stock: null, live: true, problems: clPrioKeys(chk.fails, field) }) === 'wait';
 }
 
 /* ============================================================================================
@@ -269,14 +465,17 @@ function clPreSubmit() {
   if (CL.parentSku) {
     const sib = ['SP', 'CPC'].flatMap(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).filter(r => r.parent && r.parent === CL.parentAsin).map(r => lmGet && lmGet(r.sku, b)).filter(Boolean));
     const same = sib.find(m => String((m.va || {}).color || '').toLowerCase() === CL.colour.toLowerCase() && String((m.va || {}).size || '').toLowerCase() === CL.size.toLowerCase());
-    add((CL.colour || CL.size) && !same, 'Its own colour / size in the family', !(CL.colour || CL.size) ? 'type the new colour or size' : same ? `${same.sku} already has this colour and size` : '');
+    add(CL.colour && CL.size && !same, 'Its own colour / size in the family', !CL.colour && !CL.size ? 'type the new colour / size' : !CL.colour ? 'type the new colour' : !CL.size ? 'type the new size' : same ? `${same.sku} already has this colour and size` : '');
   }
   const req = clRequired();
   const miss = req.filter(r => !r.filled);
   add(!!CL.schema && !miss.length, 'Every required field filled', !CL.schema ? 'read the required fields first' : miss.length ? `${miss.length} missing: ${miss.slice(0, 6).map(r => r.title).join(', ')}` : '');
+  out[out.length - 1].k = 'req';
   const chk = clChecks();
   [['title', 'The title passes our title rules'], ['bullets', 'The bullets pass'], ['desc', 'The description passes'], ['kw', 'The search terms pass']].forEach(([k, t]) => add(chk[k].pass, t, chk[k].fails.join(' · ')));
-  return { checks: out, pass: out.every(x => x.ok), chk };
+  // "Check with Amazon" may run before the UPC and the pictures (the person adds those after); Create still needs every field
+  const reqAmz = !!CL.schema && !miss.some(r => r.name !== 'externally_assigned_product_identifier');
+  return { checks: out, pass: out.every(x => x.ok), amzPass: out.every(x => x.ok || (x.k === 'req' && reqAmz)), chk, req, miss };
 }
 /** "Check with Amazon": Amazon's VALIDATION_PREVIEW of the whole new listing (nothing is created). The test site cannot ask. */
 async function clAmazonCheck() {
@@ -296,7 +495,7 @@ async function clAmazonCheck() {
 /** Create: THE ONE SEND PATH — Amazon's check → the person approves → send → read again → Listing History "Created". */
 function clCreate() {
   const pre = clPreSubmit();
-  if (!pre.pass || clTestSite() || typeof sqSendWithCheck !== 'function') return null;
+  if (!pre.pass || clTestSite() || typeof sqSendWithCheck !== 'function') return null;     // Create: every check, the UPC too
   const job = { brand: CL.brand, sku: CL.sku, asin: '', label: CL.title || CL.sku,
     body: { lcreate: 'put', brand: CL.brand, sku: CL.sku, productType: CL.pt, attributes: clAttributes() },
     changes: [{ field: 'Created', old: '', new: CL.title, attr: '' }] };
@@ -319,35 +518,72 @@ function clClose() {
 /* ============================================================================================
  * 6. ✨ AI WRITE — the shared aiAsk, the approved house style (hidden until AI is set up)
  * ============================================================================================ */
-async function clAiWrite() {
-  if (typeof aiAsk !== 'function' || typeof aiOn !== 'function' || !aiOn() || !CL.src) return null;
-  CL.busy = 'ai';
+const CL_AI_FIELDS = [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']];
+// The clone's text of a field, with the new colour / size / shape swapped in (what the AI is asked to CORRECT, not rewrite).
+function clNowOf(field, F) {
+  const v = field === 'bullets' ? CL.bullets.map(s => String(s).trim()).filter(Boolean) : String(CL[field] || '');
+  if (!F || typeof aiTextSwap !== 'function') return v;
+  try { return aiTextSwap(v, F, field === 'kw' ? 'the search terms' : undefined).value; } catch (e) { return v; }
+}
+/** Sellora's own fixes on a field's text — the AI's answer, or (no AI) the clone's text: { text, fixed, left, diff, cleaned }. */
+function clFix(field, text, c, F) {
+  const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
+  try {
+    if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
+    else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
+    else if (field === 'kw' && typeof aiKwClean === 'function') {
+      // search terms: corrected against the CURRENT ones (the clone's, new colour / size / shape in): phrases whole, the important words may
+      // repeat the title, repeats / other brands / another colour, size, shape or season / the 249 bytes out — and the change shown
+      const now = clNowOf('kw', F);
+      const cl = aiKwClean(c, s.text, now, { F });
+      s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || []; s.fixed = cl.fixed || [];
+      s.diff = typeof aiKwDiff === 'function' ? aiKwDiff(c, now, s.text, cl.removed, F) : null;
+    }
+  } catch (e) { /* shown as written; the checks still run */ }
+  return s;
+}
+async function clAiWrite(o) {
+  o = o || {};
+  const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
+  if ((!ai && !o.prep) || !CL.src) return null;
+  CL.busy = o.prep ? 'prep' : 'ai';
   clDraw();
   const c = clWithCat(() => clCtx());
   const words = clKeep(c).map(p => p.text);
   const avoid = typeof aiAvoid === 'function' ? aiAvoid(c) : [];
   const style = typeof aiStyleParam === 'function' ? aiStyleParam(CL.pt) : '';
-  const base = { words, avoid, style, newsku: CL.sku || 'NEW', colour: CL.colour, size: CL.size };
+  // the facts first (30 Nov 2026): the shape the new size says, the family's size format, our title order, the old values never to copy
+  const F = clWithCat(() => clTitleFacts(c));
+  const tp = typeof aiTitleParams === 'function' ? aiTitleParams(F) : {};
+  const base = Object.assign({ words, avoid, style, newsku: CL.sku || 'NEW', colour: CL.colour, size: CL.size }, tp.shape ? { shape: tp.shape } : {}, tp.fmt ? { fmt: tp.fmt } : {}, tp.was ? { was: tp.was } : {});
   let tpl = '';
   try { const t = typeof lrTemplateFor === 'function' ? lrTemplateFor(Object.assign({}, c.row, { sku: CL.src }), c.cfg) : null; tpl = t && t.template ? t.template : ''; } catch (e) { tpl = ''; }
   CL.ai = {};
-  for (const [task, field] of [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']]) {
-    // search terms: the winning words of its product type go with the question (kw-win.js — our ads, the bestseller scout; none without data)
-    if (task === 'kw' && typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without them */ } }
-    const extra = task === 'title' ? { max: 75, tpl } : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [] } : {};
-    const r = await aiAsk(task, CL.brand, CL.src, Object.assign({}, base, extra));
-    if (!r.ok) { CL.ai[field] = { err: r.reason }; if (/not set up|limit reached/i.test(r.reason || '')) break; continue; }
-    const v = r.result || {};
-    // search terms: our one rule runs on the answer first (repeats, other brands, title words it added, the limit) — listing-ai.js aiKwClean
-    const kwClean = task === 'kw' && typeof aiKwClean === 'function' ? aiKwClean(c, v.kw, CL.kw) : null;
-    CL.ai[field] = { text: task === 'title' ? v.title : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description : kwClean ? kwClean.text : v.kw, style: r.style || null, cost: r.costUsd,
-      cleaned: kwClean ? kwClean.removed : [], putBack: kwClean ? kwClean.putBack || [] : [] };
+  let off = !ai;
+  for (const [task, field] of CL_AI_FIELDS) {
+    let r = null;
+    if (!off) {
+      // search terms: the winning words of its product type go with the question (kw-win.js — our ads, the bestseller scout; none without data)
+      if (task === 'kw' && typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without them */ } }
+      const extra = task === 'title' ? Object.assign({ max: 75, tpl }, tp.order ? { order: tp.order } : {})
+        : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [], now: clNowOf('kw', F) } : {};
+      r = await aiAsk(task, CL.brand, CL.src, Object.assign({}, base, extra));
+      if (!r.ok && /not set up|limit reached/i.test(r.reason || '')) off = true;
+    }
+    if (r && r.ok) {
+      const v = r.result || {};
+      const text = task === 'title' ? v.title || '' : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description || '' : v.kw || '';
+      CL.ai[field] = Object.assign(clFix(field, text, c, F), { style: r.style || null, cost: r.costUsd, by: 'ai' });
+    } else if (o.prep) {
+      // Prepare listing without the AI (not set up, or it failed): the clone's own text, fixed by the same rules
+      CL.ai[field] = Object.assign(clFix(field, clNowOf(field, field === 'kw' ? F : null), c, F), { by: 'rules', why: r && r.reason ? r.reason : '' });
+    } else CL.ai[field] = { err: (r && r.reason) || 'AI not set up yet' };
   }
   CL.busy = '';
   clDraw();
   return CL.ai;
 }
-// A suggestion judged by the same rules as the field (it can be used only when it passes).
+// A suggestion judged by the same rules as the field — shown in plain words, never blocking (Use it only fills the box).
 function clAiCheck(field) {
   const s = CL.ai[field];
   if (!s || s.err) return null;
@@ -355,18 +591,91 @@ function clAiCheck(field) {
   Object.assign(CL, { [field === 'title' ? 'title' : field === 'bullets' ? 'bullets' : field === 'desc' ? 'desc' : 'kw']: field === 'bullets' ? (s.text || []).concat(['', '', '', '', '']).slice(0, 5) : s.text });
   const r = clChecks()[field];
   Object.assign(CL, was);
+  // a suggested search term that the title also says is never an issue (30 Nov 2026)
+  if (field === 'kw') { r.fails = r.fails.filter(f => !/already in the title/.test(f)); r.pass = !r.fails.length; }
+  // what Sellora could not fix by itself (another size in cm, another shape word) is said too
+  if (s.left && s.left.length) { r.fails = r.fails.concat(s.left.filter(x => !r.fails.includes(x))); r.pass = false; }
   return r;
 }
-function clAiUse(field) {
+/** Use it: ALWAYS (30 Nov 2026) — it only fills the box; the box's own checks and the pre-submit check follow. */
+function clAiUse(field, quiet) {
   const s = CL.ai[field];
-  const chk = clAiCheck(field);
-  if (!s || !chk || !chk.pass) return null;
+  if (!s || s.err || s.text == null) return null;
   if (field === 'bullets') CL.bullets = (s.text || []).concat(['', '', '', '', '']).slice(0, Math.max(5, (s.text || []).length));
   else CL[field] = s.text;
-  CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
+  if (field === 'kw') CL.kwNote = null;
+  if (s.by === 'ai') CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
+  s.used = true;
+  if (!quiet) { clDraftSoon(); clDraw(); }
+  return true;
+}
+/** Use all: every suggestion into its box. */
+function clAiUseAll() {
+  const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length;
+  CL.msg = n ? `${n} suggestion${n === 1 ? '' : 's'} put in the boxes — the checks below follow them.` : CL.msg;
   clDraftSoon();
   clDraw();
-  return true;
+  return n;
+}
+/** ✨ PREPARE LISTING (30 Nov 2026), one click after the clone and the new colour / size / price: the SKU from the family's pattern (when
+ *  the box is empty), the required fields (read once), the safe fields from the family, item_shape from the size, and the title, bullets,
+ *  description and search terms in one go (the AI when it is set up, else the clone's text) — each fixed by our rules, each with its own
+ *  Use it, plus Use all. Nothing is sent: Check with Amazon → approve stays the only way. */
+async function clPrepare() {
+  if (!CL.src) { CL.msg = 'Copy a SKU first.'; clDraw(); return null; }
+  if (!CL.colour || !CL.size) { CL.msg = `Type the new ${!CL.colour && !CL.size ? 'colour and size' : !CL.colour ? 'colour' : 'size'} first — the clone's is only shown grey.`; clDraw(); return null; }
+  CL.busy = 'prep';
+  clDraw();
+  if (!CL.sku) { const sg = clSkuSuggest(); if (sg) { CL.sku = sg.sku; CL.skuSug = sg; } }
+  if (!CL.schema && CL.pt) { await clSchemaRead(); CL.busy = 'prep'; }
+  await clAiWrite({ prep: true });
+  CL.prepared = Date.now();
+  const n = Object.values(CL.ai).filter(s => s && !s.err).length;
+  CL.msg = `Prepared: ${n} of 4 texts suggested${Object.values(CL.ai).some(s => s && s.by === 'rules') ? ' (from the clone, fixed by our rules — the AI is not set up)' : ''}. Use each one, or Use all.`;
+  CL.busy = '';
+  clDraftSoon();
+  clDraw();
+  return CL.ai;
+}
+
+/* ----- THE READINESS CHECKLIST (30 Nov 2026) — sticky at the top; a click goes to the part ----- */
+function clReady(pre) {
+  pre = pre || clPreSubmit();
+  const by = t => pre.checks.find(x => x.t === t) || { ok: true, why: '' };
+  const skuC = by('A new SKU'), own = CL.parentSku ? by('Its own colour / size in the family') : { ok: !!(CL.colour && CL.size), why: 'type the new colour / size' };
+  const req = pre.req || [];
+  const reqNoUpc = req.filter(r => r.name !== 'externally_assigned_product_identifier');
+  const upcReq = req.find(r => r.name === 'externally_assigned_product_identifier');
+  const upc = String((CL.fields || {}).externally_assigned_product_identifier || '').trim();
+  const items = [
+    { k: 'sku', ok: skuC.ok, t: 'SKU', why: skuC.why, to: 'clSecNew' },
+    { k: 'csp', ok: own.ok && Number(CL.price) > 0, t: 'colour / size / price', why: !own.ok ? own.why : Number(CL.price) > 0 ? '' : 'type the price', to: 'clSecNew' },
+    { k: 'req', ok: !!CL.schema && reqNoUpc.every(r => r.filled), t: CL.schema ? `required fields (${reqNoUpc.filter(r => r.filled).length} of ${reqNoUpc.length})` : 'required fields', why: CL.schema ? reqNoUpc.filter(r => !r.filled).map(r => r.title).slice(0, 4).join(', ') : 'read them', to: 'clSecReq' },
+    { k: 'title', ok: pre.chk.title.pass, t: 'title', why: pre.chk.title.fails.join(' · '), to: 'clSecTitle' },
+    { k: 'bullets', ok: pre.chk.bullets.pass, t: 'bullets', why: pre.chk.bullets.fails.join(' · '), to: 'clSecBullets' },
+    { k: 'desc', ok: pre.chk.desc.pass, t: 'description', why: pre.chk.desc.fails.join(' · '), to: 'clSecDesc' },
+    { k: 'kw', ok: pre.chk.kw.pass, t: 'keywords', why: pre.chk.kw.fails.join(' · '), to: 'clSecKw' },
+    { k: 'pics', warn: true, ok: false, t: 'pictures', why: 'add later in Image Manager', to: 'clSecCreate' },
+    { k: 'upc', warn: !upc, ok: !!upc, t: 'UPC / product ID', why: upc ? '' : 'add the new listing\'s own UPC', to: 'clSecReq', opt: !upcReq },
+  ];
+  const ty = clTypos(), so = clSizeOrder();
+  if (ty.length || so) items.splice(2, 0, { k: 'typo', warn: true, ok: false, t: `check ${ty.length + (so ? 1 : 0)} possible typo${ty.length + (so ? 1 : 0) === 1 ? '' : 's'}`,
+    why: ty.map(t => `${t.label} "${t.from}" — did you mean ${t.to}?`).concat(so ? [`Size order — ${so.from} should be ${so.to}`] : []).join(' · '), to: so && !ty.length ? 'clSecNew' : ty.some(t => t.k !== 'colour') ? 'clSecReq' : 'clSecNew' });
+  const must = items.filter(i => !i.warn && i.k !== 'upc');
+  const ready = must.every(i => i.ok);
+  const after = items.filter(i => i.warn && i.k !== 'typo').map(i => (i.k === 'pics' ? 'add pictures' : 'add the UPC'));
+  const typo = items.find(i => i.k === 'typo');
+  const todo = must.filter(i => !i.ok);
+  const plain = (typo ? `Check first: ${typo.why}. ` : '') + (ready ? `Ready to check with Amazon.${after.length ? ` ${after.length} thing${after.length === 1 ? '' : 's'} to do after: ${after.join(', ')}.` : ''}`
+    : `Not ready yet — ${todo.length} to do: ${todo.map(i => i.t + (i.why ? ` (${i.why.slice(0, 80)})` : '')).join(' · ')}.`);
+  return { items, ready, plain };
+}
+function clReadyHtml(pre) {
+  const r = clReady(pre);
+  const chip = i => `<button type="button" class="cl-rd ${i.ok ? 'is-ok' : i.warn ? 'is-warn' : 'is-no'}" data-cl="goto" data-cl-t="${i.to}" title="${clEsc(i.why || '')}">${i.ok ? '✅' : i.warn ? '⚠️' : '✕'} ${clEsc(i.t)}${i.warn && i.why ? ` <small>${clEsc(i.why)}</small>` : ''}</button>`;
+  const prep = CL.src ? `<button type="button" class="ghost im-b ai-btn" data-cl="prep"${CL.busy ? ' disabled' : ''} title="${clEsc(!CL.colour || !CL.size ? 'Type the new colour and size first' : 'The SKU, the required fields from the family and the four texts, in one go — nothing is sent')}">${CL.busy === 'prep' ? '✨ Preparing…' : '✨ Prepare listing'}</button>` : '';
+  return `<div class="card cl-card cl-ready${r.ready ? ' is-ready' : ''}" id="clReady" style="position:sticky;top:0;z-index:6;padding:8px 14px;margin-bottom:10px">`
+    + `<div class="cl-rd-row">${r.items.map(chip).join('')}<span class="cl-rd-go">${prep}</span></div><div class="cl-rd-sum" data-cl-sum>${clEsc(r.plain)}</div></div>`;
 }
 
 /* ============================================================================================
@@ -381,9 +690,17 @@ function clAiHtml(field) {
   if (s.err) return `<div class="ai-quiet">✨ ${clEsc(s.err)}</div>`;
   const chk = clAiCheck(field);
   const text = Array.isArray(s.text) ? s.text.map((b, i) => `${i + 1}. ${b}`).join('\n') : s.text;
-  const line = typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
-  return `<div class="ai-card cl-ai"><div class="ai-h"><b>✨ AI suggestion</b></div><div class="tt-new ai-txt">${clEsc(text)}</div>${clChkHtml(chk, field)}`
-    + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}"${chk && chk.pass ? '' : ' disabled'}>Use it</button></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
+  const line = s.by === 'rules' ? `From ${CL.src}'s own text, fixed by our rules${s.why ? ' — the AI: ' + s.why : ''}` : typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
+  const fixedLine = s.fixed && s.fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${s.fixed.map(clEsc).join(' · ')}</p>` : '';
+  const diff = field === 'kw' && s.diff && typeof aiKwDiffHtml === 'function' ? aiKwDiffHtml(s.diff) : '';
+  // what is still wrong, in plain words — never blocking (Use it only fills the box)
+  let fixTo = '';
+  if (chk && !chk.pass && field === 'title' && typeof aiTitleFixTo === 'function') { try { fixTo = clWithCat(() => aiTitleFixTo(clCtx(), s.text)); } catch (e) { fixTo = ''; } }
+  const still = !chk ? '' : chk.pass ? '<div class="tt-chk">✓ Passes every rule we check</div>'
+    : `<div class="tt-chk is-bad">${clPrio(chk.fails, field)} ${clEsc(typeof aiStillText === 'function' ? aiStillText(chk.fails, fixTo) : 'Still wrong by house style: ' + chk.fails.join(' · '))}</div>`;
+  const head = s.by === 'rules' ? '✨ Prepared suggestion' : '✨ AI suggestion';
+  return `<div class="ai-card cl-ai" data-cl-ai="${field}"><div class="ai-h"><b>${head}</b>${s.used ? ' <span class="muted">· in the box</span>' : ''}</div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${diff}${still}`
+    + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}">Use it</button><span class="muted ai-hint">Fills the box — the checks follow it.</span></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
 }
 function clDraw() {
   const box = typeof $ === 'function' ? $('clPane') : null;
@@ -404,51 +721,61 @@ function clDraw() {
   // --- start ---
   const start = card('1 · Start', `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">`
     + `<div><div style="font-size:12.5px;font-weight:600">Clone an existing SKU</div><div class="muted" style="font-size:11.5px;margin-bottom:4px">A new colour or size in a family: copies its product type, parent, theme and attributes.</div>`
-    + `${input('src', CL.src, 'SKU to copy, e.g. RTC14-1')} <button type="button" class="ghost im-b" data-cl="clone">Copy from this SKU</button>`
-    + (CL.src && CL.pt ? ` <button type="button" class="ghost im-b" data-cl="readall"${CL.busy === 'read' ? ' disabled' : ''}>${CL.busy === 'read' ? 'Reading…' : CL.readAll ? 'Read again from Amazon' : 'Read every attribute from Amazon'}</button>` : '') + '</div>'
+    + `${input('src', CL.src, 'SKU to copy, e.g. RTC14-1')} <button type="button" class="ghost im-b" data-cl="clone"${CL.busy === 'load' ? ' disabled' : ''}>${CL.busy === 'load' ? 'Copying…' : 'Copy from this SKU'}</button>`
+    + (CL.src ? ` <button type="button" class="ghost im-b" data-cl="readall"${CL.busy === 'read' || CL.busy === 'load' ? ' disabled' : ''} title="A read of the listing on Amazon — nothing is changed there">${CL.busy === 'read' ? 'Reading…' : CL.readAll && CL.cloned === CL.src ? 'Read again from Amazon' : 'Read every attribute from Amazon'}</button>` : '') + (CL.busy === 'load' ? ' <span class="muted" style="font-size:12px"><span class="spin"></span>' + clEsc(CL.msg) + '</span>' : '') + '</div>'
     + `<div><div style="font-size:12.5px;font-weight:600">From a Research product</div>`
     + (research.length ? `<select data-cl-in="research">${research.map((r, i) => `<option value="${i}">${clEsc(r.name || r.title || 'Research ' + (i + 1))}</option>`).join('')}</select>`
       : '<button type="button" class="ghost im-b" disabled title="Sellora keeps no saved research or costing record yet">No research records yet</button>') + '</div></div>');
   // --- the new listing ---
-  const newer = card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;font-size:12.5px">`
-    + `<label>New SKU<br>${input('sku', CL.sku, 'e.g. RTC14-9')}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}</label>`
-    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
-    + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`);
+  // the clone's colour / size: only a grey placeholder — an empty box says so, and no check or AI reads the placeholder
+  const need = t => `<div class="cl-need" style="font-size:11.5px;color:var(--warn, #b45309)">Type the new ${t}</div>`;
+  const sg = CL.src ? clSkuSuggest() : null;
+  const skuTip = sg && sg.sku !== CL.sku ? `<div style="font-size:11.5px"><button type="button" class="ghost im-b" data-cl="skuuse" data-cl-v="${clEsc(sg.sku)}" title="${clEsc(sg.why)}">Use ${clEsc(sg.sku)}</button>${sg.taken ? ' <span class="err">already a listing of ours</span>' : ''}</div>`
+    : sg && sg.sku === CL.sku ? `<div class="muted" style="font-size:11.5px">From ${clEsc(sg.why)}${sg.taken ? ' — <span class="err">already a listing of ours</span>' : ''}</div>` : '';
+  const takenNow = CL.sku && clTaken(CL.sku) ? `<div class="err" style="font-size:11.5px">${clEsc(CL.sku)} already exists</div>` : '';
+  const typos = clTypos(), sizeOrd = clSizeOrder();
+  const newer = `<div id="clSecNew">` + card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;font-size:12.5px">`
+    + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}${typos.filter(t => t.k === 'colour').map(clTypoHtml).join('')}</label>`
+    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${sizeOrd ? `<div class="cl-typo" style="font-size:11.5px">Size order — ${clEsc(sizeOrd.from)} should be ${clEsc(sizeOrd.to)} (length × breadth, bigger first) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="${clEsc(sizeOrd.text)}">Use ${clEsc(sizeOrd.text)}</button></div>` : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
+    + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`) + '</div>';
   // --- the required fields ---
   const groups = CL_GROUPS.map(g => {
     const list = req.filter(r => r.group === g);
     if (!list.length) return '';
     return `<div class="cl-g"><div class="cl-gh">${g} <span class="muted">${list.filter(r => r.filled).length} of ${list.length} filled</span></div>`
-      + list.map(r => `<div class="cl-f">${clChip(r.filled, r.filled ? 'Filled' : 'Missing')} <b>${clEsc(r.title)}</b> <span class="muted ui-mono">${clEsc(r.name)}</span>`
+      + list.map(r => `<div class="cl-f">${clChip(r.filled, r.filled ? 'Filled' : 'Missing')} <b>${clEsc(r.title)}</b> <span class="muted ui-mono">${clEsc(r.name)}</span>${r.fam ? ' <span class="cl-fam" title="Copied from the family (the SKU you cloned or its sizes and colours) — change it if this one differs">from family</span>' : ''}`
         + (r.simple && !CL_CONTENT.includes(r.name) && !['color', 'size'].includes(r.name) ? ' ' + (r.simple.enum ? `<select data-cl-field="${clEsc(r.name)}"><option value="">—</option>${r.simple.enum.slice(0, 200).map((v, i) => `<option value="${clEsc(v)}"${String(CL.fields[r.name] || clVal((CL.attrs || {})[r.name])) === String(v) ? ' selected' : ''}>${clEsc((r.simple.enumNames || [])[i] || v)}</option>`).join('')}</select>`
           : `<input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] != null ? CL.fields[r.name] : clVal((CL.attrs || {})[r.name]))}" style="width:220px">`)
           : r.name === 'externally_assigned_product_identifier' ? ` <input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] || '')}" placeholder="the new listing's own UPC" style="width:160px">`
-            : r.filled ? ` <span class="muted">${clEsc(clVal(clAttributes()[r.name]).slice(0, 80))}</span>` : ' <span class="muted">— from the clone, Amazon\'s read, or the content below</span>') + '</div>').join('') + '</div>';
+            : r.filled ? ` <span class="muted">${clEsc(clVal(clAttributes()[r.name]).slice(0, 80))}</span>` : ' <span class="muted">— from the clone, Amazon\'s read, or the content below</span>')
+        + typos.filter(t => t.k === r.name).map(clTypoHtml).join('') + '</div>').join('') + '</div>';
   }).join('');
   const reqNames = new Set((CL.schema && CL.schema.required) || []);
   const extra = Object.keys(clAttributes()).filter(n => !reqNames.has(n));
-  const reqCard = card('3 · Required fields', CL.schema
-    ? groups + (extra.length ? `<details class="cl-more"><summary>Good to fill (${extra.length})</summary><div class="muted" style="font-size:12px">${extra.map(n => clEsc(n)).join(', ')}</div></details>` : '')
+  const allA = clAttributes();
+  const reqCard = `<div id="clSecReq">` + card('3 · Required fields', CL.schema
+    ? groups + (extra.length ? `<details class="cl-more"><summary>Good to fill (${extra.length})</summary><div class="muted" style="font-size:12px">${extra.map(n => `${clEsc(n)}${n === 'item_shape' || clFromFamily(n) ? ': <b>' + clEsc(clVal(allA[n]).slice(0, 40)) + '</b>' : ''}`).join(', ')}</div></details>` : '')
     : `<button type="button" class="ghost im-b" data-cl="schema"${CL.pt && CL.busy !== 'schema' ? '' : ' disabled'}>${CL.busy === 'schema' ? 'Reading…' : 'Read the required fields'}</button> <span class="muted" style="font-size:12px">${CL.pt ? 'From Amazon\'s schema for ' + clEsc(CL.pt) + ' (kept with the draft).' : 'Clone a SKU first.'}</span>`,
-    CL.schema ? `${req.filter(r => r.filled).length} of ${req.length} filled` : '');
+    CL.schema ? `${req.filter(r => r.filled).length} of ${req.length} filled` : '') + '</div>';
   // --- the content ---
   const aiBtn = typeof aiOn === 'function' && aiOn() && CL.src ? ` <button type="button" class="ghost im-b ai-btn" data-cl="ai"${CL.busy === 'ai' ? ' disabled' : ''}>${CL.busy === 'ai' ? '✨ Writing…' : '✨ AI write'}</button>` : '';
-  const content = card('4 · Content' + aiBtn,
-    `<div class="cl-c"><b>Title</b> <span class="muted">${CL.title.length} characters</span><textarea data-cl-in="title" rows="2" style="width:100%">${clEsc(CL.title)}</textarea>${clChkHtml(chk.title, 'title')}${clAiHtml('title')}</div>`
-    + `<div class="cl-c"><b>Bullet points</b>${CL.bullets.map((b, i) => `<textarea data-cl-in="bullet" data-cl-i="${i}" rows="2" style="width:100%">${clEsc(b)}</textarea>`).join('')}${clChkHtml(chk.bullets, 'bullets')}${clAiHtml('bullets')}</div>`
-    + `<div class="cl-c"><b>Description</b> <span class="muted">${CL.desc.length} characters</span><textarea data-cl-in="desc" rows="4" style="width:100%">${clEsc(CL.desc)}</textarea>${clChkHtml(chk.desc, 'desc')}${clAiHtml('desc')}</div>`
-    + `<div class="cl-c"><b>Search terms</b> <span class="muted">${typeof lrKwBytes === 'function' ? lrKwBytes(CL.kw) : CL.kw.length} bytes of words</span> <button type="button" class="ghost im-b" data-cl="kwsug" title="Our word rules on the text in the box, and the winning words of its product type added when they fit">Suggest search terms</button><textarea data-cl-in="kw" rows="2" style="width:100%">${clEsc(CL.kw)}</textarea>${clKwNoteHtml()}${clChkHtml(chk.kw, 'kw')}${clAiHtml('kw')}</div>`,
+  const useAll = Object.values(CL.ai || {}).some(s => s && !s.err) ? ' <button type="button" class="sp-main" data-cl="aiuseall" style="width:auto;padding:4px 12px">Use all</button>' : '';
+  const content = card('4 · Content' + aiBtn + useAll,
+    `<div class="cl-c" id="clSecTitle"><b>Title</b> <span class="muted">${CL.title.length} characters</span><textarea data-cl-in="title" rows="2" style="width:100%">${clEsc(CL.title)}</textarea>${clChkHtml(chk.title, 'title')}${clAiHtml('title')}</div>`
+    + `<div class="cl-c" id="clSecBullets"><b>Bullet points</b>${CL.bullets.map((b, i) => `<textarea data-cl-in="bullet" data-cl-i="${i}" rows="2" style="width:100%">${clEsc(b)}</textarea>`).join('')}${clChkHtml(chk.bullets, 'bullets')}${clAiHtml('bullets')}</div>`
+    + `<div class="cl-c" id="clSecDesc"><b>Description</b> <span class="muted">${CL.desc.length} characters</span><textarea data-cl-in="desc" rows="4" style="width:100%">${clEsc(CL.desc)}</textarea>${clChkHtml(chk.desc, 'desc')}${clAiHtml('desc')}</div>`
+    + `<div class="cl-c" id="clSecKw"><b>Search terms</b> <span class="muted">${typeof lrKwBytes === 'function' ? lrKwBytes(CL.kw) : CL.kw.length} bytes of words</span> <button type="button" class="ghost im-b" data-cl="kwsug" title="Our word rules on the text in the box, and the winning words of its product type added when they fit">Suggest search terms</button><textarea data-cl-in="kw" rows="2" style="width:100%">${clEsc(CL.kw)}</textarea>${clKwNoteHtml()}${clChkHtml(chk.kw, 'kw')}${clAiHtml('kw')}</div>`,
     'checked by the same rules as every suggestion');
   // --- the pre-submit check and Create ---
   const amz = CL.amz ? `<div class="cl-amz ${CL.amz.test ? 'muted' : CL.amz.ok ? 'is-ok' : 'err'}">${clEsc(CL.amz.text)}</div>` : '';
   const checks = card('5 · Pre-submit check', `<ul class="cl-checks">${pre.checks.map(x => `<li>${clChip(x.ok, x.t)}${x.why ? ` <span class="muted">— ${clEsc(x.why)}</span>` : ''}</li>`).join('')}</ul>`
-    + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="ghost im-b" data-cl="amz"${pre.pass && CL.busy !== 'amz' ? '' : ' disabled'}>${CL.busy === 'amz' ? 'Checking…' : 'Check with Amazon'}</button>${amz}</div>`,
-    pre.pass ? 'all our checks pass' : 'every one must pass');
+    + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="${pre.amzPass ? 'sp-main cl-amz-go' : 'ghost im-b'}" data-cl="amz"${pre.amzPass && CL.busy !== 'amz' ? '' : ' disabled'} title="Amazon's own check of the whole listing — nothing is created">${CL.busy === 'amz' ? 'Checking…' : 'Check with Amazon'}</button>${amz}</div>`,
+    pre.pass ? 'all our checks pass' : pre.amzPass ? 'ready for Amazon\'s check — Create also needs the UPC' : 'every one must pass');
   const after = CL.sent ? `<div style="margin-top:8px;font-size:12.5px">${CL.sent.state === 'accepted' ? '✅ Created on Amazon' : CL.sent.state === 'working' ? '⏳ Amazon is still working on it' : '✕ ' + clEsc(CL.sent.why || CL.sent.state)} — ${clEsc(CL.sent.sku)}</div>`
     + (CL.sent.state === 'accepted' || CL.sent.state === 'working' ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="ghost im-b" data-cl="pics">Add pictures in Image Manager</button><button type="button" class="ghost im-b" data-cl="close" title="A new SKU cannot be put back: this sets its quantity to 0, through Amazon's check">Close this listing</button></div>` : '') : '';
-  const create = card('6 · Create', `<button type="button" data-cl="create" style="width:auto;padding:6px 14px"${pre.pass && !test ? '' : ' disabled'}>Create on Amazon</button> `
-    + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`);
-  box.innerHTML = `<div class="cl-wrap">${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
+  const create = '<div id="clSecCreate">' + card('6 · Create', `<button type="button" data-cl="create" style="width:auto;padding:6px 14px"${pre.pass && !test ? '' : ' disabled'}>Create on Amazon</button> `
+    + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`) + '</div>';
+  box.innerHTML = `<div class="cl-wrap">${CL.src ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
 }
 
 /* ----- the screen's typing and clicks ----- */
@@ -498,7 +825,7 @@ function clClick(el) {
       clDraw();
     })();
   }
-  if (act === 'clone') { const v = (typeof document !== 'undefined' && document.querySelector && document.querySelector('[data-cl-in="src"]')) ? document.querySelector('[data-cl-in="src"]').value : CL.src; clClone(v); return clDraw(); }
+  if (act === 'clone') { const v = (typeof document !== 'undefined' && document.querySelector && document.querySelector('[data-cl-in="src"]')) ? document.querySelector('[data-cl-in="src"]').value : CL.src; const r = clClone(v); clDraw(); return r; }
   if (act === 'readall') return clReadAll();
   if (act === 'schema') return clSchemaRead();
   if (act === 'amz') return clAmazonCheck();
@@ -508,6 +835,12 @@ function clClick(el) {
   if (act === 'clear') return clDraftClear();
   if (act === 'ai') return clAiWrite();
   if (act === 'aiuse') return clAiUse(el.dataset.clF);
+  if (act === 'aiuseall') return clAiUseAll();
+  if (act === 'prep') return clPrepare();
+  if (act === 'typofix') { const k = el.dataset.clK, v = el.dataset.clV || ''; if (k === 'colour') CL.colour = v; else if (k) CL.fields[k] = v; clDraftSoon(); return clDraw(); }
+  if (act === 'sizeuse') { CL.size = el.dataset.clV || CL.size; clDraftSoon(); return clDraw(); }
+  if (act === 'skuuse') { CL.sku = el.dataset.clV || CL.sku; clDraftSoon(); return clDraw(); }
+  if (act === 'goto') { const n = typeof document !== 'undefined' && document.getElementById ? document.getElementById(el.dataset.clT) : null; if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return n; }
   return null;
 }
 /** Opening the screen: the draft kept in this browser comes back; nothing is read from Amazon or asked of the AI. */

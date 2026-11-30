@@ -33,9 +33,9 @@ const KIDS = [
   { b: 'SP', sku: 'NP-6', p: 'NP-P', qty: 4, t: GOOD('20 x 20', 'Navy'), kw: 'inorganic dye disneyland marvelous channel stitch #10 pick', color: 'Navy', size: '20x20' },
   { b: 'SP', sku: 'NP-7', p: 'NP-P', qty: 4, t: GOOD('18 x 18', 'Rust'), kw: 'whimsical corner ridhi cpc fabricrush napkins', color: 'Rust', size: '18x18' },
   // family TC (Ridhi tablecloths)
-  { b: 'SP', sku: 'TC-1', p: 'TC-P', qty: 9, t: 'Ridhi Tablecloth Rectangle 100% Cotton 60 x 90 Inch Block Print - Blue', kw: 'hello kitty tablecloth party HELLO KITTY', color: 'Blue', size: '60x90', sub: 'Rectangle Tablecloth' },
-  { b: 'SP', sku: 'TC-2', p: 'TC-P', qty: 9, t: 'Ridhi Tablecloth Rectangle 100% Cotton 60 x 84 Inch Block Print - Red', kw: 'cotton tablecloth', color: 'Red', size: '60x84', sub: 'Rectangle Tablecloth' },
-  { b: 'SP', sku: 'TC-3', p: 'TC-P', qty: 2, t: 'Ridhi Tablecloth Rectangle Organic Cotton 60 x 90 Inch Block Print - Pink', kw: 'cotton tablecloth', color: 'Pink', size: '60x90', sub: 'Rectangle Tablecloth' },
+  { b: 'SP', sku: 'TC-1', p: 'TC-P', qty: 9, t: 'Ridhi Tablecloth Rectangle 100% Cotton 90 x 60 Inch Block Print - Blue', kw: 'hello kitty tablecloth party HELLO KITTY', color: 'Blue', size: '90x60', sub: 'Rectangle Tablecloth' },
+  { b: 'SP', sku: 'TC-2', p: 'TC-P', qty: 9, t: 'Ridhi Tablecloth Rectangle 100% Cotton 84 x 60 Inch Block Print - Red', kw: 'cotton tablecloth', color: 'Red', size: '84x60', sub: 'Rectangle Tablecloth' },
+  { b: 'SP', sku: 'TC-3', p: 'TC-P', qty: 2, t: 'Ridhi Tablecloth Rectangle Organic Cotton 90 x 60 Inch Block Print - Pink', kw: 'cotton tablecloth', color: 'Pink', size: '90x60', sub: 'Rectangle Tablecloth' },
   // family CD (the other brand)
   { b: 'CPC', sku: 'CD-1', p: 'CD-P', qty: 6, t: 'Whimsical Corner Desk Organizer Set', kw: 'desk set like Kate Spade office', color: 'Gold', size: '' },
   { b: 'CPC', sku: 'CD-2', p: 'CD-P', qty: 6, t: 'Whimsical Corner Desk Organizer Set Large', kw: 'desk organizer office', color: 'Gold', size: '' },
@@ -417,7 +417,7 @@ const patches = (C, apply) => C.calls.filter(c => c.lfix === 'patch' && c.apply 
     // TC-3: the claim is in the title — only the claim word goes, the title keeps its own words and order
     click(C, { ipg: 'fixtitle', ipgS: 'SP|' + A('TC-3'), ipgB: 'SP' });
     await wait(() => C.TT.run && C.TT.run.plans.length && C.TT.run.plans[0].sku === 'TC-3' && !C.TT.run.total);
-    ok('TC-3 ("Organic Cotton" in the title, Amazon\'s material is Cotton): "Organic" taken out, everything else word-for-word', C.TT.run.plans[0].ok && C.TT.run.plans[0].after === 'Ridhi Tablecloth Rectangle Cotton 60 x 90 Inch Block Print - Pink', C.TT.run.plans[0].after + ' · ' + C.TT.run.plans[0].why);
+    ok('TC-3 ("Organic Cotton" in the title, Amazon\'s material is Cotton): "Organic" taken out, everything else word-for-word', C.TT.run.plans[0].ok && C.TT.run.plans[0].after === 'Ridhi Tablecloth Rectangle Cotton 90 x 60 Inch Block Print - Pink', C.TT.run.plans[0].after + ' · ' + C.TT.run.plans[0].why);
     C.ttClick({ dataset: { tt: 'cancel' } });
   }
 

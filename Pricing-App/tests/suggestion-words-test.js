@@ -87,8 +87,8 @@ function oldFiles() {
     ok('other brands\' names and restricted claims always go (quietly — the IP & Trademark Guard says so on its own page)', r9.after === 'napkin cotton kitchen' && r9.risky === 4, JSON.stringify([r9.after, r9.removed]));
     const t1 = C.lrSuggestWords('Ridhi Tablecloth Rectangle 100% Cotton 60 x 90 Inch Hand Block Print Decorative Table Cover for Dining Kitchen Farmhouse Party Home - Mustard',
       { mode: 'title', facts: { colour: 'Mustard', shape: 'rectangle', material: '100% Cotton', size: '60x90', product: ['Tablecloth'], brands: ['ridhi'] }, fits: t => t.length <= 75 });
-    ok('a title: the template order stays, "Hand Block Print" stays whole, brand, product, shape, material, size and colour stay; fillers and uses go — then the short forms ("60x90 Inch", no " - ") make it fit',
-      t1.after === 'Ridhi Tablecloth Rectangle 100% Cotton 60x90 Inch Hand Block Print Mustard' && t1.fits && !t1.important && t1.short.length === 2, JSON.stringify([t1.after, t1.after.length, t1.short, t1.removed.map(x => x.w + ':' + x.why)]));
+    ok('a title: the template order stays, "Hand Block Print" stays whole, brand, product, shape, material, size and colour stay; fillers and uses go — then the short forms ("90x60 Inch" — the size written bigger-first, 30 Nov 2026 — no " - ") make it fit',
+      t1.after === 'Ridhi Tablecloth Rectangle 100% Cotton 90x60 Inch Hand Block Print Mustard' && t1.fits && !t1.important && t1.short.length === 2, JSON.stringify([t1.after, t1.after.length, t1.short, t1.removed.map(x => x.w + ':' + x.why)]));
     ok('the shape is worked out from the size: 118 x 70 = rectangle, 54 x 54 = square; a round one says so', C.lrSwShapeOf('118x70', 'Square') === 'rectangle' && C.lrSwShapeOf('54 x 54 Inch', '') === 'square' && C.lrSwShapeOf('70', 'Round') === 'round' && C.lrSwShapeOf('70x70', 'Round Tablecloth') === 'round');
   }
 
@@ -141,11 +141,11 @@ function oldFiles() {
   ok('KEEPS hand, block print, tablecloth, rectangle, green (its first time), turquoise, moss, cotton, the size', ['hand', 'block print', 'tablecloth', 'rectangle', 'green', 'turquoise', 'moss', 'cotton', '70', '118'].every(w => has(s146.after, w))
     && count(s146.after, 'green') === 1 && count(s146.after, 'tablecloth') === 1 && count(s146.after, 'hand') === 1, s146.after);
   ok('REMOVES "square" (wrong shape), "pink" and "blue" (not its colour), the repeats, "indian", "colorful", "gift"', ['square', 'pink', 'blue', 'indian', 'colorful', 'gift'].every(w => !has(s146.after, w)), s146.after);
-  const first = ['repeated', 'wrong shape', 'not its colour', 'low-value word', 'stop word'];
+  const first = ['repeated', 'wrong shape', 'not its colour', 'low-value word', 'stop word', 'season not on this listing'];   // (30 Nov 2026) a season its title does not say: always out, first
   const order = s146.removed.slice().sort((a, b) => a.n - b.n);
   const lastFirst = Math.max(...order.map((x, i) => (first.includes(x.why) ? i : -1)));
   const firstOther = order.findIndex(x => !first.includes(x.why));
-  ok('…and they go FIRST: every repeat, wrong shape, wrong colour and low-value word before any other word', firstOther === -1 || lastFirst < firstOther, order.map(x => x.w + ':' + x.why).join(', '));
+  ok('…and they go FIRST: every repeat, wrong shape, wrong colour, low-value word and season word its title does not say before any other word', firstOther === -1 || lastFirst < firstOther, order.map(x => x.w + ':' + x.why).join(', '));
   ok('…its important words are never among the removed (first time): hand, block, print, tablecloth, rectangle, green, cotton, kitchen, dining, washable, reusable, housewarming',
     ['hand', 'block', 'print', 'tablecloth', 'rectangle', 'green', 'cotton', 'kitchen', 'dining', 'washable', 'reusable', 'housewarming'].every(w => has(s146.after, w)), s146.after);
 
