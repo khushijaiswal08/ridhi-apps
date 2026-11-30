@@ -115,7 +115,8 @@ export class OrderLinesService {
       ord: uniq(app.call('ordApply', all, f, 'ord'), 'orderNo'), art: uniq(app.call('ordApply', all, f, 'art'), 'articleType'),
       sub: uniq(app.call('ordApply', all, f, 'sub'), 'articleSubtype'), col: uniq(app.call('ordApply', all, f, 'col'), 'color'),
       sz: uniq(app.call('ordApply', all, f, 'sz'), 'size'),
-      brands: [...new Set(((app.get('PTG') || {}).ob || []).map((r: any) => app.call('ordBrandOf', r && r.sku)).filter(Boolean))].sort(),
+      brands: app.has('ordBrandOf')
+        ? [...new Set(((app.get('PTG') || {}).ob || []).map((r: any) => app.call('ordBrandOf', r && r.sku)).filter(Boolean))].sort() : [],
     };
     const shown: any[] = app.call('ordApply', all, f);
     const kf: Record<string, { of: (r: any) => unknown }> = app.get('ORD_KPI_FIELDS') || {};
