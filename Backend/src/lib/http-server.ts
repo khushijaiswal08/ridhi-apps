@@ -70,7 +70,9 @@ export function requestHandler(d: ServerDeps) {
       }
       const door = path.match(/^\/erp\/(save|read|action\/rfd-challan|action\/receive-challan|action\/approve-sales-order|action\/approve-vendor-order)$/);
       if (door) {
-        if (req.method === 'OPTIONS') { send(res, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' }, body: '' }); return; }
+        if (req.method === 'OPTIONS') { send(res, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type',
+          // a page on our https site may call this backend on the same PC (127.0.0.1): Chrome asks first, this says yes
+          'Access-Control-Allow-Private-Network': 'true' }, body: '' }); return; }
         if (req.method !== 'POST' || !d.verifyIdToken) { send(res, { status: 200, headers: JSON_HEADERS, body: JSON.stringify({ ok: false, error: 'The ERP door takes POST only.' }) }); return; }
         const raw = await readBody(req, MAX_ERP_BODY);
         const out = await erpDoor({ verifyIdToken: d.verifyIdToken, rules: d.erpRules, repeat, log: d.log, now: d.now, fetch: d.erpFetch }, door[1], raw);
