@@ -120,3 +120,21 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
   - One size with no colour makes one row with no parent.
 - **Plain words:** Must fix / Should fix / Optional, and "variation type: Size & colour".
 - **Tests:** `tests/create-wizard-test.js` (the moisture absorbers, tab clearing, Next without a template, the same switch component).
+
+## Amazon's real template layout (TABLECLOTH_2.xlsm, 1 Dec 2026)
+
+- **Row 1** = `settings=feedType=256&…&labelRow=4&attributeRow=5&dataRow=7…` plus settings2…N (base64). The label, attribute and data rows
+  are read from there, never assumed. Row 1 is kept byte for byte.
+- Row 3 holds groups, row 4 labels, row 5 field codes. Row 6 is **Amazon's example** (ABC123 / Adidas Blue Sneakers); it is never ours and
+  is blanked in the .txt. Our rows start at row 7.
+- **Product type**, first found wins: AttributePTDMAP B1 → row 1's settings → a one-value product type list → the file name, when written
+  as Amazon names its files (TABLECLOTH_2 → TABLECLOTH) → typed by the person.
+- **Columns** are mapped by their row-5 code. The `[marketplace_id=…]` / `[language_tag=…]` / `[audience=…]` selectors are ignored. A value
+  column only: `color…#1.standardized_values#1` (Color Map) is not the colour.
+- **Allowed values**, first found wins: the sheet's dropdown validations → "Dropdown Lists" (a column headed by the code or label) →
+  "Valid Values" (a row naming the label, "Color Map - [ tablecloth ]", with its values beside it). Required columns come from Data
+  Definitions (by code, else by label).
+- **The download** keeps every other part byte for byte: the other 9 sheets, the macros, the workbook, the shared strings. An **.xlsm
+  stays an .xlsm**. Only the Template sheet's data rows are written. The calculation chain loses only cells we replaced.
+- **Listing Action** uses the template's own wording ("Create or Replace (Full Update)").
+- Tests: `tests/flat-file-real-test.js` (that exact structure, 345 columns, 2 colours × 2 sizes downloaded and re-opened).

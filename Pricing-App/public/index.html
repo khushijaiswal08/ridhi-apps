@@ -43947,7 +43947,6 @@ const FF_ROW_H = 34, FF_VIEW_H = 440, FF_PAD_ROWS = 8;
 const FF_CHUNK = 700000;                          // base64 characters per history/fftpl_<PT>_<n> document (Firestore: 1 MB a document)
 const FF_PATTERN = '{PREFIX}{DESIGN}-{L}{B}', FF_PARENT_PATTERN = '{PREFIX}{DESIGN}-P';
 const FF_TITLE_MAX = 200;
-const FF_MAIN_MACRO = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml', FF_MAIN_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
 let FF = { tpl: {}, bytes: {}, loading: {}, msg: '', index: [], pendingTpl: null, checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false };
 
 const ffEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
@@ -44010,48 +44009,90 @@ function ffBook(files) {
   for (const m of wb.matchAll(/<definedName\b([^>]*)>([\s\S]*?)<\/definedName>/g)) { const n = (m[1].match(/\bname="([^"]+)"/) || [])[1]; if (n && !/localSheetId/.test(m[1])) names[n] = ffUnesc(m[2]); }
   return { sheets, names };
 }
-// A machine attribute name (item_sku, color_name, bullet_point3, contribution_sku#1.value, child_parent_sku_relationship#1.parent_sku).
-const FF_ATTR_RE = /^[a-z][a-z0-9_]*(?:#\d+)?(?:\.[a-z0-9_]+(?:#\d+)?)*$/;
-/** Read an Amazon category template: → { ok, sheet, path, attrRow, dataStart, cols: [{ i, name, label, req, valid, dep }], head: [[text…] rows
- *  above the data], pt, version, nReq, nValid } or { ok: false, error }. */
-async function ffParseTemplate(bytes) {
+// A machine attribute name — older templates (item_sku, color_name, bullet_point3) and newer ones (contribution_sku#1.value, ::record_action,
+// parentage_level[marketplace_id=ATVPDKIKX0DER]#1.value, purchasable_offer[marketplace_id=…][audience=ALL]#1.our_price#1.schedule#1.value_with_tax).
+const FF_ATTR_RE = /^(?:::)?[a-z][a-z0-9_]*(?:\[[^\]]*\])*(?:#\d+)?(?:\.[a-z0-9_]+(?:\[[^\]]*\])*(?:#\d+)?)*$/;
+// A code without its marketplace / language / audience selectors: parentage_level[marketplace_id=…]#1.value → parentage_level#1.value
+const ffBare = n => String(n || '').trim().replace(/\[[^\]]*\]/g, '');
+// The key two sheets agree on: no selectors, no #1, no ".value" — item_name[…]#1.value / item_name → item_name
+const ffKeyOf = n => ffBare(n).toLowerCase().replace(/#\d+/g, '').replace(/\.value$/, '');
+// A label as the Valid Values sheet writes it: "Parentage Level - [ tablecloth ]" → "parentage level"
+const ffLabelKey = s => String(s || '').replace(/\s*-\s*\[[^\]]*\]\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** Row 1 of a newer template: "settings=feedType=256&…&labelRow=4&attributeRow=5&dataRow=7&…", then settings2…settingsN (base64) in the
+ *  next cells. → { labelRow, attributeRow, dataRow, pt, text } or null. Never changed: the download keeps row 1 byte for byte. */
+function ffSettings(cells) {
+  const a = String((cells || [])[0] || '');
+  const m = a.match(/^settings=([\s\S]*)$/);
+  if (!m) return null;
+  const o = {};
+  m[1].split('&').forEach(kv => { const i = kv.indexOf('='); if (i <= 0) return; let k = kv.slice(0, i), v = kv.slice(i + 1); try { k = decodeURIComponent(k); v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { /* as written */ } o[k] = v; });
+  // settings2…settingsN: base64 text (the product type is named there in some templates)
+  let more = '';
+  (cells || []).slice(1).forEach(c => {
+    const t = String(c || '').replace(/^settings\d*=/, '').trim();
+    if (!t || !/^[A-Za-z0-9+/=_-]+$/.test(t)) return;
+    try { more += ' ' + (typeof atob === 'function' ? atob(t.replace(/-/g, '+').replace(/_/g, '/')) : Buffer.from(t, 'base64').toString('binary')); } catch (e) { /* not base64 */ }
+  });
+  const all = Object.entries(o).map(([k, v]) => `${k}=${v}`).join('&') + ' ' + more;
+  const pm = all.match(/"?product_?types?"?\s*[:=]\s*\[?\s*"?([A-Z][A-Z0-9_]{2,})/i);
+  const num = k => { const n = Number(o[k]); return n > 0 && n < 50 ? n : 0; };
+  return { labelRow: num('labelRow'), attributeRow: num('attributeRow'), dataRow: num('dataRow'), pt: pm ? pm[1].toUpperCase() : '', text: all };
+}
+// The product type a file name says, as Amazon names its templates (in capitals): TABLECLOTH_2.xlsm → TABLECLOTH, TABLE_RUNNER (1).xlsx →
+// TABLE_RUNNER. Any other name (flat-file.xlsm, my template.xlsx) says none.
+const ffPtOfName = n => { const b = String(n || '').replace(/\.[a-z]+$/i, '').replace(/\s*\(\d+\)$/, '').replace(/[_\s-]+\d+$/, '').trim(); return /^[A-Z][A-Z0-9_]{2,}$/.test(b) ? b : ''; };
+/** Read an Amazon category template: → { ok, sheet, path, attrRow, labelRow, dataStart, cols: [{ i, name, label, req, valid, dep }], head: [[text…]
+ *  rows above the data, Amazon's example row blanked], pt, ptFrom, version, nReq, nValid, xlsm } or { ok: false, error }. name: the file's name. */
+async function ffParseTemplate(bytes, name) {
   let files;
   try { files = await ffUnzip(bytes); } catch (e) { return { ok: false, error: 'That is not an Excel file (.xlsm / .xlsx).' }; }
   if (!files['xl/workbook.xml']) return { ok: false, error: 'That is not an Excel workbook.' };
   const shared = ffShared(files);
   const book = ffBook(files);
-  const sh = book.sheets.find(s => /^template$/i.test(s.name.trim())) || book.sheets.find(s => /template/i.test(s.name) && !/instruction|example/i.test(s.name));
+  const sh = book.sheets.find(s => /^template$/i.test(s.name.trim())) || book.sheets.find(s => /template/i.test(s.name) && !/instruction|example|changes/i.test(s.name));
   if (!sh || !files[sh.path]) return { ok: false, error: 'No "Template" sheet in that file — download the category template from Seller Central → Add Products via Upload.' };
   const xml = ffText(files[sh.path]);
   const rows = ffRowsOf(xml, shared);
-  // the attribute-name row: the one of the first 10 with the most machine names
-  let best = null;
-  rows.filter(r => r.r <= 10).forEach(r => { const n = r.cells.filter(c => FF_ATTR_RE.test(String(c).trim())).length; if (n >= 3 && (!best || n > best.n)) best = { r: r.r, n }; });
-  if (!best) return { ok: false, error: 'The Template sheet has no row of attribute names (like item_sku, item_name) in its first 10 rows.' };
-  const attr = rows.find(r => r.r === best.r).cells;
-  const labelRow = rows.find(r => r.r === best.r - 1);
-  // a Required / Optional row (newer templates) just above or below the names
-  const reqRow = rows.filter(r => Math.abs(r.r - best.r) <= 2 && r.r !== best.r).find(r => r.cells.filter(c => /^(required|optional|preferred|conditionally required)$/i.test(String(c).trim())).length >= 3);
-  const skuCol = attr.findIndex(n => /^(item_sku|contribution_sku|sku)\b/.test(String(n)));
-  // the data rows start after the header rows: the first row after the names whose SKU cell is empty and is not the Required row
-  const after = rows.filter(r => r.r > best.r && (!reqRow || r.r !== reqRow.r));
-  let dataStart = best.r + 1 + (reqRow && reqRow.r > best.r ? 1 : 0);
-  if (skuCol >= 0) { const filled = after.filter(r => String(r.cells[skuCol] || '').trim() && /^(example|e\.g|sample)/i.test(String(r.cells[skuCol]).trim())); if (filled.length) dataStart = Math.max(dataStart, filled[filled.length - 1].r + 1); }
-  // Required? from "Data Definitions"
-  const req = {};
+  const rowAt = r => (rows.find(x => x.r === r) || { cells: [] }).cells;
+  const sheetCache = {};
+  const sheetRows = s => (s && files[s.path] ? sheetCache[s.path] || (sheetCache[s.path] = ffRowsOf(ffText(files[s.path]), shared)) : []);
+  // the rows: from row 1's settings (newer templates: labelRow / attributeRow / dataRow), else found (the row of the most machine names)
+  const set = ffSettings(rowAt(1));
+  let attrR = set && set.attributeRow, labelR = set && set.labelRow, dataStart = set && set.dataRow;
+  if (!attrR) {
+    let best = null;
+    rows.filter(r => r.r <= 10).forEach(r => { const n = r.cells.filter(c => FF_ATTR_RE.test(String(c).trim())).length; if (n >= 3 && (!best || n > best.n)) best = { r: r.r, n }; });
+    if (!best) return { ok: false, error: 'The Template sheet has no row of attribute names (like item_sku, item_name) in its first 10 rows.' };
+    attrR = best.r;
+  }
+  if (!labelR) labelR = attrR - 1;
+  const attr = rowAt(attrR), labels = rowAt(labelR);
+  // a Required / Optional row (some templates) just above or below the names
+  const reqRow = rows.filter(r => Math.abs(r.r - attrR) <= 2 && r.r !== attrR).find(r => r.cells.filter(c => /^(required|optional|preferred|conditionally required)$/i.test(String(c).trim())).length >= 3);
+  if (!dataStart) {
+    const skuCol = attr.findIndex(n => /^(item_sku|contribution_sku|sku)\b/.test(String(n)));
+    dataStart = attrR + 1 + (reqRow && reqRow.r > attrR ? 1 : 0);
+    if (skuCol >= 0) { const ex = rows.filter(r => r.r > attrR && String(r.cells[skuCol] || '').trim() && /^(example|e\.g|sample)/i.test(String(r.cells[skuCol]).trim())); if (ex.length) dataStart = Math.max(dataStart, ex[ex.length - 1].r + 1); }
+  }
+  // Required? from "Data Definitions" (by field code, else by its label)
+  const req = {}, reqByLabel = {};
   const dd = book.sheets.find(s => /data definitions/i.test(s.name));
-  if (dd && files[dd.path]) {
-    const dr = ffRowsOf(ffText(files[dd.path]), shared);
+  if (dd) {
+    const dr = sheetRows(dd);
     const hd = dr.find(r => r.cells.some(c => /^field name$/i.test(String(c).trim())) && r.cells.some(c => /required/i.test(String(c))));
     if (hd) {
       const fi = hd.cells.findIndex(c => /^field name$/i.test(String(c).trim())), ri = hd.cells.findIndex(c => /required/i.test(String(c)));
-      dr.filter(r => r.r > hd.r).forEach(r => { const n = String(r.cells[fi] || '').trim(); if (n) n.split(/\s*[-–]\s*|\s*,\s*/).forEach(x => { if (FF_ATTR_RE.test(x)) req[x] = String(r.cells[ri] || '').trim(); }); });
+      const li = hd.cells.findIndex(c => /label/i.test(String(c)));
+      dr.filter(r => r.r > hd.r).forEach(r => {
+        const rq = String(r.cells[ri] || '').trim(), n = String(r.cells[fi] || '').trim();
+        if (n) n.split(/\s*,\s*|\s+[-–]\s+/).forEach(x => { if (FF_ATTR_RE.test(x.trim())) req[ffKeyOf(x)] = rq; });
+        if (li >= 0 && r.cells[li]) reqByLabel[ffLabelKey(r.cells[li])] = rq;
+      });
     }
   }
-  // valid values: the sheet's list validations (classic and x14), resolved through named ranges and sheet ranges
+  // allowed values: 1 the sheet's list validations (classic and x14, through named ranges and sheet ranges)
   const valid = {};
   const ranges = (sqref) => String(sqref || '').split(/\s+/).filter(Boolean).map(rg => { const [a, b] = rg.split(':'); return [ffColIx(a), ffColIx(b || a)]; });
-  const sheetCache = {};
   const rangeVals = ref => {
     let f = String(ref || '').trim().replace(/^=/, '');
     if (/^INDIRECT\s*\(/i.test(f)) return { dep: true };
@@ -44060,8 +44101,7 @@ async function ffParseTemplate(bytes) {
     const m = f.match(/^'?(.+?)'?!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/);
     if (!m) return {};
     const s = book.sheets.find(x => x.name === m[1].replace(/''/g, "'"));
-    if (!s || !files[s.path]) return {};
-    const sr = sheetCache[s.path] || (sheetCache[s.path] = ffRowsOf(ffText(files[s.path]), shared));
+    const sr = sheetRows(s);
     const c1 = ffColIx(m[2]), c2 = ffColIx(m[4] || m[2]), r1 = +m[3], r2 = +(m[5] || m[3]);
     const out = [];
     sr.filter(r => r.r >= r1 && r.r <= r2).forEach(r => { for (let c = c1; c <= c2; c++) { const v = String(r.cells[c] == null ? '' : r.cells[c]).trim(); if (v) out.push(v); } });
@@ -44079,29 +44119,64 @@ async function ffParseTemplate(bytes) {
     if (!/type="list"/.test(m[1])) continue;
     addVal((m[2].match(/<xm:sqref>([\s\S]*?)<\/xm:sqref>/) || [])[1], ffUnesc((m[2].match(/<xm:f>([\s\S]*?)<\/xm:f>/) || [])[1] || ''));
   }
+  // 2 the "Dropdown Lists" sheet: a column headed by the field code (or its label) in its first rows, the values under it
+  const byCode = new Map(), byLabel = new Map();
+  attr.forEach((n, i) => { if (String(n || '').trim()) { byCode.set(ffKeyOf(n), i); if (labels[i]) byLabel.set(ffLabelKey(labels[i]), i); } });
+  const colOf = v => { const t = String(v || '').trim(); if (!t) return -1; const k = FF_ATTR_RE.test(t) ? byCode.get(ffKeyOf(t)) : byLabel.get(ffLabelKey(t)); return k == null ? -1 : k; };
+  const dl = book.sheets.find(s => /^dropdown lists$/i.test(s.name.trim()));
+  if (dl) {
+    const dr = sheetRows(dl);
+    const heads = dr.filter(r => r.r <= 3);
+    const maxC = Math.max(0, ...dr.map(r => r.cells.length));
+    for (let c = 0; c < maxC; c++) {
+      const h = heads.map(r => ({ r: r.r, i: colOf(r.cells[c]) })).find(x => x.i >= 0);
+      if (!h || valid[h.i]) continue;
+      const list = dr.filter(r => r.r > h.r).map(r => String(r.cells[c] == null ? '' : r.cells[c]).trim()).filter(Boolean);
+      if (list.length) valid[h.i] = { list: [...new Set(list)] };
+    }
+  }
+  // 3 the "Valid Values" sheet: a row naming the field (its label "Parentage Level - [ tablecloth ]", or its code), its values beside it
+  const vv = book.sheets.find(s => /^valid values$/i.test(s.name.trim()));
+  if (vv) sheetRows(vv).forEach(r => {
+    const at = r.cells.findIndex((c, j) => j <= 2 && colOf(c) >= 0);
+    if (at < 0) return;
+    const i = colOf(r.cells[at]);
+    if (valid[i]) return;
+    const list = r.cells.slice(at + 1).map(v => String(v == null ? '' : v).trim()).filter(Boolean);
+    if (list.length) valid[i] = { list: [...new Set(list)] };
+  });
   const cols = [];
   attr.forEach((n, i) => {
     const name = String(n || '').trim();
     if (!name) return;
-    const rq = reqRow ? String(reqRow.cells[i] || '').trim() : req[name] || req[name.split('#')[0]] || '';
-    cols.push({ i, name, label: labelRow ? String(labelRow.cells[i] || '').trim() : '', req: /^required$/i.test(rq) ? 'required' : /preferred/i.test(rq) ? 'preferred' : /conditional/i.test(rq) ? 'conditional' : rq ? 'optional' : '',
+    const label = String(labels[i] || '').trim();
+    const rq = reqRow ? String(reqRow.cells[i] || '').trim() : req[ffKeyOf(name)] || reqByLabel[ffLabelKey(label)] || '';
+    cols.push({ i, name, label, req: /^required$/i.test(rq) ? 'required' : /preferred/i.test(rq) ? 'preferred' : /conditional/i.test(rq) ? 'conditional' : rq ? 'optional' : '',
       valid: valid[i] && valid[i].list ? valid[i].list : null, dep: !!(valid[i] && valid[i].dep) });
   });
-  const head = rows.filter(r => r.r < dataStart).map(r => r.cells.slice());
-  const first = String((rows[0] && rows[0].cells[0]) || '');
-  const ptCol = cols.find(c => /^(feed_product_type|product_type)\b/.test(c.name));
-  return { ok: true, sheet: sh.name, path: sh.path, attrRow: best.r, dataStart, cols, head, version: first.slice(0, 160),
-    pt: ptCol && ptCol.valid && ptCol.valid.length === 1 ? ptCol.valid[0] : '', nReq: cols.filter(c => c.req === 'required').length, nValid: cols.filter(c => c.valid).length,
+  // the header rows as text (the .txt): rows above the data; Amazon's own example row(s) under the names are blanked, never data
+  const head = [];
+  for (let r = 1; r < dataStart; r++) head.push(r <= Math.max(attrR, reqRow && reqRow.r < dataStart ? reqRow.r : 0) ? rowAt(r).slice() : []);
+  // the product type: AttributePTDMAP B1 → row 1's settings → the product type column's one value → the file's name → (the person types it)
+  const ptm = book.sheets.find(s => /^attributeptdmap$/i.test(s.name.trim()));
+  const ptB1 = ptm ? String((sheetRows(ptm).find(r => r.r === 1) || { cells: [] }).cells[1] || '').trim() : '';
+  const ptCol = cols.find(c => /^(feed_product_type|product_type)$/.test(ffKeyOf(c.name)));
+  const ptList = ptCol && ptCol.valid && ptCol.valid.length === 1 ? ptCol.valid[0] : '';
+  const ptName = ffPtOfName(name);
+  const src = [[ptB1, 'AttributePTDMAP B1'], [set && set.pt, 'the settings in row 1'], [ptList, 'its product type column'], [ptName, 'the file name']].find(([v]) => v && /^[A-Za-z][A-Za-z0-9_]{2,}$/.test(v)) || ['', ''];
+  return { ok: true, sheet: sh.name, path: sh.path, attrRow: attrR, labelRow: labelR, dataStart, settings: !!set, cols, head, version: String(rowAt(1)[0] || '').slice(0, 160),
+    pt: src[0] ? String(src[0]).toUpperCase() : '', ptFrom: src[1], nReq: cols.filter(c => c.req === 'required').length, nValid: cols.filter(c => c.valid).length,
     xlsm: !!files['xl/vbaProject.bin'] || /macroEnabled/.test(ffText(files['[Content_Types].xml'])) };
 }
 const ffB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); };
 const ffUnB64 = b64 => { const s = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary'); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
 const ffDocId = (kind, key, n) => `${kind}_${String(key).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80)}${n == null ? '' : '_' + n}`;
 /** The template a person picked or dropped: read, then kept per product type (shared; the test site: this browser). Its product type is
- *  the one the template names (its one feed_product_type value), else the listing's; when neither, the person types it (ffTemplatePending). */
+ *  the one the template names (AttributePTDMAP B1, its row-1 settings, its product type list) or its file's name (TABLECLOTH_2.xlsm), else
+ *  the listing's; when none, the person types it (ffTemplatePending). */
 async function ffTemplateUpload(file, ptOverride) {
   const bytes = file && file.arrayBuffer ? new Uint8Array(await file.arrayBuffer()) : file;
-  const t = await ffParseTemplate(bytes);
+  const t = await ffParseTemplate(bytes, file && file.name);
   if (!t.ok) { FF.msg = t.error; return ffRedraw(); }
   const pt = String(ptOverride || (t.pt ? String(t.pt).toUpperCase().replace(/[^A-Z0-9_]/g, '_') : '') || ffPt()).toUpperCase();
   if (!pt) { FF.pendingTpl = { bytes, name: String((file && file.name) || 'template.xlsx') }; FF.msg = 'Template read — it does not say its product type: type it below.'; return ffRedraw(); }
@@ -44112,7 +44187,7 @@ async function ffTemplatePending(pt) {
   const p = FF.pendingTpl;
   if (!p || !pt) return null;
   FF.pendingTpl = null;
-  const t = await ffParseTemplate(p.bytes);
+  const t = await ffParseTemplate(p.bytes, p.name);
   return t.ok ? ffTemplateKeep(String(pt).toUpperCase(), t, p.bytes, p.name) : null;
 }
 async function ffTemplateKeep(pt, t, bytes, fileName) {
@@ -44124,12 +44199,13 @@ async function ffTemplateKeep(pt, t, bytes, fileName) {
   ffIndexPut({ pt, at: meta.at, by: me, file: meta.file, cols: t.cols.length, req: t.nReq });
   // the steps: this template's product type is the listing's (another one clears the old colour, size and text — create-wizard.js)
   if (typeof cwPtChange === 'function' && typeof clWizardOn === 'function' && clWizardOn()) cwPtChange(pt);
-  if (ffTest()) FF.msg = `Template read: ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values. Test site — kept in this browser only.`;
+  const from = t.ptFrom ? ` (product type ${pt}, from ${t.ptFrom})` : '';
+  if (ffTest()) FF.msg = `Template read${from}: ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values. Test site — kept in this browser only.`;
   else {
     try {
       const b64 = ffB64(bytes), of = Math.max(1, Math.ceil(b64.length / FF_CHUNK));
       for (let i = 0; i < of; i++) await setDoc(doc(db, 'history', ffDocId('fftpl', pt, i)), Object.assign({ kind: 'fftpl', pt, n: i, of, at: meta.at, part: b64.slice(i * FF_CHUNK, (i + 1) * FF_CHUNK) }, i === 0 ? { meta } : {}));
-      FF.msg = `Template saved for ${pt} (shared): ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values.`;
+      FF.msg = `Template saved for ${pt} (shared${t.ptFrom ? ', product type from ' + t.ptFrom : ''}): ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values.`;
     } catch (e) { FF.msg = `Template read, but it could not be saved for the team (${(e && (e.code || e.message)) || 'no access'}) — kept in this browser.`; }
   }
   ffRedraw();
@@ -44163,7 +44239,7 @@ async function ffTemplateLoad(pt) {
       const parts = [h.part || ''];
       for (let i = 1; i < (h.of || 1); i++) { const d = await getDoc(doc(db, 'history', ffDocId('fftpl', pt, i))); const v = d && d.exists && d.exists() ? d.data() : null; if (!v || v.at !== h.at) throw new Error('a part of the template is missing'); parts.push(v.part || ''); }
       const bytes = ffUnB64(parts.join(''));
-      const t = await ffParseTemplate(bytes);
+      const t = await ffParseTemplate(bytes, h.meta && h.meta.file);
       if (t.ok) { FF.tpl[pt] = Object.assign(t, { meta: h.meta || { pt, at: h.at } }); FF.bytes[pt] = bytes; }
     }
   } catch (e) { FF.msg = 'The saved template could not be read (' + ((e && (e.code || e.message)) || 'no access') + ').'; }
@@ -44311,33 +44387,39 @@ function ffParentTitle() {
 /** What a template column holds: { k: sku | pt | brand | title | parentage | parentSku | relType | theme | colour | size | shape | material |
  *  price | qty | upc | upcType | bullet | desc | kw | hl | itk | action | condition | '' , n (bullet number) }. */
 function ffConcept(name) {
-  const nm = String(name || '').toLowerCase();
+  const c = ffConcept0(name);
+  // a value concept takes only the column of the value itself: color#1.standardized_values#1, item_weight#1.unit … are other columns
+  if (/^(sku|pt|brand|title|colour|size|shape|material|desc|kw|hl|itk|condition|bullet)$/.test(c.k) && c.sub && !/^(value|name)$/.test(c.sub)) return { k: '', base: c.base };
+  return c;
+}
+function ffConcept0(name) {
+  const nm = ffBare(name).toLowerCase();
   const base = nm.split(/[#.]/)[0], sub = (nm.match(/\.([a-z_]+)(?:#\d+)?$/) || [])[1] || '';
   const idx = Number((nm.match(/#(\d+)/) || [])[1]) || Number((base.match(/(\d+)$/) || [])[1]) || 1;
   const b0 = base.replace(/\d+$/, '');
-  if (/^(item_sku|contribution_sku|sku)$/.test(base)) return { k: 'sku' };
-  if (/^(feed_product_type|product_type)$/.test(base)) return { k: 'pt' };
-  if (/^(brand_name|brand)$/.test(base)) return { k: 'brand' };
-  if (base === 'item_name') return { k: 'title' };
-  if (/^(parent_child|parentage_level)$/.test(base)) return { k: 'parentage' };
-  if (base === 'parent_sku' || (base === 'child_parent_sku_relationship' && sub === 'parent_sku')) return { k: 'parentSku' };
-  if (base === 'relationship_type' || (base === 'child_parent_sku_relationship' && sub === 'child_relationship_type')) return { k: 'relType' };
-  if (base === 'variation_theme') return { k: 'theme' };
-  if (/^(color_name|color)$/.test(base)) return { k: 'colour' };
-  if (/^(size_name|size)$/.test(base)) return { k: 'size' };
-  if (base === 'item_shape') return { k: 'shape' };
-  if (/^(material_type|material)$/.test(base)) return { k: 'material' };
-  if (base === 'standard_price' || (base === 'purchasable_offer' && /our_price|value_with_tax/.test(nm))) return { k: 'price' };
-  if (base === 'quantity' || (base === 'fulfillment_availability' && sub === 'quantity')) return { k: 'qty' };
-  if (/^(external_product_id|externally_assigned_product_identifier|amazon_product_id)$/.test(base) && (!sub || sub === 'value')) return { k: 'upc' };
-  if (base === 'external_product_id_type' || (base === 'externally_assigned_product_identifier' && sub === 'type')) return { k: 'upcType' };
-  if (b0 === 'bullet_point') return { k: 'bullet', n: idx };
-  if (base === 'product_description') return { k: 'desc' };
-  if (/^(generic_keywords?)$/.test(b0)) return { k: 'kw' };
-  if (/^(title_differentiation|item_highlights?)$/.test(base)) return { k: 'hl' };
-  if (/^(item_type|item_type_keyword)$/.test(base)) return { k: 'itk' };
-  if (/^(update_delete|::record_action|record_action)$/.test(base)) return { k: 'action' };
-  if (base === 'condition_type') return { k: 'condition' };
+  if (/^(item_sku|contribution_sku|sku)$/.test(base)) return { k: 'sku', sub };
+  if (/^(feed_product_type|product_type)$/.test(base)) return { k: 'pt', sub };
+  if (/^(brand_name|brand)$/.test(base)) return { k: 'brand', sub };
+  if (base === 'item_name') return { k: 'title', sub };
+  if (/^(parent_child|parentage_level)$/.test(base)) return { k: 'parentage', sub };
+  if (base === 'parent_sku' || (base === 'child_parent_sku_relationship' && sub === 'parent_sku')) return { k: 'parentSku', sub };
+  if (base === 'relationship_type' || (base === 'child_parent_sku_relationship' && sub === 'child_relationship_type')) return { k: 'relType', sub };
+  if (base === 'variation_theme') return { k: 'theme', sub };
+  if (/^(color_name|color)$/.test(base)) return { k: 'colour', sub };
+  if (/^(size_name|size)$/.test(base)) return { k: 'size', sub };
+  if (base === 'item_shape') return { k: 'shape', sub };
+  if (/^(material_type|material)$/.test(base)) return { k: 'material', sub };
+  if (base === 'standard_price' || (base === 'purchasable_offer' && /our_price|value_with_tax/.test(nm))) return { k: 'price', sub };
+  if (base === 'quantity' || (base === 'fulfillment_availability' && sub === 'quantity')) return { k: 'qty', sub };
+  if (/^(external_product_id|externally_assigned_product_identifier|amazon_product_id)$/.test(base) && (!sub || sub === 'value')) return { k: 'upc', sub };
+  if (base === 'external_product_id_type' || (base === 'externally_assigned_product_identifier' && sub === 'type')) return { k: 'upcType', sub };
+  if (b0 === 'bullet_point') return { k: 'bullet', n: idx, sub };
+  if (base === 'product_description') return { k: 'desc', sub };
+  if (/^(generic_keywords?)$/.test(b0)) return { k: 'kw', sub };
+  if (/^(title_differentiation|item_highlights?)$/.test(base)) return { k: 'hl', sub };
+  if (/^(item_type|item_type_keyword)$/.test(base)) return { k: 'itk', sub };
+  if (/^(update_delete|::record_action|record_action)$/.test(base)) return { k: 'action', sub };
+  if (base === 'condition_type') return { k: 'condition', sub };
   return { k: '', base };
 }
 // A value as the template writes it: its own list's spelling when one matches without case (Parent / parent, SizeColor / Size-Color).
@@ -44403,7 +44485,8 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'kw') v = row.parent ? '' : t.kw;
     else if (cc.k === 'hl') v = row.parent ? '' : t.hl;
     else if (cc.k === 'itk') v = (CL.fields || {}).item_type_keyword || plain.item_type_keyword || '';
-    else if (cc.k === 'action') v = col.valid ? ffPick(col, ['Update', 'full_update', 'update']) : '';
+    // a new listing is a full create / update: "Update" (older templates), "Create or Replace (Full Update)" (newer ones) — the template's own words
+    else if (cc.k === 'action') v = col.valid ? (col.valid.find(x => /^(update|full[_ ]?update)$/i.test(x)) || col.valid.find(x => /full update|create or replace/i.test(x)) || ffPick(col, ['Update', 'full_update', 'update'])) : '';
     else if (cc.k === 'condition') v = row.parent ? '' : ffPick(col, ['New', 'new_new']);
     else if (!row.parent) v = s.fills[col.name] != null && s.fills[col.name] !== '' ? s.fills[col.name] : plain[cc.base] || '';
     out.push(v == null ? '' : String(v));
@@ -44535,16 +44618,22 @@ async function ffBuildXlsx() {
   xml = sd ? xml.replace(sd[0], () => body) : xml.replace('</worksheet>', body + '</worksheet>');
   xml = xml.replace(/<dimension\b[^>]*\/>/, `<dimension ref="A1:${ffColName(lastCol)}${tpl.dataStart + matrix.length - 1}"/>`);
   const out = Object.assign({}, files, { [tpl.path]: new TextEncoder().encode(xml) });
-  // an .xlsm becomes an .xlsx: the macros out (and the calculation chain, which Excel rebuilds)
-  const drop = n => /^xl\/vbaProject(Signature)?\.bin$/.test(n) || n === 'xl/calcChain.xml';
-  Object.keys(out).forEach(n => { if (drop(n)) delete out[n]; });
-  let ct = ffText(out['[Content_Types].xml']);
-  ct = ct.split(FF_MAIN_MACRO).join(FF_MAIN_XLSX).replace(/<Override\b[^>]*PartName="\/xl\/(vbaProject(Signature)?\.bin|calcChain\.xml)"[^>]*\/>/g, '').replace(/<Default\b[^>]*Extension="bin"[^>]*ContentType="application\/vnd\.ms-office\.vbaProject"[^>]*\/>/g, '');
-  out['[Content_Types].xml'] = new TextEncoder().encode(ct);
-  const relsName = 'xl/_rels/workbook.xml.rels';
-  if (out[relsName]) out[relsName] = new TextEncoder().encode(ffText(out[relsName]).replace(/<Relationship\b[^>]*Target="[^"]*(vbaProject|calcChain)[^"]*"[^>]*\/>/g, ''));
+  // Everything else stays as it was — row 1 (its settings), the example row, every other sheet, the macros (an .xlsm stays an .xlsm).
+  // Only the calculation chain loses the Template cells we replaced (else Excel asks to repair the file); none left → it goes.
+  const cc = out['xl/calcChain.xml'] ? ffText(out['xl/calcChain.xml']) : '';
+  if (cc) {
+    const sheetNo = ffBook(files).sheets.findIndex(x => x.path === tpl.path) + 1;
+    let cur = 0, gone = 0;
+    const kept = cc.replace(/<c\b([^>]*?)\/>/g, (m, a) => { const i = Number((a.match(/\bi="(\d+)"/) || [])[1]); if (i) cur = i; const r = Number((a.match(/\br="[A-Z]+(\d+)"/) || [])[1]); if (cur === sheetNo && r >= tpl.dataStart) { gone++; return ''; } return m; });
+    if (gone && !/<c\b/.test(kept)) {
+      delete out['xl/calcChain.xml'];
+      out['[Content_Types].xml'] = new TextEncoder().encode(ffText(out['[Content_Types].xml']).replace(/<Override\b[^>]*PartName="\/xl\/calcChain\.xml"[^>]*\/>/g, ''));
+      const relsName = 'xl/_rels/workbook.xml.rels';
+      if (out[relsName]) out[relsName] = new TextEncoder().encode(ffText(out[relsName]).replace(/<Relationship\b[^>]*Target="[^"]*calcChain[^"]*"[^>]*\/>/g, ''));
+    } else if (gone) out['xl/calcChain.xml'] = new TextEncoder().encode(kept);
+  }
   const bytes = await ffZip(Object.keys(out).map(name => ({ name, data: out[name] })));
-  return { bytes, name: ffFileName('xlsx'), rows: matrix.length };
+  return { bytes, name: ffFileName(tpl.xlsm ? 'xlsm' : 'xlsx'), rows: matrix.length, xlsm: !!tpl.xlsm };
 }
 /** The tab-delimited .txt: the template's header rows as they are, then the rows. */
 function ffBuildTxt() {
@@ -44564,7 +44653,7 @@ async function ffDownload(kind) {
   let blob, name;
   try {
     if (kind === 'txt') { const t = ffBuildTxt(); blob = new Blob([t.text], { type: 'text/plain;charset=utf-8' }); name = t.name; }
-    else { const x = await ffBuildXlsx(); blob = new Blob([x.bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); name = x.name; }
+    else { const x = await ffBuildXlsx(); blob = new Blob([x.bytes], { type: x.xlsm ? 'application/vnd.ms-excel.sheet.macroEnabled.12' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); name = x.name; }
   } catch (e) { FF.msg = 'Could not build the file: ' + String((e && e.message) || e); ffRedraw(); return null; }
   if (typeof document !== 'undefined' && document.createElement && typeof URL !== 'undefined' && URL.createObjectURL) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; if (a.click) a.click();
@@ -44689,7 +44778,7 @@ function ffHtml(o) {
   const can = chk && !errs.length;
   const step5 = `<div class="cn-step"><div class="cn-sh">5 · Check and download</div>${ffHelp('Check rows: the SKUs, the template\'s required columns and its exact values (errors — they block the download), and our house style (warnings — allowed). The file is for Seller Central → Add Products via Upload; Sellora sends nothing.')}`
     + `<div class="cn-row"><button type="button" class="${rows.length ? 'sp-main' : 'ghost im-b'}" data-ff="check" style="width:auto;padding:4px 14px"${rows.length ? '' : ' disabled'}>Check rows</button>`
-    + `<button type="button" class="${can ? 'sp-main' : 'ghost im-b'}" data-ff="dl" style="width:auto;padding:4px 14px"${can && tpl ? '' : ' disabled'}${can ? '' : ' title="Check rows first — download opens when there is no error"'}>Download flat file (.xlsx)</button>`
+    + `<button type="button" class="${can ? 'sp-main' : 'ghost im-b'}" data-ff="dl" style="width:auto;padding:4px 14px"${can && tpl ? '' : ' disabled'}${can ? '' : ' title="Check rows first — download opens when there is no error"'}>Download flat file (.${tpl && tpl.xlsm ? 'xlsm' : 'xlsx'})</button>`
     + `<button type="button" class="ghost im-b" data-ff="dltxt"${can && tpl ? '' : ' disabled'}>.txt (tab-delimited)</button>`
     + (chk ? `<span class="${errs.length ? 'err' : 'ff-ok'}" data-ff-sum>${errs.length ? `✕ ${errs.length} error${errs.length === 1 ? '' : 's'}` : '✓ No errors'}${warns.length ? ` · ⚠ ${warns.length} warning${warns.length === 1 ? '' : 's'}` : ''} in ${chk.rows} rows</span>` : FF.checked ? '<span class="muted">Changed since the last check — check again</span>' : '') + '</div>'
     + (list ? `<ul class="ff-list">${list}${errs.length + warns.length > 40 ? `<li class="muted">… and ${errs.length + warns.length - 40} more</li>` : ''}</ul>` : '') + '</div>';
@@ -44893,9 +44982,11 @@ function cwStepState() {
 }
 const cwTextUsed = () => (CL.mode === 'new' ? !!(CL.cn && CL.cn.used) : Object.values(CL.ai || {}).some(x => x && x.used));
 const cwCanNext = st => (cwStep() === 1 ? st.s1 : cwStep() === 2 ? st.s2 : false);
+// "Step 1 ✓ · Step 2 — · Step 3 —": ✓ done, — not yet; step 3 says its errors once checked ("Step 3 ✕ 2 errors") or ✓ when ready to download.
 function cwStatusHtml(st) {
-  const s3 = !st.chk ? (st.s2 ? 'not checked yet' : '') : st.chk.errs.length ? `<b class="err">${st.chk.errs.length} error${st.chk.errs.length === 1 ? '' : 's'}</b>` : '<span class="ff-ok">ready to download</span>';
-  return `<div class="cw-status" data-cw-status>Step 1 ${st.s1 ? '<span class="ff-ok">✓</span>' : '—'} · Step 2 ${st.s2 ? '<span class="ff-ok">✓</span>' : '—'} · Step 3${s3 ? ' — ' + s3 : ''}</div>`;
+  const ok = '<span class="ff-ok">✓</span>';
+  const s3 = st.chk ? (st.chk.errs.length ? `<b class="err">✕ ${st.chk.errs.length} error${st.chk.errs.length === 1 ? '' : 's'}</b>` : ok) : '—';
+  return `<div class="cw-status" data-cw-status>Step 1 ${st.s1 ? ok : '—'} · Step 2 ${st.s2 ? ok : '—'} · Step 3 ${s3}</div>`;
 }
 function cwStepperHtml(st) {
   const icon = k => (typeof SP_ICON !== 'undefined' && SP_ICON[k]) || '';
@@ -44915,7 +45006,7 @@ function cwStep1Html() {
   const cards = idx.length ? `<div class="cw-sub">Saved templates — click one to use it</div><div class="cw-tpls">${idx.map(x => `<button type="button" class="cw-tpl${String(CL.pt).toUpperCase() === x.pt && tpl ? ' is-on' : ''}" data-cw="tpl" data-cw-pt="${cwEsc(x.pt)}">`
     + `<b>${cwEsc(name(x.pt))}</b><span class="ui-mono">${cwEsc(x.pt)}</span><small>${date(x.at)} · ${cwEsc(who(x.by))}${x.cols ? ` · ${x.cols} columns` : ''}</small></button>`).join('')}</div>` : '';
   const pend = typeof FF !== 'undefined' && FF.pendingTpl ? `<div class="cw-need">This template does not say its product type. Type it: <input data-cw-in="tplpt" placeholder="e.g. DEHUMIDIFIER" style="width:180px"> <button type="button" class="sp-main" data-cw="tplpt" style="width:auto;padding:4px 12px">Save template</button></div>` : '';
-  const found = tpl ? `<div class="cw-found"><b>✓ ${cwEsc(name(CL.pt))}</b> <span class="ui-mono">${cwEsc(CL.pt)}</span> — ${tpl.cols.length} columns, <b>${tpl.nReq}</b> required, <b>${tpl.nValid}</b> lists of allowed values${tpl.meta && tpl.meta.at ? ` · template from ${date(tpl.meta.at)}` : ''}</div>` : '';
+  const found = tpl ? `<div class="cw-found"><b>✓ ${cwEsc(name(CL.pt))}</b> <span class="ui-mono">${cwEsc(CL.pt)}</span> — ${tpl.cols.length} columns, <b>${tpl.nReq}</b> required, <b>${tpl.nValid}</b> lists of allowed values${tpl.ptFrom ? ` · product type from ${cwEsc(tpl.ptFrom)}` : ''}${tpl.meta && tpl.meta.at ? ` · template from ${date(tpl.meta.at)}` : ''}${tpl.settings ? ` · our rows start at row ${tpl.dataStart}` : ''}</div>` : '';
   const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()] ? '<div class="muted"><span class="spin"></span> Reading the saved template…</div>' : '';
   return `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
     + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`

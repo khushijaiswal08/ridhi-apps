@@ -101,9 +101,11 @@ function cwStepState() {
 }
 const cwTextUsed = () => (CL.mode === 'new' ? !!(CL.cn && CL.cn.used) : Object.values(CL.ai || {}).some(x => x && x.used));
 const cwCanNext = st => (cwStep() === 1 ? st.s1 : cwStep() === 2 ? st.s2 : false);
+// "Step 1 ✓ · Step 2 — · Step 3 —": ✓ done, — not yet; step 3 says its errors once checked ("Step 3 ✕ 2 errors") or ✓ when ready to download.
 function cwStatusHtml(st) {
-  const s3 = !st.chk ? (st.s2 ? 'not checked yet' : '') : st.chk.errs.length ? `<b class="err">${st.chk.errs.length} error${st.chk.errs.length === 1 ? '' : 's'}</b>` : '<span class="ff-ok">ready to download</span>';
-  return `<div class="cw-status" data-cw-status>Step 1 ${st.s1 ? '<span class="ff-ok">✓</span>' : '—'} · Step 2 ${st.s2 ? '<span class="ff-ok">✓</span>' : '—'} · Step 3${s3 ? ' — ' + s3 : ''}</div>`;
+  const ok = '<span class="ff-ok">✓</span>';
+  const s3 = st.chk ? (st.chk.errs.length ? `<b class="err">✕ ${st.chk.errs.length} error${st.chk.errs.length === 1 ? '' : 's'}</b>` : ok) : '—';
+  return `<div class="cw-status" data-cw-status>Step 1 ${st.s1 ? ok : '—'} · Step 2 ${st.s2 ? ok : '—'} · Step 3 ${s3}</div>`;
 }
 function cwStepperHtml(st) {
   const icon = k => (typeof SP_ICON !== 'undefined' && SP_ICON[k]) || '';
@@ -123,7 +125,7 @@ function cwStep1Html() {
   const cards = idx.length ? `<div class="cw-sub">Saved templates — click one to use it</div><div class="cw-tpls">${idx.map(x => `<button type="button" class="cw-tpl${String(CL.pt).toUpperCase() === x.pt && tpl ? ' is-on' : ''}" data-cw="tpl" data-cw-pt="${cwEsc(x.pt)}">`
     + `<b>${cwEsc(name(x.pt))}</b><span class="ui-mono">${cwEsc(x.pt)}</span><small>${date(x.at)} · ${cwEsc(who(x.by))}${x.cols ? ` · ${x.cols} columns` : ''}</small></button>`).join('')}</div>` : '';
   const pend = typeof FF !== 'undefined' && FF.pendingTpl ? `<div class="cw-need">This template does not say its product type. Type it: <input data-cw-in="tplpt" placeholder="e.g. DEHUMIDIFIER" style="width:180px"> <button type="button" class="sp-main" data-cw="tplpt" style="width:auto;padding:4px 12px">Save template</button></div>` : '';
-  const found = tpl ? `<div class="cw-found"><b>✓ ${cwEsc(name(CL.pt))}</b> <span class="ui-mono">${cwEsc(CL.pt)}</span> — ${tpl.cols.length} columns, <b>${tpl.nReq}</b> required, <b>${tpl.nValid}</b> lists of allowed values${tpl.meta && tpl.meta.at ? ` · template from ${date(tpl.meta.at)}` : ''}</div>` : '';
+  const found = tpl ? `<div class="cw-found"><b>✓ ${cwEsc(name(CL.pt))}</b> <span class="ui-mono">${cwEsc(CL.pt)}</span> — ${tpl.cols.length} columns, <b>${tpl.nReq}</b> required, <b>${tpl.nValid}</b> lists of allowed values${tpl.ptFrom ? ` · product type from ${cwEsc(tpl.ptFrom)}` : ''}${tpl.meta && tpl.meta.at ? ` · template from ${date(tpl.meta.at)}` : ''}${tpl.settings ? ` · our rows start at row ${tpl.dataStart}` : ''}</div>` : '';
   const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()] ? '<div class="muted"><span class="spin"></span> Reading the saved template…</div>' : '';
   return `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
     + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`

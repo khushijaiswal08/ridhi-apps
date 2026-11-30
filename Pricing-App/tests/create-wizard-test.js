@@ -94,7 +94,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     ok('…no new switch style: Create Listing adds no .seg / .segbtn / .sp-switch rule of its own', !/#cwSwitch|\.cw-switch|\.cw-[a-z-]*\s+\.segbtn/.test(css));
     ok('the steps: Season planner\'s .sp-how / .sp-steps / .sp-step with numbered circles and its icons (Upload template · What to write · Rows & download)', /class="sp-how cw-how"/.test(h) && (h.match(/class="sp-step cw-step/g) || []).length === 3
       && (h.match(/<span class="sp-step-n">/g) || []).length === 3 && (h.match(/<span class="sp-step-i"><svg/g) || []).length === 3 && /Upload template.*What to write.*Rows &amp; download/.test(h));
-    ok('the old "1 · Start" A / B cards are gone; the status line "Step 1 — · Step 2 — · Step 3"', !/A · From our SKU|1 · Start|cn-mode/.test(h) && /Step 1 — · Step 2 — · Step 3/.test(strip(h)));
+    ok('the old "1 · Start" A / B cards are gone; the status line "Step 1 — · Step 2 — · Step 3 —" (every step says where it stands)', !/A · From our SKU|1 · Start|cn-mode/.test(h) && /Step 1 — · Step 2 — · Step 3 —/.test(strip(h)));
     ok('"Amazon data: … · next refresh ~…" on this screen too (paneCreate is one of the age-line screens)', /'paneCreate'\]/.test(fs.readFileSync(path.join(SRC, 'app', 'listing', 'listing-match.js'), 'utf8').match(/const LM_PANES = [^;]+;/)[0]) && /Amazon data: .+ · next refresh ~\d\d:\d\d/.test(C.lmAgeHtml ? C.lmAgeHtml() : 'Amazon data: x · next refresh ~13:00'));
     ok('the old one-SKU form only behind a small link "Single SKU, no flat file"', /data-cw="single">Single SKU, no flat file</.test(h));
   }
@@ -175,7 +175,7 @@ require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new
     ok('(c) step 2: Next disabled until the text is in the listing', /data-cw="next"[^>]*disabled/.test(h));
     await C.cnUse();
     h = html(C);
-    ok('Use selected → "✓ In the listing"; Next enabled; status "Step 1 ✓ · Step 2 ✓"', C.getCL().title === 'Ridhi Activated Charcoal Moisture Absorber 10.5 oz, Pack of 10' && /In the listing/.test(h) && !/data-cw="next"[^>]*disabled/.test(h) && /Step 1 ✓ · Step 2 ✓ · Step 3 — not checked yet/.test(strip(h)), strip(h).match(/Step 1.{0,60}/));
+    ok('Use selected → "✓ In the listing"; Next enabled; status "Step 1 ✓ · Step 2 ✓"', C.getCL().title === 'Ridhi Activated Charcoal Moisture Absorber 10.5 oz, Pack of 10' && /In the listing/.test(h) && !/data-cw="next"[^>]*disabled/.test(h) && /Step 1 ✓ · Step 2 ✓ · Step 3 —/.test(strip(h)), strip(h).match(/Step 1.{0,60}/));
     await click(C, { cw: 'next' });
     h = html(C);
     ok('step 3: no template upload here, no colour / size boxes ("change them in step 2"), prices per size, SKUs, rows, check and download', C.getCL().step === 3 && !/data-ff-file/.test(h) && !/data-ff-in="colours"/.test(h)
@@ -187,7 +187,7 @@ require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new
     ok('…two sizes: the parent + 2; the 22 oz row\'s text says 22 oz — never "Inch", never a shape', r2.length === 3 && r2[0].parent && c2.title === 'Ridhi Activated Charcoal Moisture Absorber 22 oz, Pack of 10' && !/inch|round|square/i.test(JSON.stringify(c2)), c2.title);
     C.ffCheck();
     h = html(C);
-    ok('Check rows: errors in plain words, grouped; the status "Step 3 — N errors"', /Required: Color Map/.test(h) && /— \d+ rows \(/.test(h) && /Step 3 — \d+ errors/.test(strip(h)), strip(h).match(/Step 3.{0,30}/));
+    ok('Check rows: errors in plain words, grouped; the status "Step 3 ✕ N errors"', /Required: Color Map/.test(h) && /— \d+ rows \(/.test(h) && /Step 3 ✕ \d+ errors/.test(strip(h)), strip(h).match(/Step 3.{0,30}/));
     require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new-3.html'), h);
     ok('…the variation type in plain words ("variation type: Size")', /Parent · variation type: Size</.test(h));
     ok('…no prefix / design typed: "starts or ends with a dash — type the Prefix / Design"; no Block Print rule for this product', /starts or ends with a dash — type the Prefix \/ Design/.test(h) && !/Block Print/.test(strip(h)));

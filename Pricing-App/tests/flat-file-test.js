@@ -109,7 +109,7 @@ async function setup() {
 }
 const sends = C => C.posts.length;
 
-module.exports = { templateBytes };
+module.exports = { templateBytes, zipOf };
 if (require.main === module) (async () => {
   const bytes = templateBytes();
   const C = await setup();
@@ -125,7 +125,7 @@ if (require.main === module) (async () => {
     ok('…an inline list ("Variation", "tablecloth"), a sheet range (condition_type), an x14 range (item_shape)', JSON.stringify(v('relationship_type')) === '["Variation"]' && JSON.stringify(v('feed_product_type')) === '["tablecloth"]'
       && JSON.stringify(v('condition_type')) === '["New","Used"]' && JSON.stringify(v('item_shape')) === '["Oval","Rectangle","Round","Square"]');
     ok('…a dependent list (INDIRECT) is known as such, never checked as a fixed list', t.cols.find(c => c.name === 'size_map').dep === true && !v('size_map'));
-    ok('…the template\'s product type (its one feed_product_type value) and that it is an .xlsm', t.pt === 'tablecloth' && t.xlsm === true);
+    ok('…the template\'s product type (its one feed_product_type value, TABLECLOTH) and that it is an .xlsm', t.pt === 'TABLECLOTH' && t.ptFrom === 'its product type column' && t.xlsm === true, t.pt + ' ' + t.ptFrom);
     const t2 = await C.ffParseTemplate(templateBytes({ example: true }));
     ok('an "Example:" row under the names is skipped: data from row 5', t2.dataStart === 5, t2.dataStart);
     const bad = await C.ffParseTemplate(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]));
@@ -224,11 +224,12 @@ if (require.main === module) (async () => {
   {
     const tpl = C.getFF().tpl.TABLECLOTH;
     const x = await C.ffBuildXlsx();
-    ok('named "<product type>-<design>-<date>.xlsx"', /^tablecloth-305-\d{4}-\d{2}-\d{2}\.xlsx$/.test(x.name), x.name);
+    ok('named "<product type>-<design>-<date>.xlsm" (the template was an .xlsm: it stays one)', /^tablecloth-305-\d{4}-\d{2}-\d{2}\.xlsm$/.test(x.name) && x.xlsm, x.name);
     const files = await C.ffUnzip(x.bytes), srcFiles = await C.ffUnzip(bytes);
     const txt = n => new TextDecoder().decode(files[n]);
-    ok('an .xlsx: no macro part, no calculation chain, the workbook type is a normal workbook', !files['xl/vbaProject.bin'] && !files['xl/calcChain.xml'] && !/macroEnabled|vbaProject|calcChain/.test(txt('[Content_Types].xml')) && !/vbaProject|calcChain/.test(txt('xl/_rels/workbook.xml.rels'))
-      && /spreadsheetml\.sheet\.main\+xml/.test(txt('[Content_Types].xml')));
+    const sameB = n => Buffer.compare(Buffer.from(files[n]), Buffer.from(srcFiles[n])) === 0;
+    ok('the macros kept byte for byte, the workbook still macro-enabled; the calculation chain (other sheets only) kept', sameB('xl/vbaProject.bin') && sameB('[Content_Types].xml') && sameB('xl/_rels/workbook.xml.rels')
+      && /macroEnabled/.test(txt('[Content_Types].xml')) && sameB('xl/calcChain.xml'));
     const same = n => Buffer.compare(Buffer.from(files[n]), Buffer.from(srcFiles[n])) === 0;
     ok('…the other sheets kept exactly (Instructions, Data Definitions, Dropdown Lists, shared strings, workbook)', ['xl/worksheets/sheet1.xml', 'xl/worksheets/sheet3.xml', 'xl/worksheets/sheet4.xml', 'xl/sharedStrings.xml', 'xl/workbook.xml'].every(same));
     const out = C.ffRowsOf(txt('xl/worksheets/sheet2.xml'), C.ffShared(files));
@@ -238,7 +239,7 @@ if (require.main === module) (async () => {
     ok('…every cell in its exact column (the matrix = the sheet, column by column)', out.slice(3).every((r, k) => ATTRS.every((a, j) => String(r.cells[j] == null ? '' : r.cells[j]) === String(m[k][j]))));
     ok('…price and quantity as numbers; the data validations kept', /<c r="H5"><v>39\.99<\/v><\/c>/.test(txt('xl/worksheets/sheet2.xml')) && /<dataValidations count="8">/.test(txt('xl/worksheets/sheet2.xml')) && /x14:dataValidations/.test(txt('xl/worksheets/sheet2.xml')));
     const reread = await C.ffParseTemplate(x.bytes);
-    ok('…Sellora reads its own file back as a template (it opens as a workbook)', reread.ok && reread.cols.length === ATTRS.length && reread.dataStart === 4 && !reread.xlsm);
+    ok('…Sellora reads its own file back as a template (it opens as a workbook)', reread.ok && reread.cols.length === ATTRS.length && reread.dataStart === 4 && reread.xlsm);
     const tx = C.ffBuildTxt();
     const lines = tx.text.split('\r\n').filter(Boolean);
     ok('.txt (tab-delimited): the 3 header rows, then 121 rows, every line the template\'s width', /\.txt$/.test(tx.name) && lines.length === 124 && lines.every(l => l.split('\t').length === ATTRS.length) && lines[2].split('\t')[1] === 'item_sku' && lines[4].split('\t')[1] === 'RTC400-12080', lines[4].slice(0, 80));
