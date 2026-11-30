@@ -63,3 +63,39 @@ function lcreatePut_(p) {
     status: out.status, submissionId: out.submissionId || '' });
   return out;
 }
+
+/* ============================================================================================
+ * CREATE LISTING "B · NEW — FROM COMPETITORS" (30 Nov 2026) — READ-ONLY. One Code.gs doGet line, beside ?lfix=cat:
+ *     if (p.lfix === 'comp') return json_(lcreateComp_(p));
+ *   GET ?lfix=comp&brand=SP|CPC&asins=A,B,… (1–5 ASINs of OTHER sellers) → { ok, items: [{ asin, title, brand, pt, browse, path, rank: { r, c },
+ *   price, attributes }], notFound: [] }. Catalog Items (attributes, summaries, salesRanks, productTypes, classifications) and the buy-box
+ *   price (Research.gs pricesForAsins_). Their A+ and Amazon's "Top highlights" are not in any API — never read. Nothing is sent.
+ * ============================================================================================ */
+function lcreateComp_(p) {
+  setBrand_(p.brand);
+  var asins = String(p.asins || '').split(',').map(function (s) { return s.trim().toUpperCase(); })
+    .filter(function (s, i, a) { return /^[A-Z0-9]{10}$/.test(s) && a.indexOf(s) === i; }).slice(0, 5);
+  if (!asins.length) return { ok: false, error: 'Give 1 to 5 ASINs.' };
+  var r = limgSp_('/catalog/2022-04-01/items?marketplaceIds=' + marketplaceId_() + '&identifiers=' + asins.join(',')
+    + '&identifiersType=ASIN&pageSize=20&includedData=attributes,summaries,salesRanks,productTypes,classifications', 'get');
+  if (r.code >= 300) return limgErr_(r, 'Reading the competitors');
+  var prices = {};
+  try { prices = pricesForAsins_(asins) || {}; } catch (e) { prices = {}; }
+  var seen = {};
+  var items = (r.body.items || []).map(function (it) {
+    seen[it.asin] = 1;
+    var s = (it.summaries || [])[0] || {};
+    var pt = ((it.productTypes || [])[0] || {}).productType || '';
+    var sr = (it.salesRanks || [])[0] || {};
+    var rk = (sr.classificationRanks || [])[0] || (sr.displayGroupRanks || [])[0] || null;
+    var cl = (((it.classifications || [])[0] || {}).classifications || [])[0] || null;
+    var path = [];
+    for (var n = cl; n && path.length < 8; n = n.parent) path.unshift(n.displayName || '');
+    var attrs = {};
+    Object.keys(it.attributes || {}).forEach(function (k) { if (!/image|locator/.test(k)) attrs[k] = (it.attributes[k] || []).slice(0, 10); });
+    return { asin: it.asin, title: s.itemName || '', brand: s.brand || s.brandName || '', pt: pt,
+      browse: (s.browseClassification && s.browseClassification.displayName) || (cl && cl.displayName) || '', path: path.filter(Boolean).join(' › '),
+      rank: rk ? { r: Number(rk.rank) || 0, c: rk.title || '' } : null, price: Number(prices[it.asin]) || 0, attributes: attrs };
+  });
+  return { ok: true, items: items, notFound: asins.filter(function (a) { return !seen[a]; }) };
+}

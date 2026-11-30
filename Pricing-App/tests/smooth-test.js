@@ -46,7 +46,7 @@ console.log('== Listing Health and the Workspace (healthPage, full size) ==');
 {
   const A = healthPage({ files: old });
   const B = healthPage({ extra: ['listing-priority.js', 'listing-ai.js'] });     // AI off (no backend): no ✨ button
-  if (B.setSizeOrder) B.setSizeOrder(false);                                   // (30 Nov 2026) the size order rule: pinned elsewhere, off here
+  [A, B].forEach(P => { if (P.setSizeOrder) P.setSizeOrder(false); });        // (30 Nov 2026) the size order rule: pinned elsewhere, off on BOTH pages (HEAD has it since b913eff0)
   const both = fn => [fn(A), fn(B)];
   same('the title-format checks ON: every OTHER finding of every listing is the same (rule, level, detail, fix, tag)', otherChecks(A), otherChecks(B));
   [A, B].forEach(tfOff);
@@ -110,7 +110,7 @@ console.log('== Season planner, Fix all, Listing Errors card, Listing History (b
 {
   const A = bigPage({ files: old });
   const B = bigPage({ load: { pr: true, ai: true } });                          // AI off (no backend): no ✨ button
-  if (B.setSizeOrder) B.setSizeOrder(false);                                   // (30 Nov 2026) the size order rule: pinned elsewhere, off here
+  [A, B].forEach(P => { if (P.setSizeOrder) P.setSizeOrder(false); });        // (30 Nov 2026) the size order rule: pinned elsewhere, off on BOTH pages (HEAD has it since b913eff0)
   [A, B].forEach(tfOff);
   const both = fn => [fn(A), fn(B)];
   // the clock: the two pages are built a moment apart, so "updated 10:57:30" may read ":31" on the other — that time alone is set aside

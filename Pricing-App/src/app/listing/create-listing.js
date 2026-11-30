@@ -6,6 +6,8 @@
  *       Sellora already holds (the ListingMatch cache, lmGet) — "Read every attribute from Amazon" (?lfix=get) copies all of them.
  *       Pictures and the product identifier are never copied (pictures: the Image Manager after; a new listing needs its own UPC).
  *       The person types the new SKU, its colour / size and the price.
+ *   B · New — from competitors (30 Nov 2026, create-new.js): up to 5 competitor ASINs read (read-only), our facts typed, 3 titles /
+ *       7 bullets / Item Highlights / description / keywords written and checked, "Use selected" fills this form (CL.mode 'new').
  *   From a Research product: Sellora keeps no saved research / costing record yet, so this is shown greyed out
  *       ("No research records yet") — never invented.
  * REQUIRED FIELDS — the product type's schema through the existing ?lfix=schema (its required list, then each one's shape), kept with the
@@ -42,8 +44,11 @@ let CL_SAVE_T = 0;
 function clBlank() {
   return { brand: 'SP', src: '', cloned: '', srcTitle: '', pt: '', parentSku: '', parentAsin: '', theme: '', attrs: {}, readAll: false, srcColour: '', srcSize: '',
     sku: '', colour: '', size: '', price: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '', fields: {},
-    schema: null, msg: '', amz: null, sent: null, savedAt: 0, ai: {}, busy: '' };
+    schema: null, msg: '', amz: null, sent: null, savedAt: 0, ai: {}, busy: '',
+    mode: 'clone', cn: null, newFamily: false };          // mode: 'clone' (A · From our SKU) | 'new' (B · New — from competitors, create-new.js)
 }
+// Mode B with its content put in the form ("Use selected"): the rest of Create Listing works on it as on a clone.
+const clNewUsed = () => CL.mode === 'new' && !!(CL.cn && CL.cn.used);
 const clEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 // The test site (its guard blocks every backend POST) and a copy run on this computer: never sent to Amazon from there.
 const clTestSite = () => (typeof sqIsTest === 'function' && sqIsTest()) || (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|0\.0\.0\.0|)$/.test(location.hostname || ''));
@@ -85,9 +90,10 @@ async function clDraftLoad() {
 }
 async function clDraftClear() {
   try { await clStore().del(); } catch (e) { /* nothing kept */ }
-  const brand = CL.brand;
+  const brand = CL.brand, mode = CL.mode;
   CL = clBlank();
   CL.brand = brand;
+  CL.mode = mode === 'new' ? 'new' : 'clone';
   CL.msg = 'Draft cleared.';
   clDraw();
 }
@@ -229,7 +235,7 @@ function clAttributes() {
   Object.entries(clFamFill()).forEach(([k, v]) => { if (!clFilled(a[k])) a[k] = v; });
   // item_shape from the NEW size (30 Nov 2026 — the same shape rule as the AI title): Square for 54x54, Round for a round size
   const F = clF();
-  if (F && F.shape && (a.item_shape || F.famShape)) a.item_shape = [clOne(F.shape)];
+  if (F && F.shape && (a.item_shape || F.famShape || clNewUsed())) a.item_shape = [clOne(F.shape)];
   Object.entries(CL.fields || {}).forEach(([k, v]) => { if (String(v).trim()) a[k] = k === 'externally_assigned_product_identifier' ? [{ type: 'upc', value: String(v).trim() }] : [clOne(String(v).trim())]; });
   if (CL.title) a.item_name = [clOne(CL.title)];
   const bl = (CL.bullets || []).map(s => String(s).trim()).filter(Boolean);
@@ -272,7 +278,7 @@ function clFamily() {
  *  (when the schema allows it); fabric, material, origin, care, pattern, style = the value every sibling that has one agrees on. */
 function clFamFill() {
   const out = {};
-  if (!CL.src) return out;
+  if (!CL.src && !clNewUsed()) return out;
   const has = k => clFilled((CL.attrs || {})[k]);
   const allowed = (name, v) => { const s = CL.schema && CL.schema.shapes && CL.schema.shapes[name]; const e = s && clSimple(s) && clSimple(s).enum; return !e || e.map(x => String(x).toLowerCase()).includes(String(v).toLowerCase()); };
   const put = (name, v) => { out[name] = [CL_FAM_PLAIN.test(name) ? { value: v } : clOne(v)]; };
@@ -299,7 +305,7 @@ function clSizeOrder() {
 const CL_TYPO_FIELDS = { fabric_type: 'Fabric type', material: 'Material' };
 function clTypos() {
   const out = [];
-  if (!CL.src) return out;
+  if (!CL.src && !clNewUsed()) return out;
   const fam = clFamily();
   const near = (v, list) => {
     const a = String(v || '').trim().toLowerCase();
@@ -381,7 +387,7 @@ function clCtx() {
 }
 // The new listing's title facts, worked out once per colour / size (clCtx inside clWithCat — the catalogue sees the new listing).
 function clF() {
-  if (!CL.src || !CL.size || typeof aiTitleFacts !== 'function') return null;
+  if ((!CL.src && !clNewUsed()) || !CL.size || typeof aiTitleFacts !== 'function') return null;
   const k = [CL.brand, CL.src, CL.colour, CL.size, CL.srcTitle, CL.srcColour, CL.srcSize].join('|');
   if (clF.k === k && clF.v) return clF.v;
   let v = null;
@@ -437,6 +443,7 @@ function clPrioKeys(fails, field) {
   if (field === 'title') keys.push('title_template');
   if (field === 'kw' && fails.some(f => /bytes/.test(f))) keys.push('keyword_bytes');
   if (fails.some(f => /still (?:names|says)/.test(f))) keys.push('size_format');      // an old size / shape / colour left in the text (30 Nov 2026)
+  if (fails.some(f => /^copies \d+ words from /.test(f))) keys.push('copied');      // a competitor's words (Create Listing B, create-new.js)
   return keys;
 }
 function clPrio(fails, field) {
@@ -719,7 +726,8 @@ function clDraw() {
     + `<span style="margin-left:auto;display:flex;gap:8px;align-items:center">${brandSel}<button type="button" class="ghost im-b" data-cl="clear">Clear draft</button></span>`
     + (CL.msg ? `<div class="muted" style="flex-basis:100%;font-size:12px">${clEsc(CL.msg)}</div>` : '') + '</div>';
   // --- start ---
-  const start = card('1 · Start', `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">`
+  const modes = typeof cnModeHtml === 'function' ? cnModeHtml() : '';
+  const start = CL.mode === 'new' && typeof cnHtml === 'function' ? card('1 · Start', modes + cnHtml()) : card('1 · Start', modes + `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">`
     + `<div><div style="font-size:12.5px;font-weight:600">Clone an existing SKU</div><div class="muted" style="font-size:11.5px;margin-bottom:4px">A new colour or size in a family: copies its product type, parent, theme and attributes.</div>`
     + `${input('src', CL.src, 'SKU to copy, e.g. RTC14-1')} <button type="button" class="ghost im-b" data-cl="clone"${CL.busy === 'load' ? ' disabled' : ''}>${CL.busy === 'load' ? 'Copying…' : 'Copy from this SKU'}</button>`
     + (CL.src ? ` <button type="button" class="ghost im-b" data-cl="readall"${CL.busy === 'read' || CL.busy === 'load' ? ' disabled' : ''} title="A read of the listing on Amazon — nothing is changed there">${CL.busy === 'read' ? 'Reading…' : CL.readAll && CL.cloned === CL.src ? 'Read again from Amazon' : 'Read every attribute from Amazon'}</button>` : '') + (CL.busy === 'load' ? ' <span class="muted" style="font-size:12px"><span class="spin"></span>' + clEsc(CL.msg) + '</span>' : '') + '</div>'
@@ -737,7 +745,9 @@ function clDraw() {
   const newer = `<div id="clSecNew">` + card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;font-size:12.5px">`
     + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}${typos.filter(t => t.k === 'colour').map(clTypoHtml).join('')}</label>`
     + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${sizeOrd ? `<div class="cl-typo" style="font-size:11.5px">Size order — ${clEsc(sizeOrd.from)} should be ${clEsc(sizeOrd.to)} (length × breadth, bigger first) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="${clEsc(sizeOrd.text)}">Use ${clEsc(sizeOrd.text)}</button></div>` : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
-    + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`) + '</div>';
+    + (clNewUsed() ? `<div style="font-size:12px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · <span class="cl-fam">new family</span> parent SKU ${input('parentSku', CL.parentSku, 'e.g. RTC305-P', 130)} · theme <b>${clEsc(CL.theme || '—')}</b>`
+      + `<div class="muted" style="font-size:11.5px">The parent is not on Amazon yet — it goes first, as the parent row of the flat file (Bulk variations).</div></div>`
+      : `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`)) + '</div>';
   // --- the required fields ---
   const groups = CL_GROUPS.map(g => {
     const list = req.filter(r => r.group === g);
@@ -775,7 +785,9 @@ function clDraw() {
     + (CL.sent.state === 'accepted' || CL.sent.state === 'working' ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="ghost im-b" data-cl="pics">Add pictures in Image Manager</button><button type="button" class="ghost im-b" data-cl="close" title="A new SKU cannot be put back: this sets its quantity to 0, through Amazon's check">Close this listing</button></div>` : '') : '';
   const create = '<div id="clSecCreate">' + card('6 · Create', `<button type="button" data-cl="create" style="width:auto;padding:6px 14px"${pre.pass && !test ? '' : ' disabled'}>Create on Amazon</button> `
     + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`) + '</div>';
-  box.innerHTML = `<div class="cl-wrap">${CL.src ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
+  // B · New: the rest of the form once "Use selected" has filled it
+  if (CL.mode === 'new' && !clNewUsed()) { box.innerHTML = `<div class="cl-wrap">${head}${start}</div>`; return; }
+  box.innerHTML = `<div class="cl-wrap">${CL.src || clNewUsed() ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
 }
 
 /* ----- the screen's typing and clicks ----- */
@@ -818,6 +830,7 @@ function clKwNoteHtml() {
 }
 function clClick(el) {
   const act = el.dataset.cl;
+  if (act === 'mode') { CL.mode = el.dataset.clV === 'new' ? 'new' : 'clone'; CL.msg = ''; clDraftSoon(); return clDraw(); }
   if (act === 'kwsug') {
     return (async () => {
       if (typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* the rule alone */ } }

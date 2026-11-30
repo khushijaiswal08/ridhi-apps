@@ -116,6 +116,10 @@ AI_TASKS.bsr_why = { fast: true, effort: 'low', page: true, schema: aiObj_({ sum
 AI_TASKS.category_suggest = { fast: false, effort: 'low', page: true, schema: aiObj_({ id: AI_STR, reason: AI_STR, why: AI_STR }) };
 AI_TASKS.change_result = { fast: true, effort: 'low', page: true, schema: aiObj_({ verdict: { type: 'string', enum: ['better', 'worse', 'no change', 'not enough data yet'] }, line: AI_STR, why: AI_STR }) };
 AI_TASKS.bundle_ideas = { fast: true, effort: 'low', page: true, schema: aiObj_({ pairs: { type: 'array', items: aiObj_({ a: AI_STR, b: AI_STR, why: AI_STR }) }, others: { type: 'array', items: aiObj_({ asin: AI_STR, why: AI_STR }) }, why: AI_STR }) };
+// Create Listing "B · New — from competitors" (30 Nov 2026): a NEW product of ours written from scratch — 3 titles, 7 bullets, Item Highlights,
+// a description and search terms in one answer; the competitors' text (&d=) is inspiration only. Sellora checks and fixes every option.
+AI_TASKS.new_listing = { fast: false, effort: 'medium', page: true, style: true, schema: aiObj_({ titles: { type: 'array', items: AI_STR }, bullets: { type: 'array', items: AI_STR },
+  highlights: AI_STR, description: AI_STR, kw: AI_STR, why: AI_STR }) };
 // the writing tasks that follow an approved house style guide
 ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite'].forEach(function (t) { AI_TASKS[t].style = true; });
 var AI_LEARN = {
@@ -206,6 +210,19 @@ var AI_SYSTEM = [
 '   so. FACTS.titleOrder is our title in this family\'s word order (Brand · Colour · Hand Block Print · Shape · Product · Size Inch) —',
 '   keep that order. FACTS.neverUse are the OLD colour / size / shape — never write them, and never write "was …" or "(old …)".',
 '   In bullets and the description use the same new colour, size and shape.',
+'',
+'NEW LISTING FROM COMPETITORS (task new_listing, 30 Nov 2026): a NEW product of ours, written from scratch in our house style.',
+'   FACTS.ours (brand, productType, product, colour, size — already length x breadth, the bigger number first —, shape, material,',
+'   design) are the ONLY facts you may state about the product. FACTS.competitors are other sellers\' titles, bullets and attributes:',
+'   INSPIRATION ONLY for which features and benefits shoppers care about. NEVER copy their sentences or any run of 6 or more of their',
+'   words, never name their brand, never write an ASIN, never state a fact of theirs that FACTS.ours does not give (their size, colour,',
+'   material, count, origin, certificates). FACTS.common = words most of them use (no brand names) — use the true ones.',
+'   titles = exactly 3 different titles, each in our format FACTS.titleOrder (Brand · Colour · Hand Block Print · Shape · Product ·',
+'   Size Inch), at most FACTS.max characters; the 3 may differ only by one useful extra word from FACTS.ours or FACTS.common (the',
+'   material, the design name, a use) — never another order. bullets = exactly 7 bullets as in BULLETS (lead phrase and colon,',
+'   150–250 characters, each a different point), best first. highlights = Item Highlights: one text of at most FACTS.hlMax characters,',
+'   our own words, the key facts. description = as DESCRIPTION. kw = as SEARCH TERMS with no current ones: our brand once, the',
+'   important words, the product words, the true words of FACTS.common and FACTS.win, at most FACTS.kwMax bytes, no season word.',
 '',
 'READ-ONLY ANSWERS (only from FACTS — when a fact is missing, say which one is missing; never guess a number or a cause):',
 'FIX FIRST (task fix_first): from FACTS.items pick the best 10 to fix today (Critical before Important, then the most sales or stock)',
@@ -578,6 +595,19 @@ function aiPageFacts_(task, brand, p) {
     if (!ours.length && !others.length) return { ok: false, reason: 'No bought-together data on the page yet' };
     return { ok: true, facts: { brand: label, asin: aiCut_(d.asin, 12), name: aiCut_(d.name, 80), ours: ours, others: others }, pt: '' };
   }
+  if (task === 'new_listing') {
+    var o = d.ours || {};
+    var our = { brand: label, productType: aiCut_(o.productType, 60), product: aiCut_(o.product, 60), colour: aiCut_(o.colour, 60), size: aiCut_(o.size, 40),
+      shape: aiCut_(o.shape, 30), material: aiCut_(o.material, 60), design: aiCut_(o.design, 60) };
+    if (!our.productType || !our.colour || !our.size) return { ok: false, reason: 'Type the product type, colour and size first' };
+    var comps = (d.competitors || []).slice(0, 5).map(function (c) {
+      return { title: aiCut_(c.t, 160), bullets: (c.b || []).slice(0, 5).map(function (x) { return aiCut_(x, 170); }), attributes: aiCut_(c.a, 240) };
+    });
+    return { ok: true, pt: our.productType, facts: { ours: our, titleOrder: aiCut_(d.order, 200), max: Math.min(200, Math.max(60, Number(d.max) || 75)),
+      hlMax: Math.min(500, Math.max(40, Number(d.hlMax) || 125)), kwMax: Math.min(500, Math.max(50, Number(d.kwMax) || 249)),
+      words: (d.words || []).slice(0, 20).map(function (w) { return aiCut_(w, 40); }), avoid: (d.avoid || []).slice(0, 30).map(function (w) { return aiCut_(w, 40); }),
+      common: (d.common || []).slice(0, 30).map(function (w) { return aiCut_(w, 30); }), win: (d.win || []).slice(0, 25).map(function (w) { return aiCut_(w, 40); }), competitors: comps } };
+  }
   return { ok: false, reason: 'Unknown AI task' };
 }
 
@@ -607,6 +637,13 @@ function aiShapePage_(task, j, facts) {
   if (task === 'bundle_ideas') {
     return { ok: true, result: { pairs: (j.pairs || []).slice(0, 8).map(function (x) { return { a: line(x.a, 80), b: line(x.b, 80), why: line(x.why, 200) }; }),
       others: (j.others || []).slice(0, 8).map(function (x) { return { asin: line(x.asin, 12), why: line(x.why, 200) }; }) } };
+  }
+  if (task === 'new_listing') {
+    var titles = (j.titles || []).map(function (x) { return line(x, 200); }).filter(Boolean).slice(0, 3);
+    var bl = (j.bullets || []).map(function (x) { return line(x, 600); }).filter(Boolean).slice(0, 7);
+    if (!titles.length || !bl.length) return { ok: false, reason: 'The AI gave no titles or no bullets' };
+    return { ok: true, result: { titles: titles, bullets: bl, highlights: line(j.highlights, 600), description: String(j.description || '').replace(/\s+$/, '').slice(0, 2200).trim(),
+      kw: line(j.kw, 600).replace(/[,;]+/g, ' ').replace(/\s+/g, ' ') } };
   }
   return { ok: false, reason: 'Unknown AI task' };
 }

@@ -5206,6 +5206,51 @@
   .cl-ready.is-ready .cl-rd-sum{color:var(--ok)}
   .cl-fam{font-size:10.5px;font-weight:600;padding:0 6px;border-radius:999px;background:var(--accent-bg,var(--warn-bg));color:var(--accent-ink);white-space:nowrap}
   .cl-amz-go{width:auto;padding:5px 14px}
+  /* Create Listing start: A · From our SKU / B · New — from competitors (create-new.js, 30 Nov 2026) — the same tokens as every card */
+  .cn-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .cn-mode{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:auto;min-height:0;margin:0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;text-align:left;cursor:pointer}
+  .cn-mode b{font-size:13px}
+  .cn-mode small{font-size:11.5px;color:var(--muted);font-weight:400;line-height:1.35}
+  .cn-mode.is-on{border-color:var(--accent);background:var(--accent-bg,var(--card));box-shadow:inset 0 0 0 1px var(--accent)}
+  .cn-mode:focus-visible,.cn-bl:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+  .cn-step{border-top:1px solid var(--line);padding:8px 0 6px}
+  .cn-step:first-child{border-top:0;padding-top:0}
+  .cn-sh{font-weight:600;font-size:12.5px;margin-bottom:2px}
+  .cn-help{font-size:11.5px;margin-bottom:6px}
+  .cn-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+  .cn-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+  .cn-chip small{color:var(--muted)}
+  .cn-chip.is-bad{color:var(--bad-ink);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+  .cn-comps{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .cn-comp{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11.5px;min-width:0;background:var(--card,transparent)}
+  .cn-comp-h{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cn-comp-t{font-weight:600;font-size:12px;margin:3px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .cn-comp-k{display:flex;flex-wrap:wrap;gap:4px 10px;margin:2px 0}
+  .cn-comp-p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cn-comp-a{margin-top:4px;display:grid;gap:1px}
+  .cn-comp-a>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cn-comp-b summary,.cn-common b{cursor:pointer;font-size:11.5px}
+  .cn-comp-b ol{margin:4px 0 0;padding-left:16px}
+  .cn-comp-m{margin-top:4px;font-style:italic}
+  .cn-common{margin-top:8px}
+  .cn-basics{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-start;font-size:12.5px}
+  .cn-basics input{max-width:100%}
+  .cn-gen{margin-top:8px}
+  .cn-sec{margin:8px 0;font-size:12.5px}
+  .cn-opt{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;margin:4px 0;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+  .cn-opt.is-on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .cn-opt input,.cn-bl input{width:auto;margin:3px 0 0;flex:none}
+  .cn-opt-b{flex:1;min-width:0}
+  .cn-opt-t{font-weight:600}
+  .cn-bl{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;margin:4px 0;border:1px solid var(--line);border-radius:8px;background:var(--card,transparent)}
+  .cn-bl:not(.is-on){opacity:.72}
+  .cn-grip{cursor:grab;color:var(--muted);user-select:none;padding-top:2px}
+  .cn-mv{display:flex;flex-direction:column;gap:2px;flex:none}
+  .cn-mv button{width:auto;min-height:0;padding:0 6px;line-height:1.4}
+  .cn-count{font-weight:600}
+  .cn-use{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .cn-used{margin-top:6px;font-size:12px}
+  @media (max-width:640px){.cn-modes{grid-template-columns:minmax(0,1fr)}.cn-comps{grid-template-columns:minmax(0,1fr)}.cn-basics label{flex:1 1 140px}.cn-basics input{width:100%!important}}
   .ai-kwdiff ins{text-decoration:none}
   /* 🔴 Critical · 🟠 Important · ⚪ Can wait (listing-priority.js): the same small pill as the screens' own chips — inside the Family / A+ / IP panes
      their fc-chip; elsewhere this one (same size, the level colours) */
