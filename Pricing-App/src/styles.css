@@ -5181,7 +5181,7 @@
   .ai-inline{margin-left:6px}
   /* Create Listing (create-listing.js, roadmap #8): the same cards as the other Listing pages; Filled / Missing marks, the field groups */
   .cl-st{display:inline-block;font-size:11px;font-weight:600;padding:0 6px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
-  .cl-st.is-ok{color:var(--ok)}
+  .cl-st.is-ok{color:var(--accent-ink)}
   .cl-st.is-no{color:var(--bad-ink)}
   .cl-g{margin:6px 0 8px}
   .cl-gh{font-weight:600;font-size:12.5px;margin-bottom:2px}
@@ -5191,19 +5191,19 @@
   .cl-checks{list-style:none;margin:0;padding:0;font-size:12.5px}
   .cl-checks li{margin:3px 0}
   .cl-amz{font-size:12.5px}
-  .cl-amz.is-ok{color:var(--ok)}
+  .cl-amz.is-ok{color:var(--accent-ink)}
   .cl-more summary{cursor:pointer;font-size:12px;color:var(--accent-ink)}
   /* Create Listing readiness checklist (30 Nov 2026): sticky at the top, one chip per part (a click goes there), the plain summary under it */
   .cl-ready{background:var(--card,var(--bg));box-shadow:0 2px 8px rgba(0,0,0,.08)}
   .cl-rd-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   .cl-rd{display:inline-flex;align-items:center;gap:4px;width:auto;min-height:0;margin:0;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
   .cl-rd small{font-weight:400;color:var(--muted)}
-  .cl-rd.is-ok{border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+  .cl-rd.is-ok{border-color:color-mix(in srgb,var(--accent-ink) 45%,transparent)}
   .cl-rd.is-warn{border-color:color-mix(in srgb,var(--warn) 55%,transparent);background:var(--warn-bg)}
   .cl-rd.is-no{border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad-ink)}
   .cl-rd-go{margin-left:auto}
   .cl-rd-sum{margin-top:6px;font-size:12.5px;font-weight:600}
-  .cl-ready.is-ready .cl-rd-sum{color:var(--ok)}
+  .cl-ready.is-ready .cl-rd-sum{color:var(--accent-ink)}
   .cl-fam{font-size:10.5px;font-weight:600;padding:0 6px;border-radius:999px;background:var(--accent-bg,var(--warn-bg));color:var(--accent-ink);white-space:nowrap}
   .cl-amz-go{width:auto;padding:5px 14px}
   /* Create Listing start: A · From our SKU / B · New — from competitors (create-new.js, 30 Nov 2026) — the same tokens as every card */
@@ -5250,6 +5250,58 @@
   .cn-count{font-weight:600}
   .cn-use{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
   .cn-used{margin-top:6px;font-size:12px}
+  /* Create Listing — the 3 steps (create-wizard.js, 30 Nov 2026). The switch is Listing Optimiser's .seg.sp-switch and the steps its
+     .sp-how / .sp-step (no new look) — only the layout, the open / done step and the parts inside each step are added here. */
+  .cw-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:10px 14px;margin-bottom:10px}
+  .cw-pend{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px;margin-bottom:10px;font-size:12.5px;border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+  .cw-pend-a{margin-left:auto;display:flex;gap:8px}
+  .cw-steps{gap:8px}
+  .cw-step{width:auto;min-height:0;margin:0;padding:6px 12px 6px 8px;border:1px solid transparent;border-radius:var(--r-card);background:transparent;color:inherit;text-align:left;cursor:pointer}
+  .cw-step:disabled{opacity:.5;cursor:default}
+  .cw-step.is-on{border-color:var(--line);background:var(--raise);box-shadow:var(--sh-1)}
+  .cw-step:not(.is-on) .sp-step-n{background:var(--faint)}
+  .cw-step.is-done .sp-step-n{background:var(--accent)}
+  .cw-step:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .cw-status{font-size:12.5px;margin:-4px 0 8px;color:var(--muted)}
+  .cw-msg{font-size:12px;margin:0 0 8px}
+  .cw-body{padding:12px 14px;margin-bottom:10px}
+  .cw-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:26px 16px;border:2px dashed var(--line);border-radius:var(--r-card);text-align:center;cursor:pointer;background:var(--hover)}
+  .cw-drop:hover,.cw-drop.is-over{border-color:var(--accent);background:var(--accent-bg)}
+  .cw-drop:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+  .cw-drop b{font-size:14px}
+  .cw-drop small{font-size:12px;color:var(--muted)}
+  .cw-drop-i{font-size:22px;color:var(--accent-ink)}
+  .cw-sub{font-weight:600;font-size:12.5px;margin:12px 0 6px}
+  .cw-tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+  .cw-tpl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:auto;min-height:0;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;text-align:left;cursor:pointer}
+  .cw-tpl small{font-size:11.5px;color:var(--muted)}
+  .cw-tpl .ui-mono{font-size:11px;color:var(--muted)}
+  .cw-tpl.is-on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .cw-found{margin-top:10px;font-size:12.5px;color:var(--accent-ink)}
+  .cw-found b{color:inherit}
+  .cw-need,.cw-warn{margin-top:10px;font-size:12.5px;padding:6px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-ink)}
+  .cw-help{font-size:11.5px;margin-top:8px}
+  .cw-card{border-top:1px solid var(--line);padding:10px 0 4px}
+  .cw-card:first-child{border-top:0;padding-top:0}
+  .cw-h{font-weight:600;font-size:13px;margin-bottom:6px}
+  .cw-h small{font-weight:400}
+  .cw-row{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+  .cw-row textarea{flex:1 1 320px;min-width:0}
+  .cw-basics{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 12px}
+  .cw-f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;min-width:0}
+  .cw-f>span{font-weight:600}
+  .cw-f input,.cw-f select,.cw-f textarea{width:100%}
+  .cw-fill{display:inline-block;width:max-content;font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;color:var(--bad-ink);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+  .cw-sug{width:auto;min-height:0;margin:0;padding:1px 8px;font-size:11px;text-align:left;border:1px dashed var(--accent);border-radius:999px;background:transparent;color:var(--accent-ink);cursor:pointer}
+  .cw-cchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .cw-cchip{font-size:11.5px;padding:2px 10px;border:1px solid var(--line);border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cw-gap{margin:4px 0 8px;font-size:12px}
+  .cw-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .cw-nav .ghost{width:auto}
+  .cw-link{width:auto;min-height:0;margin:0 0 0 auto;padding:2px 4px;border:0;background:transparent;color:var(--accent-ink);font-size:12px;text-decoration:underline;cursor:pointer}
+  .cl-card .cw-link{margin:0}
+  .cw-ff .cn-step:first-child{border-top:0;padding-top:0}
+  @media (max-width:640px){.cw-steps{flex-direction:column;align-items:stretch}.cw-step{width:100%}.cw-basics{grid-template-columns:minmax(0,1fr)}}
   /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
   .ff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;font-size:12.5px}
   .ff-grid textarea{width:100%;font-size:12.5px}
@@ -5271,7 +5323,7 @@
   .ff-tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   .ff-bad input{border-color:var(--bad);color:var(--bad-ink)}
   .ff-warn{color:var(--warn-ink)}
-  .ff-ok{color:var(--ok)}
+  .ff-ok{color:var(--accent-ink)}
   .ff-ed{margin-top:8px;border:1px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:12.5px;display:grid;gap:6px}
   .ff-ed textarea{width:100%;font-size:12.5px}
   .ff-ed-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

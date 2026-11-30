@@ -152,7 +152,7 @@ const fillGood = C => { const L = C.getCL(); Object.assign(L, { sku: 'NP-9', col
     L.title = 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch - Sage Pottery Barn Style Set For Dinner Parties And More';
     let chk = C.clChecks();
     ok('a bad title: over 75 · Block Print left out · another brand\'s name — red, with its priority chip', !chk.title.pass && chk.title.fails.some(f => /over 75/.test(f)) && chk.title.fails.some(f => /Block Print/.test(f)) && chk.title.fails.some(f => /Pottery Barn/.test(f))
-      && /pr-chip[^"]*is-r[^>]*>🔴 Critical/.test(html(C)), chk.title.fails.join(' | '));
+      && /pr-chip[^"]*is-r[^>]*>🔴 Must fix/.test(html(C)), chk.title.fails.join(' | '));
     ok('…and Create is disabled', !C.clPreSubmit().pass && /<button type="button" data-cl="create"[^>]*disabled/.test(html(C)));
     L.title = GOOD('18 x 18', 'Sage');
     L.kw = 'serviettes ' + 'w'.repeat(260);

@@ -127,8 +127,8 @@ const GOOD_BULLETS = B5;
     ok('bullets: Indigo Garden → Natural Spring, 80 x 120 inches → 54 x 54 inches, rectangular → square', /every Natural Spring tablecloth/.test(L.ai.bullets.text[0]) && /this square tablecloth measures 54 x 54 inches/.test(L.ai.bullets.text[1])
       && L.ai.bullets.fixed.includes('Indigo Garden → Natural Spring') && L.ai.bullets.fixed.includes('80 x 120 inches → 54 x 54 inches'), L.ai.bullets.text.slice(0, 2).join(' | ') + ' :: ' + L.ai.bullets.fixed.join(' · '));
     ok('…nothing left → the bullets pass', C.clAiCheck('bullets').pass, C.clAiCheck('bullets').fails.join(' | '));
-    ok('description: swapped, but "203 x 305 cm" can\'t be converted (only written bigger-first: 305 x 203 cm) → flagged (Important), Use it still enabled (30 Nov 2026: it only fills the box)', /^A Natural Spring tablecloth, 54 x 54 inches, printed by hand\./.test(L.ai.desc.text) && L.ai.desc.left.some(x => /another size: 305 x 203 cm/.test(x)) && L.ai.desc.fixed.includes('203 x 305 cm → 305 x 203 cm')
-      && !C.clAiCheck('desc').pass && /data-cl="aiuse" data-cl-f="desc">Use it/.test(html(C)) && /🟠 Important[\s\S]{0,200}still names another size/.test(html(C)), L.ai.desc.text + ' :: ' + L.ai.desc.left.join(' | '));
+    ok('description: swapped, but "203 x 305 cm" can\'t be converted (only written bigger-first: 305 x 203 cm) → flagged (Should fix), Use it still enabled (30 Nov 2026: it only fills the box)', /^A Natural Spring tablecloth, 54 x 54 inches, printed by hand\./.test(L.ai.desc.text) && L.ai.desc.left.some(x => /another size: 305 x 203 cm/.test(x)) && L.ai.desc.fixed.includes('203 x 305 cm → 305 x 203 cm')
+      && !C.clAiCheck('desc').pass && /data-cl="aiuse" data-cl-f="desc">Use it/.test(html(C)) && /🟠 Should fix[\s\S]{0,200}still names another size/.test(html(C)), L.ai.desc.text + ' :: ' + L.ai.desc.left.join(' | '));
   }
 
   console.log('== 3b. "Use it" is always enabled ==');

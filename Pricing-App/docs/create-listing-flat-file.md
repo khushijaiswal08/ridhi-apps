@@ -80,3 +80,43 @@ A card under Create Listing's content (`flat-file.js`, every name `ff` / `FF`), 
    continued on any computer.
 
 Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase 2, a sample tablecloth .xlsm built in the test).
+
+## The 3-step wizard (redesign, 30 Nov 2026)
+
+`create-wizard.js` (every name `cw` / `CW`) draws the screen; everything above works the same underneath.
+
+- **Top:** the "Amazon data: … · next refresh ~…" line (Create Listing is one of `LM_PANES`).
+- **The switch** is Listing Optimiser's own component (`.seg.sp-switch` / `.segbtn` with a `<small>` line):
+  - **Existing listing** — New colour/size in our family (the clone);
+  - **New listing** — Learn from competitors.
+  - The last tab is remembered per person.
+- **The steps** use the Season planner's `.sp-how` / `.sp-step`. One step is open at a time, with Back / Next, and a status line:
+  "Step 1 ✓ · Step 2 ✓ · Step 3 — 2 errors".
+  1. **Upload template**:
+     - a drop zone, and the saved templates as cards (`history/fftpl_index`);
+     - a template is kept under the product type it names; when it names none, the person types one;
+     - the Existing tab picks the saved template of the copied SKU's product type by itself;
+     - Next is disabled until a template is chosen.
+  2. **What to write**:
+     - Existing: our SKU. New: up to 5 competitor ASINs, shown as small chips (brand · title · size) with "Show details".
+     - **Our basics:** Brand (Ridhi / Whimsical Corner / CPC), Product name, Material, Colour(s), Size(s), Pack / count, Price.
+       - They are **empty** by default, with placeholders only. Missing facts show a red "fill this".
+       - The competitors' real facts are offered as "From competitors: 10.5 oz (2 of 3) — use".
+     - Then Generate (New) or Prepare (Existing). The step is done only when the text is **used**.
+  3. **Rows & download**: prices and stock, SKUs, rows, Check rows, Download. Colours and sizes come from step 2.
+- **"Single SKU, no flat file"** opens the old one-SKU form.
+- **Old values never travel:**
+  - an old draft is only offered ("You have a draft — Continue it / Start fresh");
+  - changing tab clears every value (the template stays);
+  - another product type (a template, or a copied SKU) clears colour, size, shape, pattern, material and all the text;
+  - Clear draft clears everything.
+- **House style only where it fits** (`create-new.js` `cnTextile`):
+  - "Hand Block Print", the shape from the size, "Inch" and pattern names are used only for our textile product types (tablecloth,
+    runner, napkin, placemat, cushion / pillow cover, quilt, bedding, bag…) or when typed.
+  - Any other product gets the order Brand · key facts · Product · Size in its own unit, Pack (e.g. "Ridhi Activated Charcoal Moisture
+    Absorber 10.5 oz, Pack of 10").
+  - A textile word in its text is removed from the title or flagged (`cnLeaks`).
+  - Our textile keyword rule ("needs Block Print") is not applied to it.
+  - One size with no colour makes one row with no parent.
+- **Plain words:** Must fix / Should fix / Optional, and "variation type: Size & colour".
+- **Tests:** `tests/create-wizard-test.js` (the moisture absorbers, tab clearing, Next without a template, the same switch component).

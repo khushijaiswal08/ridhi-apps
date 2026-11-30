@@ -36,7 +36,7 @@ const CN_STOP = new Set(('a an and or the for with of to in on by at from as is 
 
 function cnBlank() {
   return { input: '', asins: [], bad: [], comps: [], via: '', fetchedAt: 0, notFound: [],
-    basics: { pt: '', product: '', colour: '', size: '', material: '', design: '', print: CN_PRINT_DEF, price: '' },
+    basics: { pt: '', product: '', colour: '', size: '', material: '', design: '', print: '', price: '', pack: '' },     // ALL empty: never a default fact
     gen: null, bmax: CN_BMAX_DEF, used: false };
 }
 // Mode B's state, the SAME objects every time (missing keys filled in place — a reference held across a read never goes stale).
@@ -122,7 +122,14 @@ async function cnFetch() {
   s.notFound = p.asins.filter(a => !byAsin.has(a));
   s.via = via; s.fetchedAt = Date.now(); s.gen = null;
   // the product type: the competitors' most common one, when the box is still empty
-  if (!s.basics.pt) { const g = cnPtGuess(s.comps); if (g) { s.basics.pt = g; if (!s.basics.product) s.basics.product = cnProductOf(g); } }
+  const g = cnPtGuess(s.comps);
+  if (typeof cwDraw === 'function' && typeof CL_WIZARD !== 'undefined' && CL_WIZARD && CL.view !== 'single') {
+    if (g && CL.pt && g !== String(CL.pt).toUpperCase()) s.ptNote = `Most of these competitors are ${g}; your template is ${CL.pt}. Choose the ${g} template in step 1 if that is the product.`;
+    else s.ptNote = '';
+  } else if (g && g !== s.basics.pt) {
+    if (s.basics.pt && typeof cwPtChange === 'function') cwPtChange(g);       // another product: its old colour, size and text go
+    s.basics.pt = g; if (!s.basics.product) s.basics.product = cnProductOf(g);
+  }
   CL.msg = `Read ${s.comps.length} of ${p.asins.length}${s.notFound.length ? ` — not on Amazon: ${s.notFound.join(', ')}` : ''}${via === 'cat' ? '. Sales rank, price and product type need the backend update (not deployed yet) — title, bullets and attributes are read.' : '.'}`;
   if (typeof clDraftSoon === 'function') clDraftSoon();
   clDraw();
@@ -199,6 +206,46 @@ function cnWith(fn) {
 }
 // The typed size, bigger first (80x120 → 120x80; listing-rules.js lrSizeBigFirst — the one size-order rule).
 const cnSize = s => { const t = cnLine(s); return t && typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(t).text : t; };
+/* ----- HOUSE STYLE ONLY WHERE IT FITS (30 Nov 2026) -----
+ * "Hand Block Print", the shape from the size, "Inch" and pattern names are OUR TEXTILES' style (tablecloth, runner, napkin, placemat,
+ * cushion / pillow cover, quilt, bedding, bag…). Any other product (a moisture absorber — DEHUMIDIFIER) gets only its own facts: what the
+ * person typed, with the competitors' real facts offered (size in oz / ml, pack count, material) — never invented, never a textile word. */
+const CN_TEXTILE_RE = /(TABLECLOTH|TABLE_?RUNNER|RUNNER|NAPKIN|PLACE_?MAT|PILLOW|CUSHION|SHAM|QUILT|BEDDING|BEDSPREAD|COVERLET|BLANKET|THROW|COMFORTER|DUVET|BED_?SHEET|SHEET_SET|CURTAIN|TOWEL|APRON|TOTE|HANDBAG|BAG|POUCH|TEXTILE|TABLE_COVER|COASTER)/;
+const cnTextile = pt => CN_TEXTILE_RE.test(String(pt || '').toUpperCase());
+// "10" → "Pack of 10"; anything else as typed.
+const cnPackText = p => { const t = cnLine(p); return /^\d+$/.test(t) ? `Pack of ${t}` : t; };
+const CN_UNIT_RE = /(\d+(?:\.\d+)?)\s*(fl\.?\s?oz|oz|ounces?|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|lbs?|pounds?|kg|g|grams?|gallons?|gal)\b/i;
+const CN_PACK_RE = /\bpack of (\d+)\b|\b(\d+)[\s-]?(?:pack|count|pcs|pieces|ct)\b/i;
+/** The competitors' real facts, offered (never filled in by themselves): { size: { v, n: '2 of 3' }, pack, material } — the most common value. */
+function cnSuggest(comps) {
+  comps = comps || [];
+  const top = vals => { const n = {}; vals.filter(Boolean).forEach(v => { n[v] = (n[v] || 0) + 1; }); const k = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return k ? { v: k, n: `${n[k]} of ${comps.length}` } : null; };
+  const unit = m => { const u = m[2].toLowerCase().replace(/\s+/g, ' '); return `${m[1]} ${/^fl/.test(u) ? 'fl oz' : /^(oz|ounce)/.test(u) ? 'oz' : /^(ml|milli)/.test(u) ? 'ml' : /^(l|lit)/.test(u) ? 'L' : /^(lb|pound)/.test(u) ? 'lb' : /^kg/.test(u) ? 'kg' : /^(g|gram)/.test(u) ? 'g' : 'gallon'}`; };
+  return {
+    size: top(comps.map(c => { const m = String(c.attrs.size || '').match(CN_UNIT_RE) || String(c.title || '').match(CN_UNIT_RE); return m ? unit(m) : ''; })),
+    pack: top(comps.map(c => { const m = String(c.title || '').match(CN_PACK_RE); return m ? `Pack of ${m[1] || m[2]}` : ''; })),
+    material: top(comps.map(c => (c.attrs.material ? cnCaps(String(c.attrs.material).toLowerCase()) : ''))),
+  };
+}
+/** The facts still unknown (said in red as "fill this" — never guessed). */
+function cnMissing() {
+  const b = cnS().basics, textile = cnTextile(b.pt || CL.pt);
+  return [!cnLine(b.product) && 'product name', !cnLine(b.size) && 'size', !textile && !cnLine(b.material) && 'material', textile && !cnLine(b.colour) && 'colour'].filter(Boolean);
+}
+/** Words of OUR TEXTILE style in a text about another product (they are never facts of it): ['says “Hand Block Print”…']. */
+function cnLeaks(text) {
+  const b = cnS().basics;
+  if (cnTextile(b.pt || CL.pt)) return [];
+  const t = Array.isArray(text) ? text.join(' ') : String(text || '');
+  const typed = [b.print, b.material, b.size, b.design, b.product, b.colour, b.pack].join(' ').toLowerCase();
+  const out = [];
+  const hit = (re, word, why) => { const m = t.match(re); if (m && !typed.includes(m[0].toLowerCase().replace(/[\s-]+/g, ' ').trim())) out.push(`says “${m[0]}” — ${why}`); };
+  if (!/block/.test(typed)) hit(/hand[\s-]*block[\s-]*print(?:ed|ing)?|block[\s-]*print(?:ed|ing)?/i, '', 'not a fact of this product');
+  if (!/\binch|"/.test(typed)) hit(/\binch(?:es)?\b/i, '', `the size is ${cnLine(b.size) || 'not given'}`);
+  hit(/\b(?:cotton|linen|polyester|silk|wool|jute)\b/i, '', `the material is ${cnLine(b.material) || 'not given'}`);
+  hit(/\b(?:square|rectangle|rectangular|oblong|oval)\b/i, '', 'no shape was given');
+  return out;
+}
 /** The title facts of the new listing (listing-ai.js aiTitleFacts: the shape the size says, the size in our format, bigger first) and OUR
  *  title in our order: Brand · Colour · Hand Block Print · Shape · Product · Size Inch. → { c, F, keep } (keep = its protected words). */
 function cnFacts() {
@@ -208,10 +255,21 @@ function cnFacts() {
     let F = null;
     try { F = typeof aiTitleFacts === 'function' ? aiTitleFacts(c, { colour: CL.colour, size: CL.size, srcTitle: '', srcColour: '', srcSize: '' }) : null; } catch (e) { F = null; }
     F = F || { brand: '', colour: CL.colour, size: CL.size, nums: [], shape: '', round: false, fmt: '', sep: 'x', order: '', old: { colour: '', size: '', shape: '' }, famShape: false };
+    if (CL.brandName) F.brand = CL.brandName;     // the brand chosen in the basics (Ridhi / Whimsical Corner / CPC)
     if (!F.brand) { try { F.brand = typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, c.cfg) : ''; } catch (e) { F.brand = ''; } }
     const product = cnLine(b.product) || cnProductOf(b.pt);
-    F.order = [F.brand, cnCaps(F.colour), cnLine(b.print), F.shape, product, F.fmt || cnLine(CL.size)].filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
-    F.famShape = !!F.shape;                       // our format always writes the shape: a missing one is put back before the product
+    F.textile = cnTextile(b.pt || CL.pt);
+    if (F.textile) {
+      F.print = cnLine(b.print) || CN_PRINT_DEF;
+      F.order = [F.brand, cnCaps(F.colour), F.print, F.shape, product, F.fmt || cnLine(CL.size)].filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
+      F.famShape = !!F.shape;                     // our format always writes the shape: a missing one is put back before the product
+    } else {
+      // any other product: Brand · key facts · Product · Size (its own unit), Pack — no shape, no Inch, no print unless typed
+      const size = cnLine(b.size), pack = cnPackText(b.pack);
+      Object.assign(F, { shape: '', fmt: '', nums: [], round: false, famShape: false, size, print: cnLine(b.print), old: { colour: '', size: '', shape: '' } });
+      F.order = [F.brand, cnCaps(b.material), cnCaps(b.colour), F.print, cnCaps(b.design), product].filter(Boolean).join(' ') + (size ? ' ' + size : '') + (pack ? (size ? ', ' : ' ') + pack : '');
+      F.order = F.order.replace(/\s{2,}/g, ' ').trim();
+    }
     F.product = product;
     c.facts = Object.assign({}, c.facts || {}, { product: [product].concat((c.facts && c.facts.product) || []).filter(Boolean) });
     c.now = Object.assign({}, c.now, { title: '' });
@@ -269,7 +327,8 @@ function cnAiFacts(fx) {
   const avoid = typeof aiAvoid === 'function' ? (() => { try { return aiAvoid(fx.c); } catch (e) { return []; } })() : [];
   let win = [];
   try { win = typeof aiWinWords === 'function' ? aiWinWords(fx.c, '').slice(0, 20).map(e => e.w) : []; } catch (e) { win = []; }
-  const d = { ours: { productType: String(b.pt || '').toUpperCase(), product: F.product, colour: cnCaps(b.colour), size: F.fmt || cnSize(b.size), shape: F.shape, material: cnLine(b.material), design: cnLine(b.design) },
+  const d = { ours: { productType: String(b.pt || '').toUpperCase(), product: F.product, colour: cnCaps(b.colour), size: F.fmt || (F.textile ? cnSize(b.size) : cnLine(b.size)), shape: F.shape, material: cnLine(b.material), design: cnLine(b.design),
+    pack: cnPackText(b.pack), textile: !!F.textile, print: F.print || '' },
     order: F.order, max: 75, hlMax: CN_HL_MAX, kwMax: typeof lrKwMax === 'function' ? lrKwMax(fx.c.cfg) : 249, words: fx.keep.map(p => p.text).slice(0, 20), avoid: avoid.slice(0, 30),
     common: cnCommon(s.comps).map(x => x.w).slice(0, 30), win, competitors: [] };
   const attrsOf = c => Object.entries(c.attrs || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
@@ -282,7 +341,8 @@ function cnAiFacts(fx) {
 /** Without the AI: three titles, the bullets the facts allow, a description, Item Highlights and search terms — from the typed facts only. */
 function cnRulesDraft(fx) {
   const b = cnS().basics, F = fx.F;
-  const colour = cnCaps(b.colour), print = cnLine(b.print), mat = cnCaps(b.material), design = cnCaps(b.design), prod = F.product, low = prod.toLowerCase();
+  if (!F.textile) return cnRulesOther(fx);
+  const colour = cnCaps(b.colour), print = F.print || cnLine(b.print), mat = cnCaps(b.material), design = cnCaps(b.design), prod = F.product, low = prod.toLowerCase();
   const size = F.fmt || cnSize(b.size);
   const at = (t, before, word) => (word && !new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(t) && t.includes(before) ? t.replace(before, word + ' ' + before) : '');
   const max = typeof ttLimits === 'function' ? (ttLimits(fx.c.cfg) || {}).max || 75 : 75;
@@ -300,15 +360,35 @@ function cnRulesDraft(fx) {
   const hl = [colour, print, F.shape, prod, size].filter(Boolean).join(' ');
   return { titles, bullets, hl, desc, kw };
 }
+/** Any other product (not one of our textiles): only what the person typed — the title in its order, a bullet per fact, no textile word. */
+function cnRulesOther(fx) {
+  const b = cnS().basics, F = fx.F;
+  const mat = cnCaps(b.material), colour = cnCaps(b.colour), prod = F.product, size = cnLine(b.size), pack = cnPackText(b.pack);
+  const max = typeof ttLimits === 'function' ? (ttLimits(fx.c.cfg) || {}).max || 75 : 75;
+  const short = [F.brand, mat, prod].filter(Boolean).join(' ') + (size ? ' ' + size : '') + (pack ? (size ? ', ' : ' ') + pack : '');
+  const titles = [...new Set([F.order].concat([short.replace(/\s{2,}/g, ' ').trim()].filter(t => t && t.length <= max)))];
+  const bullets = [
+    size && `Size: ${size}${pack ? ` — ${pack.toLowerCase()}` : ''}.`,
+    mat && `Material: ${mat.toLowerCase()}.`,
+    colour && `Colour: ${colour}.`,
+    !size && pack && `In the box: ${pack.toLowerCase()}.`,
+  ].filter(Boolean);
+  const desc = [`${F.brand ? F.brand + ' ' : ''}${prod}.`, size && `Size ${size}${pack ? ', ' + pack.toLowerCase() : ''}.`, mat && `Made of ${mat.toLowerCase()}.`].filter(Boolean).join(' ');
+  const kw = [F.brand, prod, mat, colour].concat(cnCommon(cnS().comps).map(x => x.w).slice(0, 14)).filter(Boolean).join(' ').toLowerCase();
+  const hl = [mat, prod, size, pack].filter(Boolean).join(', ');
+  return { titles, bullets, hl, desc, kw };
+}
 /** Our fixes on one option: title (aiTitleAutoFix in OUR order), bullets / description / highlights (aiTextSwap: sizes bigger first,
  *  another size or shape flagged), search terms (aiKwClean: our word rules, 249 bytes). → { text, fixed, left }. */
 function cnFix(field, text, fx) {
   const out = { text, fixed: [], left: [] };
   try {
-    if (field === 'title' && typeof aiTitleAutoFix === 'function') { const a = aiTitleAutoFix(text, fx.F, fx.c); out.text = a.text; out.fixed = a.fixed; }
+    if (field === 'title') { if (typeof aiTitleAutoFix === 'function') { const a = aiTitleAutoFix(text, fx.F, fx.c); out.text = a.text; out.fixed = a.fixed; } }
     else if (field === 'kw' && typeof aiKwClean === 'function') { const k = aiKwClean(fx.c, text, '', { F: fx.F }); out.text = k.text; out.fixed = k.fixed || []; out.removed = k.removed || []; }
     else if (typeof aiTextSwap === 'function') { const w = aiTextSwap(text, fx.F, field === 'hl' ? 'Item Highlights' : field === 'bullet' ? 'this bullet' : undefined); out.text = w.value; out.fixed = w.fixed; out.left = w.left; }
-    if (field !== 'kw' && typeof lrSizeBigFirst === 'function' && typeof out.text === 'string') { const z = lrSizeBigFirst(out.text); if (z.text !== out.text) { out.text = z.text; z.fixed.forEach(x => out.fixed.push(`${x.from} → ${x.to}`)); } }
+    // another product: "Hand Block Print" out of the title (unless typed) — any other textile word is flagged (cnLeaks), never guessed away
+    if (field === 'title' && !fx.F.textile && !/block/i.test(fx.F.print || '')) out.text = String(out.text).replace(/\s*\bhand[\s-]*block[\s-]*print(?:ed)?\b/gi, m => { out.fixed.push(`Removed "${m.trim()}"`); return ''; }).replace(/\s{2,}/g, ' ').trim();
+    if (field !== 'kw' && fx.F.textile && typeof lrSizeBigFirst === 'function' && typeof out.text === 'string') { const z = lrSizeBigFirst(out.text); if (z.text !== out.text) { out.text = z.text; z.fixed.forEach(x => out.fixed.push(`${x.from} → ${x.to}`)); } }
   } catch (e) { /* shown as written; the checks still run */ }
   out.fixed = [...new Set(out.fixed)];
   return out;
@@ -316,7 +396,7 @@ function cnFix(field, text, fx) {
 /** ✨ Generate (a click). The AI when it is set up (one question, every option), else our rules; each option fixed by our rules. */
 async function cnGenerate() {
   const s = cnS(), b = s.basics;
-  const miss = [!b.pt && 'product type', !cnLine(b.colour) && 'colour', !cnLine(b.size) && 'size'].filter(Boolean);
+  const miss = cnTextile(b.pt) ? [!b.pt && 'product type', !cnLine(b.colour) && 'colour', !cnLine(b.size) && 'size'].filter(Boolean) : [!b.pt && 'product type', !cnLine(b.product) && 'product name'].filter(Boolean);
   if (miss.length) { CL.msg = `Type the ${miss.join(', ')} first.`; clDraw(); return null; }
   CL.busy = 'cngen'; CL.msg = ''; clDraw();
   const bmax = await cnBulletMax(String(b.pt).toUpperCase());
@@ -356,8 +436,12 @@ function cnJudge(field, text) {
         : field === 'bullet' ? aiCheck(fx.c, 'bullets', [text]) : field === 'hl' ? aiCheck(fx.c, 'hl', text, { hlMax: CN_HL_MAX }) : field === 'kw' ? aiCheck(fx.c, 'kw', text, { ai: true }) : aiCheck(fx.c, 'desc', text)));
     } catch (e) { r = { pass: false, fails: ['the rules could not be run here'], notes: [] }; }
   }
-  const fails = (r.fails || []).filter(f => !(field === 'bullet' && /bullets? — \d+ are asked for/.test(f))).map(f => String(f).replace(/^(still|would add): /, ''));
+  // per bullet: the count of the whole set is not this bullet's problem; another product: our textile keyword rules do not apply
+  const textile = cnTextile(cnS().basics.pt || CL.pt);
+  const fails = (r.fails || []).filter(f => !(field === 'bullet' && /bullets? — \d+ are asked for|bullet\(s\) — Listing Rules want \d+/.test(f)))
+    .filter(f => textile || !/block print|hand block|title keyword missing/i.test(f)).map(f => String(f).replace(/^(still|would add): /, ''));
   cnCopiedText(cnCopied(text, cnS().comps)).forEach(f => fails.push(f));
+  cnLeaks(text).forEach(f => fails.push(f));
   const out = { pass: !fails.length, fails, notes: r.notes || [] };
   CN_MEMO.set(k, out);
   return out;
@@ -451,7 +535,7 @@ function cnGenHtml() {
     + one('Item Highlights', 'hl', g.hl, `<span class="muted">${(g.hl.text || '').length} of ${CN_HL_MAX} characters</span>`)
     + one('Description', 'desc', g.desc, `<span class="muted">${(g.desc.text || '').length} characters</span>`)
     + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} bytes of words</span>`)
-    + `<div class="cn-use"><button type="button" class="sp-main" data-cn="use" style="width:auto;padding:6px 16px">Use selected</button> <span class="muted">Fills the Create Listing form below — the title you picked, the ticked bullets in this order, Item Highlights, the description and keywords. Nothing is sent.</span></div>`
+    + `<div class="cn-use"><button type="button" class="sp-main" data-cn="use" style="width:auto;padding:6px 16px">Use selected</button> <span class="muted">Puts the picked title, the ticked bullets in this order, Item Highlights, the description and keywords in the listing. Nothing is sent.</span></div>`
     + `<div class="ai-foot muted">${g.by === 'ai' ? `✨ Written by the AI from our facts — the competitors only as inspiration${g.cost ? ` · $${Number(g.cost).toFixed(3)}` : ''}` : 'Prepared by our rules from the facts you typed'}</div></div>`;
 }
 /** Mode B's whole start (inside "1 · Start"). */
@@ -461,19 +545,19 @@ function cnHtml() {
   const chips = p.asins.map(a => `<span class="cn-chip">${cnEsc(a)}</span>`).join('') + p.bad.map(t => `<span class="cn-chip is-bad" title="Not an ASIN or an Amazon link with one">✕ ${cnEsc(t.length > 30 ? t.slice(0, 27) + '…' : t)}</span>`).join('')
     + (p.over ? `<span class="cn-chip is-bad">+${p.over} over the 5 allowed</span>` : '');
   const busy = CL.busy === 'cnfetch';
-  const step1 = `<div class="cn-step"><div class="cn-sh">B1 · Competitors</div>${cnHelp('Paste up to 5 competitor ASINs or Amazon links (one per line, or with spaces). Fetch only reads them — nothing is changed on Amazon.')}`
+  const step1 = `<div class="cn-step"><div class="cn-sh">Competitors</div>${cnHelp('Paste up to 5 competitor ASINs or Amazon links (one per line, or with spaces). Fetch only reads them — nothing is changed on Amazon.')}`
     + `<textarea data-cn-in="input" rows="3" style="width:100%" placeholder="B0ABCDEF12 or https://www.amazon.com/dp/B0ABCDEF12">${cnEsc(s.input)}</textarea>`
     + `<div class="cn-row">${chips}<button type="button" class="${p.asins.length ? 'sp-main' : 'ghost im-b'}" data-cn="fetch" style="width:auto;padding:4px 14px"${p.asins.length && !busy ? '' : ' disabled'}>${busy ? 'Reading…' : `Fetch ${p.asins.length || ''}`.trim()}</button>`
     + `${busy ? ' <span class="muted"><span class="spin"></span></span>' : ''}</div></div>`;
   const common = cnCommon(s.comps);
-  const step2 = s.comps.length ? `<div class="cn-step"><div class="cn-sh">B2 · What they write</div>${cnHelp(`Read ${new Date(s.fetchedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${s.via === 'cat' ? ' — sales rank, price and product type need the backend update' : ''}. Their A+ and Amazon's "Top highlights" are not readable — we write our own.`)}`
+  const step2 = s.comps.length ? `<div class="cn-step"><div class="cn-sh">What competitors say</div>${cnHelp(`Read ${new Date(s.fetchedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${s.via === 'cat' ? ' — sales rank, price and product type need the backend update' : ''}. Their A+ and Amazon's "Top highlights" are not readable — we write our own.`)}`
     + `<div class="cn-comps">${s.comps.map(cnCompHtml).join('')}</div>`
     + `<div class="cn-common"><b>Common words</b> <span class="muted">${common.length ? 'used by most of them (no brand names)' : s.comps.length < 2 ? 'need 2 or more competitors' : 'none shared by most of them'}</span><div class="cn-row">${common.map(x => `<span class="cn-chip" title="${x.n} of ${s.comps.length}">${cnEsc(x.w)} <small>${x.n}</small></span>`).join('')}</div></div></div>` : '';
   const pts = cnOurPts();
   const inp = (k, ph, w, list) => `<input data-cn-in="${k}" value="${cnEsc(b[k])}" placeholder="${cnEsc(ph)}" style="width:${w}px"${list ? ` list="${list}"` : ''}>`;
   const so = cnLine(b.size) && cnSize(b.size) !== cnLine(b.size) ? `<div class="cl-typo" style="font-size:11.5px">Size order — length × breadth, bigger first: <b>${cnEsc(cnSize(b.size))}</b> <button type="button" class="ghost im-b" data-cn="sizeuse">Use ${cnEsc(cnSize(b.size))}</button></div>` : '';
   const ptHint = s.comps.length && cnPtGuess(s.comps) ? `<div class="muted" style="font-size:11.5px">Most of them: ${cnEsc(cnPtGuess(s.comps))}</div>` : '';
-  const step3 = `<div class="cn-step"><div class="cn-sh">B3 · Our listing</div>${cnHelp('Only what is true for OUR product — the writing uses these facts and nothing of the competitors\' (their size, colour or material is never copied).')}`
+  const step3 = `<div class="cn-step"><div class="cn-sh">Our basics</div>${cnHelp('Only what is true for OUR product — the writing uses these facts and nothing of the competitors\' (their size, colour or material is never copied).')}`
     + `<div class="cn-basics"><label>Brand<br><b>${CL.brand === 'CPC' ? 'CPC' : 'Ridhi'}</b> <span class="muted">(top right)</span></label>`
     + `<label>Product type<br>${inp('pt', 'e.g. TABLECLOTH', 150, 'cnPtList')}${ptHint}</label><label>Product word<br>${inp('product', cnProductOf(b.pt) || 'e.g. Tablecloth', 130)}</label>`
     + `<label>Colour<br>${inp('colour', 'e.g. Natural Spring', 150)}</label><label>Size<br>${inp('size', 'e.g. 120x80', 100)}${so}</label>`
@@ -483,7 +567,7 @@ function cnHtml() {
   const ai = typeof aiOn === 'function' && aiOn();
   const gen = CL.busy === 'cngen';
   const ready = b.pt && cnLine(b.colour) && cnLine(b.size);
-  const step4 = `<div class="cn-step"><div class="cn-sh">B4 · Write it</div>${cnHelp(`${ai ? 'The AI writes 3 titles, 7 bullets, Item Highlights, a description and keywords in our house style' : 'Our rules prepare the title options, bullets, Item Highlights, description and keywords from your facts (the AI is not set up)'} — every option is fixed and checked by the same rules as the rest of Sellora, and anything copied from a competitor (8+ words) is flagged.`)}`
+  const step4 = `<div class="cn-step"><div class="cn-sh">Write it</div>${cnHelp(`${ai ? 'The AI writes 3 titles, 7 bullets, Item Highlights, a description and keywords in our house style' : 'Our rules prepare the title options, bullets, Item Highlights, description and keywords from your facts (the AI is not set up)'} — every option is fixed and checked by the same rules as the rest of Sellora, and anything copied from a competitor (8+ words) is flagged.`)}`
     + `<button type="button" class="${ready ? 'sp-main' : 'ghost im-b'} ai-btn" data-cn="gen" style="width:auto;padding:5px 14px"${ready && !gen ? '' : ' disabled'}${ready ? '' : ' title="Type the product type, colour and size first"'}>${gen ? (ai ? '✨ Writing…' : 'Preparing…') : s.gen ? (ai ? '✨ Generate again' : 'Prepare again') : (ai ? '✨ Generate' : 'Prepare from our rules')}</button>`
     + cnGenHtml() + '</div>';
   const used = s.used ? `<div class="cn-used muted">✓ Used in the form below — change anything there; Generate again does not change the form until you Use selected again.</div>` : '';

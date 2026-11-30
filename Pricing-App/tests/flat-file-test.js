@@ -32,7 +32,7 @@ function templateBytes(o) {
   o = o || {};
   const cv = (name, sq, f) => `<dataValidation type="list" allowBlank="1" sqref="${col(IX(name))}4:${col(IX(name))}5000"><formula1>${xesc(f)}</formula1></dataValidation>`;
   const dv = '<dataValidations count="8">' + cv('parent_child', '', 'parent_child') + cv('variation_theme', '', 'variation_theme') + cv('color_map', '', 'color_map')
-    + cv('external_product_id_type', '', 'external_product_id_type') + cv('update_delete', '', 'update_delete') + cv('relationship_type', '', '"Variation"') + cv('feed_product_type', '', '"tablecloth"')
+    + cv('external_product_id_type', '', 'external_product_id_type') + cv('update_delete', '', 'update_delete') + cv('relationship_type', '', '"Variation"') + cv('feed_product_type', '', '"' + (o.pt || 'tablecloth') + '"')
     + cv('size_map', '', 'INDIRECT(P4)') + cv('condition_type', '', "'Dropdown Lists'!$G$2:$G$3") + '</dataValidations>';
   const x14 = '<extLst><ext uri="{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}"><x14:dataValidations count="1"><x14:dataValidation type="list" allowBlank="1"><x14:formula1><xm:f>\'Dropdown Lists\'!$D$2:$D$5</xm:f></x14:formula1>'
     + `<xm:sqref>${col(IX('item_shape'))}4:${col(IX('item_shape'))}5000</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>`;
@@ -109,7 +109,8 @@ async function setup() {
 }
 const sends = C => C.posts.length;
 
-(async () => {
+module.exports = { templateBytes };
+if (require.main === module) (async () => {
   const bytes = templateBytes();
   const C = await setup();
   console.log('== 1. reading Amazon\'s template (.xlsm): the Template sheet, required columns, valid values ==');

@@ -187,7 +187,18 @@ console.log('== no new calls ==');
   // details panel reads that ONE listing from Amazon when a person opens it (?lfix=get — read-only, kept for the session)
   // create-listing.js (30 Nov 2026) is set aside too, with its own check: a clone of a SKU the listing cache does not hold (yet) reads that
   // ONE listing from Amazon (?lfix=get — read-only, the read "Read every attribute from Amazon" already makes); nothing new sends
-  const mine = changed.filter(f => f !== 'listing-ai.js' && f !== 'fix-status.js' && f !== 'kw-win.js' && f !== 'aplus-audit.js' && f !== 'listing-match.js' && f !== 'create-listing.js');
+  // create-new.js / flat-file.js / create-wizard.js (30 Nov 2026, Create Listing "Flat File Pro") have their own check below: read-only
+  // backend calls (the competitors, the schema, the AI) and only their own /history documents (the templates, their list, the drafts)
+  const CL_FILES = ['create-new.js', 'flat-file.js', 'create-wizard.js'];
+  const mine = changed.filter(f => f !== 'listing-ai.js' && f !== 'fix-status.js' && f !== 'kw-win.js' && f !== 'aplus-audit.js' && f !== 'listing-match.js' && f !== 'create-listing.js' && !CL_FILES.includes(f));
+  CL_FILES.filter(f => old[f] !== undefined && changed.includes(f)).forEach(f => {
+    const t = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', f), 'utf8');
+    const docs = [...t.matchAll(/\bdoc\(db, '([^']+)', ([^)]+\))?\)/g)].map(m => m[1] + '/' + (m[2] || ''));
+    const bad = docs.filter(d => !/^history\/(ffDocId\('(fftpl|ffdraft)'|'fftpl_index')/.test(d));
+    const ba = [...t.matchAll(/\bbaCall\(\{ ([a-z]+): '?([a-z]*)/g)].map(m => m[1] + '=' + m[2]);
+    ok(`${f}: no send of any kind; backend calls read-only (${ba.join(', ') || 'none'}); database only its own /history documents (${docs.length})`,
+      !/\b(imPost|sqSendWithCheck)\(|lcreate: |lcreate=|lfix: 'patch'|lfix=patch/.test(t) && ba.every(x => /^(lfix=(comp|cat|schema|get)|cache=)$/.test(x) || /^lfix=(comp|cat|schema|get)$/.test(x)) && !bad.length, JSON.stringify({ ba, bad }));
+  });
   if (old['create-listing.js'] !== undefined && changed.includes('create-listing.js')) {
     const c0 = old['create-listing.js'], c1 = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'create-listing.js'), 'utf8');
     const all = /\b(baCall|lmNet|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave|sqSendWithCheck)\(/g;
@@ -207,8 +218,10 @@ console.log('== no new calls ==');
   }
   if (old['listing-match.js'] !== undefined && changed.includes('listing-match.js')) {
     const l0 = old['listing-match.js'], l1 = now2('listing-match.js');
-    ok('listing-match.js: its one new call is a cache read of the daily A+ module tab (?cache=lmAplus_Mods_<brand>)', count(l1, /\blmNet\(/g) - count(l0, /\blmNet\(/g) === 1
-      && /lmNet\(\{ cache: 'lmAplus_Mods_' \+ b \}\)/.test(l1) && count(l1, /\b(baCall|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave)\(/g) === count(l0, /\b(baCall|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave)\(/g));
+    // its only new call ever allowed: the cache read of the daily A+ module tab (?cache=lmAplus_Mods_<brand>) — when that commit is the baseline
+    const aplusNew = /lmNet\(\{ cache: 'lmAplus_Mods_' \+ b \}\)/.test(l1) && !/lmNet\(\{ cache: 'lmAplus_Mods_' \+ b \}\)/.test(l0) ? 1 : 0;
+    ok(`listing-match.js: no new call${aplusNew ? ' but the cache read of the daily A+ module tab (?cache=lmAplus_Mods_<brand>)' : ''}`, count(l1, /\blmNet\(/g) - count(l0, /\blmNet\(/g) === aplusNew
+      && count(l1, /\b(baCall|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave)\(/g) === count(l0, /\b(baCall|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave)\(/g));
   }
   if (old['kw-win.js'] !== undefined) {
     const kw = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'kw-win.js'), 'utf8');

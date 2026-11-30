@@ -1,0 +1,313 @@
+/* ================= LISTING · CREATE LISTING — THE 3-STEP WIZARD (redesign, 30 Nov 2026) =================
+ * The Create Listing screen, re-arranged (every working part is the same code as before — the clone, Fetch, Generate, the SKU generator,
+ * Check rows, the download; nothing is sent to Amazon):
+ *   • the "Amazon data: … · next refresh ~…" line (listing-match.js lmAgeDraw — paneCreate is one of LM_PANES);
+ *   • the SAME switch as Listing Optimiser's "Review one ASIN | Season planner" (.seg.sp-switch / .segbtn with a <small> line):
+ *       Existing listing — New colour/size in our family (the clone) · New listing — Learn from competitors.
+ *     The last tab is remembered per person (localStorage, in try/catch). Changing tab clears the old values (cwReset).
+ *   • the stepper (the Season planner's .sp-steps / .sp-step, numbered circles with icons) — one step open at a time, Back / Next:
+ *       1 Upload template — a drop zone; the saved templates as cards (flat-file.js FF.index, shared); the Existing tab picks the one of
+ *         the SKU's product type by itself. Next only once a template is chosen.
+ *       2 What to write — Existing: our SKU (copies product type, parent, attributes); New: up to 5 competitor ASINs → Fetch (collapsed
+ *         chips, "show details"). Our basics (brand, product name, material, colour(s), size(s), pack / count, price) — EMPTY by default,
+ *         placeholders only; never from an old draft. ✨ Generate / Prepare → pick the text → it goes into the listing.
+ *       3 Rows & download — colours × sizes → the parent + children, SKUs, Check rows, Download .xlsx / .txt (flat-file.js).
+ *   • the status line "Step 1 ✓ · Step 2 ✓ · Step 3 — 2 errors".
+ *   • "Single SKU, no flat file" opens the old one-SKU form (create-listing.js clDraw with CL.view 'single').
+ * AN OLD DRAFT is offered ("Continue where you left off"), never filled in by itself. Changing the product type clears colour, size, shape,
+ * pattern, material and every written text (cwPtChange). Every name starts with cw / CW. */
+
+const CW_TABS = [['clone', 'Existing listing', 'New colour/size in our family'], ['new', 'New listing', 'Learn from competitors']];
+const CW_STEPS = [[1, 'pick', 'Upload template', "Amazon's file for the category"], [2, 'check', 'What to write', 'Our facts and the text'], [3, 'fix', 'Rows & download', 'Every colour × size, checked']];
+const CW_BRANDS = [['Ridhi', 'SP'], ['Whimsical Corner', 'SP'], ['CPC', 'CPC']];
+let CW = { pending: null, details: false };
+
+const cwEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+const cwLines = s => String(s || '').split(/\n|;/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+const cwWb = () => { if (!CL.wb) CL.wb = cwWbBlank(); const b = cwWbBlank(); Object.keys(b).forEach(k => { if (CL.wb[k] == null) CL.wb[k] = b[k]; }); return CL.wb; };
+const cwWbBlank = () => ({ brandName: '', product: '', material: '', colours: '', sizes: '', pack: '', price: '', print: '', design: '' });
+const cwTplKey = () => 'sellora.cl.tab.' + String((typeof ME !== 'undefined' && ME && ME.email) || 'me').toLowerCase();
+const cwStep = () => Math.min(3, Math.max(1, Number(CL.step) || 1));
+const cwTpl = () => (typeof FF !== 'undefined' && CL.pt ? FF.tpl[String(CL.pt).toUpperCase()] : null) || null;
+
+/* ----- the tab, and clearing old values ----- */
+function cwTabLoad() {
+  let t = '';
+  try { t = typeof localStorage !== 'undefined' ? localStorage.getItem(cwTplKey()) || '' : ''; } catch (e) { t = ''; }
+  return t === 'new' ? 'new' : 'clone';
+}
+/** Everything typed, copied, fetched and written goes; the brand, the tab and (keepTpl) the chosen template stay. */
+function cwReset(o) {
+  o = o || {};
+  const keep = { brand: CL.brand, mode: o.mode || CL.mode, step: 1 };
+  if (o.keepTpl && CL.pt && cwTpl()) Object.assign(keep, { pt: CL.pt, step: CL.step || 1 });
+  CL = Object.assign(clBlank(), keep);
+  if (o.keepTpl && keep.pt) CL.step = Math.min(cwStep(), 2);
+  if (typeof FF !== 'undefined') { FF.sel = ''; FF.checked = null; FF.memo.k = ''; FF.cmemo.clear(); FF.msg = ''; }
+  if (typeof CN_MEMO !== 'undefined') CN_MEMO.clear();
+  CW.details = false;
+}
+function cwSetTab(tab) {
+  tab = tab === 'new' ? 'new' : 'clone';
+  if (tab === CL.mode) return false;
+  cwReset({ mode: tab, keepTpl: true });
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(cwTplKey(), tab); } catch (e) { /* not remembered */ }
+  CL.msg = '';
+  if (typeof clDraftSoon === 'function') clDraftSoon();
+  return true;
+}
+/** Another product type (another template, a SKU of another type, competitors of another type): colour, size, shape, pattern, material
+ *  and every written text go — Natural Spring / 120x80 / Marigold / cotton never travel to another product. */
+function cwPtChange(pt) {
+  pt = String(pt || '').toUpperCase();
+  if (pt === String(CL.pt || '').toUpperCase()) return false;
+  const had = !!CL.pt;
+  CL.pt = pt;
+  if (!had) return true;
+  const wb = cwWb();
+  Object.assign(wb, { material: '', colours: '', sizes: '', pack: '', print: '', design: '', product: '' });
+  Object.assign(CL, { colour: '', size: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '', ai: {}, amz: null, schema: null, theme: '', kwNote: null });
+  CL.fields = {};
+  if (CL.cn) { CL.cn.gen = null; CL.cn.used = false; Object.assign(CL.cn.basics, { colour: '', size: '', material: '', design: '', print: '', product: '', pack: '' }); }
+  if (CL.ff) Object.assign(CL.ff, { colours: '', sizes: '', price: {}, fills: {}, over: {} });
+  if (typeof FF !== 'undefined') { FF.memo.k = ''; FF.cmemo.clear(); FF.checked = null; FF.sel = ''; }
+  if (typeof CN_MEMO !== 'undefined') CN_MEMO.clear();
+  CL.msg = `Product type is now ${pt} — the old colour, size, material and text were cleared.`;
+  return true;
+}
+/** Our basics into every place that reads them (the form, Mode B's facts, the rows). */
+function cwSync() {
+  const wb = cwWb();
+  const br = CW_BRANDS.find(b => b[0] === wb.brandName);
+  if (br) { CL.brand = br[1]; CL.brandName = br[0]; } else CL.brandName = '';
+  const cols = cwLines(wb.colours).map(x => x.split(/\s*=\s*/)[0]);
+  const sizes = cwLines(wb.sizes).map(x => (typeof lrSizeBigFirst === 'function' && cwIsTextile() ? lrSizeBigFirst(x).text : x));
+  CL.colour = cols[0] ? (typeof lrCaps === 'function' ? lrCaps(cols[0]) : cols[0]) : '';
+  CL.size = sizes[0] || '';
+  CL.price = wb.price;
+  if (typeof cnS === 'function') Object.assign(cnS().basics, { pt: CL.pt || '', product: wb.product, material: wb.material, colour: cols[0] || '', size: sizes[0] || '', design: wb.design, print: wb.print, price: wb.price, pack: wb.pack });
+  if (typeof ffS === 'function') { const f = ffS(); f.colours = cwLines(wb.colours).join('\n'); f.sizes = sizes.join('\n'); if (typeof FF !== 'undefined') FF.memo.k = ''; }
+}
+const cwIsTextile = () => (typeof cnTextile === 'function' ? cnTextile(CL.pt, cwWb().print) : true);
+
+/* ----- the steps ----- */
+function cwStepState() {
+  const tpl = cwTpl();
+  const s1 = !!tpl;
+  // the text is in only once it was USED (Use selected / Use it / Use all) — the copied SKU's own title is not the new listing's
+  const s2 = s1 && !!String(CL.title || '').trim() && cwTextUsed();
+  const chk = typeof FF !== 'undefined' && FF.checked && typeof ffCheckFresh === 'function' && ffCheckFresh() ? FF.checked : null;
+  return { s1, s2, chk };
+}
+const cwTextUsed = () => (CL.mode === 'new' ? !!(CL.cn && CL.cn.used) : Object.values(CL.ai || {}).some(x => x && x.used));
+const cwCanNext = st => (cwStep() === 1 ? st.s1 : cwStep() === 2 ? st.s2 : false);
+function cwStatusHtml(st) {
+  const s3 = !st.chk ? (st.s2 ? 'not checked yet' : '') : st.chk.errs.length ? `<b class="err">${st.chk.errs.length} error${st.chk.errs.length === 1 ? '' : 's'}</b>` : '<span class="ff-ok">ready to download</span>';
+  return `<div class="cw-status" data-cw-status>Step 1 ${st.s1 ? '<span class="ff-ok">✓</span>' : '—'} · Step 2 ${st.s2 ? '<span class="ff-ok">✓</span>' : '—'} · Step 3${s3 ? ' — ' + s3 : ''}</div>`;
+}
+function cwStepperHtml(st) {
+  const icon = k => (typeof SP_ICON !== 'undefined' && SP_ICON[k]) || '';
+  const done = n => (n === 1 ? st.s1 : n === 2 ? st.s2 : !!(st.chk && !st.chk.errs.length));
+  const can = n => n === 1 || (n === 2 && st.s1) || (n === 3 && st.s2);
+  return `<div class="sp-how cw-how"><div class="sp-steps cw-steps" role="tablist" aria-label="Steps">${CW_STEPS.map(([n, ic, t, s]) => `<button type="button" class="sp-step cw-step${cwStep() === n ? ' is-on' : ''}${done(n) ? ' is-done' : ''}" data-cw="go" data-cw-n="${n}" role="tab" aria-selected="${cwStep() === n}"${can(n) ? '' : ' disabled'}>`
+    + `<span class="sp-step-n">${done(n) && cwStep() !== n ? '✓' : n}</span><span class="sp-step-i">${icon(ic)}</span><span><b>${cwEsc(t)}</b><small>${cwEsc(s)}</small></span></button>`).join('')}</div></div>`;
+}
+
+/* ----- step 1: the template ----- */
+function cwStep1Html() {
+  const tpl = cwTpl();
+  const idx = typeof FF !== 'undefined' ? (FF.index || []) : [];
+  const date = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const name = pt => (typeof cnProductOf === 'function' ? cnProductOf(pt) : pt);
+  const who = e => String(e || '').split('@')[0] || 'someone';
+  const cards = idx.length ? `<div class="cw-sub">Saved templates — click one to use it</div><div class="cw-tpls">${idx.map(x => `<button type="button" class="cw-tpl${String(CL.pt).toUpperCase() === x.pt && tpl ? ' is-on' : ''}" data-cw="tpl" data-cw-pt="${cwEsc(x.pt)}">`
+    + `<b>${cwEsc(name(x.pt))}</b><span class="ui-mono">${cwEsc(x.pt)}</span><small>${date(x.at)} · ${cwEsc(who(x.by))}${x.cols ? ` · ${x.cols} columns` : ''}</small></button>`).join('')}</div>` : '';
+  const pend = typeof FF !== 'undefined' && FF.pendingTpl ? `<div class="cw-need">This template does not say its product type. Type it: <input data-cw-in="tplpt" placeholder="e.g. DEHUMIDIFIER" style="width:180px"> <button type="button" class="sp-main" data-cw="tplpt" style="width:auto;padding:4px 12px">Save template</button></div>` : '';
+  const found = tpl ? `<div class="cw-found"><b>✓ ${cwEsc(name(CL.pt))}</b> <span class="ui-mono">${cwEsc(CL.pt)}</span> — ${tpl.cols.length} columns, <b>${tpl.nReq}</b> required, <b>${tpl.nValid}</b> lists of allowed values${tpl.meta && tpl.meta.at ? ` · template from ${date(tpl.meta.at)}` : ''}</div>` : '';
+  const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()] ? '<div class="muted"><span class="spin"></span> Reading the saved template…</div>' : '';
+  return `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
+    + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`
+    + pend + found + loading + cards
+    + (CL.mode === 'clone' ? '<div class="cw-help muted">Existing listing: once you pick the SKU in step 2, the saved template of its product type is chosen by itself.</div>' : '');
+}
+
+/* ----- step 2: what to write ----- */
+function cwBasicsHtml() {
+  const wb = cwWb(), textile = cwIsTextile();
+  const sug = CL.mode === 'new' && typeof cnSuggest === 'function' ? cnSuggest((CL.cn && CL.cn.comps) || []) : {};
+  const fill = '<span class="cw-fill">fill this</span>';
+  const was = k => (CL.mode === 'clone' && CL.src ? ({ colours: CL.srcColour, sizes: CL.srcSize }[k] || '') : '');
+  const use = (k, v, n) => (v ? `<button type="button" class="cw-sug" data-cw="sug" data-cw-k="${k}" data-cw-v="${cwEsc(v)}" title="Most of the competitors">From competitors: ${cwEsc(v)}${n ? ` (${n})` : ''} — use</button>` : '');
+  const box = (k, label, ph, o) => {
+    o = o || {};
+    const v = wb[k];
+    const input = o.area ? `<textarea data-cw-in="${k}" rows="2" placeholder="${cwEsc(was(k) ? 'was ' + was(k) : ph)}">${cwEsc(v)}</textarea>` : `<input data-cw-in="${k}" value="${cwEsc(v)}" placeholder="${cwEsc(ph)}">`;
+    return `<label class="cw-f${o.wide ? ' is-wide' : ''}"><span>${label}${o.opt ? ' <small class="muted">optional</small>' : ''}</span>${input}${!String(v || '').trim() && o.need ? fill : ''}${o.sug || ''}</label>`;
+  };
+  const brand = `<label class="cw-f"><span>Brand</span><select data-cw-in="brandName"><option value="">— choose —</option>${CW_BRANDS.map(b => `<option${wb.brandName === b[0] ? ' selected' : ''}>${b[0]}</option>`).join('')}</select>${wb.brandName ? '' : '<span class="cw-fill">fill this</span>'}</label>`;
+  return `<div class="cw-card"><div class="cw-h">Our basics <small class="muted">only what is true for OUR product — empty until you type it</small></div><div class="cw-basics">${brand}`
+    + box('product', 'Product name', textile ? 'e.g. Tablecloth' : 'e.g. Moisture Absorber', { need: true })
+    + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
+    + box('colours', 'Colour(s)', 'one per line (add "= 305" for its own SKU code)', { area: true, need: textile, opt: !textile })
+    + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) })
+    + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
+    + box('price', 'Price (US $)', '0.00')
+    + (textile ? box('print', 'Print words', 'Hand Block Print', { opt: true }) + box('design', 'Pattern / design name', 'e.g. Marigold', { opt: true }) : '')
+    + `</div>${textile ? '' : `<div class="cw-help muted">${cwEsc(CL.pt || 'This product')} is not one of our textiles: no "Hand Block Print", no shape, no "Inch" — sizes stay in their own unit (oz, ml, lb).</div>`}</div>`;
+}
+function cwCompHtml() {
+  const s = typeof cnS === 'function' ? cnS() : null;
+  if (!s) return '';
+  const p = typeof cnParse === 'function' ? cnParse(s.input) : { asins: [], bad: [] };
+  const busy = CL.busy === 'cnfetch';
+  const chips = (s.comps || []).map(c => `<span class="cw-cchip" title="${cwEsc(c.title)}"><b>${cwEsc(c.brand || c.asin)}</b> · ${cwEsc(c.title.slice(0, 48))}${c.title.length > 48 ? '…' : ''}${c.attrs.size ? ' · ' + cwEsc(c.attrs.size) : ''}</span>`).join('');
+  const common = typeof cnCommon === 'function' ? cnCommon(s.comps) : [];
+  return `<div class="cw-card"><div class="cw-h">Competitors <small class="muted">paste up to 5 ASINs or Amazon links — Fetch only reads them</small></div>`
+    + `<div class="cw-row"><textarea data-cn-in="input" rows="2" placeholder="B07YD4XCT3, https://www.amazon.com/dp/B0BTK8T3FN">${cwEsc(s.input)}</textarea>`
+    + `<button type="button" class="${p.asins.length ? 'sp-main' : 'ghost im-b'}" data-cn="fetch" style="width:auto;padding:5px 14px"${p.asins.length && !busy ? '' : ' disabled'}>${busy ? 'Reading…' : `Fetch ${p.asins.length || ''}`.trim()}</button></div>`
+    + (p.bad.length ? `<div class="err" style="font-size:12px">Not an ASIN or Amazon link: ${cwEsc(p.bad.slice(0, 4).join(', '))}</div>` : '')
+    + (s.ptNote ? `<div class="cw-warn">${cwEsc(s.ptNote)}</div>` : '')
+    + (s.comps && s.comps.length ? `<div class="cw-sub">What competitors say</div><div class="cw-cchips">${chips}<button type="button" class="ghost im-b" data-cw="details" aria-expanded="${CW.details}">${CW.details ? 'Hide details' : 'Show details'}</button></div>`
+      + (CW.details ? `<div class="cn-comps">${s.comps.map(cnCompHtml).join('')}</div>` : '')
+      + (common.length ? `<div class="cw-sub">Words most of them use</div><div class="cn-row">${common.slice(0, 16).map(x => `<span class="cn-chip">${cwEsc(x.w)}</span>`).join('')}</div>` : '')
+      + (s.via === 'cat' ? '<div class="cw-help muted">Sales rank and price come after the backend update.</div>' : '') : '') + '</div>';
+}
+function cwSkuHtml() {
+  const v = CL.src || '';
+  return `<div class="cw-card"><div class="cw-h">Our SKU <small class="muted">the listing to copy — its product type, parent and attributes</small></div>`
+    + `<div class="cw-row"><input data-cl-in="src" value="${cwEsc(v)}" placeholder="e.g. RTC211-6090" style="max-width:240px"><button type="button" class="${v ? 'sp-main' : 'ghost im-b'}" data-cl="clone" style="width:auto;padding:5px 14px"${CL.busy === 'load' ? ' disabled' : ''}>${CL.busy === 'load' ? 'Copying…' : 'Copy from this SKU'}</button>`
+    + (v ? `<button type="button" class="ghost im-b" data-cl="readall"${CL.busy ? ' disabled' : ''}>${CL.busy === 'read' ? 'Reading…' : 'Read every attribute from Amazon'}</button>` : '') + '</div>'
+    + (CL.cloned ? `<div class="cw-found">✓ Copied ${cwEsc(CL.cloned)} — product type <b>${cwEsc(CL.pt || '—')}</b>${CL.parentSku ? ` · parent ${cwEsc(CL.parentSku)}` : ''}${CL.theme ? ` · variation type: ${cwEsc(cwTheme(CL.theme))}` : ''}</div>` : '') + '</div>';
+}
+const cwTheme = t => { const k = String(t || '').toLowerCase().replace(/[^a-z]/g, ''); return /size/.test(k) && /colo/.test(k) ? 'Size & colour' : /colo/.test(k) ? 'Colour' : /size/.test(k) ? 'Size' : t; };
+function cwWriteHtml() {
+  if (CL.mode === 'new') {
+    const s = cnS(), b = s.basics, ai = typeof aiOn === 'function' && aiOn();
+    const ready = CL.pt && b.product && (b.size || !cwIsTextile());
+    const gen = CL.busy === 'cngen';
+    const miss = typeof cnMissing === 'function' ? cnMissing() : [];
+    return `<div class="cw-card"><div class="cw-h">The text <small class="muted">${ai ? '✨ the AI writes it in our style' : 'prepared by our rules from your facts'} — every option checked; copying a competitor is flagged</small></div>`
+      + (miss.length ? `<div class="cw-gap">Still to fill: ${miss.map(m => `<span class="cw-fill">${cwEsc(m)}</span>`).join(' ')}</div>` : '')
+      + `<button type="button" class="${ready ? 'sp-main' : 'ghost im-b'} ai-btn" data-cn="gen" style="width:auto;padding:5px 14px"${ready && !gen ? '' : ' disabled'}${ready ? '' : ' title="Product name and size first"'}>${gen ? (ai ? '✨ Writing…' : 'Preparing…') : s.gen ? (ai ? '✨ Generate again' : 'Prepare again') : (ai ? '✨ Generate' : 'Prepare the text')}</button>`
+      + (typeof cnGenHtml === 'function' ? cnGenHtml() : '') + (s.used && CL.title ? '<div class="cw-found">✓ In the listing — Next for the rows</div>' : '') + '</div>';
+  }
+  // Existing: the clone's own text with the new colour / size, by our rules (and the AI when set up)
+  const fields = [['title', 'Title'], ['bullets', 'Bullet points'], ['desc', 'Description'], ['kw', 'Search terms']];
+  const has = Object.values(CL.ai || {}).some(x => x && !x.err);
+  return `<div class="cw-card"><div class="cw-h">The text <small class="muted">from ${cwEsc(CL.src || 'the SKU')}, with the new colour and size — checked by our rules</small></div>`
+    + `<button type="button" class="${CL.cloned && CL.colour && CL.size ? 'sp-main' : 'ghost im-b'} ai-btn" data-cl="prep" style="width:auto;padding:5px 14px"${CL.cloned && CL.colour && CL.size && !CL.busy ? '' : ' disabled'}${CL.cloned ? '' : ' title="Copy a SKU first"'}>${CL.busy === 'prep' ? '✨ Preparing…' : has ? 'Prepare again' : '✨ Prepare the text'}</button>`
+    + (has ? ` <button type="button" class="sp-main" data-cl="aiuseall" style="width:auto;padding:5px 14px">Use all</button>` : '')
+    + fields.map(([f, t]) => (CL.ai && CL.ai[f] ? `<div class="cw-sub">${t}</div>${clAiHtml(f)}` : '')).join('')
+    + (CL.title && cwTextUsed() ? `<div class="cw-found">✓ In the listing — title: ${cwEsc(CL.title)}. Next for the rows</div>` : '') + '</div>';
+}
+
+/* ----- the screen ----- */
+function cwDraw() {
+  const box = typeof $ === 'function' ? $('clPane') : null;
+  if (!box) return;
+  if (typeof cnS === 'function') cnS();
+  const st = cwStepState();
+  const n = cwStep();
+  const pend = CW.pending ? `<div class="card cw-pend"><b>You have a draft</b> <span class="muted">${cwEsc(cwPendText(CW.pending))}</span><span class="cw-pend-a"><button type="button" class="sp-main" data-cw="continue" style="width:auto;padding:4px 12px">Continue it</button><button type="button" class="ghost im-b" data-cw="fresh">Start fresh</button></span></div>` : '';
+  const head = `<div class="card cl-card cw-head"><div><b style="font-size:14px">Create Listing</b> <span class="muted" style="font-size:12px">Fill Amazon's flat file for a new listing — every colour and size in one file. Nothing is sent to Amazon.</span></div>`
+    + `<button type="button" class="ghost im-b" data-cl="clear">Clear draft</button></div>`;
+  const tabs = `<div class="seg sp-switch" id="cwSwitch" role="group" aria-label="What to create">${CW_TABS.map(([v, t, s]) => `<button type="button" class="segbtn${CL.mode === v ? ' on' : ''}" data-cw="tab" data-cw-v="${v}" aria-pressed="${CL.mode === v}">${t}<small>${s}</small></button>`).join('')}</div>`;
+  let body = '';
+  if (n === 1) body = cwStep1Html();
+  else if (n === 2) body = (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml() + cwWriteHtml();
+  else body = typeof ffHtml === 'function' ? ffHtml({ wizard: true }) : '';
+  const nav = `<div class="cw-nav"><button type="button" class="ghost im-b" data-cw="back"${n > 1 ? '' : ' disabled'}>← Back</button>`
+    + (n < 3 ? `<button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${n === 1 ? 'Choose a template first' : 'Put the text in the listing first'}">Next →</button>` : '')
+    + `<button type="button" class="cw-link" data-cw="single">Single SKU, no flat file</button></div>`;
+  box.innerHTML = `<div class="cl-wrap cw-root sp-root">${head}${pend}${tabs}${cwStepperHtml(st)}${cwStatusHtml(st)}`
+    + (CL.msg ? `<div class="cw-msg muted">${cwEsc(CL.msg)}</div>` : '') + (typeof FF !== 'undefined' && FF.msg && n === 1 ? `<div class="cw-msg muted" data-ff-msg>${cwEsc(FF.msg)}</div>` : '')
+    + `<div class="card cl-card cw-body" id="cwStep${n}">${body}</div>${nav}</div>`;
+  if (n === 3 && typeof ffAfterDraw === 'function') ffAfterDraw();
+}
+const cwPendText = d => [d.pt, d.cn && d.cn.comps && d.cn.comps.length ? `${d.cn.comps.length} competitors` : '', d.src ? 'from ' + d.src : '', d.title ? 'text written' : '',
+  d.savedAt ? 'saved ' + new Date(d.savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''].filter(Boolean).join(' · ');
+
+/* ----- opening, drafts ----- */
+/** Opening: the tab remembered; an old draft only OFFERED (never filled in by itself); the saved templates listed. */
+async function cwOpen() {
+  let d = null;
+  try { d = await clStore().get(); } catch (e) { d = null; }
+  CL.mode = cwTabLoad();
+  const meaningful = d && (d.title || d.src || d.pt || (d.cn && (d.cn.comps || []).length) || (d.wb && Object.values(d.wb).some(Boolean)));
+  CW.pending = meaningful ? d : null;
+  if (typeof ffIndexLoad === 'function') ffIndexLoad();
+  // the "Amazon data: … · next refresh ~…" line (as on Listing Optimiser): the listing cache's saved copy, then the line
+  if (typeof lmEnsure === 'function') Promise.resolve(lmEnsure()).then(() => { if (typeof lmAgeDraw === 'function') lmAgeDraw(); }).catch(() => { /* the line says it is reading */ });
+  else if (typeof lmAgeDraw === 'function') lmAgeDraw();
+}
+async function cwContinue() {
+  const d = CW.pending;
+  CW.pending = null;
+  if (!d) return;
+  CL = Object.assign(clBlank(), d, { busy: '', amz: null, msg: 'Draft continued.' });
+  if (CL.pt && typeof ffTemplateLoad === 'function') ffTemplateLoad(CL.pt);
+  if (typeof ffDraftLoad === 'function') { if (typeof FF !== 'undefined') FF.draftLoaded = false; await ffDraftLoad(); }
+  clDraw();
+}
+/** The saved template of this product type, when one exists (the Existing tab, after the SKU is copied). */
+async function cwAutoTpl() {
+  if (!CL.pt || cwTpl() || typeof ffTemplateLoad !== 'function') return null;
+  const t = await ffTemplateLoad(CL.pt);
+  if (t) CL.msg = `The saved ${CL.pt} template is chosen (step 1).`;
+  else if (CL.mode === 'clone') CL.msg = `No saved template for ${CL.pt} yet — upload it in step 1.`;
+  clDraw();
+  return t;
+}
+
+/* ----- typing and clicks ----- */
+function cwRedrawSoon() {
+  clearTimeout(cwRedrawSoon.t);
+  cwRedrawSoon.t = setTimeout(() => {
+    const a = typeof document !== 'undefined' ? document.activeElement : null;
+    const sel = a && a.dataset ? (a.dataset.cwIn ? `[data-cw-in="${a.dataset.cwIn}"]` : a.dataset.cnIn ? `[data-cn-in="${a.dataset.cnIn}"]` : '') : '';
+    const pos = a && a.selectionStart;
+    clDraw();
+    if (sel && document.querySelector) { const n = document.querySelector(sel); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* not text */ } } }
+  }, 450);
+}
+function cwInput(el) {
+  const k = el.dataset.cwIn, wb = cwWb();
+  if (k === 'tplpt') { CW.tplpt = el.value; return null; }
+  if (k in wb) wb[k] = el.value;
+  cwSync();
+  if (typeof clDraftSoon === 'function') clDraftSoon();
+  if (el.tagName === 'SELECT') return clDraw();
+  return cwRedrawSoon();
+}
+async function cwClick(el) {
+  const act = el.dataset.cw;
+  if (act === 'tab') { cwSetTab(el.dataset.cwV); return clDraw(); }
+  // moving between steps: the old step's messages go (each step says its own)
+  const moved = () => { CL.msg = ''; if (typeof FF !== 'undefined') FF.msg = ''; };
+  if (act === 'go') { CL.step = Number(el.dataset.cwN) || 1; moved(); return clDraw(); }
+  if (act === 'next') { if (cwCanNext(cwStepState())) { CL.step = cwStep() + 1; moved(); } if (typeof clDraftSoon === 'function') clDraftSoon(); return clDraw(); }
+  if (act === 'back') { CL.step = Math.max(1, cwStep() - 1); moved(); return clDraw(); }
+  if (act === 'single') { CL.view = 'single'; return clDraw(); }
+  if (act === 'steps') { CL.view = ''; return clDraw(); }
+  if (act === 'details') { CW.details = !CW.details; return clDraw(); }
+  if (act === 'continue') return cwContinue();
+  if (act === 'fresh') { CW.pending = null; return clDraftClear(); }
+  if (act === 'tpl') {
+    const pt = el.dataset.cwPt;
+    cwPtChange(pt);
+    await ffTemplateLoad(pt);
+    return clDraw();
+  }
+  if (act === 'tplpt') { const pt = String(CW.tplpt || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, ''); if (pt && typeof ffTemplatePending === 'function') await ffTemplatePending(pt); return clDraw(); }
+  if (act === 'sug') { const wb = cwWb(); wb[el.dataset.cwK] = el.dataset.cwV; cwSync(); if (typeof clDraftSoon === 'function') clDraftSoon(); return clDraw(); }
+  return null;
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', e => { const el = e.target && e.target.closest ? e.target.closest('[data-cw]') : null; if (el && !el.disabled) cwClick(el); });
+  document.addEventListener('input', e => { if (e.target && e.target.dataset && e.target.dataset.cwIn !== undefined && e.target.tagName !== 'SELECT') cwInput(e.target); });
+  document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.cwIn !== undefined && e.target.tagName === 'SELECT') cwInput(e.target); });
+  // the drop zone: a dropped file is the same as a picked one
+  document.addEventListener('dragover', e => { const z = e.target && e.target.closest ? e.target.closest('[data-cw-drop]') : null; if (z) { e.preventDefault(); z.classList.add('is-over'); } });
+  document.addEventListener('dragleave', e => { const z = e.target && e.target.closest ? e.target.closest('[data-cw-drop]') : null; if (z) z.classList.remove('is-over'); });
+  document.addEventListener('drop', e => { const z = e.target && e.target.closest ? e.target.closest('[data-cw-drop]') : null; if (!z) return; e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f && typeof ffTemplateUpload === 'function') ffTemplateUpload(f); });
+}

@@ -55,6 +55,7 @@ listing/listing-priority.js
 listing/create-listing.js
 listing/create-new.js
 listing/flat-file.js
+listing/create-wizard.js
 research/keywords.js
 research/by-amazon-link.js
 research/new-product.js

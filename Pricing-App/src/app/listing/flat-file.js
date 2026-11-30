@@ -29,7 +29,7 @@ const FF_CHUNK = 700000;                          // base64 characters per histo
 const FF_PATTERN = '{PREFIX}{DESIGN}-{L}{B}', FF_PARENT_PATTERN = '{PREFIX}{DESIGN}-P';
 const FF_TITLE_MAX = 200;
 const FF_MAIN_MACRO = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml', FF_MAIN_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
-let FF = { tpl: {}, bytes: {}, loading: {}, msg: '', checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false };
+let FF = { tpl: {}, bytes: {}, loading: {}, msg: '', index: [], pendingTpl: null, checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false };
 
 const ffEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 const ffLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -178,17 +178,33 @@ async function ffParseTemplate(bytes) {
 const ffB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); };
 const ffUnB64 = b64 => { const s = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary'); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
 const ffDocId = (kind, key, n) => `${kind}_${String(key).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80)}${n == null ? '' : '_' + n}`;
-/** The template a person picked (a file input) for the current product type: read, then kept (shared; the test site: this browser). */
-async function ffTemplateUpload(file) {
-  const pt = ffPt();
-  if (!pt) { FF.msg = 'The product type comes first (clone a SKU, or Use selected).'; return ffRedraw(); }
+/** The template a person picked or dropped: read, then kept per product type (shared; the test site: this browser). Its product type is
+ *  the one the template names (its one feed_product_type value), else the listing's; when neither, the person types it (ffTemplatePending). */
+async function ffTemplateUpload(file, ptOverride) {
   const bytes = file && file.arrayBuffer ? new Uint8Array(await file.arrayBuffer()) : file;
   const t = await ffParseTemplate(bytes);
   if (!t.ok) { FF.msg = t.error; return ffRedraw(); }
+  const pt = String(ptOverride || (t.pt ? String(t.pt).toUpperCase().replace(/[^A-Z0-9_]/g, '_') : '') || ffPt()).toUpperCase();
+  if (!pt) { FF.pendingTpl = { bytes, name: String((file && file.name) || 'template.xlsx') }; FF.msg = 'Template read — it does not say its product type: type it below.'; return ffRedraw(); }
+  return ffTemplateKeep(pt, t, bytes, String((file && file.name) || 'template.xlsx'));
+}
+/** The template read without a product type, kept under the one the person typed. */
+async function ffTemplatePending(pt) {
+  const p = FF.pendingTpl;
+  if (!p || !pt) return null;
+  FF.pendingTpl = null;
+  const t = await ffParseTemplate(p.bytes);
+  return t.ok ? ffTemplateKeep(String(pt).toUpperCase(), t, p.bytes, p.name) : null;
+}
+async function ffTemplateKeep(pt, t, bytes, fileName) {
   const me = (typeof ME !== 'undefined' && ME && ME.email) || '';
+  const file = { name: fileName };
   const meta = { pt, file: String((file && file.name) || 'template.xlsx').slice(0, 120), at: Date.now(), by: me, size: bytes.length };
   FF.tpl[pt] = Object.assign(t, { meta }); FF.bytes[pt] = bytes;
   FF.checked = null; FF.memo.k = '';
+  ffIndexPut({ pt, at: meta.at, by: me, file: meta.file, cols: t.cols.length, req: t.nReq });
+  // the steps: this template's product type is the listing's (another one clears the old colour, size and text — create-wizard.js)
+  if (typeof cwPtChange === 'function' && typeof clWizardOn === 'function' && clWizardOn()) cwPtChange(pt);
   if (ffTest()) FF.msg = `Template read: ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values. Test site — kept in this browser only.`;
   else {
     try {
@@ -197,7 +213,24 @@ async function ffTemplateUpload(file) {
       FF.msg = `Template saved for ${pt} (shared): ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values.`;
     } catch (e) { FF.msg = `Template read, but it could not be saved for the team (${(e && (e.code || e.message)) || 'no access'}) — kept in this browser.`; }
   }
-  return ffRedraw();
+  ffRedraw();
+  return pt;
+}
+/* ----- the list of saved templates (history/fftpl_index: [{ pt, at, by, file, cols, req }]) — the cards of step 1 ----- */
+async function ffIndexLoad() {
+  if (ffTest() || typeof getDoc !== 'function') return FF.index;
+  try { const d = await getDoc(doc(db, 'history', 'fftpl_index')); const v = d && d.exists && d.exists() ? d.data() : null; if (v && Array.isArray(v.list)) { const mine = new Map(FF.index.map(x => [x.pt, x])); v.list.forEach(x => { if (!mine.has(x.pt) || mine.get(x.pt).at < x.at) mine.set(x.pt, x); }); FF.index = [...mine.values()].sort((a, b) => b.at - a.at); } } catch (e) { /* the cards wait */ }
+  if (typeof clDraw === 'function' && typeof clWizardOn === 'function' && clWizardOn()) clDraw();
+  return FF.index;
+}
+async function ffIndexPut(x) {
+  FF.index = [x].concat(FF.index.filter(y => y.pt !== x.pt)).slice(0, 60);
+  if (ffTest() || typeof setDoc !== 'function') return;
+  try {
+    let list = FF.index;
+    if (typeof getDoc === 'function') { const d = await getDoc(doc(db, 'history', 'fftpl_index')); const v = d && d.exists && d.exists() ? d.data() : null; if (v && Array.isArray(v.list)) list = [x].concat(v.list.filter(y => y.pt !== x.pt)).slice(0, 60); }
+    await setDoc(doc(db, 'history', 'fftpl_index'), { kind: 'fftplindex', list, at: Date.now() });
+  } catch (e) { /* the template itself is kept */ }
 }
 /** The kept template of a product type (shared), read once. */
 async function ffTemplateLoad(pt) {
@@ -272,22 +305,27 @@ const ffKey = (colour, size) => String(colour).toLowerCase() + '|' + String(size
 /** The rows: the parent first, then every colour × size. → [{ key, parent, sku, colour, code, size, shape, price, qty, upc, n, over }] */
 function ffRows() {
   const s = ffS();
-  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.price, s.qty, s.exempt, s.over, CL.price, CL.title, CL.colour, CL.size, CL.parentSku]);
+  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.price, s.qty, s.exempt, s.over, CL.price, CL.title, CL.colour, CL.size, CL.parentSku, CL.pt]);
   if (FF.memo.k === k && FF.memo.rows) return FF.memo.rows;
-  const colours = ffColours(s.colours), sizes = ffSizes(s.sizes);
+  // a product without colours (or without sizes) still has its rows: the list that is missing counts as one blank value
+  const textile = ffTextile();
+  let colours = ffColours(s.colours), sizes = ffSizes(s.sizes);
+  if (!textile) sizes = [...new Set(String(s.sizes || '').split(/\n|;/).map(x => ffLine(x)).filter(Boolean))];      // its own unit, as typed
+  if (colours.length || sizes.length) { if (!colours.length) colours = [{ colour: '', code: '' }]; if (!sizes.length) sizes = ['']; }
   const long = (((CL.title || '').match(/\b(rectangle|rectangular|oblong|oval)\b/i) || [])[1] || '');
   const longW = long ? long[0].toUpperCase() + long.slice(1).toLowerCase() : '';
   const rows = [];
   if (colours.length && sizes.length) {
     const pSku = ffSku(s.parentPattern, { prefix: s.prefix, design: s.design });
     const po = s.over.parent || {};
-    rows.push({ key: 'parent', parent: true, sku: po.sku || pSku, colour: '', size: '', shape: '', price: '', qty: '', upc: '', n: 0, over: po });
+    // one listing alone has no parent (a family needs two or more)
+    if (colours.length * sizes.length > 1) rows.push({ key: 'parent', parent: true, sku: po.sku || pSku, colour: '', size: '', shape: '', price: '', qty: '', upc: '', n: 0, over: po });
     let n = 0;
     colours.forEach(c => sizes.forEach(z => {
       n++;
       const key = ffKey(c.colour, z), o = s.over[key] || {};
       rows.push({ key, parent: false, sku: o.sku || ffSku(s.pattern, { prefix: s.prefix, design: s.design, colour: c.colour, code: c.code, size: z, n }), colour: c.colour, code: c.code, size: z,
-        shape: ffShapeOf(z, longW), price: o.price != null && o.price !== '' ? o.price : (s.price[z.toLowerCase()] != null && s.price[z.toLowerCase()] !== '' ? s.price[z.toLowerCase()] : CL.price || ''),
+        shape: textile ? ffShapeOf(z, longW) : '', price: o.price != null && o.price !== '' ? o.price : (s.price[z.toLowerCase()] != null && s.price[z.toLowerCase()] !== '' ? s.price[z.toLowerCase()] : CL.price || ''),
         qty: o.qty != null && o.qty !== '' ? o.qty : s.qty, upc: o.upc || '', n, over: o });
     }));
   }
@@ -299,6 +337,9 @@ function ffRows() {
   return rows;
 }
 
+// Our textiles (create-new.js cnTextile): shape from the size, "Inch", bigger-first sizes. Any other product: its own words.
+const ffTextile = () => (typeof cnTextile === 'function' ? cnTextile(CL.pt) : true);
+const ffRx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* ============================================================================================
  * 3. EACH ROW'S CONTENT — the chosen text with the row's colour, size and shape (the clone's own rules)
  * ============================================================================================ */
@@ -311,7 +352,16 @@ function ffContent(row) {
   if (!base) {
     base = { title: CL.title || '', bullets: (CL.bullets || []).map(x => String(x).trim()).filter(Boolean), desc: CL.desc || '', kw: CL.kw || '', hl: ffHl(), fixed: [] };
     if (row.parent) base.title = ffParentTitle();
-    else if (typeof aiTitleFacts === 'function' && (row.colour !== CL.colour || row.size !== CL.size)) {
+    else if (!ffTextile() && (row.colour !== CL.colour || row.size !== CL.size)) {
+      // any other product: the chosen size and colour swapped as written (10.5 oz → 22 oz) — never a shape, never "Inch"
+      const fixed = [];
+      const sw = v => {
+        let t = String(v || '');
+        [[CL.size, row.size], [CL.colour, row.colour]].forEach(([a, b]) => { if (a && b && a !== b) { const re = new RegExp(`(^|[^\\p{L}\\p{N}])${ffRx(a)}(?=$|[^\\p{L}\\p{N}])`, 'giu'); if (re.test(t)) { t = t.replace(re, (m, p) => p + b); fixed.push(`${a} → ${b}`); } } });
+        return t;
+      };
+      base = { title: sw(base.title), bullets: base.bullets.map(sw), desc: sw(base.desc), kw: sw(base.kw), hl: sw(base.hl), fixed: [...new Set(fixed)], left: [] };
+    } else if (typeof aiTitleFacts === 'function' && (row.colour !== CL.colour || row.size !== CL.size)) {
       try {
         const c = typeof clCtx === 'function' ? clCtx() : null;
         const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size });
@@ -391,6 +441,8 @@ function ffTheme(col) {
   if (nz > 1) return sizeOnly || both || 'Size';
   return both || CL.theme || 'SizeColor';
 }
+// SizeColor → "Size & colour" (the words on screen; the file keeps the template's own value)
+const ffThemeWord = v => (typeof cwTheme === 'function' ? cwTheme(v) : v);
 // The form's other attributes with one plain value (country_of_origin, care_instructions…), by attribute name.
 function ffAttrPlain() {
   const out = {};
@@ -404,7 +456,7 @@ function ffCells(row, tpl, plain, parentSku) {
   const s = ffS(), c = row.parent ? null : ffContent(row);
   const pc = row.parent ? ffContent(row) : null;
   const t = c || pc;
-  const brand = (() => { try { return typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, (typeof LR !== 'undefined' && LR) || LR_DEFAULT) : ''; } catch (e) { return ''; } })();
+  const brand = CL.brandName || (() => { try { return typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, (typeof LR !== 'undefined' && LR) || LR_DEFAULT) : ''; } catch (e) { return ''; } })();
   const out = [];
   tpl.cols.forEach(col => {
     const cc = ffConcept(col.name);
@@ -415,10 +467,10 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'pt') v = ffPick(col, [tpl.pt, ffPt(), ffPt().toLowerCase()]);
     else if (cc.k === 'brand') v = brand;
     else if (cc.k === 'title') v = t.title;
-    else if (cc.k === 'parentage') v = ffPick(col, row.parent ? ['Parent', 'parent'] : ['Child', 'child']);
+    else if (cc.k === 'parentage') v = row.parent ? ffPick(col, ['Parent', 'parent']) : parentSku ? ffPick(col, ['Child', 'child']) : '';
     else if (cc.k === 'parentSku') v = row.parent ? '' : parentSku;
-    else if (cc.k === 'relType') v = row.parent ? '' : ffPick(col, ['Variation', 'variation']);
-    else if (cc.k === 'theme') v = ffTheme(col);
+    else if (cc.k === 'relType') v = row.parent || !parentSku ? '' : ffPick(col, ['Variation', 'variation']);
+    else if (cc.k === 'theme') v = row.parent || parentSku ? ffTheme(col) : '';
     else if (cc.k === 'colour') v = row.colour;
     else if (cc.k === 'size') v = row.size;
     else if (cc.k === 'shape') v = row.parent ? '' : ffPick(col, [row.shape]);
@@ -458,9 +510,10 @@ function ffCheck() {
   const W = (r, col, msg) => warns.push({ key: r.key, sku: r.sku, col, msg });
   if (!rows.length) return { errs: [{ key: '', sku: '', col: '', msg: 'No rows yet — type the colours and sizes.' }], warns, rows: 0, at: Date.now() };
   if (!CL.title) errs.push({ key: '', sku: '', col: 'title', msg: 'No title chosen yet — fill the content above first.' });
-  const plain = ffAttrPlain(), parent = rows[0];
+  const plain = ffAttrPlain(), parentSku = rows[0] && rows[0].parent ? rows[0].sku : '';
   rows.forEach(r => {
     if (!r.sku) E(r, 'SKU', 'No SKU — check the SKU pattern');
+    else if (/^[-_./]|[-_./]$/.test(r.sku)) E(r, 'SKU', `"${r.sku}" starts or ends with a dash — type the Prefix / Design (or change the pattern)`);
     else if (typeof CL_SKU_RE !== 'undefined' && !CL_SKU_RE.test(r.sku)) E(r, 'SKU', `"${r.sku}": letters, numbers, . _ - / only, at most 40`);
     if (r.dup) E(r, 'SKU', `${r.sku} is in the file more than once`);
     if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
@@ -477,12 +530,12 @@ function ffCheck() {
     let cx = null;
     // each row is a NEW listing (its own colour and size): judged with no old title, so the safety check does not ask it to keep the chosen one's
     try { cx = clCtx(); cx = Object.assign({}, cx, { now: Object.assign({}, cx.now, { title: '' }) }); } catch (e) { cx = null; }
-    if (cx) rows.filter(r => !r.parent).forEach(r => { try { aiCheck(cx, 'title', ffContent(r).title).fails.forEach(f => W(r, 'Title', 'House style: ' + f)); } catch (e) { /* not judged */ } });
+    if (cx) rows.filter(r => !r.parent).forEach(r => { try { aiCheck(cx, 'title', ffContent(r).title).fails.filter(f => ffTextile() || !/block print|hand block|title keyword missing/i.test(f)).forEach(f => W(r, 'Title', 'House style: ' + f)); } catch (e) { /* not judged */ } });
   }
   if (!tpl) errs.push({ key: '', sku: '', col: '', msg: `Upload Amazon's template for ${ffPt() || 'this product type'} first.` });
   else {
     rows.forEach(r => {
-      const cells = ffCells(r, tpl, plain, parent.sku);
+      const cells = ffCells(r, tpl, plain, parentSku);
       tpl.cols.forEach((col, j) => {
         const v = cells[j], cc = ffConcept(col.name);
         const label = col.label || col.name;
@@ -539,7 +592,7 @@ async function ffZip(entries) {
 /** The output rows (parent first) as cells aligned to the template's columns. */
 function ffMatrix(tpl) {
   const rows = ffRows(), plain = ffAttrPlain();
-  return rows.map(r => ffCells(r, tpl, plain, rows[0] ? rows[0].sku : ''));
+  return rows.map(r => ffCells(r, tpl, plain, rows[0] && rows[0].parent ? rows[0].sku : ''));
 }
 // The numbers the template takes as numbers (price, quantity); every other cell as text.
 const ffIsNum = (col, v) => /^(price|qty)$/.test(ffConcept(col.name).k) && /^\d+(\.\d+)?$/.test(String(v));
@@ -653,7 +706,7 @@ function ffPaintHtml(rows, extra, top) {
     const inp = (f, v, w, ph) => `<input data-ff-cell="${ffEsc(r.key)}" data-ff-f="${f}" value="${ffEsc(v)}" placeholder="${ffEsc(ph || '')}" aria-label="${f} of ${ffEsc(r.sku)}">`;
     h += `<div class="ff-tr${r.parent ? ' is-parent' : ''}${FF.sel === r.key ? ' is-sel' : ''}" role="row" tabindex="0" data-ff-row="${ffEsc(r.key)}" data-ff-ix="${i}" style="top:${i * FF_ROW_H}px;${ffGrid(extra)}">`
       + `<span class="${r.dup || r.taken ? 'ff-bad' : ''}" title="${r.dup ? 'In the file more than once' : r.taken ? 'Already a listing of ours' : ''}">${inp('sku', r.sku, 0)}</span>`
-      + (r.parent ? `<span class="muted">Parent · ${ffEsc(ffTheme((FF.tpl[ffPt()] || { cols: [] }).cols.find(c => ffConcept(c.name).k === 'theme')))}</span><span></span><span></span><span></span><span></span><span></span>`
+      + (r.parent ? `<span class="muted">Parent · variation type: ${ffEsc(ffThemeWord(ffTheme((FF.tpl[ffPt()] || { cols: [] }).cols.find(c => ffConcept(c.name).k === 'theme'))))}</span><span></span><span></span><span></span><span></span><span></span>`
         : `<span title="${ffEsc(r.colour)}">${ffEsc(r.colour)}</span><span>${ffEsc(r.size)}</span><span>${ffEsc(r.shape)}</span><span>${inp('price', r.price, 0, '0.00')}</span><span>${inp('qty', r.qty, 0)}</span><span>${s.exempt ? '<span class="muted">exempt</span>' : inp('upc', r.upc, 0, '12 digits')}</span>`)
       + extra.map(c => (r.parent ? '<span></span>' : `<span>${c.valid ? `<select data-ff-cell="${ffEsc(r.key)}" data-ff-f="cell:${ffEsc(c.name)}"><option value="">${ffEsc(s.fills[c.name] || '—')}</option>${c.valid.slice(0, 300).map(v => `<option${((r.over.cells || {})[c.name]) === v ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : inp('cell:' + c.name, (r.over.cells || {})[c.name] || '', 0, s.fills[c.name] || '')}</span>`)).join('')
       + `<span>${st ? `${st.e ? `<b class="err">✕ ${st.e}</b> ` : ''}${st.w ? `<span class="ff-warn">⚠ ${st.w}</span>` : ''}` : FF.checked && ffCheckFresh() ? '<span class="ff-ok">✓</span>' : ''}</span></div>`;
@@ -676,8 +729,10 @@ function ffEditorHtml(rows) {
     + '</div>';
 }
 /** The whole card. */
-function ffHtml() {
+function ffHtml(o) {
+  o = o || {};
   if (!CL.pt) return '';
+  if (!o.wizard && typeof clWizardOn === 'function' && clWizardOn()) return '';
   const s = ffS(), pt = ffPt(), tpl = FF.tpl[pt];
   if (!tpl && !FF.loading[pt]) ffTemplateLoad(pt);
   const rows = ffRows(), extra = ffExtraCols(tpl);
@@ -688,10 +743,14 @@ function ffHtml() {
     + `<div class="cn-row">${tplLine} <label class="ghost im-b ff-file">${tpl ? 'Replace' : 'Upload template'}<input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden></label></div></div>`;
   const sizes = ffSizes(s.sizes);
   const inp = (k, v, ph, w) => `<input data-ff-in="${k}" value="${ffEsc(v)}" placeholder="${ffEsc(ph)}" style="width:${w}px">`;
+  const listed = (l, w) => l.length ? `${l.length} ${w}${l.length === 1 ? '' : 's'}: ${ffEsc(l.slice(0, 8).join(', '))}${l.length > 8 ? ' …' : ''}` : `no ${w}s yet`;
+  const step2w = `<div class="cn-step"><div class="cn-sh">Prices and stock</div>${ffHelp(`${listed(ffColours(s.colours).map(c => c.colour), 'colour')} · ${listed(sizes, 'size')} — change them in step 2.`)}`
+    + `<div><div class="ff-prices">${sizes.map(z => `<label><span>${ffEsc(z)}</span><input data-ff-price="${ffEsc(z.toLowerCase())}" value="${ffEsc(s.price[z.toLowerCase()] || '')}" placeholder="${ffEsc(CL.price || '0.00')}" style="width:70px"></label>`).join('') || '<span class="muted">sizes first (step 2)</span>'}</div>`
+    + `<div class="cn-row"><label>Quantity ${inp('qty', s.qty, '0', 60)}</label><label class="ff-chk"><input type="checkbox" data-ff-in="exempt"${s.exempt ? ' checked' : ''}> No UPC (GTIN-exempt)</label></div></div></div>`;
   const step2 = `<div class="cn-step"><div class="cn-sh">2 · Colours × sizes</div>${ffHelp('One colour per line ("Natural Sage = 305" gives it its own design code for {DESIGN}); one size per line — written length × breadth, bigger first (80x120 becomes 120x80).')}`
     + `<div class="ff-grid"><label>Colours<textarea data-ff-in="colours" rows="4" placeholder="Natural Sage = 305&#10;Indigo = 306">${ffEsc(s.colours)}</textarea></label><label>Sizes<textarea data-ff-in="sizes" rows="4" placeholder="120x80&#10;90x60&#10;70 Round">${ffEsc(s.sizes)}</textarea></label>`
     + `<div><label>Price per size (US $)</label><div class="ff-prices">${sizes.map(z => `<label><span>${ffEsc(z)}</span><input data-ff-price="${ffEsc(z.toLowerCase())}" value="${ffEsc(s.price[z.toLowerCase()] || '')}" placeholder="${ffEsc(CL.price || '0.00')}" style="width:70px"></label>`).join('') || '<span class="muted">sizes first</span>'}</div>`
-    + `<div class="cn-row"><label>Quantity ${inp('qty', s.qty, '0', 60)}</label><label class="ff-chk"><input type="checkbox" data-ff-in="exempt"${s.exempt ? ' checked' : ''}> GTIN-exempt (no UPC)</label></div></div></div></div>`;
+    + `<div class="cn-row"><label>Quantity ${inp('qty', s.qty, '0', 60)}</label><label class="ff-chk"><input type="checkbox" data-ff-in="exempt"${s.exempt ? ' checked' : ''}> No UPC (GTIN-exempt)</label></div></div></div></div>`;
   const prev = rows.slice(0, 3).map(r => r.sku).filter(Boolean).join(' · ');
   const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>${ffHelp('Tokens: {PREFIX} {DESIGN} {L} {B} (length × breadth, bigger first) {SIZE} {COLOR_CODE} {COLOR} {N}. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
     + `<div class="cn-row"><label>Prefix ${inp('prefix', s.prefix, 'RTC', 70)}</label><label>Design ${inp('design', s.design, '305', 70)}</label><label>Child SKU ${inp('pattern', s.pattern, FF_PATTERN, 210)}</label><label>Parent SKU ${inp('parentPattern', s.parentPattern, FF_PARENT_PATTERN, 170)}</label></div>`
@@ -716,6 +775,7 @@ function ffHtml() {
     + (chk ? `<span class="${errs.length ? 'err' : 'ff-ok'}" data-ff-sum>${errs.length ? `✕ ${errs.length} error${errs.length === 1 ? '' : 's'}` : '✓ No errors'}${warns.length ? ` · ⚠ ${warns.length} warning${warns.length === 1 ? '' : 's'}` : ''} in ${chk.rows} rows</span>` : FF.checked ? '<span class="muted">Changed since the last check — check again</span>' : '') + '</div>'
     + (list ? `<ul class="ff-list">${list}${errs.length + warns.length > 40 ? `<li class="muted">… and ${errs.length + warns.length - 40} more</li>` : ''}</ul>` : '') + '</div>';
   const saved = s.savedAt ? `<span class="muted" style="font-size:11.5px">Draft saved ${new Date(s.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${ffTest() ? ' (this browser — test site)' : FF.draftAt ? ' — yours, on any computer' : ''}</span>` : '';
+  if (o.wizard) return `<div id="ffBox" class="cw-ff">${FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : ''}${step2w}${step3.replace('3 · SKUs', 'SKUs')}${step4.replace('4 · Rows', 'Rows')}${step5.replace('5 · Check and download', 'Check and download')}</div>`;
   return `<div id="ffBox"><div class="card cl-card" style="padding:10px 14px;margin-bottom:10px" id="clSecBulk"><div style="font-weight:600;font-size:13px;margin-bottom:6px;display:flex;gap:8px;align-items:center">Bulk variations — flat file <span class="muted" style="font-weight:400;font-size:11.5px">every colour × size in one file for Seller Central</span><span style="margin-left:auto">${saved}</span></div>`
     + (FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : '') + step1 + step2 + step3 + step4 + step5 + '</div></div>';
 }
