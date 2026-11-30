@@ -374,15 +374,7 @@ async function ensureTrends() {
   // --- last night's run ---
   // Fold in last night's run before anything else, so the tab is current on arrival rather than one
   // click later. Throttled: flicking between tabs must not re-read the sheets every time.
-  if (!T_BUSY && Date.now() - T_NIGHT_RUN > 600000) {
-    tMsg('Bringing in last night\'s figures…');
-    let from = '';
-    try { from = await tNightly(); } catch (e) { /* fall through to whatever is on screen */ }
-    renderTrends();
-    const amz = T_MATCH.biz || T_MATCH.ads;
-    tMsg(from ? `Up to date — nightly run of ${from}, plus today read live.`
-      + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '') : '');
-  }
+  if (!T_BUSY && Date.now() - T_NIGHT_RUN > 600000) await tNightlyShow();
   // --- queued ad reports ---
   // One cheap sweep for reports Amazon has finished since last time. This is what makes the
   // ask-now-collect-later design work without anybody having to remember to come back and press
@@ -394,6 +386,39 @@ async function ensureTrends() {
       ? `Collected ${got} ad report${got === 1 ? '' : 's'} that finished since last time.`
       : `${TREND.pending.length} ad report${TREND.pending.length === 1 ? '' : 's'} still building at Amazon's end — open this tab again in a few minutes.`);
   }
+}
+
+/* "BRINGING IN LAST NIGHT'S FIGURES…" ALWAYS ENDS (30 Nov audit: it never went away). It used to be replaced only when
+ * tNightly came back, and cleared to nothing when the run brought nothing new — so a call that hung left it for good, and a
+ * quiet run left no word at all. Now it ends one of three ways, each said: done ("Up to date …" or "nothing new …"), an error
+ * with its reason, or a timeout after T_NIGHT_WAIT (the page keeps what was stored, and folds the run in if it comes later). */
+const T_NIGHT_WAIT = 90000;
+async function tNightlyShow() {
+  tMsg('Bringing in last night\'s figures…');
+  const run = tNightly();
+  let res;
+  try {
+    res = await Promise.race([run.then(v => ({ v })), new Promise(r => setTimeout(() => r({ late: true }), T_NIGHT_WAIT))]);
+  } catch (e) { res = { err: String((e && e.message) || e) }; }
+  const stored = TREND.at ? ` Showing what was stored (sales as at ${TREND.at}).` : ' Showing what was stored.';
+  if (res.late) {
+    tMsg(`Last night's figures are taking over ${Math.round(T_NIGHT_WAIT / 1000)} seconds to come back from the backend.${stored} They are folded in if they arrive.`, true);
+    run.then(v => { if (!$('paneTrends').classList.contains('hide')) { renderTrends(); tMsg(tNightlyWords(v)); } }, e => tMsg('Last night\'s figures could not be brought in: ' + String((e && e.message) || e) + '.' + stored, true));
+    return;
+  }
+  try { renderTrends(); } catch (e) { res = { err: 'the page could not be drawn again: ' + String((e && e.message) || e) }; }
+  if (res.err) tMsg(`Last night's figures could not be brought in: ${res.err}.${stored}`, true);
+  else tMsg(tNightlyWords(res.v), T_NIGHT_ERR.length > 0);
+}
+// The message after a run: what it brought, and what could not be read.
+function tNightlyWords(from) {
+  const amz = T_MATCH.biz || T_MATCH.ads;
+  const miss = T_NIGHT_ERR.length ? ` Could not be read: ${T_NIGHT_ERR.join('; ')}.` : '';
+  const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
+  return (from ? `Up to date — nightly run of ${from}, plus today read live.`
+    + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '')
+    : `Nothing new from last night's run — showing what was stored${TREND.at ? ` (sales as at ${TREND.at})` : ''}.`)
+    + (behind ? ` Sales data ends ${tDayTxt(behind)} — the nightly job may be stuck.` : '') + miss;
 }
 
 // The day's array in TREND for one brand, created (all zeros) when it is not there yet.
@@ -641,6 +666,16 @@ function tPeriodKey(day) {
   if (T_GRAN === 'month') return day.slice(0, 7);
   return d.getUTCFullYear() + '-Q' + (Math.floor(d.getUTCMonth() / 3) + 1);
 }
+// The last day of period k under T_GRAN, never after today (the running period holds its days so far).
+function tKeyEnd(k) {
+  let e;
+  if (T_GRAN === 'day') e = k;
+  else if (T_GRAN === 'week') e = sdShift(k, 6);
+  else if (T_GRAN === 'month') { const [y, m] = k.split('-').map(Number); e = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
+  else { const [y, q] = k.split('-Q').map(Number); e = new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10); }
+  const t = sdToday();
+  return e > t ? t : e;
+}
 // The column title of one period key: "Aug '26", "Q3 '26", the week label, or "Aug 3".
 function tPeriodLabel(k) {
   if (T_GRAN === 'month') {
@@ -682,8 +717,11 @@ function tSeries(o) {
   const keys = Object.keys(agg).sort();
   if (r.from) return { keys, agg, adKnown, from: r.from, to: r.to };
   const span = r.n || 26;
-  // "Last 1" is the last FULL period (yesterday, last week…): the running one alone has no ad figures yet.
-  const pool = span === 1 ? keys.filter(k => k < tPeriodKey(sdToday())) : keys;
+  // "Last 1" is the last FULL period (yesterday, last week…): the running one alone has no ad figures yet — and a period
+  // whose days run past the last day with sales figures is not full either (30 Nov audit: a stuck nightly, sales to 23 Nov,
+  // and "Last full week" read the week of 23–29 Nov at ▼63%).
+  const se = tSalesEnd(brands);
+  const pool = span === 1 ? keys.filter(k => k < tPeriodKey(sdToday()) && (!se || k < tPeriodKey(sdShift(se, 1)))) : keys;
   return { keys: pool.slice(-span), agg, adKnown };
 }
 
@@ -792,9 +830,12 @@ function renderTrends() {
   const spOnly = allFrom && TREND.adFrom && TREND.adFrom < allFrom && keys.length && keys[0] < allFrom
     ? ` · before ${esc(allFrom)} the ad figures are Sponsored Products only` : '';
   const adLbl = l => ((adAll || !adAny) ? l : `${l} · ${covered.length}${T_GRAN[0]}`).replace(/^(Ad Spend|TACOS|Ad Sales|ACOS|CTR)$/, '$1' + tAdTag());
+  // Sales figures that stop before yesterday (a stuck nightly) are said here, on the line the boxes repeat.
+  const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
+  const behindTxt = behind ? ` · <b class="ui-neg">sales data ends ${esc(tDayTxt(behind))}</b>` : '';
   $('tKpis').innerHTML = `<div class="kpi" style="flex-basis:100%">
-    <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}</span>
-      <span class="kpiwhen">${TREND.at ? 'sales as at ' + esc(TREND.at) : 'not pulled yet'}${adNote}${spOnly}</span></div>
+    <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}${keys.length ? ' · ' + esc(tRangeText({ from: keys[0], to: tKeyEnd(keys[keys.length - 1]) })) : ''}</span>
+      <span class="kpiwhen">${TREND.at ? 'sales as at ' + esc(TREND.at) : 'not pulled yet'}${behindTxt}${adNote}${spOnly}</span></div>
     <div class="metrics">
       ${kpi('Sales', money(total[T_I.sales]))}
       ${kpi(adLbl('Ad Spend'), money(adAny ? adTot[T_I.spend] : null))}

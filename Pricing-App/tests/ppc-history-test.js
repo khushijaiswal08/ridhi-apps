@@ -335,7 +335,8 @@ if (require.main === module) (async () => {
     $('panePpch').classList.remove('hide');
     await C.ensurePpch();
     ok('rules not deployed: read from this browser, in range only', C.PPCH.where === 'local' && C.PPCH.items.map(x => x.id).join(',') === 'p1,p2');
-    ok('the data line says where it is kept, and this device', /Kept in this browser only/.test($('ppchMsg').innerHTML) && /This device: Windows · Chrome 131/.test(strip($('ppchMsg').innerHTML))
+    // 30 Nov: a device is named by its id; the browser it runs now beside it.
+    ok('the data line says where it is kept, and this device', /Kept in this browser only/.test($('ppchMsg').innerHTML) && /This device: Device [a-z0-9]{6} \(id …[a-z0-9]{6} · now Windows · Chrome 131\)/.test(strip($('ppchMsg').innerHTML))
       && /Name it/.test($('ppchMsg').innerHTML) && /Sellora records the login and device for every change made here\./.test($('ppchMsg').innerHTML) && /last 90 days · 2 changes/.test(strip($('ppchMsg').innerHTML)), strip($('ppchMsg').innerHTML));
     const t = $('ppchTable').innerHTML;
     ok('By change: one row per change, with its chevron, status chip, person and device', (t.match(/class="ppch-row/g) || []).length === 2 && /class="sta-caret"/.test(t)

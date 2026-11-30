@@ -76,8 +76,9 @@ const ADSH = (() => {
   // sig = what the bar last drew; all = "Show all"; open = the bar is open; seen = it has been opened once.
   // exp = the suggestions whose table is opened to every row.
   // amz = Amazon's listing status per "<brand>|<sku>" (the Image Manager snapshot, AMZ.map); amzAt = when each brand's was saved.
+  // sta = Search Term Analysis's own data for Money at stake ({ st: idle / loading / ready / failed, err }), see staWarm.
   const HS = { st: 'idle', src: { terms: 'idle', tgts: 'idle', stock: 'idle', amz: 'idle' }, terms: null, tgts: null, flat: null, stock: null, stockAt: {},
-    amz: null, amzAt: {},
+    amz: null, amzAt: {}, sta: { st: 'idle', err: '' },
     stSum: null, at: '', miss: {}, ver: 0, sig: '', all: false, open: false, seen: false, memo: new Map(), exp: new Set() };
 
   /* ---------- small helpers ---------- */
@@ -881,6 +882,24 @@ const ADSH = (() => {
     } catch (e) { win = ''; }
     return `<div class="adt-asof"><b>Data as of</b>${parts.join('')}${win}</div>`;
   }
+  /* MONEY AT STAKE IS SEARCH TERM ANALYSIS'S (30 Nov audit: $24,883 here over 30 Oct – 28 Nov, $1,712 there over 23 Oct – 21
+   * Nov, both called money at stake). The big figure is now that page's own — staNumbers: Burning money and Competing paths,
+   * each term counted once, over its settled window (days 8–37, every sale in) — with its dates and its name, exactly as it
+   * reads there. What the Recommendation's suggestions name (their own checks over the nightly 30 days) is a different figure:
+   * it stays, under its own name and dates, with a chip per suggestion. HS.sta: that page's data, loaded once (staLoad) after
+   * the three caches are handed over (share), so nothing is downloaded twice. */
+  function staWarm(c) {
+    if (HS.sta.st !== 'idle' || typeof staLoad !== 'function' || !(ST.loaded || (c && c.st === 'ready' && HS.st === 'ready'))) return;
+    HS.sta.st = 'loading';
+    staLoad().then(() => { HS.sta.st = ST.loaded && ST.extra ? 'ready' : 'failed'; HS.sta.err = ST.loadErr || ''; },
+      e => { HS.sta.st = 'failed'; HS.sta.err = String((e && e.message) || e); })
+      .then(() => { HS.ver++; paint(); });
+  }
+  // That page's figures for the brand(s) in view: { st, n (staNumbers), err }.
+  function staFig() {
+    if (HS.sta.st !== 'ready') return HS.sta;
+    try { return { st: 'ready', n: staNumbers($('tBrand').value || 'ALL') }; } catch (e) { return { st: 'failed', err: String((e && e.message) || e) }; }
+  }
   function stakePaint(c, found, wait) {
     const el = $('tStake');
     if (!el) return;
@@ -891,17 +910,30 @@ const ADSH = (() => {
     el.classList.remove('hide');
     const s = stakeOf(found || []);
     const waiting = (wait || []).some(x => STAKE_NAME[x.id]);
-    const tip = 'Money the suggestions below name as going out with little or nothing coming back: spend above your ACoS range, campaigns and search terms with no sales, ads on products out of stock or out of search, and ad spend above a product\'s sales. The first figure counts each campaign once (the largest suggestion in it); the second adds every suggestion up, so the true figure is between the two. Last 30 days (ad spend above sales: the last four finished weeks).';
-    const big = found == null ? '<b class="adt-sk-v"><span class="adh-skel adh-skel-w"></span></b>'
-      : s.hi > 0 ? `<b class="adt-sk-v">${dollars(s.lo)}</b>${s.hi - s.lo >= 1 ? `<small>to ${dollars(s.hi)}</small>` : ''}`
-      : '<b class="adt-sk-v adt-sk-ok">$0</b><small>nothing found</small>';
+    const brandTxt = esc(BRAND_NAME[$('tBrand').value] || 'Both brands');
+    // --- the big figure: Search Term Analysis's Money at stake, its window and its name ---
+    const F = staFig(), N = F.n;
+    const winTxt = N && N.from ? `${dayTxt(N.from)} – ${dayTxt(N.to)}` : '';
+    const tip = 'Search Term Analysis\'s Money at stake, exactly as that page shows it: what Burning money and Competing paths would save, each search term counted once (the larger of the two), '
+      + 'over its 30-day window — settled, days 8 to 37 ago, so every sale is in. Overlap against a provisional lead (no unit cost or target to prove it profitable) is shown apart. '
+      + 'The figure under it, "named by the suggestions below", is the Recommendation\'s own: its checks over the nightly 30 days, a different window and a different measure.';
+    const big = N ? `<b class="adt-sk-v">${dollars(N.stake)}</b>${N.prov >= 1 ? `<small>+ ${dollars(N.prov)} provisional</small>` : ''}`
+      : F.st === 'failed' ? `<b class="adt-sk-v">—</b><small>Search Term Analysis's figures could not be read${F.err ? ': ' + esc(F.err) : ''}</small>`
+      : '<b class="adt-sk-v"><span class="adh-skel adh-skel-w"></span></b>';
+    const sub = N ? `Search Term Analysis · ${esc(N.win)} · ${esc(winTxt)} · ${brandTxt} · Burning money ${dollars(N.burn)} on ${cnt(N.burnN)} term row${N.burnN === 1 ? '' : 's'}`
+      : `Search Term Analysis · ${F.st === 'failed' ? 'not available' : 'loading its figures…'} · ${brandTxt}`;
+    // --- the Recommendation's own figure, under its own name and window ---
+    const tp = c.brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
+    const recWin = tp && tp.from ? `${dayTxt(tp.from)} – ${dayTxt(tp.to)}` : 'last 30 days';
+    const rec = found == null ? '<span class="adh-skel adh-skel-w"></span>'
+      : s.hi > 0 ? `<b>${dollars(s.lo)}</b>${s.hi - s.lo >= 1 ? ` <small>to ${dollars(s.hi)}</small>` : ''}` : '<b>$0</b> <small>nothing found</small>';
     const chips = s.waste.sort((p, q) => q.money.v - p.money.v).map(f => `<button type="button" class="adt-sk-chip adh-${f.sev}" data-f="${esc(f.id)}" title="${esc(f.title)}">`
       + `<span>${esc(STAKE_NAME[f.id] || f.cat)}</span><b>${dollars(f.money.v)}</b></button>`).join('')
       + (waiting ? '<span class="adt-sk-wait">still adding up…</span>' : '');
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
       + `<span class="adt-sk-l">Money at stake<span class="adx-i" title="${esc(tip)}">i</span></span>`
-      + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub">last 30 days · ${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')}</span></div>`
-      + `<div class="adt-sk-chips">${chips}</div></div>${asOfHtml(c)}`;
+      + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub">${sub}</span></div>`
+      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named by the suggestions below · ${esc(recWin)}: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
     if (!el.dataset.wired) {
       el.dataset.wired = '1';
       const go = id => {
@@ -938,6 +970,7 @@ const ADSH = (() => {
     if (sig === HS.sig && el.innerHTML) return;
     HS.sig = sig;
     share(c);
+    staWarm(c);
     const brandTxt = esc(BRAND_NAME[$('tBrand').value] || 'Both brands');
     const wrap = (sum, body, cls) => `<details class="adh-dd${cls ? ' ' + cls : ''}"${HS.open ? ' open' : ''}><summary class="adh-sum">${sum}</summary><div class="adh-body">${body}</div></details>`;
     // --- loading, failed, or nothing to check ---

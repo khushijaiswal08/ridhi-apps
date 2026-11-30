@@ -163,6 +163,20 @@ function ppchTrailOf(x) {
 // The name a step is shown with, and its device.
 const ppchName = e => (e && (e.person || staWho(e.email))) || '—';
 const ppchDevOf = e => (!e || e.sys ? '' : e.dev ? e.dev.name || e.dev.label || '' : 'not recorded');
+/* A DEVICE IS ITS ID (30 Nov audit: "This device" on rows recorded with Chrome 157 and with Chrome 158 — the browser had
+ * updated itself, the device id kept in this browser had not, so both rows were rightly this device but read like two). The
+ * table names a device by the name given to it, else "Device" and the end of its id; under it, the browser that step was
+ * recorded with — each row its own, never today's. */
+const ppchDevShort = id => String(id || '').slice(-6);
+function ppchDevName(e) {
+  if (!e || e.sys) return '';
+  const d = e.dev;
+  if (!d || (!d.id && (!d.label || d.label === 'not recorded'))) return 'not recorded';
+  return d.name || (d.id ? 'Device ' + ppchDevShort(d.id) : d.label);
+}
+// The browser a step was recorded with ("Windows · Chrome 157"), '' when not recorded.
+const ppchDevBrowser = e => (e && !e.sys && e.dev && e.dev.label && e.dev.label !== 'not recorded' && (e.dev.id || e.dev.name) ? e.dev.label : '');
+const ppchDevMine = e => !!(e && e.dev && e.dev.id && e.dev.id === ppchDeviceId());
 
 /* ---------- "Who is making this change?" (shared login) and "Name this device" ---------- */
 let PPCH_DLG = null, PPCH_ASK = null, PPCH_NO = 0;
@@ -359,7 +373,7 @@ function ppchDataLine(n) {
   if (PPCH.where === 'fs') parts.push('<span class="sta-ok">✓ Shared: everyone with Search Term Analysis sees the same record</span>');
   else if (PPCH.where === 'local') parts.push(`<span class="sta-bad" title="${staEsc(PPCH.err)}">Kept in this browser only: the shared record needs its database rule (adsActions in firestore.rules)</span>`);
   const d = ppchDevice();
-  parts.push(`This device: ${d.name ? `<b>${staEsc(d.name)}</b> (${staEsc(d.label)})` : staEsc(d.label)} · <button type="button" class="sta-linkbtn" data-ppchname="dev">${d.name ? 'Rename' : 'Name it'}</button>`);
+  parts.push(`This device: <b>${staEsc(d.name || 'Device ' + ppchDevShort(d.id))}</b> <span class="sta-dash" title="Device id ${staEsc(d.id)}">(id …${staEsc(ppchDevShort(d.id))} · now ${staEsc(d.label)})</span> · <button type="button" class="sta-linkbtn" data-ppchname="dev">${d.name ? 'Rename' : 'Name it'}</button>`);
   if (ppchShared(ppchMe())) {
     const p = ppchPerson();
     parts.push(`Changes from here are made as ${p ? `<b>${staEsc(p)}</b>` : '<span class="sta-bad">nobody yet</span>'} · <button type="button" class="sta-linkbtn" data-ppchname="person">${p ? 'Change' : 'Set the name'}</button>`);
@@ -390,11 +404,12 @@ function ppchChips(kinds) {
 const ppchPerson1 = (e, withDev) => `<b>${staEsc(ppchName(e))}</b><small class="sta-s ppch-mail"${e && e.email ? ` title="${staEsc(e.email)}"` : ''}>${e && e.sys ? 'Amazon\'s own record' : staEsc((e && e.email) || '—')}</small>`
   + (withDev && e && !e.sys ? ppchDev1(e) : '');
 function ppchDev1(e) {
-  const t = ppchDevOf(e);
+  const t = ppchDevName(e);
   if (!t) return staDash;
-  const mine = e.dev && e.dev.id && e.dev.id === ppchDeviceId();
-  const tip = e.dev ? [e.dev.name && e.dev.label ? e.dev.label : '', e.dev.id ? 'device ' + e.dev.id : ''].filter(Boolean).join(' · ') : '';
-  return `<small class="sta-s"${tip ? ` title="${staEsc(tip)}"` : ''}>${staEsc(t)}${mine ? ' · this device' : ''}</small>`;
+  const br = ppchDevBrowser(e), mine = ppchDevMine(e);
+  const tip = e.dev && e.dev.id ? 'Device id ' + e.dev.id + (br ? ' · recorded with ' + br : '') : '';
+  return `<small class="sta-s ppch-dv"${tip ? ` title="${staEsc(tip)}"` : ''}>${staEsc(t)}${mine ? ' · <b>this device</b>' : ''}</small>`
+    + (br ? `<small class="sta-s ppch-br">recorded with ${staEsc(br)}</small>` : '');
 }
 const ppchVerb = e => PPCH_VERB[e.act] || e.act || '';
 // The row button: back to the screen the change was made on.
@@ -435,7 +450,7 @@ function ppchDrawItems(items, total, loading) {
     if (!open) return row;
     const tl = m.trail.map(e => `<li class="${e.sys ? 'sys ' : ''}${e.old ? 'old ' : ''}${PPCH_DOT[e.act] ? 'is-' + PPCH_DOT[e.act] : ''}"><span class="ppch-t">${staEsc(ppchWhen(e.t))}</span> · <b>${staEsc(ppchVerb(e))}</b>`
       + `${e.batch ? ` <span class="sta-dash">(bulk file ${staEsc(e.batch)})</span>` : ''} · ${staEsc(ppchName(e))}${e.email ? ` <span class="sta-dash">${staEsc(e.email)}</span>` : ''}`
-      + `${e.sys ? '' : ` · <span class="ppch-dev">${staEsc(ppchDevOf(e) || 'not recorded')}</span>`}${e.note ? ` · <span class="sta-bad">${staEsc(e.note)}</span>` : ''}</li>`).join('');
+      + `${e.sys ? '' : ` · <span class="ppch-dev">${staEsc(ppchDevName(e))}${ppchDevBrowser(e) ? ` (recorded with ${staEsc(ppchDevBrowser(e))})` : ''}${ppchDevMine(e) ? ' · this device' : ''}</span>`}${e.note ? ` · <span class="sta-bad">${staEsc(e.note)}</span>` : ''}</li>`).join('');
     return row + `<tr class="ppch-steps" id="ppchS-${staEsc(m.id)}"><td colspan="${COLS}"><ol class="ppch-tl" aria-label="Steps of ${staEsc(m.label)}">${tl}</ol></td></tr>`;
   }).join('');
   $('ppchTable').innerHTML = `<thead><tr><th class="sta-stick">Change</th><th>What changes</th><th>Status</th><th>Last step</th><th title="The person, their login and their device">By · device</th>

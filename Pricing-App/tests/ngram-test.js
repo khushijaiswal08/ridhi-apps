@@ -309,7 +309,9 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
       && Math.abs(PC.staPlanHead(L2).sp - B2.sp) < 0.005 && PC.staPlanHead(L2).n === L2.burn.length
       && P2.$('stBoxes').innerHTML.includes(money0(B2.sp)) && PC.staPlanHead(L2).html.includes(money0(B2.sp)), `${B2.sp} / ${chipSum} / ${PC.staPlanHead(L2).sp}`);
     ok('2. …each Burning-money chip says its $ and they add up to the box', /Next step · term rows/.test(P2.$('stActBar').innerHTML) && P2.$('stActBar').innerHTML.includes(`<span>${L2.burn.length} · ${money0(B2.sp)}</span>`), P2.$('stActBar').innerHTML.slice(0, 300));
-    ok('2. …and the plan says why its moves add up to less', /the moves do not add up to it/.test(PC.staPlanHead(L2).html));
+    // 30 Nov: the moves are measured in Burning money's own unit (staMoveMoney) and add up to at most it.
+    const RM = PC.staPlanRules(L2), H2 = PC.staPlanHead(L2, RM);
+    ok('2. …and the plan says how much of it its moves cover, each term row once', /The moves below cover <b>\$[\d,]+<\/b> of it/.test(H2.html) && H2.cover <= B2.sp + 0.005, `${H2.cover} / ${B2.sp}`);
     PC.staFChips('stChips', 5, 12, [{ k: 'q', t: 'Search', v: 'x' }]);
     const fc1 = P2.$('stChips').innerHTML;
     PC.staFChips('stChips', 3, 9, [{ k: 'q', t: 'Search', v: 'x' }], 'campaigns');

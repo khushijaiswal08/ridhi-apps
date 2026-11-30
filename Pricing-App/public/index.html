@@ -3266,6 +3266,13 @@
   .pw-inl .pw-sec h4{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .pw-hero-t small .px-i{width:18px;height:18px;vertical-align:-4px}
   @media(max-width:1100px){.pw-inl .pw-body{grid-template-columns:minmax(0,1fr)}.pw-inl .pw-hero{grid-template-columns:1fr 1fr}}
+  /* 30 Nov 2026 (Ads audit): the four figures beside the sales were cut off on the right — five columns in half the panel, each
+     "before → now" on one line. The sales take the first row; the four share the rows under it, as many to a row as fit, and a
+     figure wraps at its arrow rather than run out of its cell. */
+  .pw-inl .pw-hero{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+  .pw-inl .pw-hero-m,.pw-inl .pw-hero-t{grid-column:1/-1}
+  .pw-inl .pw-hero-k{min-width:0}
+  .pw-inl .pw-hero-k b{white-space:normal;overflow-wrap:anywhere}
   @media(prefers-reduced-motion:reduce){.pw-inl.pw-in,.px-ipop{animation:none}#panePpcn .px-i{transition:none}}
   /* 13 Nov, data pass: old ASINs (not in Listing Health) and where the ad report stops */
   .px-oldtag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;vertical-align:2px;color:var(--warn-ink);background:var(--warn-bg)}
@@ -5836,6 +5843,11 @@
   .adt-sk-chip:hover{transform:translateY(-1px);box-shadow:var(--sh-1)}
   .adt-sk-chip span{color:var(--muted)} .adt-sk-chip b{color:var(--sev-ink,var(--ink));font-variant-numeric:tabular-nums}
   .adt-sk-wait{font-size:12px;color:var(--faint);align-self:center}
+  /* 30 Nov 2026 (Ads audit): Money at stake is Search Term Analysis's figure and window; its line under it wraps, and the
+     Recommendation's own figure sits before its chips, under its own name. */
+  #tStake .adt-sk-sub{white-space:normal;max-width:420px;line-height:1.45}
+  .adt-sk-rec{flex:1 1 100%;font-size:12px;color:var(--muted)}
+  .adt-sk-rec b{color:var(--ink);font-variant-numeric:tabular-nums}
   .adt-asof{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:11.5px;color:var(--muted)}
   .adt-asof>b{font-weight:600;color:var(--ink)}
   .adt-asof-i em{font-style:normal;color:var(--faint);margin-right:2px}
@@ -6442,6 +6454,18 @@
   #panePpch table.xl td.ppch-what{white-space:normal;min-width:150px;max-width:250px;font-variant-numeric:tabular-nums;color:var(--ink)}
   #panePpch .ppch-mail{max-width:170px;overflow:hidden;text-overflow:ellipsis}
   #panePpch .ppch-cut{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+  /* 30 Nov 2026 (Ads audit): the table fits the page — Campaign and Open were off to the right. Long campaign and ad-group names
+     wrap, the narrow cells shrink, the row button wraps under itself; no column is hidden. */
+  #panePpch table.xl{width:100%}
+  #panePpch table.xl td,#panePpch table.xl th{padding-left:10px;padding-right:10px}
+  #panePpch table.xl th.sta-stick,#panePpch table.xl td.sta-stick{min-width:170px;max-width:230px}
+  #panePpch table.xl td.ppch-what{min-width:120px;max-width:210px}
+  #panePpch table.xl td.sta-path{min-width:150px;max-width:240px}
+  #panePpch table.xl td.sta-path b,#panePpch table.xl td.sta-path small,#panePpch table.xl td .sta-term{white-space:normal;overflow-wrap:anywhere;max-width:none}
+  #panePpch table.xl td .sta-s{white-space:normal;overflow-wrap:anywhere}
+  #panePpch table.xl td .ppch-when,#panePpch table.xl td.ppch-when{white-space:nowrap}
+  #panePpch table.xl td button.sta-btn.sm{white-space:normal;max-width:120px;text-align:left;line-height:1.3}
+  #panePpch .ppch-br{color:var(--faint)}
   #panePpch table.xl tr.ppch-steps td{background:var(--soft);padding:12px 16px 4px}
   #panePpch ol.ppch-tl{list-style:none;margin:0;padding:0;position:sticky;left:16px;width:max-content;max-width:min(980px,calc(100vw - 80px))}
   #panePpch .ppch-tl li{--c:var(--brand);position:relative;padding:0 0 10px 20px;font-size:12.5px;line-height:1.45;color:var(--muted);white-space:normal}
@@ -6646,6 +6670,10 @@
   .sta-scope .sta-tgtwarn svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .sta-scope .sta-tgtwarn button.sta-btn{flex:none;color:var(--rev-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rev) 60%,var(--card))}
   @media (max-width:640px){.sta-scope .sta-tgtwarn{flex-wrap:wrap}}
+  /* 30 Nov 2026 (Ads audit): the small terms' own line right under Burning money (staSmallLine), across the four boxes. */
+  .sta-scope .sta-smallline{grid-column:1/-1;margin-top:-2px;padding:9px 14px;border-radius:var(--r-row);background:var(--soft);color:var(--muted);
+    box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;line-height:1.5}
+  .sta-scope .sta-smallline b{color:var(--ink)}
   .sta-sellwarn{display:none;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--act-ink);white-space:normal}
   tr.sta-sellon .sta-sellwarn{display:block}
   tr.sta-sellon td{background:color-mix(in srgb,var(--act) 7%,var(--card))}
@@ -47904,20 +47932,48 @@ function tMatchApply() {
  * against Amazon-only ad spend and quietly bend TACOS, ACOS and organic share.
  */
 let T_NIGHT_RUN = 0;                            // when this last ran in this session
+// What could not be read on the last run, in plain words ('daily sales: …'); the message line says it (ensureTrends).
+let T_NIGHT_ERR = [];
+// The run under way, so a second opening of the tab joins it instead of starting another.
+let T_NIGHT_P = null;
+/* ONE MERGE, NOTHING AWAITED IN IT (30 Nov audit: the Overview's top cards read $3,629,940 / $668,906 / 31.7% while its bar
+ * chart read $3,623,915 / $654,762 / 30.9% for the same 13 weeks, and "Bringing in last night's figures…" never went away).
+ * tNightly used to write each cache into TREND as it arrived, awaiting the backend between them. While it waited — for ever,
+ * when a call hung — TREND was half merged: the nightly's Sponsored-Products-only, 30-day ad figures and the workbooks' sales
+ * written, Amazon's own all-types, 7-day totals and Seller Central's sales not yet laid back over them. The cards kept the last
+ * full draw; the bar chart redraws itself from TREND whenever its width changes, and so showed the half-merged store. Now every
+ * call is made first (at the same time), then everything is written in one go with nothing awaited in between, so no screen
+ * can ever draw a half-merged store. */
 // Merge the nightly caches (daily sales, ads) and the last five live days into TREND, save, and return the
 // nightly run's stamp ('' when nothing changed).
-async function tNightly() {
+function tNightly() {
+  if (!T_NIGHT_P) T_NIGHT_P = tNightly_().finally(() => { T_NIGHT_P = null; });
+  return T_NIGHT_P;
+}
+async function tNightly_() {
   const brands = tBrands();
   const today = sdToday();                      // the marketplace's day, never the viewer's
   let changed = false, stamp = '';
+  const errs = [];
+  // A cache the backend has not written yet is not an error ("nothing cached"): what is on screen stays.
+  const get = async (p, what) => {
+    try { return await baCall(p); } catch (e) {
+      const m = String((e && e.message) || e);
+      if (!/nothing cached/i.test(m)) errs.push(`${what}: ${m}`);
+      return null;
+    }
+  };
+  // --- every call first, at the same time ---
+  const [rDaily, rAds, rLive] = await Promise.all([
+    get({ cache: 'daily' }, 'daily sales'), get({ cache: 'ads' }, 'ad figures'), get({ daily: 'recent', days: 5 }, 'the last five days')]);
+  try { await tMatchLoad(); } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
 
-  // --- sales, units and orders, for every finished day the run covers ---
-  // Today is deliberately skipped: the nightly figure for it is whatever had arrived by 05:00, and
-  // the live top-up below is the honest version of it.
-  try {
-    const r = await baCall({ cache: 'daily' });
-    const d = (r.data && r.data.d) || {};
-    stamp = (r.data && r.data.at) || '';
+  // --- then the merge, in one go: nothing below awaits until the save ---
+  // Sales, units and orders, for every finished day the run covers. Today is deliberately skipped: the nightly figure for
+  // it is whatever had arrived by 05:00, and the live top-up below is the honest version of it.
+  if (rDaily) {
+    const d = (rDaily.data && rDaily.data.d) || {};
+    stamp = (rDaily.data && rDaily.data.at) || '';
     brands.forEach(b => Object.entries(d[b] || {}).forEach(([day, v]) => {
       if (day >= today) return;
       const c = tCell(b, day);
@@ -47926,12 +47982,10 @@ async function tNightly() {
       c[T_I.orders] = v[2] || 0;
       changed = true;
     }));
-  } catch (e) { /* nothing cached yet — whatever is already on screen stays */ }
-
-  // --- ad figures, and the window they can be trusted over ---
-  try {
-    const r = await baCall({ cache: 'ads' });
-    const d = (r.data && r.data.d) || {};
+  }
+  // Ad figures, and the window they can be trusted over.
+  if (rAds) {
+    const d = (rAds.data && rAds.data.d) || {};
     const days = [];
     brands.forEach(b => Object.entries(d[b] || {}).forEach(([day, v]) => {
       const c = tCell(b, day);
@@ -47944,14 +47998,11 @@ async function tNightly() {
       changed = true;
     }));
     tWidenAdWindow(days);
-  } catch (e) { /* the ads phase may not have finished yet — yesterday's window stays */ }
-
-  // --- today and the days around it, live from the tail of the Orders sheets ---
-  // The same call and the same reasoning as the Sales Dashboard: a day is only settled once it is
-  // over, so the last few are re-read rather than trusted from a 05:00 snapshot.
-  try {
-    const r = await baCall({ daily: 'recent', days: 5 });
-    Object.entries(r.d || {}).forEach(([ch, byDay]) => {
+  }
+  // Today and the days around it, live from the tail of the Orders sheets — the same call and the same reasoning as the
+  // Sales Dashboard: a day is only settled once it is over, so the last few are re-read rather than trusted from 05:00.
+  if (rLive) {
+    Object.entries(rLive.d || {}).forEach(([ch, byDay]) => {
       if (!brands.includes(ch)) return;         // skips 'shopError' and Shopify in one test
       Object.entries(byDay).forEach(([day, v]) => {
         const c = tCell(ch, day);
@@ -47961,13 +48012,10 @@ async function tNightly() {
         changed = true;
       });
     });
-  } catch (e) { /* the cached days are still true; only today is missing */ }
-
-  // --- Amazon's own day totals, last, so they win on every day they hold ---
-  try {
-    await tMatchLoad();
-    if (tMatchApply()) changed = true;
-  } catch (e) { /* the figures above stay */ }
+  }
+  // Amazon's own day totals, last, so they win on every day they hold.
+  try { if (tMatchApply()) changed = true; } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
+  T_NIGHT_ERR = errs;
 
   // --- save and report ---
   if (changed) {
@@ -47979,6 +48027,29 @@ async function tNightly() {
   T_NIGHT_RUN = Date.now();
   return changed ? (stamp || 'last night') : '';
 }
+
+/* WHERE THE SALES FIGURES END (30 Nov audit: "Last complete week" with sales only to 23 Nov read ▼63%). A period is complete
+ * only when every one of its days has sales figures — not merely when its last day is past: a nightly run that is stuck leaves
+ * the newest days empty, and a week holding one day of sales is not a week. tSalesEnd: the last day with sales for EVERY brand
+ * in view (the earliest of their last days); '' when none has any. tSalesBehind: that day, when it is before yesterday (the
+ * pages say "sales data ends 23 Nov"); '' when the figures are up to date. */
+function tSalesEnd(brands) {
+  let end = '';
+  (brands || tBrands()).forEach(b => {
+    let last = '';
+    Object.entries((TREND.d || {})[b] || {}).forEach(([day, v]) => {
+      if (v && ((v[T_I.sales] || 0) > 0 || (v[T_I.units] || 0) > 0) && day > last) last = day;
+    });
+    if (last && (!end || last < end)) end = last;     // a brand with no sales at all says nothing about where they end
+  });
+  return end;
+}
+function tSalesBehind(brands) {
+  const end = tSalesEnd(brands);
+  return end && end < sdShift(sdToday(), -1) ? end : '';
+}
+// "23 Nov" for a yyyy-mm-dd day.
+const tDayTxt = d => (d ? `${Number(d.slice(8, 10))} ${W_MON[Number(d.slice(5, 7)) - 1]}` : '');
 /* ============================== FILE: src/app/ads/search-terms.js ============================== */
 /* ================= ADS · SEARCH TERM ANALYSIS: what shoppers typed, what it cost, what to do — and Campaign × Product =================
  * Screen: Search Term Analysis (tab 'st', pane paneSt; core/nav.js calls ensureSt when it opens). Called "Search Terms"
@@ -49186,6 +49257,7 @@ function staVerdict(r, info) {
   r.burned = 0;
   r.kind = '';
   r.ev = '';
+  r.noTgt = false;   // has orders, but no unit cost and no target to judge them against (the no-target warning counts these)
   const b = r.badges;
   const brandTerm = r.tagSet.has('brand');
   const tgt = brandTerm ? STA.BRAND_TGT : ln.tgt, be = brandTerm ? STA.BRAND_TGT : ln.be;
@@ -49253,6 +49325,7 @@ function staVerdict(r, info) {
       r.ev = short;
     } else if (!(r.role === 'other' && r.excess > 0.5 && r.group && r.group.provisional)) {
       r.hold = 'No unit cost: profit not judged';
+      r.noTgt = true;
       b.push(['Selling', 'ok']);
       return finish();
     } else r.ev = short;
@@ -49992,7 +50065,8 @@ function renderSt() {
   staWinBar('stWin');
   // The no-target warning at the top (one piece with N-Gram and Placement), and where Campaign × Product's target comes from.
   const brandsNow = $('stBrand').value === 'ALL' ? ['SP', 'CPC'] : [$('stBrand').value];
-  staTgtWarn('stTgtWarn', brandsNow, 'only search terms with no sales, over 100% ACoS and brand terms are judged: nothing is called above break-even, a Winner or worth scaling, and Campaign × Product says "no target"');
+  const noTgtWhat = 'only search terms with no sales, over 100% ACoS and brand terms are judged: nothing is called above break-even, a Winner or worth scaling, and Campaign × Product says "no target"';
+  staTgtWarn('stTgtWarn', brandsNow, noTgtWhat);
   $('stCpTarget').textContent = `Target ACoS: ${ST.costs ? 'unit costs, else ' : ''}${brandsNow.map(b => { const f = staFb(b); return `${staBrandName(b)} ${f ? Math.round(f.tgt) + '%' : 'no target'}`; }).join(' · ')} →`;
   const nF = ['stFMt', 'stFCt', 'stFV', 'stFTag'].filter(id => $(id).value).length;
   $('stMoreN').textContent = nF;
@@ -50020,6 +50094,8 @@ function renderSt() {
     return;
   }
   let L = staLists();
+  // The warning again, first on the page, now with how many term rows of the window each such brand leaves unjudged.
+  staTgtWarn('stTgtWarn', brandsNow, noTgtWhat, staNoTgtCount(L.M));
   staStBar(L);
   staDataLine(L.M);
   staSummary(L);
@@ -50075,6 +50151,27 @@ function staBurnSum(rows) {
   });
   return { n: (rows || []).length, sp, by };
 }
+// The suggestions, each in its own unit: rows = term rows with a next step (the All view's action chips add up to it), tgts =
+// keywords / targets with a next step (By target), words = words to negate (By word). { rows, tgts, words }.
+function staActCount(L) {
+  return { rows: L.all.filter(r => r.act).length,
+    tgts: L.burnTgt.filter(g => g.next && g.next !== 'limit' && g.next !== 'lowstock' && !g.rl).length,
+    words: L.words.filter(w => w.act).length };
+}
+/* THE SMALL TERMS (30 Nov audit: $107K, 47% of ad spend, sat in "Not listed" while Burning money's alarm read as the whole
+ * waste): search terms under 3 clicks with no order, which the backend keeps only as a total per brand — their clicks are not
+ * split by campaign, so no verdict can be drawn for them yet. { sp, n, ad (the ad spend of the brands in view), on (a product,
+ * campaign or stock filter is on: they cannot be split by it, so they are left out) }. */
+function staSmall(L) {
+  const M = L.M, V = L.V || staView(M);
+  let sp = 0, n = 0, ad = 0;
+  M.brands.forEach(b => {
+    (staTgtsOf(b, M.win).rows || []).forEach(x => { ad += x.sp || 0; });
+    sp += (M.have[b] || {}).dropSpend || 0;
+    n += (M.have[b] || {}).dropped || 0;
+  });
+  return { sp, n, ad, on: !!V.on };
+}
 // What the chips count in each view.
 const staViewUnit = () => (ST_VIEW === 'burn' ? (ST_SUB === 'target' ? 'keywords and targets' : ST_SUB === 'word' ? 'words' : 'term rows') : 'term rows');
 const STA_ACTS = [['neg', 'Negative'], ['reduce', 'Lower bid'], ['pause', 'Pause'], ['exact', 'Add exact'], ['raise', 'Raise bid'], ['hold', 'Watch / hold'], ['review', 'In review']];
@@ -50107,14 +50204,19 @@ function staActBar(rows) {
   const n = {};
   rows.forEach(r => { const a = staActOf(r); n[a] = (n[a] || 0) + 1; });
   if (ST_ACT && !n[ST_ACT]) ST_ACT = '';
-  // Burning money: each chip also says the money it burns (staBurnSum) — together they are the box's figure.
-  const money = ST_VIEW === 'burn' ? staBurnSum(rows) : null;
+  // Burning money by search term: each chip also says the money it burns (staBurnSum) — together they are the box's figure.
+  // By target and By word count keywords / words, not the box's term rows, and their own spend is not Burning money (30 Nov
+  // audit: "Pause $26" read against a plan move of $322): counts only there, in their unit, said on the bar.
+  const unit = staViewUnit(), termRows = unit === 'term rows';
+  const money = ST_VIEW === 'burn' && termRows ? staBurnSum(rows) : null;
   const $of = k => (!money ? '' : ` · ${staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp)}`);
-  const chip = (k, t, c) => `<button type="button" class="sta-chip${ST_ACT === k ? ' on' : ''}${k ? ' a-' + k : ''}" data-a="${k}" aria-pressed="${ST_ACT === k}">${t}<span>${staInt(c)}${$of(k)}</span></button>`;
+  const chip = (k, t, c) => `<button type="button" class="sta-chip${ST_ACT === k ? ' on' : ''}${k ? ' a-' + k : ''}" data-a="${k}" aria-pressed="${ST_ACT === k}" title="${staEsc(`${staInt(c)} ${unit}${money ? ', ' + staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp) + ' of Burning money' : ''}`)}">${t}<span>${staInt(c)}${$of(k)}</span></button>`;
   const shown = ST_ACT ? rows.filter(r => staActOf(r) === ST_ACT) : [];
   const tick = shown.filter(staCanTick);
   const allOn = tick.length && tick.every(r => ST_SEL.has(r.key));
-  bar.innerHTML = `<span class="sta-actl" title="${staEsc(money ? 'Counts and the money burned, by next step: together they are Burning money\'s figure' : 'Counts by next step')}">Next step · ${staEsc(staViewUnit())}</span>` + chip('', 'All', rows.length) + STA_ACTS.filter(([k]) => n[k]).map(([k, t]) => chip(k, t, n[k])).join('')
+  const lbl = money ? 'Counts and the money burned, by next step: together they are Burning money\'s figure'
+    : ST_VIEW === 'burn' ? `Counts of ${unit} by next step — not the box's term rows, and no $: their own spend is not Burning money` : 'Counts by next step';
+  bar.innerHTML = `<span class="sta-actl" title="${staEsc(lbl)}">Next step · ${staEsc(unit)}${ST_VIEW === 'burn' && !termRows ? ' <small class="sta-dash">(not term rows)</small>' : ''}</span>` + chip('', 'All', rows.length) + STA_ACTS.filter(([k]) => n[k]).map(([k, t]) => chip(k, t, n[k])).join('')
     + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} all ${staInt(tick.length)}${tick.length > ST_SIZE ? ' (every page)' : ''}</button>` : '');
   STA_ACTSHOWN = tick;
 }
@@ -50379,6 +50481,35 @@ function staStatus(id, o) {
   return S;
 }
 
+// Money at stake: what Burning money and Competing paths would save, each term counted once (the larger of the two).
+// Overlap cost of a PROVISIONAL lead (no unit cost to prove it profitable) is kept apart (18 Nov audit: it was 94% of the
+// figure, shown as if final): firm is what is sure; prov the provisional part, shown under it. burn: Burning money's term
+// rows; groups: [{ prov (the lead is provisional), rows (its paths) }]. { firm, prov }.
+function staStake(burn, groups) {
+  const firm = new Map(), prov = new Map();
+  (burn || []).forEach(r => firm.set(r.key, Math.max(firm.get(r.key) || 0, r.burned || 0)));
+  (groups || []).forEach(g => (g.rows || []).forEach(r => {
+    if (r.role !== 'other') return;
+    const m = g.prov ? prov : firm;
+    m.set(r.key, Math.max(m.get(r.key) || 0, r.excess || 0));
+  }));
+  let p = 0;
+  prov.forEach((v, k) => { p += Math.max(0, v - (firm.get(k) || 0)); });
+  return { firm: [...firm.values()].reduce((t, v) => t + v, 0), prov: p };
+}
+/* SEARCH TERM ANALYSIS'S FIGURES FOR OTHER PAGES (30 Nov audit: the Overview's Money at stake read $24,883 over 30 Oct – 28
+ * Nov, this page $1,712 over 23 Oct – 21 Nov). The Overview shows THIS page's figures, worked out exactly as the strip and the
+ * boxes here work them out, over the 30-day window (settled: days 8–37, every sale in) and the brand(s) given — never this
+ * page's own filters. Needs the data staLoad reads. { stake, prov, burn, burnN, from, to, settled, win (its words) }. */
+function staNumbers(pick) {
+  const M = staModel(pick || 'ALL', '30');
+  const burn = M.rows.filter(r => r.cat === 'burn');
+  const S = staStake(burn, M.groups.map(g => ({ prov: g.provisional, rows: g.paths })));
+  const B = staBurnSum(burn);
+  const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
+  return { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: x.from || '', to: x.to || '', settled: !!M.settled,
+    win: M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)' };
+}
 // The summary strip: the whole account's Sponsored Products figures for the brands in view, and what is not listed.
 function staSummary(L) {
   const M = L.M, V = L.V || staView(M);
@@ -50396,21 +50527,11 @@ function staSummary(L) {
   // bought after the click.
   let osS = 0, osAll = 0, osN = 0;
   V.rows.forEach(r => { if (r.os != null) { osN++; osS += r.os || 0; osAll += r.s || 0; } });
-  const act = L.all.filter(r => r.act).length + L.burnTgt.filter(g => g.next && g.next !== 'limit' && g.next !== 'lowstock').length + L.words.filter(w => w.act).length;
+  // Suggestions in ONE unit (30 Nov audit: "403 suggestions" against action chips adding to 277): term rows with a next step,
+  // what the All view's action chips add up to. The keyword / target and word suggestions are their own units, said apart.
+  const act = staActCount(L);
   const cell = (k, v, tip, cls, sub) => `<div${cls ? ` class="${cls}"` : ''}${tip ? ` title="${staEsc(tip)}"` : ''}><small>${k}</small><b>${v}</b>${sub ? `<em class="sta-sumsub">${sub}</em>` : ''}</div>`;
-  // Money at stake: what Burning money and Competing paths would save, each term counted once (the larger of the two).
-  // Overlap cost of a PROVISIONAL lead (no unit cost to prove it profitable) is kept apart (18 Nov audit: it was 94% of the
-  // figure, shown as if final): the big figure is what is sure; the provisional part shows under it.
-  const firm = new Map(), prov = new Map();
-  L.burn.forEach(r => firm.set(r.key, Math.max(firm.get(r.key) || 0, r.burned || 0)));
-  L.groups.forEach(g => g.shown.forEach(r => {
-    if (r.role !== 'other') return;
-    const m = g.provisional ? prov : firm;
-    m.set(r.key, Math.max(m.get(r.key) || 0, r.excess || 0));
-  }));
-  const atStake = [...firm.values()].reduce((t, v) => t + v, 0);
-  let provStake = 0;
-  prov.forEach((v, k) => { provStake += Math.max(0, v - (firm.get(k) || 0)); });
+  const { firm: atStake, prov: provStake } = staStake(L.burn, L.groups.map(g => ({ prov: g.provisional, rows: g.shown })));
   const cards = L.burn.reduce((t, r) => t + (r.burned || 0), 0) + L.groups.reduce((t, g) => t + g.shown.filter(r => r.role === 'other').reduce((u, r) => u + (r.excess || 0), 0), 0);
   // Branded / non-branded / small terms not listed / other: four parts that add up to the ad spend and the ad sales
   // (18 Nov audit: the two shares left out the small terms, so their ACoS looked far better than the whole). The small
@@ -50434,7 +50555,10 @@ function staSummary(L) {
     + cell('ACoS', s > 0 ? staPct(sp / s * 100) : '—', 'Ad spend ÷ ad sales: how much of each sale went to ads.')
     + cell('Orders', staInt(o), `Orders Amazon credits to the ads of ${scope}.`) + cell('Clicks', staInt(c), `Clicks on the ads of ${scope}.`)
     + cell('Term rows', staInt(V.rows.length), V.on ? `Term rows (a search term in one ad group) of the ad groups picked, listed one by one, of ${staInt(M.rows.length)} in all. ${STA_F_TIP}` : 'Term rows: a search term in one ad group, listed one by one', '', V.on ? `of ${staInt(M.rows.length)}` : 'a term × its ad group')
-    + cell('Suggestions', staInt(act), `Rows with a next step, after the filters — one per row. The boxes below count search terms and competing-path groups instead (a group holds several paths, and a term can be in more than one box), so they add up differently. Boxes together: ${staMoney0(cards)} before each term is counted once.`, '', 'one per row')
+    + cell('Suggestions', staInt(act.rows), `Term rows (a search term in one ad group) with a next step, after the filters — what the action chips of Every search term add up to (Negative, Lower bid, Pause, Add exact, Raise bid). `
+      + `Besides them: ${staInt(act.tgts)} keyword / target suggestion${act.tgts === 1 ? '' : 's'} (Burning money → By target) and ${staInt(act.words)} word suggestion${act.words === 1 ? '' : 's'} (By word), each in its own unit, never added in. `
+      + `The boxes below count term rows and competing-path groups (a group holds several paths, and a term can be in more than one box), so they add up differently. Boxes together: ${staMoney0(cards)} before each term is counted once.`, '',
+      'term rows')
     + (V.on ? cell('Not listed', '—', 'The small terms (fewer than 3 clicks and no order) are not split by product or campaign, so they are left out under these filters.', '', 'not split by product')
       : cell('Not listed', staMoney0(tail), `${staInt(tailN)} terms with fewer than 3 clicks and no order, too small to list one by one. Their recurring words appear in Burning money → By word.`, '', `${staInt(tailN)} small terms`))
     + `<div class="sta-bline"><span title="Search terms holding a brand term from Lists &amp; settings"><b>Branded</b> ${staMoney0(br.sp)} spend · ACoS ${ac(br)}</span>`
@@ -50463,17 +50587,27 @@ function staTgtOf(b, asin) {
  * target ACoS, a banner at the top of the page (never inside the notes), each with "Set a target ACoS" opening Lists &
  * settings on that brand, scrolled to its target field and focused (staSetOpen). what: the page's own words for what stays
  * off without it. */
-function staTgtWarn(id, brands, what) {
+// unjudged (Search Term Analysis): brand → how many term rows it leaves unjudged ("1,234 term rows not judged: no target"),
+// counted over the whole window (staNoTgtCount); left out on the pages that do not count them.
+function staTgtWarn(id, brands, what, unjudged) {
   const el = $(id);
   if (!el) return;
   const no = staNoTgtBrands(brands);
   el.classList.toggle('hide', !no.length);
   if (!no.length) { el.innerHTML = ''; return; }
   const why = ST.costErr ? 'Unit costs could not be read for your account (Profit &amp; Margin access needed)' : 'No unit costs in Profit &amp; Margin';
+  const cnt = b => (unjudged && unjudged[b] != null ? ` <b class="sta-tgtwarn-n">${staInt(unjudged[b])} term row${unjudged[b] === 1 ? '' : 's'} not judged: no target.</b>` : '');
   el.innerHTML = no.map(b => `<div class="sta-tgtwarn" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>`
-    + `<div><b>${staEsc(staBrandName(b))}: no target ACoS.</b> ${why}, and no target in Lists &amp; settings — ${staEsc(what || 'nothing is judged against a target')}. `
+    + `<div><b>${staEsc(staBrandName(b))}: no target ACoS.</b>${cnt(b)} ${why}, and no target in Lists &amp; settings — ${staEsc(what || 'nothing is judged against a target')}. `
     + 'Unit costs replace it product by product when they arrive.</div>'
     + `<button type="button" class="sta-btn sm" data-settgt="${b}">Set a target ACoS</button></div>`).join('');
+}
+// Per brand: the term rows of the window with orders that are not judged for want of a target (r.noTgt). { brand: n }.
+function staNoTgtCount(M) {
+  const n = {};
+  M.brands.forEach(b => { n[b] = 0; });
+  M.rows.forEach(r => { if (r.noTgt) n[r.brand] = (n[r.brand] || 0) + 1; });
+  return n;
 }
 // Is any brand in view without unit costs AND without a target ACoS (only no-sales and brand terms are judged)?
 function staNoTarget() {
@@ -50534,7 +50668,17 @@ function staBoxes(L) {
     + box('scale', 'var(--accent)', 'Worth scaling', staInt(L.scale.length), `term row${L.scale.length === 1 ? '' : 's'}`, scaleQ, 'Raise bids, add as exact')
     + box('paths', 'var(--brand)', 'Competing paths', staInt(L.groups.length), 'search terms (one per product)', pathsQ, provEx >= 1 ? 'Keep the lead path (provisional)' : 'Keep the lead path')
     + box('rl', 'var(--violet-ink)', 'Review list', staInt(open.length), 'waiting',
-      appr ? `${staInt(appr)} approved, ready for the bulk file.` : 'Approve, then download as an Amazon bulk file.', 'Open the review list');
+      appr ? `${staInt(appr)} approved, ready for the bulk file.` : 'Approve, then download as an Amazon bulk file.', 'Open the review list')
+    + staSmallLine(staSmall(L), burned);
+}
+// The small terms' own line, right under Burning money: their spend is not judged yet, so the alarm is not the whole waste.
+function staSmallLine(s, burned) {
+  if (s.on) return '<div class="sta-smallline" role="note"><b>Small terms:</b> not split by product or campaign, so left out under these filters — not judged yet (needs per-campaign clicks from the backend).</div>';
+  if (!(s.sp >= 1)) return '';
+  const pct = s.ad > 0 ? ` (${staPct(s.sp / s.ad * 100)} of ad spend)` : '';
+  return `<div class="sta-smallline" role="note" title="Search terms with fewer than 3 clicks and no order. The backend keeps them only as a total per brand, without their clicks per campaign, so no verdict can be drawn for them. Their recurring words are in Burning money → By word.">`
+    + `<b>Small terms: ${staMoney0(s.sp)}</b>${pct} on ${staInt(s.n)} search term${s.n === 1 ? '' : 's'} — <b>not judged yet</b>: needs per-campaign clicks from the backend. `
+    + `Not in Burning money's ${staMoney0(burned)}.</div>`;
 }
 
 // The view's title and sub-line.
@@ -52210,6 +52354,73 @@ async function staUnapply(x) {
  * kept for the day per brand (Plan again makes a new one). */
 const STA_PLAN_LOCAL = 'staPlan';
 let STA_PLAN = null;
+/* ONLY A MOVE'S TITLE, WHY AND KEYS (30 Nov audit: a move read "…wait, none of these are our own brand terms"). The backend
+ * asks Claude for JSON with those three fields, but Claude can still write its own thinking INSIDE them. Every plan — Claude's,
+ * Sellora's rules, one kept from earlier today — is drawn through staPlanClean: nothing outside title / why / keys is shown,
+ * and a field that reads as self-talk is cut to its first plain sentence (empty when it has none). Quoted search terms are
+ * left out of the test, so a term like "wait staff apron" never trips it. */
+const STA_SELFTALK = /(^|[^a-z'])(wait|hmm+|actually|let me|let's|let us|i think|i'll|i will|i need|i should|i see|i'm|i am|i guess|i must|hold on|on second thought|oops|okay|ok,|re-?check|double-?check|looking (?:at|again)|scratch that|never ?mind|no,)(?![a-z])|\.\.\.|…|\?/i;
+const staSelfTalk = s => STA_SELFTALK.test(String(s || '').replace(/"[^"]*"|“[^”]*”/g, '""'));
+function staPlanText(s, max) {
+  const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  if (!t || !staSelfTalk(t)) return t.slice(0, max);
+  // The first plain sentence: split after . ! ? … (never inside a quoted term), the first part with no self-talk in it.
+  const parts = t.replace(/"[^"]*"|“[^”]*”/g, q => q.replace(/[.!?…]/g, '\u0000')).split(/(?<=[.!?…])\s+|\s*…\s*/)
+    .map(x => x.replace(/\u0000/g, '.').trim()).filter(Boolean);
+  const plain = parts.find(x => !staSelfTalk(x) && /[a-z]{3}/i.test(x));
+  return plain ? plain.slice(0, max) : '';
+}
+// A move as it may be shown: { id, kind, title, why, keys } and nothing else; a title that was all self-talk becomes "Move n".
+function staPlanClean(m, i) {
+  m = m || {};
+  return { id: String(m.id || 'm' + i), kind: String(m.kind || ''), title: staPlanText(m.title, 90) || `Move ${i + 1}`,
+    why: staPlanText(m.why, 300), keys: (Array.isArray(m.keys) ? m.keys : []).map(String) };
+}
+/* THE MONEY OF A MOVE, in Burning money's own unit (30 Nov audit: Burning money $1,712, move #1 "$3,634 at stake", the chips'
+ * Negative $105 against moves worth $2,847, and Claude's plan $812 for the same move). Each figure counted something else: a
+ * move summed its keywords' or words' WHOLE spend (all their terms, the small terms too), so it reached outside Burning money
+ * and overlapped the other moves; the chips summed the term rows by next step; Claude's move summed only the keys it picked
+ * of the 50 rows it was sent. Now every move — Sellora's rules or Claude's, kept or new — is measured by this one function
+ * over the same rows the box and the chips count (L.burn: the window and filters on screen):
+ *   sp     the burned $ of the term rows in Burning money that its keys reach — a term row itself, every term row of a keyword
+ *          or target, every term row holding a word — each term row counted once across the plan (the first move to reach
+ *          it), so the moves add up to at most Burning money;
+ *   n      those term rows;
+ *   before the part already counted by a move above it;
+ *   beyond what its own rows show outside Burning money (a keyword's or a word's other spend, the small terms) — said apart,
+ *          never added in. */
+function staBurnIdx(L) {
+  if (L._bi) return L._bi;
+  const byKey = new Map(), byT = new Map();
+  (L.burn || []).forEach(r => {
+    byKey.set(r.key, r);
+    if (r.tkey) (byT.get(r.tkey) || byT.set(r.tkey, []).get(r.tkey)).push(r);
+  });
+  L._bi = { byKey, byT };
+  return L._bi;
+}
+function staMoveMoney(L, keys, used) {
+  const I = staBurnIdx(L), mine = new Map();
+  let own = 0;
+  (keys || []).forEach(k => {
+    const x = staByKey(L.M, k);
+    own += x ? (x.stake || x.burned || 0) : 0;
+    if (/^t:/.test(k)) { if (I.byKey.has(k)) mine.set(k, I.byKey.get(k)); } else if (/^g:/.test(k)) (I.byT.get(k) || []).forEach(r => mine.set(r.key, r));
+    else if (/^w:/.test(k) && x && x.gram) {
+      const g = staGramIndex(x.brand, L.M).get(x.gram);
+      ((g && g.terms) || []).forEach(r => { if (I.byKey.has(r.key)) mine.set(r.key, I.byKey.get(r.key)); });
+    }
+  });
+  let all = 0, sp = 0, n = 0;
+  mine.forEach((r, k) => {
+    all += r.burned || 0;
+    if (used && used.has(k)) return;
+    if (used) used.add(k);
+    sp += r.burned || 0;
+    n++;
+  });
+  return { sp, n, before: all - sp, beyond: Math.max(0, own - all) };
+}
 // The candidate moves from rules, biggest money first. Each: { id, title, why, money, keys, kind }.
 function staPlanRules(L) {
   const M = L.M, out = [];
@@ -52221,6 +52432,8 @@ function staPlanRules(L) {
     return out;
   };
   const sum = rs => rs.reduce((t, r) => t + (r.stake || r.burned || 0), 0);
+  // money: the order the moves are listed in (each move's own figure, biggest first). What a move is WORTH on screen is
+  // staMoveMoney's share of Burning money, worked out when the plan is drawn.
   const add = (id, rows, title, why, kind) => { if (rows.length) out.push({ id, kind, title: title(rows), why: why(rows), money: sum(rows), keys: rows.map(r => r.key) }); };
   const top = rs => rs.slice(0, 3).map(r => `"${r.term || r.target || r.gram}"`).join(', ');
   add('neg0', pick(L.burn, r => r.next === 'neg' && r.kind === 'none'),
@@ -52249,7 +52462,7 @@ function staPlanRules(L) {
     rs => `Move ${rs.length} costly search term${rs.length === 1 ? '' : 's'} to ${rs.length === 1 ? 'its' : 'their'} own exact keyword at a lower bid`,
     rs => `The keyword sells; only this term loses — it keeps showing, for less: ${top(rs)}.`, 'iso');
   out.sort((a, z) => z.money - a.money);
-  return out.slice(0, 7);
+  return out.slice(0, 7).map((m, i) => staPlanClean(m, i));
 }
 // The rows sent to Claude: the top ~50 suggestions with just the figures it needs (no names of people, no money totals
 // beyond each row's own).
@@ -52282,12 +52495,12 @@ async function staPlanAi(L, rules) {
   try { ans = await Promise.race([ask, timeout]); } catch (e) { return { err: e.message || String(e) }; }
   if (!ans || !ans.ok || !Array.isArray(ans.moves)) return { err: (ans && ans.error) || 'no plan in the answer' };
   const known = new Set(rows.map(r => r.k));
+  // Only title, why and keys are read from the answer (staPlanClean); the money is Sellora's own (staMoveMoney, when drawn).
   const moves = ans.moves.slice(0, 7).map((m, i) => {
-    const keys = (m.keys || []).map(String).filter(k => known.has(k));
-    const rs = keys.map(k => staByKey(L.M, k)).filter(Boolean);
-    return { id: 'ai' + i, kind: 'ai', title: String(m.title || '').slice(0, 90), why: String(m.why || '').slice(0, 300), keys,
-      money: rs.reduce((t, r) => t + (r.stake || r.burned || 0), 0) };
-  }).filter(m => m.title && m.keys.length);
+    const x = staPlanClean({ id: 'ai' + i, kind: 'ai', title: m && m.title, why: m && m.why, keys: m && m.keys }, i);
+    x.keys = x.keys.filter(k => known.has(k));
+    return x;
+  }).filter(m => m.keys.length);
   return moves.length ? { moves, model: ans.model || 'Claude' } : { err: 'the plan named no row Sellora suggested' };
 }
 async function staPlanMake(force) {
@@ -52316,13 +52529,16 @@ async function staPlanMake(force) {
 // What a plan is made from: the window, the filters of the bar, the search, minimum spend and Filters — the same rows the
 // boxes and chips count, so a change to any of them makes a new plan.
 const staPlanView = () => [staWin(), staFSig(), ...['stFilter', 'stMinSpend', 'stFMt', 'stFCt', 'stFV', 'stFTag'].map(id => ($(id) || {}).value || '')].join('|');
-// The plan's first line: Burning money as the box and the chips count it (staBurnSum, the same rows), and why the moves add
-// up to less. { html, sp, n }.
-function staPlanHead(L) {
+// The plan's first line: Burning money as the box and the chips count it (staBurnSum, the same rows), and how much of it the
+// moves cover (staMoveMoney, each term row once). moves: the plan's moves (left out: none). { html, sp, n, cover, money }.
+function staPlanHead(L, moves) {
   const B = staBurnSum(L.burn);
+  const used = new Set(), money = (moves || []).map(m => staMoveMoney(L, m.keys, used));
+  const cover = money.reduce((t, x) => t + x.sp, 0);
   const part = STA_ACTS.filter(([k]) => B.by[k]).map(([k, t]) => `${t} ${staMoney0(B.by[k].sp)}`).join(' · ');
-  return { sp: B.sp, n: B.n, html: `<div class="sta-planhead"><b>Burning money: ${staMoney0(B.sp)} on ${staInt(B.n)} term row${B.n === 1 ? '' : 's'}</b> — the same rows, window and filters as the box and the next-step chips${part ? ` (${part})` : ''}. `
-    + 'Each move below counts only its rows that can be added now (at most 40, not already in the review list or waiting), and keyword moves overlap the term rows, so the moves do not add up to it.</div>' };
+  return { sp: B.sp, n: B.n, cover, money, html: `<div class="sta-planhead"><b>Burning money: ${staMoney0(B.sp)} on ${staInt(B.n)} term row${B.n === 1 ? '' : 's'}</b> — the same rows, window and filters as the box and the next-step chips${part ? ` (${part})` : ''}. `
+    + (moves && moves.length ? `The moves below cover <b>${staMoney0(cover)}</b> of it: each move's figure is its share of Burning money, each term row counted once. ` : '')
+    + 'What a keyword or word move also reaches outside Burning money (its other terms, the small terms) is said under it, never added in.</div>' };
 }
 // Draw the plan. Each move: what, why, the money, how many rows are still ready (others are in the review list already,
 // or wait), and "Tick these" (the selection bar adds them, with the usual checks).
@@ -52331,13 +52547,21 @@ function staPlanDraw(busy) {
   const M = staModel();
   $('stPlanSub').textContent = !P ? '' : `${P.src === 'ai' ? 'Planned by ' + (P.model || 'Claude') + ' from Sellora\'s top suggestions' : 'From Sellora\'s rules'} · ${new Date(P.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
   const live = m => m.keys.map(k => staByKey(M, k)).filter(r => { if (!r) return false; try { return !!staQuick(r).items; } catch (e) { return false; } });
-  $('stPlanBody').innerHTML = staPlanHead(staLists()).html + (busy ? '<div class="sta-planbusy"><span class="sta-spin" aria-hidden="true"></span>Asking Claude to plan from Sellora\'s top suggestions (up to a minute)… Sellora\'s own plan below is ready now.</div>' : '')
+  // Every move drawn through staPlanClean (a plan kept from before today's change too), and worth its share of Burning money.
+  const moves = P ? P.moves.map((m, i) => staPlanClean(m, i)) : [];
+  const L = staLists(), H = staPlanHead(L, moves);
+  $('stPlanBody').innerHTML = H.html + (busy ? '<div class="sta-planbusy"><span class="sta-spin" aria-hidden="true"></span>Asking Claude to plan from Sellora\'s top suggestions (up to a minute)… Sellora\'s own plan below is ready now.</div>' : '')
     + (P && P.note ? `<div class="sta-plannote">${staEsc(P.note)}</div>` : '')
-    + (!P || !P.moves.length ? '<p class="muted" style="padding:6px 2px">Nothing worth planning: no suggestion passes its checks right now.</p>'
-      : '<ol class="sta-plan">' + P.moves.map((m, i) => {
-        const rs = live(m);
+    + (!moves.length ? '<p class="muted" style="padding:6px 2px">Nothing worth planning: no suggestion passes its checks right now.</p>'
+      : '<ol class="sta-plan">' + moves.map((m, i) => {
+        const rs = live(m), x = H.money[i];
+        // A move that reaches no Burning money at all (add exact, raise a bid: they grow sales) shows no $ figure.
+        const none = x.sp < 0.5 && x.before < 0.5 && x.beyond < 0.5;
+        const worth = none ? 'grows sales: no Burning money in it' : `<b>${staMoney0(x.sp)}</b> of Burning money${x.n ? ` · ${staInt(x.n)} term row${x.n === 1 ? '' : 's'}` : ''}`
+          + (x.before >= 1 ? ` · ${staMoney0(x.before)} already counted above` : '')
+          + (x.beyond >= 1 ? ` · <span title="Spend this move's keywords or words also have outside Burning money (their other terms, the small terms not listed one by one). Not added to any figure.">+ ${staMoney0(x.beyond)} outside Burning money</span>` : '');
         return `<li class="sta-move${rs.length ? '' : ' done'}"><span class="sta-moven">${i + 1}</span><div class="sta-movet"><b>${staEsc(m.title)}</b>
-          <p>${staEsc(m.why)}</p><small class="sta-dash">${m.money > 0 ? staMoney0(m.money) + ' at stake · ' : ''}${rs.length ? `${rs.length} ready` : 'all already in the review list or waiting'}${rs.length < m.keys.length && rs.length ? ` · ${m.keys.length - rs.length} already handled` : ''}</small></div>
+          ${m.why ? `<p>${staEsc(m.why)}</p>` : ''}<small class="sta-dash">${worth} · ${rs.length ? `${rs.length} ready` : 'all already in the review list or waiting'}${rs.length < m.keys.length && rs.length ? ` · ${m.keys.length - rs.length} already handled` : ''}</small></div>
           ${rs.length ? `<button type="button" class="sta-btn sm" data-plantick="${i}">Tick ${rs.length}</button>` : staBadge('Done', 'ok')}</li>`;
       }).join('') + '</ol>');
   $('stPlanAgain').disabled = !!busy;
@@ -54576,15 +54800,7 @@ async function ensureTrends() {
   // --- last night's run ---
   // Fold in last night's run before anything else, so the tab is current on arrival rather than one
   // click later. Throttled: flicking between tabs must not re-read the sheets every time.
-  if (!T_BUSY && Date.now() - T_NIGHT_RUN > 600000) {
-    tMsg('Bringing in last night\'s figures…');
-    let from = '';
-    try { from = await tNightly(); } catch (e) { /* fall through to whatever is on screen */ }
-    renderTrends();
-    const amz = T_MATCH.biz || T_MATCH.ads;
-    tMsg(from ? `Up to date — nightly run of ${from}, plus today read live.`
-      + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '') : '');
-  }
+  if (!T_BUSY && Date.now() - T_NIGHT_RUN > 600000) await tNightlyShow();
   // --- queued ad reports ---
   // One cheap sweep for reports Amazon has finished since last time. This is what makes the
   // ask-now-collect-later design work without anybody having to remember to come back and press
@@ -54596,6 +54812,39 @@ async function ensureTrends() {
       ? `Collected ${got} ad report${got === 1 ? '' : 's'} that finished since last time.`
       : `${TREND.pending.length} ad report${TREND.pending.length === 1 ? '' : 's'} still building at Amazon's end — open this tab again in a few minutes.`);
   }
+}
+
+/* "BRINGING IN LAST NIGHT'S FIGURES…" ALWAYS ENDS (30 Nov audit: it never went away). It used to be replaced only when
+ * tNightly came back, and cleared to nothing when the run brought nothing new — so a call that hung left it for good, and a
+ * quiet run left no word at all. Now it ends one of three ways, each said: done ("Up to date …" or "nothing new …"), an error
+ * with its reason, or a timeout after T_NIGHT_WAIT (the page keeps what was stored, and folds the run in if it comes later). */
+const T_NIGHT_WAIT = 90000;
+async function tNightlyShow() {
+  tMsg('Bringing in last night\'s figures…');
+  const run = tNightly();
+  let res;
+  try {
+    res = await Promise.race([run.then(v => ({ v })), new Promise(r => setTimeout(() => r({ late: true }), T_NIGHT_WAIT))]);
+  } catch (e) { res = { err: String((e && e.message) || e) }; }
+  const stored = TREND.at ? ` Showing what was stored (sales as at ${TREND.at}).` : ' Showing what was stored.';
+  if (res.late) {
+    tMsg(`Last night's figures are taking over ${Math.round(T_NIGHT_WAIT / 1000)} seconds to come back from the backend.${stored} They are folded in if they arrive.`, true);
+    run.then(v => { if (!$('paneTrends').classList.contains('hide')) { renderTrends(); tMsg(tNightlyWords(v)); } }, e => tMsg('Last night\'s figures could not be brought in: ' + String((e && e.message) || e) + '.' + stored, true));
+    return;
+  }
+  try { renderTrends(); } catch (e) { res = { err: 'the page could not be drawn again: ' + String((e && e.message) || e) }; }
+  if (res.err) tMsg(`Last night's figures could not be brought in: ${res.err}.${stored}`, true);
+  else tMsg(tNightlyWords(res.v), T_NIGHT_ERR.length > 0);
+}
+// The message after a run: what it brought, and what could not be read.
+function tNightlyWords(from) {
+  const amz = T_MATCH.biz || T_MATCH.ads;
+  const miss = T_NIGHT_ERR.length ? ` Could not be read: ${T_NIGHT_ERR.join('; ')}.` : '';
+  const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
+  return (from ? `Up to date — nightly run of ${from}, plus today read live.`
+    + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '')
+    : `Nothing new from last night's run — showing what was stored${TREND.at ? ` (sales as at ${TREND.at})` : ''}.`)
+    + (behind ? ` Sales data ends ${tDayTxt(behind)} — the nightly job may be stuck.` : '') + miss;
 }
 
 // The day's array in TREND for one brand, created (all zeros) when it is not there yet.
@@ -54843,6 +55092,16 @@ function tPeriodKey(day) {
   if (T_GRAN === 'month') return day.slice(0, 7);
   return d.getUTCFullYear() + '-Q' + (Math.floor(d.getUTCMonth() / 3) + 1);
 }
+// The last day of period k under T_GRAN, never after today (the running period holds its days so far).
+function tKeyEnd(k) {
+  let e;
+  if (T_GRAN === 'day') e = k;
+  else if (T_GRAN === 'week') e = sdShift(k, 6);
+  else if (T_GRAN === 'month') { const [y, m] = k.split('-').map(Number); e = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
+  else { const [y, q] = k.split('-Q').map(Number); e = new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10); }
+  const t = sdToday();
+  return e > t ? t : e;
+}
 // The column title of one period key: "Aug '26", "Q3 '26", the week label, or "Aug 3".
 function tPeriodLabel(k) {
   if (T_GRAN === 'month') {
@@ -54884,8 +55143,11 @@ function tSeries(o) {
   const keys = Object.keys(agg).sort();
   if (r.from) return { keys, agg, adKnown, from: r.from, to: r.to };
   const span = r.n || 26;
-  // "Last 1" is the last FULL period (yesterday, last week…): the running one alone has no ad figures yet.
-  const pool = span === 1 ? keys.filter(k => k < tPeriodKey(sdToday())) : keys;
+  // "Last 1" is the last FULL period (yesterday, last week…): the running one alone has no ad figures yet — and a period
+  // whose days run past the last day with sales figures is not full either (30 Nov audit: a stuck nightly, sales to 23 Nov,
+  // and "Last full week" read the week of 23–29 Nov at ▼63%).
+  const se = tSalesEnd(brands);
+  const pool = span === 1 ? keys.filter(k => k < tPeriodKey(sdToday()) && (!se || k < tPeriodKey(sdShift(se, 1)))) : keys;
   return { keys: pool.slice(-span), agg, adKnown };
 }
 
@@ -54994,9 +55256,12 @@ function renderTrends() {
   const spOnly = allFrom && TREND.adFrom && TREND.adFrom < allFrom && keys.length && keys[0] < allFrom
     ? ` · before ${esc(allFrom)} the ad figures are Sponsored Products only` : '';
   const adLbl = l => ((adAll || !adAny) ? l : `${l} · ${covered.length}${T_GRAN[0]}`).replace(/^(Ad Spend|TACOS|Ad Sales|ACOS|CTR)$/, '$1' + tAdTag());
+  // Sales figures that stop before yesterday (a stuck nightly) are said here, on the line the boxes repeat.
+  const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
+  const behindTxt = behind ? ` · <b class="ui-neg">sales data ends ${esc(tDayTxt(behind))}</b>` : '';
   $('tKpis').innerHTML = `<div class="kpi" style="flex-basis:100%">
-    <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}</span>
-      <span class="kpiwhen">${TREND.at ? 'sales as at ' + esc(TREND.at) : 'not pulled yet'}${adNote}${spOnly}</span></div>
+    <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}${keys.length ? ' · ' + esc(tRangeText({ from: keys[0], to: tKeyEnd(keys[keys.length - 1]) })) : ''}</span>
+      <span class="kpiwhen">${TREND.at ? 'sales as at ' + esc(TREND.at) : 'not pulled yet'}${behindTxt}${adNote}${spOnly}</span></div>
     <div class="metrics">
       ${kpi('Sales', money(total[T_I.sales]))}
       ${kpi(adLbl('Ad Spend'), money(adAny ? adTot[T_I.spend] : null))}
@@ -56172,6 +56437,20 @@ function ppchTrailOf(x) {
 // The name a step is shown with, and its device.
 const ppchName = e => (e && (e.person || staWho(e.email))) || '—';
 const ppchDevOf = e => (!e || e.sys ? '' : e.dev ? e.dev.name || e.dev.label || '' : 'not recorded');
+/* A DEVICE IS ITS ID (30 Nov audit: "This device" on rows recorded with Chrome 157 and with Chrome 158 — the browser had
+ * updated itself, the device id kept in this browser had not, so both rows were rightly this device but read like two). The
+ * table names a device by the name given to it, else "Device" and the end of its id; under it, the browser that step was
+ * recorded with — each row its own, never today's. */
+const ppchDevShort = id => String(id || '').slice(-6);
+function ppchDevName(e) {
+  if (!e || e.sys) return '';
+  const d = e.dev;
+  if (!d || (!d.id && (!d.label || d.label === 'not recorded'))) return 'not recorded';
+  return d.name || (d.id ? 'Device ' + ppchDevShort(d.id) : d.label);
+}
+// The browser a step was recorded with ("Windows · Chrome 157"), '' when not recorded.
+const ppchDevBrowser = e => (e && !e.sys && e.dev && e.dev.label && e.dev.label !== 'not recorded' && (e.dev.id || e.dev.name) ? e.dev.label : '');
+const ppchDevMine = e => !!(e && e.dev && e.dev.id && e.dev.id === ppchDeviceId());
 
 /* ---------- "Who is making this change?" (shared login) and "Name this device" ---------- */
 let PPCH_DLG = null, PPCH_ASK = null, PPCH_NO = 0;
@@ -56368,7 +56647,7 @@ function ppchDataLine(n) {
   if (PPCH.where === 'fs') parts.push('<span class="sta-ok">✓ Shared: everyone with Search Term Analysis sees the same record</span>');
   else if (PPCH.where === 'local') parts.push(`<span class="sta-bad" title="${staEsc(PPCH.err)}">Kept in this browser only: the shared record needs its database rule (adsActions in firestore.rules)</span>`);
   const d = ppchDevice();
-  parts.push(`This device: ${d.name ? `<b>${staEsc(d.name)}</b> (${staEsc(d.label)})` : staEsc(d.label)} · <button type="button" class="sta-linkbtn" data-ppchname="dev">${d.name ? 'Rename' : 'Name it'}</button>`);
+  parts.push(`This device: <b>${staEsc(d.name || 'Device ' + ppchDevShort(d.id))}</b> <span class="sta-dash" title="Device id ${staEsc(d.id)}">(id …${staEsc(ppchDevShort(d.id))} · now ${staEsc(d.label)})</span> · <button type="button" class="sta-linkbtn" data-ppchname="dev">${d.name ? 'Rename' : 'Name it'}</button>`);
   if (ppchShared(ppchMe())) {
     const p = ppchPerson();
     parts.push(`Changes from here are made as ${p ? `<b>${staEsc(p)}</b>` : '<span class="sta-bad">nobody yet</span>'} · <button type="button" class="sta-linkbtn" data-ppchname="person">${p ? 'Change' : 'Set the name'}</button>`);
@@ -56399,11 +56678,12 @@ function ppchChips(kinds) {
 const ppchPerson1 = (e, withDev) => `<b>${staEsc(ppchName(e))}</b><small class="sta-s ppch-mail"${e && e.email ? ` title="${staEsc(e.email)}"` : ''}>${e && e.sys ? 'Amazon\'s own record' : staEsc((e && e.email) || '—')}</small>`
   + (withDev && e && !e.sys ? ppchDev1(e) : '');
 function ppchDev1(e) {
-  const t = ppchDevOf(e);
+  const t = ppchDevName(e);
   if (!t) return staDash;
-  const mine = e.dev && e.dev.id && e.dev.id === ppchDeviceId();
-  const tip = e.dev ? [e.dev.name && e.dev.label ? e.dev.label : '', e.dev.id ? 'device ' + e.dev.id : ''].filter(Boolean).join(' · ') : '';
-  return `<small class="sta-s"${tip ? ` title="${staEsc(tip)}"` : ''}>${staEsc(t)}${mine ? ' · this device' : ''}</small>`;
+  const br = ppchDevBrowser(e), mine = ppchDevMine(e);
+  const tip = e.dev && e.dev.id ? 'Device id ' + e.dev.id + (br ? ' · recorded with ' + br : '') : '';
+  return `<small class="sta-s ppch-dv"${tip ? ` title="${staEsc(tip)}"` : ''}>${staEsc(t)}${mine ? ' · <b>this device</b>' : ''}</small>`
+    + (br ? `<small class="sta-s ppch-br">recorded with ${staEsc(br)}</small>` : '');
 }
 const ppchVerb = e => PPCH_VERB[e.act] || e.act || '';
 // The row button: back to the screen the change was made on.
@@ -56444,7 +56724,7 @@ function ppchDrawItems(items, total, loading) {
     if (!open) return row;
     const tl = m.trail.map(e => `<li class="${e.sys ? 'sys ' : ''}${e.old ? 'old ' : ''}${PPCH_DOT[e.act] ? 'is-' + PPCH_DOT[e.act] : ''}"><span class="ppch-t">${staEsc(ppchWhen(e.t))}</span> · <b>${staEsc(ppchVerb(e))}</b>`
       + `${e.batch ? ` <span class="sta-dash">(bulk file ${staEsc(e.batch)})</span>` : ''} · ${staEsc(ppchName(e))}${e.email ? ` <span class="sta-dash">${staEsc(e.email)}</span>` : ''}`
-      + `${e.sys ? '' : ` · <span class="ppch-dev">${staEsc(ppchDevOf(e) || 'not recorded')}</span>`}${e.note ? ` · <span class="sta-bad">${staEsc(e.note)}</span>` : ''}</li>`).join('');
+      + `${e.sys ? '' : ` · <span class="ppch-dev">${staEsc(ppchDevName(e))}${ppchDevBrowser(e) ? ` (recorded with ${staEsc(ppchDevBrowser(e))})` : ''}${ppchDevMine(e) ? ' · this device' : ''}</span>`}${e.note ? ` · <span class="sta-bad">${staEsc(e.note)}</span>` : ''}</li>`).join('');
     return row + `<tr class="ppch-steps" id="ppchS-${staEsc(m.id)}"><td colspan="${COLS}"><ol class="ppch-tl" aria-label="Steps of ${staEsc(m.label)}">${tl}</ol></td></tr>`;
   }).join('');
   $('ppchTable').innerHTML = `<thead><tr><th class="sta-stick">Change</th><th>What changes</th><th>Status</th><th>Last step</th><th title="The person, their login and their device">By · device</th>
@@ -56814,8 +57094,11 @@ const ADSX = (() => {
     const [y, q] = k.split('-Q').map(Number);
     return new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10);
   }
-  // Has period k finished? Its last day is before today in PT — the rule wWeekDone applies to weeks.
-  const isDone = k => periodEnd(k) < sdToday();
+  // Has period k finished? Its last day is before today in PT — the rule wWeekDone applies to weeks — AND every one of its
+  // days has sales figures (30 Nov audit: with sales only to 23 Nov, the week of 23–29 Nov read ▼63% as "complete").
+  // SALES_END: the last day with sales for every brand in view (tSalesEnd), worked out at each draw.
+  let SALES_END = '';
+  const isDone = k => periodEnd(k) < sdToday() && (!SALES_END || periodEnd(k) <= SALES_END);
   // The x-axis name of a period: "Oct 25" for a day or a week (its Sunday), "Oct '26" or "Q3 '26" otherwise.
   const shortName = k => {
     if (T_GRAN !== 'day' && T_GRAN !== 'week') return tPeriodLabel(k);
@@ -56959,7 +57242,11 @@ const ADSX = (() => {
     }).join('');
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
-    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b> · the coloured change is the last complete ${T_GRAN} against the one before</span>`
+    // The change's two periods, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
+    const pk = pts => (pts.length > 1 ? ` (${esc(tPeriodLabel(pts[pts.length - 1]))} against ${esc(tPeriodLabel(pts[pts.length - 2]))})` : '');
+    const behind = SALES_END && SALES_END < sdShift(sdToday(), -1) ? SALES_END : '';
+    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b> · the coloured change is the last complete ${T_GRAN} against the one before${pk(finished)}`
+      + `${behind ? ` — a ${T_GRAN} is complete only when every one of its days has sales data` : ''}</span>`
       + `<span>${when ? when.innerHTML : ''}</span></div><div class="adx-boxes">${boxes}</div>`;
     if (!FX.counted) {
       FX.counted = true;
@@ -57265,9 +57552,17 @@ const ADSX = (() => {
   const PLOT = { money: 'tChartMoney', pct: 'tChartPct', bars: 'tBarsPlot' };
   // ONE WINDOW FOR THE PAGE (18 Nov 2026): until a chart's own period or stretch is picked by hand (own), it opens on the
   // page's opening stretch — the weeks the ad figures cover (placement.js, tSpanAuto) — so the charts and the boxes agree.
+  // 30 Nov audit (the cards and the bar chart told two stories): the charts follow the page's OWN stretch and period — the one
+  // on screen, also once it is picked by hand — not only the stretch the page opened on; a chart set by hand keeps its own.
   function chFollow() {
-    if (typeof T_SPAN_AUTO === 'undefined' || !T_SPAN_AUTO) return;
-    Object.values(CH).forEach(st => { if (!st.own && st.g === 'week' && typeof st.n === 'number') st.n = Math.max(2, T_SPAN_AUTO.n); });
+    let r;
+    try { r = tRange(); } catch (e) { return; }
+    Object.values(CH).forEach(st => {
+      if (st.own) return;
+      st.g = T_GRAN;
+      if (r.from) Object.assign(st, { n: 'custom', from: r.from, to: r.to });
+      else st.n = Math.max(2, Number(r.n) || 26);
+    });
   }
   const GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Qtr']];
   // Run fn with the page's period swapped for g, so every helper that reads T_GRAN (period keys, labels, "finished") reads
@@ -57340,7 +57635,8 @@ const ADSX = (() => {
   // The bar chart's "Overall", which is its legend too: the four figures over its own stretch (the ad ones over the periods
   // that have ad figures), each with its colour and the axis it is read on.
   function overallHtml(a) {
-    return '<span class="adx-ovl">Overall</span>'
+    const span = a.keys.length ? withGran(a.g, () => tRangeText({ from: a.keys[0], to: tKeyEnd(a.keys[a.keys.length - 1]) })) : '';
+    return `<span class="adx-ovl" title="${esc(span ? 'The same days as the boxes above whenever the chart shows the page\'s stretch: ' + span : '')}">Overall${span ? ` <small>${esc(span)}</small>` : ''}</span>`
       + [['sales', 'bsales', 'Sales', 1], ['spend', 'spend', 'Ad spend', 1], ['acos', 'acos', 'ACoS', 0], ['tacos', 'tacos', 'TACOS', 0]].map(([k, c, t, sq]) => {
         const r = rowOf(k), v = r.ad ? (a.covered.length ? r.get(a.adTot) : null) : r.get(a.total), off = !!a.off[c];
         return `<button type="button" class="adx-lg${off ? ' off' : ''}" data-ch="bars" data-s="${c}" aria-pressed="${!off}" title="${sq ? 'Bars, read on the left ($) axis' : 'A line, read on the right (%) axis'} · click to show or hide">`
@@ -57931,6 +58227,7 @@ const ADSX = (() => {
 
   function draw(a) {
     LAST = a;
+    try { SALES_END = tSalesEnd(brandsInView()); } catch (e) { SALES_END = ''; }
     try {
       fxSetup();
       wireUi();
@@ -58078,8 +58375,9 @@ const ADSH = (() => {
   // sig = what the bar last drew; all = "Show all"; open = the bar is open; seen = it has been opened once.
   // exp = the suggestions whose table is opened to every row.
   // amz = Amazon's listing status per "<brand>|<sku>" (the Image Manager snapshot, AMZ.map); amzAt = when each brand's was saved.
+  // sta = Search Term Analysis's own data for Money at stake ({ st: idle / loading / ready / failed, err }), see staWarm.
   const HS = { st: 'idle', src: { terms: 'idle', tgts: 'idle', stock: 'idle', amz: 'idle' }, terms: null, tgts: null, flat: null, stock: null, stockAt: {},
-    amz: null, amzAt: {},
+    amz: null, amzAt: {}, sta: { st: 'idle', err: '' },
     stSum: null, at: '', miss: {}, ver: 0, sig: '', all: false, open: false, seen: false, memo: new Map(), exp: new Set() };
 
   /* ---------- small helpers ---------- */
@@ -58883,6 +59181,24 @@ const ADSH = (() => {
     } catch (e) { win = ''; }
     return `<div class="adt-asof"><b>Data as of</b>${parts.join('')}${win}</div>`;
   }
+  /* MONEY AT STAKE IS SEARCH TERM ANALYSIS'S (30 Nov audit: $24,883 here over 30 Oct – 28 Nov, $1,712 there over 23 Oct – 21
+   * Nov, both called money at stake). The big figure is now that page's own — staNumbers: Burning money and Competing paths,
+   * each term counted once, over its settled window (days 8–37, every sale in) — with its dates and its name, exactly as it
+   * reads there. What the Recommendation's suggestions name (their own checks over the nightly 30 days) is a different figure:
+   * it stays, under its own name and dates, with a chip per suggestion. HS.sta: that page's data, loaded once (staLoad) after
+   * the three caches are handed over (share), so nothing is downloaded twice. */
+  function staWarm(c) {
+    if (HS.sta.st !== 'idle' || typeof staLoad !== 'function' || !(ST.loaded || (c && c.st === 'ready' && HS.st === 'ready'))) return;
+    HS.sta.st = 'loading';
+    staLoad().then(() => { HS.sta.st = ST.loaded && ST.extra ? 'ready' : 'failed'; HS.sta.err = ST.loadErr || ''; },
+      e => { HS.sta.st = 'failed'; HS.sta.err = String((e && e.message) || e); })
+      .then(() => { HS.ver++; paint(); });
+  }
+  // That page's figures for the brand(s) in view: { st, n (staNumbers), err }.
+  function staFig() {
+    if (HS.sta.st !== 'ready') return HS.sta;
+    try { return { st: 'ready', n: staNumbers($('tBrand').value || 'ALL') }; } catch (e) { return { st: 'failed', err: String((e && e.message) || e) }; }
+  }
   function stakePaint(c, found, wait) {
     const el = $('tStake');
     if (!el) return;
@@ -58893,17 +59209,30 @@ const ADSH = (() => {
     el.classList.remove('hide');
     const s = stakeOf(found || []);
     const waiting = (wait || []).some(x => STAKE_NAME[x.id]);
-    const tip = 'Money the suggestions below name as going out with little or nothing coming back: spend above your ACoS range, campaigns and search terms with no sales, ads on products out of stock or out of search, and ad spend above a product\'s sales. The first figure counts each campaign once (the largest suggestion in it); the second adds every suggestion up, so the true figure is between the two. Last 30 days (ad spend above sales: the last four finished weeks).';
-    const big = found == null ? '<b class="adt-sk-v"><span class="adh-skel adh-skel-w"></span></b>'
-      : s.hi > 0 ? `<b class="adt-sk-v">${dollars(s.lo)}</b>${s.hi - s.lo >= 1 ? `<small>to ${dollars(s.hi)}</small>` : ''}`
-      : '<b class="adt-sk-v adt-sk-ok">$0</b><small>nothing found</small>';
+    const brandTxt = esc(BRAND_NAME[$('tBrand').value] || 'Both brands');
+    // --- the big figure: Search Term Analysis's Money at stake, its window and its name ---
+    const F = staFig(), N = F.n;
+    const winTxt = N && N.from ? `${dayTxt(N.from)} – ${dayTxt(N.to)}` : '';
+    const tip = 'Search Term Analysis\'s Money at stake, exactly as that page shows it: what Burning money and Competing paths would save, each search term counted once (the larger of the two), '
+      + 'over its 30-day window — settled, days 8 to 37 ago, so every sale is in. Overlap against a provisional lead (no unit cost or target to prove it profitable) is shown apart. '
+      + 'The figure under it, "named by the suggestions below", is the Recommendation\'s own: its checks over the nightly 30 days, a different window and a different measure.';
+    const big = N ? `<b class="adt-sk-v">${dollars(N.stake)}</b>${N.prov >= 1 ? `<small>+ ${dollars(N.prov)} provisional</small>` : ''}`
+      : F.st === 'failed' ? `<b class="adt-sk-v">—</b><small>Search Term Analysis's figures could not be read${F.err ? ': ' + esc(F.err) : ''}</small>`
+      : '<b class="adt-sk-v"><span class="adh-skel adh-skel-w"></span></b>';
+    const sub = N ? `Search Term Analysis · ${esc(N.win)} · ${esc(winTxt)} · ${brandTxt} · Burning money ${dollars(N.burn)} on ${cnt(N.burnN)} term row${N.burnN === 1 ? '' : 's'}`
+      : `Search Term Analysis · ${F.st === 'failed' ? 'not available' : 'loading its figures…'} · ${brandTxt}`;
+    // --- the Recommendation's own figure, under its own name and window ---
+    const tp = c.brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
+    const recWin = tp && tp.from ? `${dayTxt(tp.from)} – ${dayTxt(tp.to)}` : 'last 30 days';
+    const rec = found == null ? '<span class="adh-skel adh-skel-w"></span>'
+      : s.hi > 0 ? `<b>${dollars(s.lo)}</b>${s.hi - s.lo >= 1 ? ` <small>to ${dollars(s.hi)}</small>` : ''}` : '<b>$0</b> <small>nothing found</small>';
     const chips = s.waste.sort((p, q) => q.money.v - p.money.v).map(f => `<button type="button" class="adt-sk-chip adh-${f.sev}" data-f="${esc(f.id)}" title="${esc(f.title)}">`
       + `<span>${esc(STAKE_NAME[f.id] || f.cat)}</span><b>${dollars(f.money.v)}</b></button>`).join('')
       + (waiting ? '<span class="adt-sk-wait">still adding up…</span>' : '');
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
       + `<span class="adt-sk-l">Money at stake<span class="adx-i" title="${esc(tip)}">i</span></span>`
-      + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub">last 30 days · ${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')}</span></div>`
-      + `<div class="adt-sk-chips">${chips}</div></div>${asOfHtml(c)}`;
+      + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub">${sub}</span></div>`
+      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named by the suggestions below · ${esc(recWin)}: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
     if (!el.dataset.wired) {
       el.dataset.wired = '1';
       const go = id => {
@@ -58940,6 +59269,7 @@ const ADSH = (() => {
     if (sig === HS.sig && el.innerHTML) return;
     HS.sig = sig;
     share(c);
+    staWarm(c);
     const brandTxt = esc(BRAND_NAME[$('tBrand').value] || 'Both brands');
     const wrap = (sum, body, cls) => `<details class="adh-dd${cls ? ' ' + cls : ''}"${HS.open ? ' open' : ''}><summary class="adh-sum">${sum}</summary><div class="adh-body">${body}</div></details>`;
     // --- loading, failed, or nothing to check ---
@@ -69802,10 +70132,11 @@ const pxPrevPlan = p => {
  * A cache that is missing or lacks the position stores nothing, and the page shows "—", never 0. */
 // wk / day: asin → key → [orders, ad units]; acct: brand → day → unique orders; miss: ad windows Amazon did not
 // deliver; cov: the first date each figure exists for; run: when this was last read.
-let PXN = { wk: {}, day: {}, acct: {}, miss: [], cov: { oWk: '', oDay: '', ad: '' }, run: 0 };
+let PXN = { wk: {}, day: {}, acct: {}, miss: [], cov: { oWk: '', oDay: '', ad: '' }, oAt: '', run: 0 };
 // Read the second worker's caches (and the main daily cache) into PXN, all at the same time.
 async function pxExtra() {
   const brands = adBrands(), wk = {}, day = {}, acct = {}, miss = [];
+  let oAt = '';                                // when the second worker read the order items (v2_dailyAsin's stamp)
   // --- helpers ---
   const put = (store, a, key, i, v) => {
     if (v == null) return;
@@ -69837,13 +70168,15 @@ async function pxExtra() {
   };
   // --- load data: the five caches at once ---
   await Promise.all([
+    // [2]: the units of the SAME snapshot as the order items (v[0]) — see "one snapshot" at pxCards.
     read('v2_weekly', d => {
       cov.oWk = minKey(d.rows || {});
-      each(d.rows || {}, (a, k, v) => put(wk, a, k, 0, v[2]));
+      each(d.rows || {}, (a, k, v) => { put(wk, a, k, 0, v[2]); put(wk, a, k, 2, v[0]); });
     }),
     read('v2_dailyAsin', d => {
       cov.oDay = d.from || minKey(d.d || {});
-      each(d.d || {}, (a, k, v) => put(day, a, k, 0, v[2]));
+      oAt = d.at || '';
+      each(d.d || {}, (a, k, v) => { put(day, a, k, 0, v[2]); put(day, a, k, 2, v[0]); });
     }),
     read('v2_adsAsin', d => {
       const at = String(d.at || '').slice(0, 10);
@@ -69860,7 +70193,7 @@ async function pxExtra() {
       Object.entries((d.d || {})[b] || {}).forEach(([k, v]) => { if (v && v[2] != null) o[k] = v[2]; });
     })),
   ]);
-  PXN = { wk, day, acct, miss, cov, run: Date.now() };
+  PXN = { wk, day, acct, miss, cov, oAt, run: Date.now() };
 }
 /* The account's UNIQUE orders over a plan — never ASIN orders added up (an order holding two sizes is
  * one order). Only for whole brands: a searched list has no unique count to give, so "—". */
@@ -69955,7 +70288,7 @@ function pxAdEndView() {
 function pxSumAsin(a, p) {
   const k = a + '|' + p.id;
   if (PX_MEMO.has(k)) return PX_MEMO.get(k);
-  const o = { u: 0, rev: 0, spend: null, adSales: null, o: null, adO: null, adU: null, cl: null, se: null,
+  const o = { u: 0, rev: 0, spend: null, adSales: null, o: null, oU: null, adO: null, adU: null, cl: null, se: null,
     has: false, revA: 0, uA: 0, adTo: '' };
   if (p.src !== 'none') {
     // --- add the days or weeks up ---
@@ -69982,6 +70315,7 @@ function pxSumAsin(a, p) {
       if (c.clicks != null) o.cl = (o.cl || 0) + c.clicks;
       const x = xs[key];
       if (x && x[0] != null) o.o = (o.o || 0) + x[0];
+      if (x && x[2] != null) o.oU = (o.oU || 0) + x[2];   // the order items' own units (the same snapshot)
       if (x && x[1] != null) o.adU = (o.adU || 0) + x[1];
     });
     // --- blank what cannot be a whole figure ---
@@ -69995,7 +70329,7 @@ function pxSumAsin(a, p) {
     }
     // Dates before the new figures begin: no part-totals (see `cov` in pxExtra).
     const oStart = p.src === 'day' ? PXN.cov.oDay : PXN.cov.oWk;
-    if (!oStart || p.lo < oStart) o.o = null;
+    if (!oStart || p.lo < oStart) o.o = o.oU = null;
     if (!PXN.cov.ad || p.lo < PXN.cov.ad) {
       o.adU = null;
       o.adGap = true;
@@ -70034,7 +70368,7 @@ function pxDerive(o) {
 // The totals of a list of ASINs over a plan, with the ratios, and (withPrev) the change in sales against the
 // same number of days before.
 function pxStats(asins, p, withPrev) {
-  const o = { u: 0, rev: 0, spend: null, adSales: null, o: null, adO: null, adU: null, cl: null, se: null,
+  const o = { u: 0, rev: 0, spend: null, adSales: null, o: null, oU: null, adO: null, adU: null, cl: null, se: null,
     has: false, revA: 0, uA: 0, adTo: '' };
   let seGap = false, adGap = false;
   // --- add the ASINs up ---
@@ -70055,6 +70389,7 @@ function pxStats(asins, p, withPrev) {
     if (s.spend != null) o.spend = (o.spend || 0) + s.spend;
     if (s.adSales != null) o.adSales = (o.adSales || 0) + s.adSales;
     PX_ADD.forEach(k => { if (k !== 'se' && s[k] != null) o[k] = (o[k] || 0) + s[k]; });
+    if (s.oU != null) o.oU = (o.oU || 0) + s.oU;
   });
   if (seGap) o.se = null;                      // one brand's weekly report missing: no part-total
   if (adGap) o.adU = null;                     // one brand's ad report missing, or dates before ~93 days
@@ -70131,9 +70466,11 @@ function pxAmzOver(o, asins, p) {
         o.uA += a2.s[1] - own2.u;
       }
     }
-    // Order items: Seller Central's over the published days, the products' own order items over the days after them.
-    const rest = amz.cut < p.hi ? pxStats(asins, pxPlan(sdShift(amz.cut, 1), p.hi)).o : 0;
-    o.o = amz.s[2] + (rest || 0);
+    // Order items: Seller Central's over the published days, the products' own order items over the days after them — and
+    // the units of the same counts (oU: Seller Central's units, then the order snapshot's own), so the two always pair up.
+    const restS = amz.cut < p.hi ? pxStats(asins, pxPlan(sdShift(amz.cut, 1), p.hi)) : null;
+    o.o = amz.s[2] + ((restS && restS.o) || 0);
+    o.oU = !restS ? amz.s[1] : restS.oU != null ? amz.s[1] + restS.oU : null;
     // Sessions (and page views): Seller Central's daily Sessions - Total, only when every day is published.
     if (amz.cut === p.hi) {
       o.se = amz.s[3];
@@ -70250,6 +70587,16 @@ function pxTypeSums(lo, hi) {
   }
   return out;
 }
+/* SP SALES OVER 7, 14 AND 30 DAYS AFTER THE CLICK (30 Nov audit: all three read $156,313 / 3,484). Sellora copies nothing: the
+ * backend asks Amazon for sales7d, sales14d and sales30d in three columns (AmazonMatch.gs) and this card reads three slots.
+ * But a later window can only hold as much or more, and on a real account 30 days reads several % above 7 — three equal
+ * totals with sales in them mean the stored report holds ONE window. Then the other two are "not available", never the copy.
+ * sp: [impressions, clicks, cost, sales7d, orders7d, sales14d, orders14d, sales30d, orders30d, …] added up. */
+function pxSpWindows(sp) {
+  const one = sp[3] > 0 && sp[5] === sp[3] && sp[7] === sp[3] && sp[6] === sp[4] && sp[8] === sp[4];
+  return one ? '7-day, as the console · 14-day and 30-day <span class="px-na" title="The stored campaign report has the same figure in its 7-, 14- and 30-day columns: it holds one window only, so the other two are not shown.">not available</span>'
+    : `7-day, as the console · 14-day ${pxMoney(sp[5])} / ${pxN(sp[6])} · 30-day ${pxMoney(sp[7])} / ${pxN(sp[8])}`;
+}
 function pxTypeCard(ctx) {
   const p = ctx.span;
   if (!p || p.src === 'none' || typeof T_MATCH === 'undefined' || !T_MATCH.ads) return '';
@@ -70283,7 +70630,7 @@ function pxTypeCard(ctx) {
       + `<td><b>${pxMoney(s$)}</b></td><td>${pxN(o)}</td><td>${pxPct(pctOf(o, cl))}</td>`
       + `<td>${pxPct(pctOf(sp$, s$))}</td><td>${s$ && sp$ ? pxX(s$ / sp$) : '—'}</td></tr>`;
   };
-  const spNote = `7-day, as the console · 14-day ${pxMoney(sp[5])} / ${pxN(sp[6])} · 30-day ${pxMoney(sp[7])} / ${pxN(sp[8])}`;
+  const spNote = pxSpWindows(sp);
   const vNote = a => `from clicks ${pxMoney(a[7])} / ${pxN(a[8])} · from views ${pxMoney(views(a, 5, 7))} / ${pxN(views(a, 6, 8))}`
     + (a[5] - a[3] >= 0.5 ? ` · views of CPC campaigns not counted: ${pxMoney(a[5] - a[3])}` : '');
   const allNote = allSales != null
@@ -70521,9 +70868,14 @@ function pxEntities() {
 
 /* ---------- filters, columns, sort ---------- */
 // The quick-filter chips: key → [label, test on a row's totals].
+/* "SP ACoS 55%+" IS ONE RULE (30 Nov audit: the quick filter counted 9, the Recommendation 5): SP ACoS of 55% or more on at
+ * least $50 of SP ad spend. The filter had no spend floor, so a product with $4 of spend at 60% counted there and not in the
+ * Recommendation. Both read pxAcosHigh now; both leave out discontinued and inactive products, and each says its dates. */
+const PX_ACOS_HI = { acos: 55, spend: 50 };
+const pxAcosHigh = o => !!o && o.spend >= PX_ACOS_HI.spend && o.acos != null && o.acos >= PX_ACOS_HI.acos;
 const PX_FILTERS = {
   all:  ['All', () => true],
-  cut:  ['SP ACoS 55%+', o => o.acos != null && o.acos >= 55],
+  cut:  ['SP ACoS 55%+', pxAcosHigh],
   tac:  ['SP TACoS 30%+', o => o.tacos != null && o.tacos >= 30],
   org:  ['Organic 70%+', o => o.op != null && o.op >= 70],
   fall: ['Falling 30%+', o => o.vp != null && o.vp <= -30],
@@ -70873,8 +71225,11 @@ function pxWhyRow(e, ctx) {
 function pxAllLabel(ctx) {
   const real = ctx.found.filter(e => !e.old && !e.solo && !e.disc).length, solo = ctx.found.filter(e => e.solo).length;
   const old = ctx.found.filter(e => e.old).reduce((n, e) => n + e.asins.length, 0);
-  const disc = ctx.found.filter(e => e.disc).length;
-  const extra = [solo ? `${solo.toLocaleString('en-US')} stand-alone` : '', disc ? `${disc.toLocaleString('en-US')} discontinued` : '',
+  // Discontinued: ASINs and families, as the brand cards count them (a row is a family at parent level, an ASIN at child level).
+  const dRows = ctx.found.filter(e => e.disc);
+  const disc = dRows.reduce((n, e) => n + e.asins.length, 0);
+  const dFam = PX.level === 'child' ? new Set(dRows.map(e => e.brand + '|' + (e.parent || e.key))).size : dRows.length;
+  const extra = [solo ? `${solo.toLocaleString('en-US')} stand-alone` : '', disc ? `discontinued: ${pxDiscTxt(disc, dFam)}` : '',
     old ? `${old.toLocaleString('en-US')} inactive or deleted` : '']
     .filter(Boolean).join(' · ');
   return `All ${real.toLocaleString('en-US')} ${PX.level === 'child' ? 'child ASINs' : 'parents'}`
@@ -71065,6 +71420,19 @@ function pxQuickRev(asins, p) {
   });
   return has && rev ? rev : null;
 }
+/* ORDER ITEMS AND UNITS FROM ONE SNAPSHOT (30 Nov audit: Today read 784 order items and 571 units — impossible, an order item
+ * is at least one unit). The two came from two reads of the Orders workbooks taken at different times: units (and sales) from
+ * the main nightly's per-day cache (dailyAsin), order items from the second worker's (v2_dailyAsin), which runs after the main
+ * nightly's heavy phases — hours later on a day still running, so it had seen more of today's orders. Both skip cancelled and
+ * MCF lines the same way, so a finished day agrees. Now the units shown beside the order items are that same snapshot's own
+ * (o.oU), whenever the two reads differ, and the line says so. { u (the units to show), tip }. */
+function pxOrderPair(o) {
+  if (!o.has) return { u: '—', tip: '' };
+  if (o.o == null || o.oU == null || Math.round(o.oU) === Math.round(o.u)) return { u: pxN(o.u), tip: '' };
+  const at = s => (s ? ` (read ${String(s).replace(/^\d{4}-/, '')})` : '');
+  return { u: pxN(o.oU), tip: `Order items and units from the same read of the Orders workbooks${at(PXN.oAt)}. The sales figure, and the units in the strip and the table, come from the nightly's earlier read${at(WDAY.at)}: `
+    + `${pxN(o.u)} units then. The day is still running, so the two reads differ until it is over.` };
+}
 // The five period cards for the ASINs in view; the card matching the date chip is pressed. As in PPC & Organic ·
 // New: the period and its dates, the sales, then three lines — nothing else, each card in its own colour (px-c0…4).
 function pxCards(asins) {
@@ -71080,12 +71448,13 @@ function pxCards(asins) {
     const adsLater = o.spend == null && o.adO == null && (live || (o.adTo && lo > o.adTo));
     const later = live ? 'with tonight’s run' : `ad report reaches ${pxEsc(pxDM(o.adTo))} — ${pxEsc(pxDM(lo))} comes with tonight’s run`;
     const big = o.has ? pxMoney(o.rev) : '—';
+    const pu = pxOrderPair(o);
     return `<button class="px-pcard px-c${i}" data-pxcard="${k}" aria-pressed="${on}">`
-      + `<span class="px-pc-h"><b>${PX_DATES[k][0]}</b><small>${pxFmtRange(lo, hi)}</small></span>`
+      + `<span class="px-pc-h"><b>${PX_DATES[k][0]}</b><small>${pxFmtRange(lo, hi)}${k === 'today' ? ', US Pacific' : ''}</small></span>`
       + `<span class="px-pc-big">${big}</span>`
       + (live && !o.has
         ? '<span class="px-pc-wait">No orders in yet — Amazon’s day runs on Pacific time, so it fills in through the day.</span>'
-        : line('Order items / Units', pxN(o.o) + ' / ' + (o.has ? pxN(o.u) : '—'))
+        : `<span class="px-pc-l"${pu.tip ? ` title="${pxEsc(pu.tip)}"` : ''}><small>Order items / Units</small><b>${pxN(o.o)} / ${pu.u}</b></span>`
           + (adsLater
             ? `<span class="px-pc-l px-pc-soon"><small>SP ad orders, SP ACoS · TACoS</small><b>${later}</b></span>`
             : line('SP ad orders / SP ad units', pxN(o.adO) + ' / ' + pxN(o.adU))
@@ -71115,7 +71484,7 @@ function pxQuickU(a, p) {
 function pxBrandCounts(span) {
   const allowed = adBrands(), K = pxClassify();
   const c = {}, mk = () => ({ par: new Set(), kid: 0, parSold: new Set(), kidSold: 0, lhPar: 0, lhKid: 0, lhAct: 0,
-    solo: 0, soloSold: 0, old: 0, oldSold: 0, disc: 0 });
+    solo: 0, soloSold: 0, old: 0, oldSold: 0, disc: 0, discFam: new Set() });
   ['ALL'].concat(allowed).forEach(b => { c[b] = mk(); });
   Object.keys(K.kinds).forEach(a => {
     const b = K.brand[a], k = K.kinds[a], sold = pxQuickU(a, span) > 0;
@@ -71125,6 +71494,7 @@ function pxBrandCounts(span) {
         if (sold) x.oldSold++;
       } else if (k === 'disc') {
         x.disc++;
+        x.discFam.add(b + '|' + (K.parOf[a] || a));
       } else if (k === 'solo') {
         x.solo++;
         if (sold) x.soloSold++;
@@ -71170,9 +71540,13 @@ function pxBrandCounts(span) {
   Object.values(c).forEach(x => {
     x.par = x.par.size;
     x.parSold = x.parSold.size;
+    x.discFam = x.discFam.size;
   });
   return c;
 }
+/* DISCONTINUED IN ONE UNIT (30 Nov audit: the brand card said 6, the table 2 — the card counted ASINs, the table its rows,
+ * which at parent level are families). Both now say the ASINs AND the families they make up, the same way. */
+const pxDiscTxt = (asins, fams) => `${asins.toLocaleString('en-US')} ASIN${asins === 1 ? '' : 's'} in ${fams.toLocaleString('en-US')} famil${fams === 1 ? 'y' : 'ies'}`;
 // The row of brand cards; clicking one picks that brand. The dates' label says what "sold" covers.
 function pxBrandCards(span, dates) {
   const allowed = adBrands(), c = pxBrandCounts(span);
@@ -71193,7 +71567,7 @@ function pxBrandCards(span, dates) {
         + `<small>In Listing Health</small><b>${x.lhPar.toLocaleString('en-US')} parents · ${x.lhKid.toLocaleString('en-US')} children (${x.lhAct.toLocaleString('en-US')} active)</b></span>`
       + (x.solo ? `<span class="px-bc-l" title="ASINs Amazon lists with no parent (no sizes) that are in Listing Health or sold / were advertised in the last 30 days. Each has its own row; they are not counted as parents.">`
         + `<small>Stand-alone listings</small><b>${x.solo.toLocaleString('en-US')} · ${x.soloSold.toLocaleString('en-US')} sold</b></span>` : '')
-      + (x.disc ? `<span class="px-bc-l px-bc-old" title="Products the team has discontinued (PX_DISC in ads/ppc-new.js): shown last in the table, never counted as parents; their sales stay in the totals."><small>Discontinued</small><b>${x.disc.toLocaleString('en-US')} ASINs</b></span>` : '')
+      + (x.disc ? `<span class="px-bc-l px-bc-old" title="Products the team has discontinued (PX_DISC in ads/ppc-new.js): shown last in the table, never counted as parents; their sales stay in the totals."><small>Discontinued</small><b>${pxDiscTxt(x.disc, x.discFam)}</b></span>` : '')
       + (x.old ? `<span class="px-bc-l px-bc-old" title="ASINs with stored figures that are in no family: stand-alone listings with no sales or ads in 30 days and not in Listing Health, or ASINs Amazon no longer knows. Their sales are in every total; they are not counted as parents or children.">`
         + `<small>Inactive or deleted listings</small><b>${x.old.toLocaleString('en-US')} ASINs · ${x.oldSold.toLocaleString('en-US')} sold</b></span>` : '')
       + '</span></span></button>';
@@ -71641,7 +72015,7 @@ function pxRecs(ctx) {
   e => { const st = stock(e); return [prod(e), `<b class="ui-neg">${st.out}</b>`, pxN(st.sold), pxN(st.u30)]; },
   { v: oos.reduce((s, e) => s + stock(e).out, 0), l: 'sizes at 0', kind: 'count' });
   // 3. ACoS too high
-  const hiAcos = live.filter(e => { const o = S.get(e); return o.spend >= 50 && o.acos != null && o.acos >= 55; })
+  const hiAcos = live.filter(e => pxAcosHigh(S.get(e)))
     .sort((a, b) => (S.get(b).spend - S.get(b).adSales * 0.35) - (S.get(a).spend - S.get(a).adSales * 0.35));
   add({ id: 'acos', sev: 'high', cat: 'Ads', title: `${hiAcos.length} product${hiAcos.length === 1 ? '' : 's'} spending too much per sale (SP ACoS 55%+)`,
     act: 'Lower bids on these products’ campaigns, or pause the keywords that spend without selling (Search Term Analysis).',
@@ -71796,7 +72170,7 @@ function pxRender(focusSel) {
     + PX_SETS.map(([k, l]) => `<button data-pxset="${k}" aria-pressed="${setNow === k}">${l}</button>`).join('') + '</div>';
   const cmpI = pxCmp(ctx);
   const chips = '<span class="px-lbl">Quick filters</span>' + pxI('filters', 'Quick filters and Show', `<p>Each chip keeps only the rows that pass one test, judged on <b>${pxEsc(cmpI.d)}</b>; the small number is how many pass.</p><ul>`
-    + '<li><b>ACoS 55%+</b> — ad spend is 55% or more of ad sales: ads that cost more than they should.</li>'
+    + `<li><b>ACoS 55%+</b> — SP ad spend is ${PX_ACOS_HI.acos}% or more of SP ad sales, on at least $${PX_ACOS_HI.spend} of spend: the same rule as the Recommendation's “spending too much per sale”.</li>`
     + '<li><b>TACoS 30%+</b> — ad spend is 30% or more of ALL sales.</li>'
     + '<li><b>Organic 70%+</b> — 70% or more of sales came without an ad click.</li>'
     + `<li><b>Falling 30%+</b> — sales at least 30% below ${cmpI.p ? '<b>' + pxEsc(cmpI.p) + '</b> (the same ' + cmpI.days + ' just before)' : 'the days just before (none to compare with now: ' + cmpI.why + ')'}.</li>`
@@ -71806,7 +72180,7 @@ function pxRender(focusSel) {
     (k === 'all'
       // "All": the parents, as on the brand cards and the All row, with the stand-alone listings beside them.
       ? `<button class="px-chipf" data-pxchip="all" aria-pressed="${PX.chip === 'all'}" title="Parents (Amazon families), plus stand-alone listings">All <b>${ctx.found.filter(e => !e.old && !e.solo && !e.disc).length}</b>${ctx.found.some(e => e.solo) ? ` <small>+${ctx.found.filter(e => e.solo).length}</small>` : ''}</button>`
-      : `<button class="px-chipf" data-pxchip="${k}" aria-pressed="${PX.chip === k}">${v[0]} <b>${ctx.found.filter(e => !e.old && !e.disc && v[1](e.st)).length}</b></button>`)).join('') + sets;
+      : `<button class="px-chipf" data-pxchip="${k}" aria-pressed="${PX.chip === k}"${k === 'cut' ? ` title="${pxEsc(`SP ACoS ${PX_ACOS_HI.acos}%+ on $${PX_ACOS_HI.spend}+ of SP ad spend, ${cmpI.d} — the Recommendation's rule; it says its own dates`)}"` : ''}>${v[0]} <b>${ctx.found.filter(e => !e.old && !e.disc && v[1](e.st)).length}</b></button>`)).join('') + sets;
 
   // --- the period cards and the totals strip ---
   // Each tile: the figure, which way it moved against the period before (green when that is good), and the sum
@@ -72496,6 +72870,17 @@ const PW_META = {
   other: { t: 'Not split', m: 'No sessions report for these weeks' },
 };
 
+// How each cause's dollars are worked out — on hover over its figure (30 Nov audit: "sessions −12% but traffic only −$3").
+const PW_HOW = {
+  traffic: 'The sales the change in ORGANIC sessions (sessions − ad clicks) accounts for, size by size, at each size\'s own units per session and price. '
+    + 'It is not the % change in sessions × sales: sessions on sizes that sold nothing either way move no sales, and the part of the sessions that came and went with ad clicks is under Ad spend — so sessions can fall 12% while organic traffic moves only a few dollars, or even rises.',
+  ads: 'The sales the change in AD CLICKS accounts for: the traffic part of each size\'s change, times ad clicks\' share of its change in sessions.',
+  conv: 'The sales the change in units per session accounts for, size by size, less the part that matches the Buy Box.',
+  bb: 'The part of a fall in conversion that matches the fall in the share of page views that had the Buy Box.',
+  stock: 'The whole fall of sizes at 0 in Amazon stock now that stopped selling (an estimate: stock is known for today, not per day).',
+  price: 'The sales the change in average price (sales ÷ units) accounts for, size by size.',
+};
+
 /* ---------- which weeks ---------- */
 // Open the panel on a product (a parent, or one size), comparing the weeks pwPeriod picks. Opened from inside the panel
 // (a size of the product on show), it keeps the weeks being compared and remembers where it came from, for "back".
@@ -72634,10 +73019,14 @@ function pwSplit(p, c, oos) {
     cv -= z.bb;
   }
   // --- Ad spend: the part of the change in sessions that the change in ad clicks accounts for ---
+  // Sessions = ad clicks + organic sessions, so the traffic part splits by each one's share of the change in sessions:
+  // dcl ÷ dse to Ad spend, the rest — the change in organic sessions — to Traffic. 30 Nov audit ("sessions −12%, traffic only
+  // −$3"): the share was held between 0 and 1 and only taken when clicks moved the same way as sessions, so when ad clicks
+  // fell by MORE than sessions, the whole fall went to Ad spend and the organic sessions that rose meanwhile showed as ~$0.
+  // Now each part keeps its own sign (organic up while ads fell reads + under Traffic), and the two still add up to the part.
   const dse = c.se - p.se, dcl = c.cl - p.cl;
-  if (t !== 0 && dse !== 0 && Math.sign(dcl) === Math.sign(dse)) {
-    const share = Math.max(0, Math.min(1, dcl / dse));
-    z.ads = t * share;
+  if (t !== 0 && dse !== 0 && dcl !== 0) {
+    z.ads = t * (dcl / dse);
     t -= z.ads;
   }
   z.traffic = t;
@@ -72814,7 +73203,7 @@ function pwDrawer(ctx) {
     const tag = { main: fell ? 'Main cause' : 'Main driver', adds: 'Adds to it', minor: 'Small part', helped: fell ? 'Held it up' : 'Held it back',
       none: 'Not a factor', nodata: 'No data yet' }[st];
     return `<div class="pw-c pw-st-${st} pw-k-${k}"><div class="pw-c-h"><span class="pw-ic">${PW_IC[k]}</span><span><b>${PW_META[k].t}</b><small>${PW_META[k].m}</small></span><span class="pw-tag">${tag}</span></div>`
-      + `<div class="pw-c-v"><b>${Math.abs(v) < 0.5 ? '$0' : (v < 0 ? '−' : '+') + pxMoney(Math.abs(v))}</b>${dS && Math.abs(v) >= 0.5 ? `<small>${Math.round(Math.abs(s) * 100)}% of the ${fell ? 'fall' : 'rise'}</small>` : ''}</div>`
+      + `<div class="pw-c-v"${PW_HOW[k] ? ` title="${pxEsc(PW_HOW[k])}"` : ''}><b>${Math.abs(v) < 0.5 ? '$0' : (v < 0 ? '−' : '+') + pxMoney(Math.abs(v))}</b>${dS && Math.abs(v) >= 0.5 ? `<small>${Math.round(Math.abs(s) * 100)}% of the ${fell ? 'fall' : 'rise'}</small>` : ''}</div>`
       + `<div class="pw-c-bar"><i style="--w:${Math.min(100, Math.abs(s) * 100).toFixed(1)}%"></i></div>`
       + `<div class="pw-c-e">${EV[k].map(x => `<span>${x}</span>`).join('')}</div>`
       + `<div class="pw-c-sp">${pxSpark(SP[k], 'pw-sp-' + k, 132, 30)}<small>8 weeks</small></div></div>`;

@@ -229,20 +229,48 @@ function tMatchApply() {
  * against Amazon-only ad spend and quietly bend TACOS, ACOS and organic share.
  */
 let T_NIGHT_RUN = 0;                            // when this last ran in this session
+// What could not be read on the last run, in plain words ('daily sales: …'); the message line says it (ensureTrends).
+let T_NIGHT_ERR = [];
+// The run under way, so a second opening of the tab joins it instead of starting another.
+let T_NIGHT_P = null;
+/* ONE MERGE, NOTHING AWAITED IN IT (30 Nov audit: the Overview's top cards read $3,629,940 / $668,906 / 31.7% while its bar
+ * chart read $3,623,915 / $654,762 / 30.9% for the same 13 weeks, and "Bringing in last night's figures…" never went away).
+ * tNightly used to write each cache into TREND as it arrived, awaiting the backend between them. While it waited — for ever,
+ * when a call hung — TREND was half merged: the nightly's Sponsored-Products-only, 30-day ad figures and the workbooks' sales
+ * written, Amazon's own all-types, 7-day totals and Seller Central's sales not yet laid back over them. The cards kept the last
+ * full draw; the bar chart redraws itself from TREND whenever its width changes, and so showed the half-merged store. Now every
+ * call is made first (at the same time), then everything is written in one go with nothing awaited in between, so no screen
+ * can ever draw a half-merged store. */
 // Merge the nightly caches (daily sales, ads) and the last five live days into TREND, save, and return the
 // nightly run's stamp ('' when nothing changed).
-async function tNightly() {
+function tNightly() {
+  if (!T_NIGHT_P) T_NIGHT_P = tNightly_().finally(() => { T_NIGHT_P = null; });
+  return T_NIGHT_P;
+}
+async function tNightly_() {
   const brands = tBrands();
   const today = sdToday();                      // the marketplace's day, never the viewer's
   let changed = false, stamp = '';
+  const errs = [];
+  // A cache the backend has not written yet is not an error ("nothing cached"): what is on screen stays.
+  const get = async (p, what) => {
+    try { return await baCall(p); } catch (e) {
+      const m = String((e && e.message) || e);
+      if (!/nothing cached/i.test(m)) errs.push(`${what}: ${m}`);
+      return null;
+    }
+  };
+  // --- every call first, at the same time ---
+  const [rDaily, rAds, rLive] = await Promise.all([
+    get({ cache: 'daily' }, 'daily sales'), get({ cache: 'ads' }, 'ad figures'), get({ daily: 'recent', days: 5 }, 'the last five days')]);
+  try { await tMatchLoad(); } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
 
-  // --- sales, units and orders, for every finished day the run covers ---
-  // Today is deliberately skipped: the nightly figure for it is whatever had arrived by 05:00, and
-  // the live top-up below is the honest version of it.
-  try {
-    const r = await baCall({ cache: 'daily' });
-    const d = (r.data && r.data.d) || {};
-    stamp = (r.data && r.data.at) || '';
+  // --- then the merge, in one go: nothing below awaits until the save ---
+  // Sales, units and orders, for every finished day the run covers. Today is deliberately skipped: the nightly figure for
+  // it is whatever had arrived by 05:00, and the live top-up below is the honest version of it.
+  if (rDaily) {
+    const d = (rDaily.data && rDaily.data.d) || {};
+    stamp = (rDaily.data && rDaily.data.at) || '';
     brands.forEach(b => Object.entries(d[b] || {}).forEach(([day, v]) => {
       if (day >= today) return;
       const c = tCell(b, day);
@@ -251,12 +279,10 @@ async function tNightly() {
       c[T_I.orders] = v[2] || 0;
       changed = true;
     }));
-  } catch (e) { /* nothing cached yet — whatever is already on screen stays */ }
-
-  // --- ad figures, and the window they can be trusted over ---
-  try {
-    const r = await baCall({ cache: 'ads' });
-    const d = (r.data && r.data.d) || {};
+  }
+  // Ad figures, and the window they can be trusted over.
+  if (rAds) {
+    const d = (rAds.data && rAds.data.d) || {};
     const days = [];
     brands.forEach(b => Object.entries(d[b] || {}).forEach(([day, v]) => {
       const c = tCell(b, day);
@@ -269,14 +295,11 @@ async function tNightly() {
       changed = true;
     }));
     tWidenAdWindow(days);
-  } catch (e) { /* the ads phase may not have finished yet — yesterday's window stays */ }
-
-  // --- today and the days around it, live from the tail of the Orders sheets ---
-  // The same call and the same reasoning as the Sales Dashboard: a day is only settled once it is
-  // over, so the last few are re-read rather than trusted from a 05:00 snapshot.
-  try {
-    const r = await baCall({ daily: 'recent', days: 5 });
-    Object.entries(r.d || {}).forEach(([ch, byDay]) => {
+  }
+  // Today and the days around it, live from the tail of the Orders sheets — the same call and the same reasoning as the
+  // Sales Dashboard: a day is only settled once it is over, so the last few are re-read rather than trusted from 05:00.
+  if (rLive) {
+    Object.entries(rLive.d || {}).forEach(([ch, byDay]) => {
       if (!brands.includes(ch)) return;         // skips 'shopError' and Shopify in one test
       Object.entries(byDay).forEach(([day, v]) => {
         const c = tCell(ch, day);
@@ -286,13 +309,10 @@ async function tNightly() {
         changed = true;
       });
     });
-  } catch (e) { /* the cached days are still true; only today is missing */ }
-
-  // --- Amazon's own day totals, last, so they win on every day they hold ---
-  try {
-    await tMatchLoad();
-    if (tMatchApply()) changed = true;
-  } catch (e) { /* the figures above stay */ }
+  }
+  // Amazon's own day totals, last, so they win on every day they hold.
+  try { if (tMatchApply()) changed = true; } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
+  T_NIGHT_ERR = errs;
 
   // --- save and report ---
   if (changed) {
@@ -304,3 +324,26 @@ async function tNightly() {
   T_NIGHT_RUN = Date.now();
   return changed ? (stamp || 'last night') : '';
 }
+
+/* WHERE THE SALES FIGURES END (30 Nov audit: "Last complete week" with sales only to 23 Nov read ▼63%). A period is complete
+ * only when every one of its days has sales figures — not merely when its last day is past: a nightly run that is stuck leaves
+ * the newest days empty, and a week holding one day of sales is not a week. tSalesEnd: the last day with sales for EVERY brand
+ * in view (the earliest of their last days); '' when none has any. tSalesBehind: that day, when it is before yesterday (the
+ * pages say "sales data ends 23 Nov"); '' when the figures are up to date. */
+function tSalesEnd(brands) {
+  let end = '';
+  (brands || tBrands()).forEach(b => {
+    let last = '';
+    Object.entries((TREND.d || {})[b] || {}).forEach(([day, v]) => {
+      if (v && ((v[T_I.sales] || 0) > 0 || (v[T_I.units] || 0) > 0) && day > last) last = day;
+    });
+    if (last && (!end || last < end)) end = last;     // a brand with no sales at all says nothing about where they end
+  });
+  return end;
+}
+function tSalesBehind(brands) {
+  const end = tSalesEnd(brands);
+  return end && end < sdShift(sdToday(), -1) ? end : '';
+}
+// "23 Nov" for a yyyy-mm-dd day.
+const tDayTxt = d => (d ? `${Number(d.slice(8, 10))} ${W_MON[Number(d.slice(5, 7)) - 1]}` : '');
