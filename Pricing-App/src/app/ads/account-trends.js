@@ -264,6 +264,8 @@ async function tNightly_() {
   const [rDaily, rAds, rLive] = await Promise.all([
     get({ cache: 'daily' }, 'daily sales'), get({ cache: 'ads' }, 'ad figures'), get({ daily: 'recent', days: 5 }, 'the last five days')]);
   try { await tMatchLoad(); } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
+  // The same two caches are what the "Data as of" bar reads (ads/ads-numbers.js): handed over, not read twice.
+  if (rDaily || rAds) adsAsOfTake(rDaily, rAds);
 
   // --- then the merge, in one go: nothing below awaits until the save ---
   // Sales, units and orders, for every finished day the run covers. Today is deliberately skipped: the nightly figure for
@@ -324,26 +326,3 @@ async function tNightly_() {
   T_NIGHT_RUN = Date.now();
   return changed ? (stamp || 'last night') : '';
 }
-
-/* WHERE THE SALES FIGURES END (30 Nov audit: "Last complete week" with sales only to 23 Nov read ▼63%). A period is complete
- * only when every one of its days has sales figures — not merely when its last day is past: a nightly run that is stuck leaves
- * the newest days empty, and a week holding one day of sales is not a week. tSalesEnd: the last day with sales for EVERY brand
- * in view (the earliest of their last days); '' when none has any. tSalesBehind: that day, when it is before yesterday (the
- * pages say "sales data ends 23 Nov"); '' when the figures are up to date. */
-function tSalesEnd(brands) {
-  let end = '';
-  (brands || tBrands()).forEach(b => {
-    let last = '';
-    Object.entries((TREND.d || {})[b] || {}).forEach(([day, v]) => {
-      if (v && ((v[T_I.sales] || 0) > 0 || (v[T_I.units] || 0) > 0) && day > last) last = day;
-    });
-    if (last && (!end || last < end)) end = last;     // a brand with no sales at all says nothing about where they end
-  });
-  return end;
-}
-function tSalesBehind(brands) {
-  const end = tSalesEnd(brands);
-  return end && end < sdShift(sdToday(), -1) ? end : '';
-}
-// "23 Nov" for a yyyy-mm-dd day.
-const tDayTxt = d => (d ? `${Number(d.slice(8, 10))} ${W_MON[Number(d.slice(5, 7)) - 1]}` : '');

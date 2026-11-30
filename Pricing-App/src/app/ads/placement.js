@@ -415,7 +415,7 @@ function tNightlyWords(from) {
   const amz = T_MATCH.biz || T_MATCH.ads;
   const miss = T_NIGHT_ERR.length ? ` Could not be read: ${T_NIGHT_ERR.join('; ')}.` : '';
   const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
-  return (from ? `Up to date — nightly run of ${from}, plus today read live.`
+  return (from ? `${behind ? 'Brought in' : 'Up to date —'} nightly run of ${from}, plus today read live.`
     + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '')
     : `Nothing new from last night's run — showing what was stored${TREND.at ? ` (sales as at ${TREND.at})` : ''}.`)
     + (behind ? ` Sales data ends ${tDayTxt(behind)} — the nightly job may be stuck.` : '') + miss;
@@ -830,6 +830,8 @@ function renderTrends() {
   const spOnly = allFrom && TREND.adFrom && TREND.adFrom < allFrom && keys.length && keys[0] < allFrom
     ? ` · before ${esc(allFrom)} the ad figures are Sponsored Products only` : '';
   const adLbl = l => ((adAll || !adAny) ? l : `${l} · ${covered.length}${T_GRAN[0]}`).replace(/^(Ad Spend|TACOS|Ad Sales|ACOS|CTR)$/, '$1' + tAdTag());
+  // The "Data as of" bar (ads/ads-numbers.js), one look on every Ads page.
+  adsAsOfPaint('tAsOf', $('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value], $('tBrand').value);
   // Sales figures that stop before yesterday (a stuck nightly) are said here, on the line the boxes repeat.
   const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
   const behindTxt = behind ? ` · <b class="ui-neg">sales data ends ${esc(tDayTxt(behind))}</b>` : '';

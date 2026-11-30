@@ -82,12 +82,12 @@ function stPage(o) {
 }
 
 /* ---------- the Ads files in one sandbox ---------- */
-const FILES = ['sales/sales-dashboard.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
+const FILES = ['sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
   'ads/ppc-history.js', 'ads/ads-charts.js', 'ads/ads-health.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'ads/product-why.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 function makeEl(id, vals) {
   const cls = new Set(/^pane/.test(id) ? ['hide'] : []);
-  return { id, value: vals[id] != null ? vals[id] : '', checked: false, innerHTML: '', textContent: '', hidden: false, title: '', dataset: {}, style: {}, disabled: false,
+  return { id, value: vals[id] != null ? vals[id] : '', checked: false, innerHTML: '', textContent: '', hidden: false, title: '', dataset: {}, style: { setProperty() {}, removeProperty() {} }, disabled: false,
     options: [{ value: 'ALL' }, { value: 'SP' }, { value: 'CPC' }], clientWidth: 900, className: '',
     classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c), toggle: (c, on) => { const v = on === undefined ? !cls.has(c) : !!on; if (v) cls.add(c); else cls.delete(c); return v; } },
     addEventListener() {}, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, querySelector: () => null, querySelectorAll: () => [], focus() {}, closest: () => null,

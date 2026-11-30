@@ -2441,15 +2441,11 @@ function pxRender(focusSel) {
     ['sessions', nAt.sessions]].filter(x => isAt(x[1]));
   const newest = parts.map(x => String(x[1]).slice(0, 10)).sort().pop() || '';
   const behind = parts.filter(x => String(x[1]).slice(0, 10) < newest);
+  // 30 Nov 2026: where the sales and ad figures end is the "Data as of" bar's (ads/ads-numbers.js), the same on every Ads page,
+  // over the page; this pill keeps only what the bar does not say — the busy message, and sessions from an older night.
+  const sessBehind = behind.some(x => x[0] === 'sessions');
   const fresh = PX.msg ? `<span class="px-fresh px-busy">${pxEsc(PX.msg)}</span>`
-    // The original pill — "Up to date · nightly run …" — with each part's time on hover; a part from an older night
-    // turns it amber and is named, so a run whose ad phase never finished still shows.
-    : parts.length ? (() => {
-      const last = parts.map(x => String(x[1])).sort().pop();
-      const each = parts.map(([l, s]) => l + ' ' + pxDM(String(s).slice(0, 10)) + ' ' + String(s).slice(11, 16)).join(' · ');
-      return `<span class="px-fresh${behind.length ? ' px-stale' : ''}" title="When last night’s run wrote each part (IST): ${pxEsc(each)}">`
-        + `${behind.length ? pxEsc(behind.map(x => x[0]).join(' and ')) + ' behind' : 'Up to date'} · nightly run ${pxEsc(pxDM(last.slice(0, 10)) + ' ' + last.slice(11, 16))}</span>`;
-    })()
+    : sessBehind ? `<span class="px-fresh px-stale" title="When last night’s run wrote each part (IST): ${pxEsc(parts.map(([l, s]) => l + ' ' + pxDM(String(s).slice(0, 10)) + ' ' + String(s).slice(11, 16)).join(' · '))}">sessions behind</span>`
     : '';
 
   // "Why did it move?" lives in the page: under its row when the row is on screen, else at the top of the table.
@@ -2491,12 +2487,14 @@ function pxRender(focusSel) {
 
   // --- draw ---
   pane.innerHTML = `<div class="px-main">
+    <div id="pxAsOf" class="ads-asofs"></div>
     <div class="px-ph"><div class="px-tb">${fresh}</div><span class="px-note">Click a product’s name for <b>Why did it move?</b> · press <kbd>/</kbd> to search · <button class="px-link" data-px="old" title="The retired PPC &amp; Organic screen, kept for the change-over">old view</button></span></div>
     <div class="px-card px-toolbar"><div class="px-tb">${viewSeg}<span class="px-vsep"></span>${brandSeg}${lvl}${search}${showBtn}<button class="px-btn" data-px="csv">Download</button></div>
       <div class="px-row2">${chips}</div>${PX.pop === 'show' ? pxShowPop() : ''}</div>
     ${bcards}${empty ? '' : pcap}${pxCards(allAsins)}${strip}${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
     <div class="px-card px-flush">${hbar}${warn}${hint}${table}</div>
     ${endSec}</div>`;
+  adsAsOfPaint('pxAsOf', PX.brand === 'ALL' ? adBrands() : [PX.brand], PX.brand);   // the "Data as of" bar (ads/ads-numbers.js)
 
   // --- restore the search text, the scroll position and the focus ---
   const q = $('pxQ');

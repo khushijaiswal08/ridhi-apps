@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ================================================================================================
-     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 97 files of src/ joined into one page.
+     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 98 files of src/ joined into one page.
      The real, grouped source: Pricing-App/src/   (map and workflow: src/README.md)
        src/index.html   page markup        src/styles.css   stylesheet        src/app/ORDER   join order
        src/app/<group>/ the code, by group: core, research, sales, inventory, reimb, listing, ads
@@ -6670,6 +6670,27 @@
   .sta-scope .sta-tgtwarn svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .sta-scope .sta-tgtwarn button.sta-btn{flex:none;color:var(--rev-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rev) 60%,var(--card))}
   @media (max-width:640px){.sta-scope .sta-tgtwarn{flex-wrap:wrap}}
+  /* 30 Nov 2026 (Ads audit, part B): the "Data as of" bar (ads/ads-numbers.js) — one look on every Ads page (Overview, Product
+     Performance, Search Term Analysis, N-Gram, Placement, PPC History): per brand the last day of sales and of ad figures, red
+     when either is more than 2 days old, and Search Term Analysis's shared figures under it. Tokens only, so both themes follow. */
+  .ads-asofs{margin:0 0 12px}
+  .ads-asofs:empty{display:none}
+  .ads-asof{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:9px 14px;border-radius:var(--r-row);background:var(--card);
+    box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;line-height:1.45;color:var(--muted)}
+  .ads-asof-h{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+  .ads-asof-i b{color:var(--ink);font-weight:600}
+  .ads-asof-i em{font-style:normal;color:var(--ink);font-variant-numeric:tabular-nums}
+  .ads-asof-f{flex:1 1 100%;padding-top:6px;border-top:1px solid var(--line)}
+  .ads-asof-f em{font-style:normal;font-weight:600;color:var(--ink)}
+  .ads-asof-f b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .ads-asof-load{font:inherit;font-weight:600;color:var(--brand);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+  .ads-asof-load:disabled{color:var(--faint);cursor:default;text-decoration:none}
+  .ads-asof.is-late{background:var(--bad-bg);color:var(--bad-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 45%,var(--card))}
+  .ads-asof.is-late .ads-asof-h,.ads-asof.is-late .ads-asof-i b,.ads-asof.is-late .ads-asof-f em,.ads-asof.is-late .ads-asof-f b{color:var(--bad-ink)}
+  .ads-asof .ads-asof-old{color:var(--bad-ink);font-weight:700}
+  .ads-asof-w{font-weight:700;color:var(--bad-ink)}
+  .ads-asof.is-late .ads-asof-f{border-top-color:color-mix(in srgb,var(--bad) 30%,transparent)}
+  #panePpcn .ads-asofs{margin:0 0 10px}
   /* 30 Nov 2026 (Ads audit): the small terms' own line right under Burning money (staSmallLine), across the four boxes. */
   .sta-scope .sta-smallline{grid-column:1/-1;margin-top:-2px;padding:9px 14px;border-radius:var(--r-row);background:var(--soft);color:var(--muted);
     box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;line-height:1.5}
@@ -8420,6 +8441,8 @@
   <div id="paneSt" class="hide sta-scope">
     <!-- The no-target warning (24 Nov): per brand, at the top, never inside the notes (staTgtWarn, shared with N-Gram and Placement). -->
     <div id="stTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
+    <div id="stAsOf" class="ads-asofs"></div>
     <div class="card sta-barcard">
       <!-- The bar, 23 Nov 2026: brand, date window, filters, then the actions; the search and the rest of the filters below. -->
       <div class="toolbar sta-top">
@@ -8557,6 +8580,8 @@
   <div id="paneNgram" class="hide sta-scope">
     <!-- The no-target warning (24 Nov): per brand, at the top (staTgtWarn, the same piece as Search Term Analysis's). -->
     <div id="ngTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
+    <div id="ngAsOf" class="ads-asofs"></div>
     <div class="card sta-barcard">
       <!-- Search Term Analysis's bar, 23 Nov 2026: brand, date window, filters, then the actions; the pattern choices below. -->
       <div class="toolbar sta-top">
@@ -8617,6 +8642,8 @@
   <div id="panePlc" class="hide sta-scope plx">
     <!-- The no-target warning (24 Nov): per brand, at the top (staTgtWarn, the same piece as Search Term Analysis's and N-Gram's). -->
     <div id="plcTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
+    <div id="plcAsOf" class="ads-asofs"></div>
     <div class="card sta-barcard">
       <!-- The bar, 24 Nov 2026: Search Term Analysis's and N-Gram's — brand, date window, filters, then the actions; search and
            the placement on the second row; the chips of every active filter with "Showing X of Y campaigns". -->
@@ -8690,6 +8717,8 @@
 
   <!-- ============ PPC History: who changed what in the ads from Sellora, from which device, and when (ads/ppc-history.js) ============ -->
   <div id="panePpch" class="hide sta-scope">
+    <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
+    <div id="ppchAsOf" class="ads-asofs"></div>
     <div class="card" style="padding:12px 14px">
       <div class="toolbar">
         <select id="ppchBrand" style="flex:0 0 180px" aria-label="Brand">
@@ -8887,6 +8916,8 @@
 
   <!-- ============ Ad Console: whole-account KPIs, chart, and metrics × periods ============ -->
   <div id="paneTrends" class="hide">
+    <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
+    <div id="tAsOf" class="ads-asofs"></div>
     <div class="card" style="padding:12px 14px">
       <div class="toolbar">
         <select id="tBrand" style="flex:0 0 160px">
@@ -45698,6 +45729,322 @@ try {
 /* ####################################################################################################
  * GROUP: src/app/ads/
  * #################################################################################################### */
+/* ============================== FILE: src/app/ads/ads-numbers.js ============================== */
+/* ================= ADS · ONE SET OF NUMBERS: the figures every Ads page shares, each with ONE definition =================
+ * Before every Ads page in src/app/ORDER. It draws nothing on its own and keeps no store of its own: each figure below is
+ * worked out here, once, from the stores the pages already load, and every page that shows it reads it from here — the pages
+ * keep their own tables. (30 Nov 2026, Ads audit, Batch D: the same idea told two stories on two pages — Money at stake
+ * $24,883 on the Overview and $1,712 on Search Term Analysis, 30 Oct – 28 Nov there and 23 Oct – 21 Nov here, Discontinued
+ * 6 and 2. The logic below was MOVED here from ads/search-terms.js and ads/account-trends.js, not written twice; every figure
+ * each page showed from the same sample caches was recorded before the move and is the same after it.)
+ *
+ * THE FIGURES, ONE DEFINITION EACH:
+ *   Burning money (staBurnSum)   the money burned by the term rows of the window and filters in view (r.burned: spend with no
+ *                                sale, or spend above what break-even — or the target, or the 100% loss line, or the brand-term
+ *                                limit — allows), with its count of term rows and its split by next step. Search Term Analysis's
+ *                                box, its chips and Plan my moves' first line read it; a plan move is worth its share of it.
+ *   Money at stake (staStake)    what Burning money and Competing paths would save, each search term counted once (the larger
+ *                                of its burned money and its overlap cost); overlap against a PROVISIONAL lead apart (prov).
+ *   Small-term spend (staSmall)  the search terms under 3 clicks with no order, which the backend keeps only as a total per
+ *                                brand: their spend and count, never judged (no clicks per campaign), never in Burning money.
+ *   The window and its dates     staWindowTxt (its words) and adsWinOf (its days): the search-term window in use — 30 days =
+ *                                the settled report, days 8–37 ago with every sale in; 7 / 14 / 60 days their own reports.
+ *                                Shared figures for OTHER pages (staNumbers) are always the 30-day settled window.
+ *   Target / break-even (staFb,  per brand: the products' unit costs (Overview's lines), else the brand's own target or
+ *     staTgtOf, staNoTgtBrands)  break-even in Lists & settings, else none — no default, never the 100% loss line.
+ *   Brand totals (adsBrandTotals) per brand, over the window: the Sponsored Products ad spend, ad sales, orders and clicks of
+ *                                every keyword and target (the keyword-and-target report, small terms included).
+ *   Unit labels (ADS_UNITS)      what each count counts: "search terms", "term rows", "patterns", "campaigns", …
+ *   Where the data ends          tSalesEnd (the Overview's store: the last day with sales for every brand in view, which
+ *     (tSalesEnd, ADS_ASOF)      decides when a period is complete) and the "Data as of" bar (ADS_ASOF): per brand, the last day
+ *                                of sales and of ad figures in last night's run, red when either is more than 2 days old.
+ *
+ * Main functions: staBurnSum, staStake, staSmall, staNumbers, staWindowTxt, adsWinOf, staFb, staTgtOf, staNoTgtBrands,
+ * staNoTgtCount, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml. */
+
+/* ---------- unit labels: what each count counts ---------- */
+const ADS_UNITS = {
+  terms: 'search terms',            // one search term per brand
+  rows: 'term rows',                // a search term in one ad group
+  tgts: 'keywords and targets',     // a keyword or product target (its bid)
+  words: 'words',                   // By word: a word to negate across campaigns
+  patterns: 'patterns',             // N-Gram: a one-, two- or three-word sequence
+  campaigns: 'campaigns',
+};
+
+/* ---------- Burning money ---------- */
+// Burning money's one sum, by next step: the box, its chips and Plan my moves' first line all read it, over the same rows
+// (the term rows of the window and filters on screen). { n, sp, by: { neg | reduce | pause | hold | review …: { n, sp } } }.
+function staBurnSum(rows) {
+  const by = {};
+  let sp = 0;
+  (rows || []).forEach(r => {
+    const a = staActOf(r), x = by[a] || (by[a] = { n: 0, sp: 0 });
+    x.n++; x.sp += r.burned || 0; sp += r.burned || 0;
+  });
+  return { n: (rows || []).length, sp, by };
+}
+
+/* ---------- Money at stake ---------- */
+// Money at stake: what Burning money and Competing paths would save, each term counted once (the larger of the two).
+// Overlap cost of a PROVISIONAL lead (no unit cost to prove it profitable) is kept apart (18 Nov audit: it was 94% of the
+// figure, shown as if final): firm is what is sure; prov the provisional part, shown under it. burn: Burning money's term
+// rows; groups: [{ prov (the lead is provisional), rows (its paths) }]. { firm, prov }.
+function staStake(burn, groups) {
+  const firm = new Map(), prov = new Map();
+  (burn || []).forEach(r => firm.set(r.key, Math.max(firm.get(r.key) || 0, r.burned || 0)));
+  (groups || []).forEach(g => (g.rows || []).forEach(r => {
+    if (r.role !== 'other') return;
+    const m = g.prov ? prov : firm;
+    m.set(r.key, Math.max(m.get(r.key) || 0, r.excess || 0));
+  }));
+  let p = 0;
+  prov.forEach((v, k) => { p += Math.max(0, v - (firm.get(k) || 0)); });
+  return { firm: [...firm.values()].reduce((t, v) => t + v, 0), prov: p };
+}
+
+/* ---------- brand totals ---------- */
+// Per brand over the model's window: the Sponsored Products ad spend, ad sales, orders and clicks of every keyword and target
+// (the keyword-and-target report — the small terms are in it), and all the brands added up. { SP: { sp, s, o, c }, …, all }.
+function adsBrandTotals(M) {
+  const out = { all: { sp: 0, s: 0, o: 0, c: 0 } };
+  M.brands.forEach(b => {
+    const t = out[b] = { sp: 0, s: 0, o: 0, c: 0 };
+    (staTgtsOf(b, M.win).rows || []).forEach(x => { t.sp += x.sp || 0; t.s += x.s || 0; t.o += x.o || 0; t.c += x.c || 0; });
+    ['sp', 's', 'o', 'c'].forEach(k => { out.all[k] += t[k]; });
+  });
+  return out;
+}
+
+/* ---------- the small terms ---------- */
+/* THE SMALL TERMS (30 Nov audit: $107K, 47% of ad spend, sat in "Not listed" while Burning money's alarm read as the whole
+ * waste): search terms under 3 clicks with no order, which the backend keeps only as a total per brand — their clicks are not
+ * split by campaign, so no verdict can be drawn for them yet. { sp, n, ad (the ad spend of the brands in view), on (a product,
+ * campaign or stock filter is on: they cannot be split by it, so they are left out) }. */
+function staSmall(L) {
+  const M = L.M, V = L.V || staView(M);
+  let sp = 0, n = 0;
+  M.brands.forEach(b => {
+    sp += (M.have[b] || {}).dropSpend || 0;
+    n += (M.have[b] || {}).dropped || 0;
+  });
+  return { sp, n, ad: adsBrandTotals(M).all.sp, on: !!V.on };
+}
+
+/* ---------- the window and its dates ---------- */
+// The data window as one short phrase for the status line: "settled 14 Oct – 12 Nov · last 7 days 13 – 19 Nov", or the
+// 30-day fallback. M: a model (its brands and what each one has).
+// Another window: "last 7 days 16 – 22 Nov · sales still coming in", "14 days 2 – 15 Nov".
+function staWindowTxt(M) {
+  const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
+  if (M.win && M.win !== '30') {
+    const noNeg = M.brands.some(b => (M.info[b] || {}).noNeg);
+    return (M.win === '7' ? 'last 7 days' : staWinDef(M.win).t) + (x.from ? ' ' + staRange(x.from, x.to) : '')
+      + (M.win === '7' ? ' · sales still coming in' : noNeg ? ' · last days still coming in' : '');
+  }
+  if (!M.settled) return 'last 30 days';
+  const rw = ST.rec ? M.brands.map(b => ST.rec.d && ST.rec.d[b]).find(y => y && y.from) || ST.rec : null;
+  return 'settled' + (x.from ? ' ' + staRange(x.from, x.to) : '') + ' (30 days)' + (rw && rw.from ? ' · last 7 days ' + staRange(rw.from, rw.to) : '');
+}
+// The window's days, the same ones staWindowTxt names: { from, to, settled, win (its words for other pages) }.
+function adsWinOf(M) {
+  const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
+  return { from: x.from || '', to: x.to || '', settled: !!M.settled,
+    win: M.win && M.win !== '30' ? staWinDef(M.win).t : M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)' };
+}
+
+/* ---------- Search Term Analysis's figures for the other pages ---------- */
+/* SEARCH TERM ANALYSIS'S FIGURES FOR OTHER PAGES (30 Nov audit: the Overview's Money at stake read $24,883 over 30 Oct – 28
+ * Nov, this page $1,712 over 23 Oct – 21 Nov). The Overview shows THIS page's figures, worked out exactly as the strip and the
+ * boxes here work them out, over the 30-day window (settled: days 8–37, every sale in) and the brand(s) given — never this
+ * page's own filters. Needs the data staLoad reads. { stake, prov, burn, burnN, from, to, settled, win (its words), tot
+ * (adsBrandTotals) }. Kept per brand pick until a store it reads changes; the page's own model (STM) is left as it was, so a
+ * page on another window is not made to build its model again. */
+let ADS_FIG = { key: '', v: null };
+function staNumbers(pick) {
+  pick = pick || 'ALL';
+  const key = [pick, ST.at, ST.set && ST.set.at, ST_RL.stamp, STS.stamp || 0, typeof COST_AT !== 'undefined' ? COST_AT : '', Object.keys((typeof COST !== 'undefined' && COST) || {}).length].join('|');
+  if (ADS_FIG.key === key && ADS_FIG.v) return ADS_FIG.v;
+  const keep = STM;
+  const M = staModel(pick, '30');
+  if (keep && keep !== M) STM = keep;
+  const burn = M.rows.filter(r => r.cat === 'burn');
+  const S = staStake(burn, M.groups.map(g => ({ prov: g.provisional, rows: g.paths })));
+  const B = staBurnSum(burn);
+  const W = adsWinOf(M);
+  ADS_FIG = { key, v: { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: W.from, to: W.to, settled: W.settled,
+    win: M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)', tot: adsBrandTotals(M), brands: M.brands.slice() } };
+  return ADS_FIG.v;
+}
+
+/* ---------- target and break-even, per brand ---------- */
+// The brands of a list with neither unit costs nor a target ACoS in Lists & settings: judged against no target.
+const staNoTgtBrands = brands => (ST.costs ? [] : (brands || []).filter(b => !staFb(b)));
+// The target and break-even of one product, from the one place every view reads (staModel per ad group does the same):
+// its unit cost (Overview's lines: ADSX.lines), else the brand's own in Lists & settings (staFb), else none.
+// { tgt, be, src: 'cost' | 'list' } or null.
+function staTgtOf(b, asin) {
+  let ln = null;
+  try { ln = asin && typeof ADSX !== 'undefined' && ADSX.lines ? ADSX.lines(asin) : null; } catch (e) { ln = null; }
+  if (ln && ln.tgt != null) return { tgt: ln.tgt, be: ln.be != null ? ln.be : null, src: 'cost' };
+  const f = staFb(b);
+  return f ? { tgt: f.tgt, be: f.be, src: 'list' } : null;
+}
+// A brand's own target and break-even for products without a unit cost (Lists & settings), or null. Either one is enough:
+// target only → break-even = target + overhead + salary; break-even only → target = break-even − those (at least 1%).
+function staFb(b) {
+  const S = staSet(b), ohSal = (PF_MODEL.oh || 0) + (PF_MODEL.sal || 0);
+  const t = Number(S.fallbackTgt) > 0 ? Number(S.fallbackTgt) : null, e = Number(S.fallbackBe) > 0 ? Number(S.fallbackBe) : null;
+  if (!t && !e) return null;
+  const tgt = t || Math.max(1, e - ohSal), be = Math.max(e || t + ohSal, tgt);
+  return { tgt, be, setBe: !!e };
+}
+const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% target · ${Math.round(f.be)}% break-even` : 'no target'; };
+// Per brand: the term rows of the window with orders that are not judged for want of a target (r.noTgt). { brand: n }.
+function staNoTgtCount(M) {
+  const n = {};
+  M.brands.forEach(b => { n[b] = 0; });
+  M.rows.forEach(r => { if (r.noTgt) n[r.brand] = (n[r.brand] || 0) + 1; });
+  return n;
+}
+
+/* ---------- where the data ends ---------- */
+/* WHERE THE SALES FIGURES END (30 Nov audit: "Last complete week" with sales only to 23 Nov read ▼63%). A period is complete
+ * only when every one of its days has sales figures — not merely when its last day is past: a nightly run that is stuck leaves
+ * the newest days empty, and a week holding one day of sales is not a week. tSalesEnd: the last day with sales for EVERY brand
+ * in view (the earliest of their last days); '' when none has any. tSalesBehind: that day, when it is before yesterday (the
+ * pages say "sales data ends 23 Nov"); '' when the figures are up to date. */
+function tSalesEnd(brands) {
+  let end = '';
+  (brands || tBrands()).forEach(b => {
+    let last = '';
+    Object.entries((TREND.d || {})[b] || {}).forEach(([day, v]) => {
+      if (v && ((v[T_I.sales] || 0) > 0 || (v[T_I.units] || 0) > 0) && day > last) last = day;
+    });
+    if (last && (!end || last < end)) end = last;     // a brand with no sales at all says nothing about where they end
+  });
+  return end;
+}
+function tSalesBehind(brands) {
+  const end = tSalesEnd(brands);
+  return end && end < sdShift(sdToday(), -1) ? end : '';
+}
+// "23 Nov" for a yyyy-mm-dd day (its own month names: the bar is drawn on pages that load no other Ads file first).
+const ADS_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const tDayTxt = d => (d ? `${Number(d.slice(8, 10))} ${ADS_MON[Number(d.slice(5, 7)) - 1]}` : '');
+
+/* THE "DATA AS OF" BAR (30 Nov 2026), one look on every Ads page — Overview, Product Performance, Search Term Analysis, N-Gram,
+ * Placement, PPC History — in place of each page's own. Per brand: the last day of SALES figures and of AD figures in last night's
+ * run (the backend's 'daily' and 'ads' caches: the run every page's figures come from), red when either is more than
+ * ADS_ASOF_OLD days old ("Sales data ends 23 Nov — the nightly job may be stuck"). Under it, where Search Term Analysis's data
+ * is loaded, the shared figures — the window, Money at stake, Burning money and each brand's ad spend — read from staNumbers,
+ * so every page shows the same ones. The two caches are read once per session (every ten minutes at most), or handed over by
+ * the Overview's nightly merge (adsAsOfTake), and every bar on screen is drawn again when they land. */
+const ADS_ASOF_OLD = 2;
+// st: idle / loading / ready / failed; d: brand → { sales, ads } (the last day each holds); bars: element id → { brands, pick }.
+const ADS_ASOF = { st: 'idle', d: {}, at: 0, err: '', p: null, bars: new Map() };
+// Last night's two caches, as baCall answers them (either may be null): the last day with figures per brand.
+function adsAsOfTake(daily, ads) {
+  const d = {};
+  const last = (src, b, has) => Object.entries(((src && src.data && src.data.d) || {})[b] || {}).reduce((m, [day, v]) => (v && has(v) && day > m ? day : m), '');
+  ['SP', 'CPC'].forEach(b => {
+    d[b] = { sales: last(daily, b, v => (v[0] || 0) > 0 || (v[1] || 0) > 0), ads: last(ads, b, v => (v[0] || 0) > 0 || (v[1] || 0) > 0 || (v[2] || 0) > 0) };
+  });
+  Object.assign(ADS_ASOF, { st: 'ready', d, at: Date.now(), err: '' });
+  adsAsOfRepaint();
+}
+function adsAsOfLoad() {
+  if (ADS_ASOF.st === 'loading' || (ADS_ASOF.st === 'ready' && Date.now() - ADS_ASOF.at < 600000)) return ADS_ASOF.p || Promise.resolve();
+  ADS_ASOF.st = 'loading';
+  const get = name => baCall({ cache: name }).then(r => ({ r }), e => ({ e: String((e && e.message) || e) }));
+  ADS_ASOF.p = Promise.all([get('daily'), get('ads')]).then(([a, b]) => {
+    if (a.e && b.e) {
+      Object.assign(ADS_ASOF, { st: 'failed', err: a.e, at: Date.now() });
+      adsAsOfRepaint();
+    } else adsAsOfTake(a.r || null, b.r || null);
+  });
+  return ADS_ASOF.p;
+}
+// Days from a yyyy-mm-dd day to today in Pacific time (Amazon's day); null when there is no day.
+const adsAge = d => (d ? Math.round((Date.parse(sdToday() + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z')) / 864e5) : null);
+const adsLate = d => !d || adsAge(d) > ADS_ASOF_OLD;
+const adsEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+const adsMoney = v => '$' + Math.round(Number(v) || 0).toLocaleString('en-US');
+const adsBrandName = b => (b === 'SP' ? 'Ridhi' : b === 'CPC' ? 'Cotton Print Club' : b);
+// May this account see Search Term Analysis's figures (the right that page needs)?
+const adsCanSt = () => typeof ME !== 'undefined' && !!ME && (ME.admin || (ME.tabs || []).includes('st'));
+// The shared figures' line, when Search Term Analysis's data is in (staNumbers); a button to read it where it is not.
+function adsFigLine(pick) {
+  if (!adsCanSt() || typeof staNumbers !== 'function') return '';
+  if (!(ST.loaded && ST.extra)) {
+    return `<span class="ads-asof-f">Search-term figures: <button type="button" class="ads-asof-load" data-adsfig="1"${typeof STA_LOADING !== 'undefined' && STA_LOADING ? ' disabled' : ''}>`
+      + `${typeof STA_LOADING !== 'undefined' && STA_LOADING ? 'reading…' : 'show them'}</button></span>`;
+  }
+  let N;
+  try { N = staNumbers(pick); } catch (e) { return ''; }
+  const days = N.from ? `${tDayTxt(N.from)} – ${tDayTxt(N.to)}` : '';
+  const spend = N.brands.map(b => `${adsEsc(adsBrandName(b))} ${adsMoney((N.tot[b] || {}).sp)}`).join(' · ');
+  return `<span class="ads-asof-f" title="Search Term Analysis's figures, the same on every Ads page: its 30-day window (settled: days 8 to 37 ago, every sale in), Money at stake and Burning money as that page counts them, and each brand's Sponsored Products ad spend over those days.">`
+    + `<em>Search terms</em> ${adsEsc(N.win)} · <b class="ads-asof-days">${adsEsc(days)}</b>`
+    + ` · Money at stake <b class="ads-asof-stake">${adsMoney(N.stake)}</b>`
+    + ` · Burning money <b class="ads-asof-burn">${adsMoney(N.burn)}</b> on ${N.burnN.toLocaleString('en-US')} ${N.burnN === 1 ? 'term row' : ADS_UNITS.rows}`
+    + ` · ad spend <b class="ads-asof-tot">${spend}</b></span>`;
+}
+// The bar for some brands ('SP' / 'CPC'), and the brand pick its shared figures are for ('ALL', 'SP', 'CPC').
+function adsAsOfHtml(brands, pick) {
+  const A = ADS_ASOF;
+  const fig = adsFigLine(pick || (brands.length > 1 ? 'ALL' : brands[0]));
+  if (A.st !== 'ready') {
+    const bad = A.st === 'failed';
+    return `<div class="ads-asof${bad ? ' is-late' : ''}" role="status"><span class="ads-asof-h">Data as of</span>`
+      + `<span class="ads-asof-i">${bad ? 'last night\'s run could not be read: ' + adsEsc(A.err) : 'reading last night\'s run…'}</span>${fig}</div>`;
+  }
+  const late = [];
+  const items = brands.map(b => {
+    const x = A.d[b] || {}, sl = adsLate(x.sales), al = adsLate(x.ads);
+    if (sl) late.push({ b, k: 'Sales', d: x.sales });
+    if (al) late.push({ b, k: 'Ad', d: x.ads });
+    const day = (d, l) => `<em${l ? ' class="ads-asof-old"' : ''}>${d ? adsEsc(tDayTxt(d)) : 'none'}</em>`;
+    return `<span class="ads-asof-i${sl || al ? ' is-late' : ''}"><b>${adsEsc(adsBrandName(b))}</b> sales to ${day(x.sales, sl)} · ads to ${day(x.ads, al)}</span>`;
+  }).join('');
+  // "Sales data ends 23 Nov — the nightly job may be stuck": one line, the brand named only when the brands differ.
+  const say = k => {
+    const xs = late.filter(x => x.k === k);
+    if (!xs.length) return '';
+    const same = xs.every(x => x.d === xs[0].d) && xs.length === brands.length;
+    const one = x => (x.d ? `${k.toLowerCase()} data ends ${tDayTxt(x.d)}` : `no ${k.toLowerCase()} data`);
+    return same ? one(xs[0]) : xs.map(x => `${adsBrandName(x.b)}: ${one(x)}`).join(', ');
+  };
+  const warn = [say('Sales'), say('Ad')].filter(Boolean).join('; ');
+  return `<div class="ads-asof${late.length ? ' is-late' : ''}" role="status"><span class="ads-asof-h">Data as of</span>${items}`
+    + (warn ? `<span class="ads-asof-w">${adsEsc(warn.charAt(0).toUpperCase() + warn.slice(1))} — the nightly job may be stuck</span>` : '')
+    + fig + '</div>';
+}
+// Draw the bar into element id, and again whenever the data lands (the page calls it each time it draws).
+function adsAsOfPaint(id, brands, pick) {
+  const el = typeof $ === 'function' ? $(id) : null;
+  if (!el) return;
+  ADS_ASOF.bars.set(id, { brands: (brands && brands.length ? brands : ['SP', 'CPC']).slice(), pick });
+  el.innerHTML = adsAsOfHtml(ADS_ASOF.bars.get(id).brands, pick);
+  el.classList.remove('hide');
+  if (ADS_ASOF.st === 'idle' || (ADS_ASOF.st !== 'loading' && Date.now() - ADS_ASOF.at > 600000)) adsAsOfLoad();
+}
+function adsAsOfRepaint() {
+  ADS_ASOF.bars.forEach((x, id) => {
+    const el = $(id);
+    if (el) el.innerHTML = adsAsOfHtml(x.brands, x.pick);
+  });
+}
+// "Show them": read Search Term Analysis's data (staLoad, the one load that page, N-Gram and Placement share), then redraw.
+if (typeof document !== 'undefined' && document && document.addEventListener) {
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-adsfig]') : null;
+    if (!b || typeof staLoad !== 'function') return;
+    b.disabled = true;
+    b.textContent = 'reading…';
+    staLoad().then(adsAsOfRepaint, adsAsOfRepaint);
+  });
+}
 /* ============================== FILE: src/app/ads/deal-calendar.js ============================== */
 /* ================= ADS · DEAL CALENDAR: the stores, their loading, and the recommendations import =================
  * Screens: Deal Calendar (tab 'deals', pane paneDeals; core/nav.js calls ensureDeals when it opens). The screen
@@ -47967,6 +48314,8 @@ async function tNightly_() {
   const [rDaily, rAds, rLive] = await Promise.all([
     get({ cache: 'daily' }, 'daily sales'), get({ cache: 'ads' }, 'ad figures'), get({ daily: 'recent', days: 5 }, 'the last five days')]);
   try { await tMatchLoad(); } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
+  // The same two caches are what the "Data as of" bar reads (ads/ads-numbers.js): handed over, not read twice.
+  if (rDaily || rAds) adsAsOfTake(rDaily, rAds);
 
   // --- then the merge, in one go: nothing below awaits until the save ---
   // Sales, units and orders, for every finished day the run covers. Today is deliberately skipped: the nightly figure for
@@ -48027,29 +48376,6 @@ async function tNightly_() {
   T_NIGHT_RUN = Date.now();
   return changed ? (stamp || 'last night') : '';
 }
-
-/* WHERE THE SALES FIGURES END (30 Nov audit: "Last complete week" with sales only to 23 Nov read ▼63%). A period is complete
- * only when every one of its days has sales figures — not merely when its last day is past: a nightly run that is stuck leaves
- * the newest days empty, and a week holding one day of sales is not a week. tSalesEnd: the last day with sales for EVERY brand
- * in view (the earliest of their last days); '' when none has any. tSalesBehind: that day, when it is before yesterday (the
- * pages say "sales data ends 23 Nov"); '' when the figures are up to date. */
-function tSalesEnd(brands) {
-  let end = '';
-  (brands || tBrands()).forEach(b => {
-    let last = '';
-    Object.entries((TREND.d || {})[b] || {}).forEach(([day, v]) => {
-      if (v && ((v[T_I.sales] || 0) > 0 || (v[T_I.units] || 0) > 0) && day > last) last = day;
-    });
-    if (last && (!end || last < end)) end = last;     // a brand with no sales at all says nothing about where they end
-  });
-  return end;
-}
-function tSalesBehind(brands) {
-  const end = tSalesEnd(brands);
-  return end && end < sdShift(sdToday(), -1) ? end : '';
-}
-// "23 Nov" for a yyyy-mm-dd day.
-const tDayTxt = d => (d ? `${Number(d.slice(8, 10))} ${W_MON[Number(d.slice(5, 7)) - 1]}` : '');
 /* ============================== FILE: src/app/ads/search-terms.js ============================== */
 /* ================= ADS · SEARCH TERM ANALYSIS: what shoppers typed, what it cost, what to do — and Campaign × Product =================
  * Screen: Search Term Analysis (tab 'st', pane paneSt; core/nav.js calls ensureSt when it opens). Called "Search Terms"
@@ -50096,6 +50422,7 @@ function renderSt() {
   let L = staLists();
   // The warning again, first on the page, now with how many term rows of the window each such brand leaves unjudged.
   staTgtWarn('stTgtWarn', brandsNow, noTgtWhat, staNoTgtCount(L.M));
+  adsAsOfPaint('stAsOf', brandsNow, $('stBrand').value);   // the "Data as of" bar, one look on every Ads page
   staStBar(L);
   staDataLine(L.M);
   staSummary(L);
@@ -50140,17 +50467,6 @@ function staStBar(L) {
 }
 
 /* ---------- the next-step chips ---------- */
-// Burning money's one sum, by next step: the box, its chips and Plan my moves' first line all read it, over the same rows
-// (the term rows of the window and filters on screen). { n, sp, by: { neg | reduce | pause | hold | review …: { n, sp } } }.
-function staBurnSum(rows) {
-  const by = {};
-  let sp = 0;
-  (rows || []).forEach(r => {
-    const a = staActOf(r), x = by[a] || (by[a] = { n: 0, sp: 0 });
-    x.n++; x.sp += r.burned || 0; sp += r.burned || 0;
-  });
-  return { n: (rows || []).length, sp, by };
-}
 // The suggestions, each in its own unit: rows = term rows with a next step (the All view's action chips add up to it), tgts =
 // keywords / targets with a next step (By target), words = words to negate (By word). { rows, tgts, words }.
 function staActCount(L) {
@@ -50158,22 +50474,8 @@ function staActCount(L) {
     tgts: L.burnTgt.filter(g => g.next && g.next !== 'limit' && g.next !== 'lowstock' && !g.rl).length,
     words: L.words.filter(w => w.act).length };
 }
-/* THE SMALL TERMS (30 Nov audit: $107K, 47% of ad spend, sat in "Not listed" while Burning money's alarm read as the whole
- * waste): search terms under 3 clicks with no order, which the backend keeps only as a total per brand — their clicks are not
- * split by campaign, so no verdict can be drawn for them yet. { sp, n, ad (the ad spend of the brands in view), on (a product,
- * campaign or stock filter is on: they cannot be split by it, so they are left out) }. */
-function staSmall(L) {
-  const M = L.M, V = L.V || staView(M);
-  let sp = 0, n = 0, ad = 0;
-  M.brands.forEach(b => {
-    (staTgtsOf(b, M.win).rows || []).forEach(x => { ad += x.sp || 0; });
-    sp += (M.have[b] || {}).dropSpend || 0;
-    n += (M.have[b] || {}).dropped || 0;
-  });
-  return { sp, n, ad, on: !!V.on };
-}
 // What the chips count in each view.
-const staViewUnit = () => (ST_VIEW === 'burn' ? (ST_SUB === 'target' ? 'keywords and targets' : ST_SUB === 'word' ? 'words' : 'term rows') : 'term rows');
+const staViewUnit = () => (ST_VIEW === 'burn' ? (ST_SUB === 'target' ? ADS_UNITS.tgts : ST_SUB === 'word' ? ADS_UNITS.words : ADS_UNITS.rows) : ADS_UNITS.rows);
 const STA_ACTS = [['neg', 'Negative'], ['reduce', 'Lower bid'], ['pause', 'Pause'], ['exact', 'Add exact'], ['raise', 'Raise bid'], ['hold', 'Watch / hold'], ['review', 'In review']];
 // The rows the chips count in this view; null for the views without chips.
 function staViewRows(L) {
@@ -50207,7 +50509,7 @@ function staActBar(rows) {
   // Burning money by search term: each chip also says the money it burns (staBurnSum) — together they are the box's figure.
   // By target and By word count keywords / words, not the box's term rows, and their own spend is not Burning money (30 Nov
   // audit: "Pause $26" read against a plan move of $322): counts only there, in their unit, said on the bar.
-  const unit = staViewUnit(), termRows = unit === 'term rows';
+  const unit = staViewUnit(), termRows = unit === ADS_UNITS.rows;
   const money = ST_VIEW === 'burn' && termRows ? staBurnSum(rows) : null;
   const $of = k => (!money ? '' : ` · ${staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp)}`);
   const chip = (k, t, c) => `<button type="button" class="sta-chip${ST_ACT === k ? ' on' : ''}${k ? ' a-' + k : ''}" data-a="${k}" aria-pressed="${ST_ACT === k}" title="${staEsc(`${staInt(c)} ${unit}${money ? ', ' + staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp) + ' of Burning money' : ''}`)}">${t}<span>${staInt(c)}${$of(k)}</span></button>`;
@@ -50316,20 +50618,6 @@ function staRange(a, z) {
   const A = staShortDay(a), Z = staShortDay(z);
   const ap = A.split(' '), zp = Z.split(' ');
   return ap.length === 2 && zp.length === 2 && ap[1] === zp[1] ? ap[0] + ' – ' + Z : A + ' – ' + Z;
-}
-// The data window as one short phrase for the status line: "settled 14 Oct – 12 Nov · last 7 days 13 – 19 Nov", or the
-// 30-day fallback. M: a model (its brands and what each one has).
-// Another window: "last 7 days 16 – 22 Nov · sales still coming in", "14 days 2 – 15 Nov".
-function staWindowTxt(M) {
-  const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
-  if (M.win && M.win !== '30') {
-    const noNeg = M.brands.some(b => (M.info[b] || {}).noNeg);
-    return (M.win === '7' ? 'last 7 days' : staWinDef(M.win).t) + (x.from ? ' ' + staRange(x.from, x.to) : '')
-      + (M.win === '7' ? ' · sales still coming in' : noNeg ? ' · last days still coming in' : '');
-  }
-  if (!M.settled) return 'last 30 days';
-  const rw = ST.rec ? M.brands.map(b => ST.rec.d && ST.rec.d[b]).find(y => y && y.from) || ST.rec : null;
-  return 'settled' + (x.from ? ' ' + staRange(x.from, x.to) : '') + ' (30 days)' + (rw && rw.from ? ' · last 7 days ' + staRange(rw.from, rw.to) : '');
 }
 
 // The data line: window, completeness per brand, data checks, unit costs, Amazon's record, where the lists are kept — every
@@ -50481,35 +50769,6 @@ function staStatus(id, o) {
   return S;
 }
 
-// Money at stake: what Burning money and Competing paths would save, each term counted once (the larger of the two).
-// Overlap cost of a PROVISIONAL lead (no unit cost to prove it profitable) is kept apart (18 Nov audit: it was 94% of the
-// figure, shown as if final): firm is what is sure; prov the provisional part, shown under it. burn: Burning money's term
-// rows; groups: [{ prov (the lead is provisional), rows (its paths) }]. { firm, prov }.
-function staStake(burn, groups) {
-  const firm = new Map(), prov = new Map();
-  (burn || []).forEach(r => firm.set(r.key, Math.max(firm.get(r.key) || 0, r.burned || 0)));
-  (groups || []).forEach(g => (g.rows || []).forEach(r => {
-    if (r.role !== 'other') return;
-    const m = g.prov ? prov : firm;
-    m.set(r.key, Math.max(m.get(r.key) || 0, r.excess || 0));
-  }));
-  let p = 0;
-  prov.forEach((v, k) => { p += Math.max(0, v - (firm.get(k) || 0)); });
-  return { firm: [...firm.values()].reduce((t, v) => t + v, 0), prov: p };
-}
-/* SEARCH TERM ANALYSIS'S FIGURES FOR OTHER PAGES (30 Nov audit: the Overview's Money at stake read $24,883 over 30 Oct – 28
- * Nov, this page $1,712 over 23 Oct – 21 Nov). The Overview shows THIS page's figures, worked out exactly as the strip and the
- * boxes here work them out, over the 30-day window (settled: days 8–37, every sale in) and the brand(s) given — never this
- * page's own filters. Needs the data staLoad reads. { stake, prov, burn, burnN, from, to, settled, win (its words) }. */
-function staNumbers(pick) {
-  const M = staModel(pick || 'ALL', '30');
-  const burn = M.rows.filter(r => r.cat === 'burn');
-  const S = staStake(burn, M.groups.map(g => ({ prov: g.provisional, rows: g.paths })));
-  const B = staBurnSum(burn);
-  const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
-  return { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: x.from || '', to: x.to || '', settled: !!M.settled,
-    win: M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)' };
-}
 // The summary strip: the whole account's Sponsored Products figures for the brands in view, and what is not listed.
 function staSummary(L) {
   const M = L.M, V = L.V || staView(M);
@@ -50517,11 +50776,13 @@ function staSummary(L) {
   // Under the product, campaign and stock filters: the keywords and targets of the ad groups they pick; the small terms
   // (not listed) are not split by product or campaign, so they are left out.
   if (V.on) V.tgAll.forEach(x => { sp += x.sp || 0; s += x.s || 0; o += x.o || 0; c += x.c || 0; });
-  else M.brands.forEach(b => {
-    (staTgtsOf(b, M.win).rows || []).forEach(x => { sp += x.sp || 0; s += x.s || 0; o += x.o || 0; c += x.c || 0; });
-    tail += (M.have[b] || {}).dropSpend || 0;
-    tailN += (M.have[b] || {}).dropped || 0;
-  });
+  else {
+    // The brand totals and the small terms, from the one place every Ads page reads them (ads/ads-numbers.js).
+    const T = adsBrandTotals(M).all, Sm = staSmall(L);
+    ({ sp, s, o, c } = T);
+    tail = Sm.sp;
+    tailN = Sm.n;
+  }
   const scope = V.on ? 'the products, campaigns and stock picked' : 'all keywords and targets of the brands in view';
   // Same-SKU sales: the advertised product itself, where Amazon reports it per search term (os); the rest is other products
   // bought after the click.
@@ -50571,18 +50832,6 @@ function staSummary(L) {
     + `<span class="sta-dash" title="Brand terms are set per brand in Lists &amp; settings. A brand campaign has a brand term, 'brand', 'branded' or 'defense' in its name.">brand terms from Lists &amp; settings</span></div>`;
 }
 
-// The brands of a list with neither unit costs nor a target ACoS in Lists & settings: judged against no target.
-const staNoTgtBrands = brands => (ST.costs ? [] : (brands || []).filter(b => !staFb(b)));
-// The target and break-even of one product, from the one place every view reads (staModel per ad group does the same):
-// its unit cost (Overview's lines: ADSX.lines), else the brand's own in Lists & settings (staFb), else none.
-// { tgt, be, src: 'cost' | 'list' } or null.
-function staTgtOf(b, asin) {
-  let ln = null;
-  try { ln = asin && typeof ADSX !== 'undefined' && ADSX.lines ? ADSX.lines(asin) : null; } catch (e) { ln = null; }
-  if (ln && ln.tgt != null) return { tgt: ln.tgt, be: ln.be != null ? ln.be : null, src: 'cost' };
-  const f = staFb(b);
-  return f ? { tgt: f.tgt, be: f.be, src: 'list' } : null;
-}
 /* THE NO-TARGET WARNING, one piece for Search Term Analysis, N-Gram and Placement: per brand with neither unit costs nor a
  * target ACoS, a banner at the top of the page (never inside the notes), each with "Set a target ACoS" opening Lists &
  * settings on that brand, scrolled to its target field and focused (staSetOpen). what: the page's own words for what stays
@@ -50602,28 +50851,11 @@ function staTgtWarn(id, brands, what, unjudged) {
     + 'Unit costs replace it product by product when they arrive.</div>'
     + `<button type="button" class="sta-btn sm" data-settgt="${b}">Set a target ACoS</button></div>`).join('');
 }
-// Per brand: the term rows of the window with orders that are not judged for want of a target (r.noTgt). { brand: n }.
-function staNoTgtCount(M) {
-  const n = {};
-  M.brands.forEach(b => { n[b] = 0; });
-  M.rows.forEach(r => { if (r.noTgt) n[r.brand] = (n[r.brand] || 0) + 1; });
-  return n;
-}
 // Is any brand in view without unit costs AND without a target ACoS (only no-sales and brand terms are judged)?
 function staNoTarget() {
   const pick = ($('stBrand') || {}).value || 'ALL';
   return !ST.costs && (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).some(b => !staFb(b));
 }
-// A brand's own target and break-even for products without a unit cost (Lists & settings), or null. Either one is enough:
-// target only → break-even = target + overhead + salary; break-even only → target = break-even − those (at least 1%).
-function staFb(b) {
-  const S = staSet(b), ohSal = (PF_MODEL.oh || 0) + (PF_MODEL.sal || 0);
-  const t = Number(S.fallbackTgt) > 0 ? Number(S.fallbackTgt) : null, e = Number(S.fallbackBe) > 0 ? Number(S.fallbackBe) : null;
-  if (!t && !e) return null;
-  const tgt = t || Math.max(1, e - ohSal), be = Math.max(e || t + ohSal, tgt);
-  return { tgt, be, setBe: !!e };
-}
-const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% target · ${Math.round(f.be)}% break-even` : 'no target'; };
 // The four boxes over the table.
 function staBoxes(L) {
   const IC = {
@@ -53837,6 +54069,7 @@ function renderNg() {
   const X = ngBuild(M);
   const f = ngFilters();
   staTgtWarn('ngTgtWarn', f.brand === 'ALL' ? M.brands : [f.brand], '"above break-even" and Winner are off, Mixed patterns are not judged on profit');
+  adsAsOfPaint('ngAsOf', f.brand === 'ALL' ? M.brands : [f.brand], f.brand);   // the "Data as of" bar (ads/ads-numbers.js)
   ngBar(M, X, f);
   ngDataLine(M, f.brand === 'ALL' ? M.brands : [f.brand]);
   // Protected only narrows first (a flag, not a class); the four classes then add up to All.
@@ -54841,7 +55074,7 @@ function tNightlyWords(from) {
   const amz = T_MATCH.biz || T_MATCH.ads;
   const miss = T_NIGHT_ERR.length ? ` Could not be read: ${T_NIGHT_ERR.join('; ')}.` : '';
   const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
-  return (from ? `Up to date — nightly run of ${from}, plus today read live.`
+  return (from ? `${behind ? 'Brought in' : 'Up to date —'} nightly run of ${from}, plus today read live.`
     + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '')
     : `Nothing new from last night's run — showing what was stored${TREND.at ? ` (sales as at ${TREND.at})` : ''}.`)
     + (behind ? ` Sales data ends ${tDayTxt(behind)} — the nightly job may be stuck.` : '') + miss;
@@ -55256,6 +55489,8 @@ function renderTrends() {
   const spOnly = allFrom && TREND.adFrom && TREND.adFrom < allFrom && keys.length && keys[0] < allFrom
     ? ` · before ${esc(allFrom)} the ad figures are Sponsored Products only` : '';
   const adLbl = l => ((adAll || !adAny) ? l : `${l} · ${covered.length}${T_GRAN[0]}`).replace(/^(Ad Spend|TACOS|Ad Sales|ACOS|CTR)$/, '$1' + tAdTag());
+  // The "Data as of" bar (ads/ads-numbers.js), one look on every Ads page.
+  adsAsOfPaint('tAsOf', $('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value], $('tBrand').value);
   // Sales figures that stop before yesterday (a stuck nightly) are said here, on the line the boxes repeat.
   const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
   const behindTxt = behind ? ` · <b class="ui-neg">sales data ends ${esc(tDayTxt(behind))}</b>` : '';
@@ -55863,6 +56098,7 @@ function plxBar(P) {
   let M = null;
   try { M = staModel('ALL'); } catch (e) { M = null; }
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
+  adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
   staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k,
     seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
   if (M) staPfBar('plcPf', 'plc', M, P.brands);
@@ -56605,6 +56841,9 @@ async function ensurePpch() {
 }
 function renderPpch() {
   if (!$('panePpch') || $('panePpch').classList.contains('hide')) return;
+  // The "Data as of" bar (ads/ads-numbers.js), one look on every Ads page.
+  const pick = ($('ppchBrand') || {}).value || 'ALL';
+  adsAsOfPaint('ppchAsOf', pick === 'ALL' ? ['SP', 'CPC'] : [pick], pick);
   $('ppchViewSeg').querySelectorAll('[data-v]').forEach(b => {
     b.classList.toggle('on', b.dataset.v === PPCH.view);
     b.setAttribute('aria-selected', b.dataset.v === PPCH.view ? 'true' : 'false');
@@ -59156,13 +59395,9 @@ const ADSH = (() => {
       const a = age(ymd(d)), late = a != null && a > (old || STALE_DAYS + 1);
       return `<span class="adt-asof-i${late ? ' adt-late' : ''}" title="${esc(tip + (a != null ? ` — ${a} ${plural(a, 'day')} ago` : ''))}"><em>${esc(label)}</em> ${esc(txt || (d ? dayTxt(ymd(d)) : '—'))}</span>`;
     };
-    // sales: the newest day with sales in the daily store, for the brands in view
-    let sales = '';
-    try {
-      c.brands.forEach(b => Object.entries((TREND.d || {})[b] || {}).forEach(([day, v]) => { if (day > sales && v && v[T_I.sales] > 0) sales = day; }));
-    } catch (e) { sales = ''; }
-    const parts = [item('Sales to', sales, '', 'The newest day with sales in the Overview\'s daily store (Orders workbooks; today is read live)')];
-    if (c.ad.to) parts.push(item('Ad figures', c.ad.to, `${dayTxt(c.ad.from)} – ${dayTxt(c.ad.to)}`, 'The days the daily ad figures cover (Amazon\'s report runs a day or two behind the sales)', 3));
+    // Where the sales and ad figures end is the "Data as of" bar's, over the page (ads/ads-numbers.js, 30 Nov 2026): the same
+    // look and the same definition on every Ads page. Here only the other sources these suggestions read.
+    const parts = [];
     const tp = c.brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
     const built = [String(c.at || '').slice(0, 10), String(HS.at || '').slice(0, 10)].filter(Boolean).sort()[0];
     if (built) parts.push(item('30-day campaign & search-term figures', built, (tp && tp.from ? `${dayTxt(tp.from)} – ${dayTxt(tp.to)}, ` : '') + 'built ' + dayTxt(built),
@@ -59179,7 +59414,7 @@ const ADSH = (() => {
           + `<em>Page window</em> last ${T_SPAN_AUTO.n} weeks — the weeks with ad figures</span>`;
       }
     } catch (e) { win = ''; }
-    return `<div class="adt-asof"><b>Data as of</b>${parts.join('')}${win}</div>`;
+    return parts.length || win ? `<div class="adt-asof"><b>Also read</b>${parts.join('')}${win}</div>` : '';
   }
   /* MONEY AT STAKE IS SEARCH TERM ANALYSIS'S (30 Nov audit: $24,883 here over 30 Oct – 28 Nov, $1,712 there over 23 Oct – 21
    * Nov, both called money at stake). The big figure is now that page's own — staNumbers: Burning money and Competing paths,
@@ -72286,15 +72521,11 @@ function pxRender(focusSel) {
     ['sessions', nAt.sessions]].filter(x => isAt(x[1]));
   const newest = parts.map(x => String(x[1]).slice(0, 10)).sort().pop() || '';
   const behind = parts.filter(x => String(x[1]).slice(0, 10) < newest);
+  // 30 Nov 2026: where the sales and ad figures end is the "Data as of" bar's (ads/ads-numbers.js), the same on every Ads page,
+  // over the page; this pill keeps only what the bar does not say — the busy message, and sessions from an older night.
+  const sessBehind = behind.some(x => x[0] === 'sessions');
   const fresh = PX.msg ? `<span class="px-fresh px-busy">${pxEsc(PX.msg)}</span>`
-    // The original pill — "Up to date · nightly run …" — with each part's time on hover; a part from an older night
-    // turns it amber and is named, so a run whose ad phase never finished still shows.
-    : parts.length ? (() => {
-      const last = parts.map(x => String(x[1])).sort().pop();
-      const each = parts.map(([l, s]) => l + ' ' + pxDM(String(s).slice(0, 10)) + ' ' + String(s).slice(11, 16)).join(' · ');
-      return `<span class="px-fresh${behind.length ? ' px-stale' : ''}" title="When last night’s run wrote each part (IST): ${pxEsc(each)}">`
-        + `${behind.length ? pxEsc(behind.map(x => x[0]).join(' and ')) + ' behind' : 'Up to date'} · nightly run ${pxEsc(pxDM(last.slice(0, 10)) + ' ' + last.slice(11, 16))}</span>`;
-    })()
+    : sessBehind ? `<span class="px-fresh px-stale" title="When last night’s run wrote each part (IST): ${pxEsc(parts.map(([l, s]) => l + ' ' + pxDM(String(s).slice(0, 10)) + ' ' + String(s).slice(11, 16)).join(' · '))}">sessions behind</span>`
     : '';
 
   // "Why did it move?" lives in the page: under its row when the row is on screen, else at the top of the table.
@@ -72336,12 +72567,14 @@ function pxRender(focusSel) {
 
   // --- draw ---
   pane.innerHTML = `<div class="px-main">
+    <div id="pxAsOf" class="ads-asofs"></div>
     <div class="px-ph"><div class="px-tb">${fresh}</div><span class="px-note">Click a product’s name for <b>Why did it move?</b> · press <kbd>/</kbd> to search · <button class="px-link" data-px="old" title="The retired PPC &amp; Organic screen, kept for the change-over">old view</button></span></div>
     <div class="px-card px-toolbar"><div class="px-tb">${viewSeg}<span class="px-vsep"></span>${brandSeg}${lvl}${search}${showBtn}<button class="px-btn" data-px="csv">Download</button></div>
       <div class="px-row2">${chips}</div>${PX.pop === 'show' ? pxShowPop() : ''}</div>
     ${bcards}${empty ? '' : pcap}${pxCards(allAsins)}${strip}${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
     <div class="px-card px-flush">${hbar}${warn}${hint}${table}</div>
     ${endSec}</div>`;
+  adsAsOfPaint('pxAsOf', PX.brand === 'ALL' ? adBrands() : [PX.brand], PX.brand);   // the "Data as of" bar (ads/ads-numbers.js)
 
   // --- restore the search text, the scroll position and the focus ---
   const q = $('pxQ');

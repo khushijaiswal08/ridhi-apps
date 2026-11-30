@@ -331,6 +331,9 @@ async function ensurePpch() {
 }
 function renderPpch() {
   if (!$('panePpch') || $('panePpch').classList.contains('hide')) return;
+  // The "Data as of" bar (ads/ads-numbers.js), one look on every Ads page.
+  const pick = ($('ppchBrand') || {}).value || 'ALL';
+  adsAsOfPaint('ppchAsOf', pick === 'ALL' ? ['SP', 'CPC'] : [pick], pick);
   $('ppchViewSeg').querySelectorAll('[data-v]').forEach(b => {
     b.classList.toggle('on', b.dataset.v === PPCH.view);
     b.setAttribute('aria-selected', b.dataset.v === PPCH.view ? 'true' : 'false');

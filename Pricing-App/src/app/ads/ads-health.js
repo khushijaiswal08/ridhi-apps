@@ -857,13 +857,9 @@ const ADSH = (() => {
       const a = age(ymd(d)), late = a != null && a > (old || STALE_DAYS + 1);
       return `<span class="adt-asof-i${late ? ' adt-late' : ''}" title="${esc(tip + (a != null ? ` — ${a} ${plural(a, 'day')} ago` : ''))}"><em>${esc(label)}</em> ${esc(txt || (d ? dayTxt(ymd(d)) : '—'))}</span>`;
     };
-    // sales: the newest day with sales in the daily store, for the brands in view
-    let sales = '';
-    try {
-      c.brands.forEach(b => Object.entries((TREND.d || {})[b] || {}).forEach(([day, v]) => { if (day > sales && v && v[T_I.sales] > 0) sales = day; }));
-    } catch (e) { sales = ''; }
-    const parts = [item('Sales to', sales, '', 'The newest day with sales in the Overview\'s daily store (Orders workbooks; today is read live)')];
-    if (c.ad.to) parts.push(item('Ad figures', c.ad.to, `${dayTxt(c.ad.from)} – ${dayTxt(c.ad.to)}`, 'The days the daily ad figures cover (Amazon\'s report runs a day or two behind the sales)', 3));
+    // Where the sales and ad figures end is the "Data as of" bar's, over the page (ads/ads-numbers.js, 30 Nov 2026): the same
+    // look and the same definition on every Ads page. Here only the other sources these suggestions read.
+    const parts = [];
     const tp = c.brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
     const built = [String(c.at || '').slice(0, 10), String(HS.at || '').slice(0, 10)].filter(Boolean).sort()[0];
     if (built) parts.push(item('30-day campaign & search-term figures', built, (tp && tp.from ? `${dayTxt(tp.from)} – ${dayTxt(tp.to)}, ` : '') + 'built ' + dayTxt(built),
@@ -880,7 +876,7 @@ const ADSH = (() => {
           + `<em>Page window</em> last ${T_SPAN_AUTO.n} weeks — the weeks with ad figures</span>`;
       }
     } catch (e) { win = ''; }
-    return `<div class="adt-asof"><b>Data as of</b>${parts.join('')}${win}</div>`;
+    return parts.length || win ? `<div class="adt-asof"><b>Also read</b>${parts.join('')}${win}</div>` : '';
   }
   /* MONEY AT STAKE IS SEARCH TERM ANALYSIS'S (30 Nov audit: $24,883 here over 30 Oct – 28 Nov, $1,712 there over 23 Oct – 21
    * Nov, both called money at stake). The big figure is now that page's own — staNumbers: Burning money and Competing paths,

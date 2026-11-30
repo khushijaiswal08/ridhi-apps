@@ -2043,6 +2043,7 @@ function renderSt() {
   let L = staLists();
   // The warning again, first on the page, now with how many term rows of the window each such brand leaves unjudged.
   staTgtWarn('stTgtWarn', brandsNow, noTgtWhat, staNoTgtCount(L.M));
+  adsAsOfPaint('stAsOf', brandsNow, $('stBrand').value);   // the "Data as of" bar, one look on every Ads page
   staStBar(L);
   staDataLine(L.M);
   staSummary(L);
@@ -2087,17 +2088,6 @@ function staStBar(L) {
 }
 
 /* ---------- the next-step chips ---------- */
-// Burning money's one sum, by next step: the box, its chips and Plan my moves' first line all read it, over the same rows
-// (the term rows of the window and filters on screen). { n, sp, by: { neg | reduce | pause | hold | review …: { n, sp } } }.
-function staBurnSum(rows) {
-  const by = {};
-  let sp = 0;
-  (rows || []).forEach(r => {
-    const a = staActOf(r), x = by[a] || (by[a] = { n: 0, sp: 0 });
-    x.n++; x.sp += r.burned || 0; sp += r.burned || 0;
-  });
-  return { n: (rows || []).length, sp, by };
-}
 // The suggestions, each in its own unit: rows = term rows with a next step (the All view's action chips add up to it), tgts =
 // keywords / targets with a next step (By target), words = words to negate (By word). { rows, tgts, words }.
 function staActCount(L) {
@@ -2105,22 +2095,8 @@ function staActCount(L) {
     tgts: L.burnTgt.filter(g => g.next && g.next !== 'limit' && g.next !== 'lowstock' && !g.rl).length,
     words: L.words.filter(w => w.act).length };
 }
-/* THE SMALL TERMS (30 Nov audit: $107K, 47% of ad spend, sat in "Not listed" while Burning money's alarm read as the whole
- * waste): search terms under 3 clicks with no order, which the backend keeps only as a total per brand — their clicks are not
- * split by campaign, so no verdict can be drawn for them yet. { sp, n, ad (the ad spend of the brands in view), on (a product,
- * campaign or stock filter is on: they cannot be split by it, so they are left out) }. */
-function staSmall(L) {
-  const M = L.M, V = L.V || staView(M);
-  let sp = 0, n = 0, ad = 0;
-  M.brands.forEach(b => {
-    (staTgtsOf(b, M.win).rows || []).forEach(x => { ad += x.sp || 0; });
-    sp += (M.have[b] || {}).dropSpend || 0;
-    n += (M.have[b] || {}).dropped || 0;
-  });
-  return { sp, n, ad, on: !!V.on };
-}
 // What the chips count in each view.
-const staViewUnit = () => (ST_VIEW === 'burn' ? (ST_SUB === 'target' ? 'keywords and targets' : ST_SUB === 'word' ? 'words' : 'term rows') : 'term rows');
+const staViewUnit = () => (ST_VIEW === 'burn' ? (ST_SUB === 'target' ? ADS_UNITS.tgts : ST_SUB === 'word' ? ADS_UNITS.words : ADS_UNITS.rows) : ADS_UNITS.rows);
 const STA_ACTS = [['neg', 'Negative'], ['reduce', 'Lower bid'], ['pause', 'Pause'], ['exact', 'Add exact'], ['raise', 'Raise bid'], ['hold', 'Watch / hold'], ['review', 'In review']];
 // The rows the chips count in this view; null for the views without chips.
 function staViewRows(L) {
@@ -2154,7 +2130,7 @@ function staActBar(rows) {
   // Burning money by search term: each chip also says the money it burns (staBurnSum) — together they are the box's figure.
   // By target and By word count keywords / words, not the box's term rows, and their own spend is not Burning money (30 Nov
   // audit: "Pause $26" read against a plan move of $322): counts only there, in their unit, said on the bar.
-  const unit = staViewUnit(), termRows = unit === 'term rows';
+  const unit = staViewUnit(), termRows = unit === ADS_UNITS.rows;
   const money = ST_VIEW === 'burn' && termRows ? staBurnSum(rows) : null;
   const $of = k => (!money ? '' : ` · ${staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp)}`);
   const chip = (k, t, c) => `<button type="button" class="sta-chip${ST_ACT === k ? ' on' : ''}${k ? ' a-' + k : ''}" data-a="${k}" aria-pressed="${ST_ACT === k}" title="${staEsc(`${staInt(c)} ${unit}${money ? ', ' + staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp) + ' of Burning money' : ''}`)}">${t}<span>${staInt(c)}${$of(k)}</span></button>`;
@@ -2263,20 +2239,6 @@ function staRange(a, z) {
   const A = staShortDay(a), Z = staShortDay(z);
   const ap = A.split(' '), zp = Z.split(' ');
   return ap.length === 2 && zp.length === 2 && ap[1] === zp[1] ? ap[0] + ' – ' + Z : A + ' – ' + Z;
-}
-// The data window as one short phrase for the status line: "settled 14 Oct – 12 Nov · last 7 days 13 – 19 Nov", or the
-// 30-day fallback. M: a model (its brands and what each one has).
-// Another window: "last 7 days 16 – 22 Nov · sales still coming in", "14 days 2 – 15 Nov".
-function staWindowTxt(M) {
-  const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
-  if (M.win && M.win !== '30') {
-    const noNeg = M.brands.some(b => (M.info[b] || {}).noNeg);
-    return (M.win === '7' ? 'last 7 days' : staWinDef(M.win).t) + (x.from ? ' ' + staRange(x.from, x.to) : '')
-      + (M.win === '7' ? ' · sales still coming in' : noNeg ? ' · last days still coming in' : '');
-  }
-  if (!M.settled) return 'last 30 days';
-  const rw = ST.rec ? M.brands.map(b => ST.rec.d && ST.rec.d[b]).find(y => y && y.from) || ST.rec : null;
-  return 'settled' + (x.from ? ' ' + staRange(x.from, x.to) : '') + ' (30 days)' + (rw && rw.from ? ' · last 7 days ' + staRange(rw.from, rw.to) : '');
 }
 
 // The data line: window, completeness per brand, data checks, unit costs, Amazon's record, where the lists are kept — every
@@ -2428,35 +2390,6 @@ function staStatus(id, o) {
   return S;
 }
 
-// Money at stake: what Burning money and Competing paths would save, each term counted once (the larger of the two).
-// Overlap cost of a PROVISIONAL lead (no unit cost to prove it profitable) is kept apart (18 Nov audit: it was 94% of the
-// figure, shown as if final): firm is what is sure; prov the provisional part, shown under it. burn: Burning money's term
-// rows; groups: [{ prov (the lead is provisional), rows (its paths) }]. { firm, prov }.
-function staStake(burn, groups) {
-  const firm = new Map(), prov = new Map();
-  (burn || []).forEach(r => firm.set(r.key, Math.max(firm.get(r.key) || 0, r.burned || 0)));
-  (groups || []).forEach(g => (g.rows || []).forEach(r => {
-    if (r.role !== 'other') return;
-    const m = g.prov ? prov : firm;
-    m.set(r.key, Math.max(m.get(r.key) || 0, r.excess || 0));
-  }));
-  let p = 0;
-  prov.forEach((v, k) => { p += Math.max(0, v - (firm.get(k) || 0)); });
-  return { firm: [...firm.values()].reduce((t, v) => t + v, 0), prov: p };
-}
-/* SEARCH TERM ANALYSIS'S FIGURES FOR OTHER PAGES (30 Nov audit: the Overview's Money at stake read $24,883 over 30 Oct – 28
- * Nov, this page $1,712 over 23 Oct – 21 Nov). The Overview shows THIS page's figures, worked out exactly as the strip and the
- * boxes here work them out, over the 30-day window (settled: days 8–37, every sale in) and the brand(s) given — never this
- * page's own filters. Needs the data staLoad reads. { stake, prov, burn, burnN, from, to, settled, win (its words) }. */
-function staNumbers(pick) {
-  const M = staModel(pick || 'ALL', '30');
-  const burn = M.rows.filter(r => r.cat === 'burn');
-  const S = staStake(burn, M.groups.map(g => ({ prov: g.provisional, rows: g.paths })));
-  const B = staBurnSum(burn);
-  const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
-  return { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: x.from || '', to: x.to || '', settled: !!M.settled,
-    win: M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)' };
-}
 // The summary strip: the whole account's Sponsored Products figures for the brands in view, and what is not listed.
 function staSummary(L) {
   const M = L.M, V = L.V || staView(M);
@@ -2464,11 +2397,13 @@ function staSummary(L) {
   // Under the product, campaign and stock filters: the keywords and targets of the ad groups they pick; the small terms
   // (not listed) are not split by product or campaign, so they are left out.
   if (V.on) V.tgAll.forEach(x => { sp += x.sp || 0; s += x.s || 0; o += x.o || 0; c += x.c || 0; });
-  else M.brands.forEach(b => {
-    (staTgtsOf(b, M.win).rows || []).forEach(x => { sp += x.sp || 0; s += x.s || 0; o += x.o || 0; c += x.c || 0; });
-    tail += (M.have[b] || {}).dropSpend || 0;
-    tailN += (M.have[b] || {}).dropped || 0;
-  });
+  else {
+    // The brand totals and the small terms, from the one place every Ads page reads them (ads/ads-numbers.js).
+    const T = adsBrandTotals(M).all, Sm = staSmall(L);
+    ({ sp, s, o, c } = T);
+    tail = Sm.sp;
+    tailN = Sm.n;
+  }
   const scope = V.on ? 'the products, campaigns and stock picked' : 'all keywords and targets of the brands in view';
   // Same-SKU sales: the advertised product itself, where Amazon reports it per search term (os); the rest is other products
   // bought after the click.
@@ -2518,18 +2453,6 @@ function staSummary(L) {
     + `<span class="sta-dash" title="Brand terms are set per brand in Lists &amp; settings. A brand campaign has a brand term, 'brand', 'branded' or 'defense' in its name.">brand terms from Lists &amp; settings</span></div>`;
 }
 
-// The brands of a list with neither unit costs nor a target ACoS in Lists & settings: judged against no target.
-const staNoTgtBrands = brands => (ST.costs ? [] : (brands || []).filter(b => !staFb(b)));
-// The target and break-even of one product, from the one place every view reads (staModel per ad group does the same):
-// its unit cost (Overview's lines: ADSX.lines), else the brand's own in Lists & settings (staFb), else none.
-// { tgt, be, src: 'cost' | 'list' } or null.
-function staTgtOf(b, asin) {
-  let ln = null;
-  try { ln = asin && typeof ADSX !== 'undefined' && ADSX.lines ? ADSX.lines(asin) : null; } catch (e) { ln = null; }
-  if (ln && ln.tgt != null) return { tgt: ln.tgt, be: ln.be != null ? ln.be : null, src: 'cost' };
-  const f = staFb(b);
-  return f ? { tgt: f.tgt, be: f.be, src: 'list' } : null;
-}
 /* THE NO-TARGET WARNING, one piece for Search Term Analysis, N-Gram and Placement: per brand with neither unit costs nor a
  * target ACoS, a banner at the top of the page (never inside the notes), each with "Set a target ACoS" opening Lists &
  * settings on that brand, scrolled to its target field and focused (staSetOpen). what: the page's own words for what stays
@@ -2549,28 +2472,11 @@ function staTgtWarn(id, brands, what, unjudged) {
     + 'Unit costs replace it product by product when they arrive.</div>'
     + `<button type="button" class="sta-btn sm" data-settgt="${b}">Set a target ACoS</button></div>`).join('');
 }
-// Per brand: the term rows of the window with orders that are not judged for want of a target (r.noTgt). { brand: n }.
-function staNoTgtCount(M) {
-  const n = {};
-  M.brands.forEach(b => { n[b] = 0; });
-  M.rows.forEach(r => { if (r.noTgt) n[r.brand] = (n[r.brand] || 0) + 1; });
-  return n;
-}
 // Is any brand in view without unit costs AND without a target ACoS (only no-sales and brand terms are judged)?
 function staNoTarget() {
   const pick = ($('stBrand') || {}).value || 'ALL';
   return !ST.costs && (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).some(b => !staFb(b));
 }
-// A brand's own target and break-even for products without a unit cost (Lists & settings), or null. Either one is enough:
-// target only → break-even = target + overhead + salary; break-even only → target = break-even − those (at least 1%).
-function staFb(b) {
-  const S = staSet(b), ohSal = (PF_MODEL.oh || 0) + (PF_MODEL.sal || 0);
-  const t = Number(S.fallbackTgt) > 0 ? Number(S.fallbackTgt) : null, e = Number(S.fallbackBe) > 0 ? Number(S.fallbackBe) : null;
-  if (!t && !e) return null;
-  const tgt = t || Math.max(1, e - ohSal), be = Math.max(e || t + ohSal, tgt);
-  return { tgt, be, setBe: !!e };
-}
-const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% target · ${Math.round(f.be)}% break-even` : 'no target'; };
 // The four boxes over the table.
 function staBoxes(L) {
   const IC = {
