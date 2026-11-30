@@ -43,7 +43,7 @@ export function mergeBase(open: unknown, done: unknown): Record<string, unknown>
 
 /** The list as the page's rule makes it, from the registers given (pt_baseDone, when given, is merged into pt_baseData). */
 export function buildEntries(app: PageApp, given: Record<string, unknown>): Map<string, AlertEntry> {
-  const lists = { ...given, pt_baseData: mergeBase(given.pt_baseData, given.pt_baseDone) };
+  const lists: Record<string, unknown> = { ...given, pt_baseData: mergeBase(given.pt_baseData, given.pt_baseDone) };
   for (const s of SOURCES) s.put(app, lists[s.path] ?? null);
   const soDue = app.call('ordDueIndex');
   const out = new Map<string, AlertEntry>();
