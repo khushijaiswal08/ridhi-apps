@@ -109,8 +109,11 @@ export async function approveSalesOrder(email: string, x: ApproveInput, d: Appro
   const nowIso = new Date(d.now()).toISOString();
   const plan = planApproval(o, have, master, x, email, nowIso);
   if ('error' in plan) throw new Error(plan.error);
-  const changes: Change[] = [{ k: 'put', p: 'pt_salesOrders/' + x.orderId, v: plan.order, t: nowIso }]
-    .concat(plan.rows.map(r => ({ k: 'put' as const, p: 'pt_orderBook/' + r.id, v: r, t: nowIso })));
+  // typed from the first element on, so the build (tsc) accepts the list; the saves are the same as before
+  const changes: Change[] = [
+    { k: 'put', p: 'pt_salesOrders/' + x.orderId, v: plan.order, t: nowIso },
+    ...plan.rows.map((r): Change => ({ k: 'put', p: 'pt_orderBook/' + r.id, v: r, t: nowIso })),
+  ];
   if (d.beforeSave) await d.beforeSave(changes);
   await d.asPerson('rt_save', { p_changes: changes, p_screen: 'server · approve sales order' });   // all or nothing
   return { ok: true, orderId: x.orderId, added: plan.rows.length, alreadyInBook: have.size };
