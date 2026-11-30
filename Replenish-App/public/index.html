@@ -36855,6 +36855,22 @@ function flowChallanNo(date, test, taken) {
   const used = Object.keys(FLOW.ch || {}).concat(taken || [], FLOW_CH_SEEN).filter(k => k.startsWith(pre)).map(k => +k.slice(-3) || 0);
   return pre + String((used.length ? Math.max(...used) : 0) + 1).padStart(3, '0');
 }
+/* THE NEW BACKEND, ONE SCREEN AT A TIME (30 Nov). Off unless THIS browser is switched on, so nobody else sees a change:
+ *   localStorage.setItem('erpBackend', 'http://127.0.0.1:8080')   on · the address of the R-one backend
+ *   localStorage.removeItem('erpBackend')                         off · the page saves the old way again
+ * On: "Make the challan" is ONE call; the server takes the number, writes the challan, marks the lines and sets the
+ * printers in one save (all or nothing), and a repeat after a timeout writes nothing twice. */
+function flowBackendUrl() {
+  try { return String(localStorage.getItem('erpBackend') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+}
+async function flowChallanByBackend(base, body) {
+  const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+  if (!idToken) throw new Error('Sign in again.');
+  const r = await fetch(base + '/erp/action/rfd-challan', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ idToken }, body)) });
+  const out = await r.json();
+  if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+  return out;
+}
 const flowIsPrinter = v => String((v && v.category) || '').trim().toLowerCase() === 'printer';
 /** The vendor master's vendors, printers first (the Demand window lets any vendor take the cloth). */
 const flowChVendors = () => {
@@ -37161,6 +37177,28 @@ function flowChallanDialog(rows, pcode, rufRows, pre, after) {
           ? { key: x.s.key, ruffleOnly: true, sku: obUC(x.r.sku), item: flowChItem(x.r), print: null, extras: flowPrintExtras(x.r, x.s.plan, flowPoRemOf(x.r, x.s)), fabric: (flowRuffleOwed(x) || {}).fabric || '', pcs: 0, metres: flowR2(m) }
           : { key: x.s.key, sku: obUC(x.r.sku), item: flowChItem(x.r), print: flowPrintWhat(x.r, x.s.plan), extras: flowPrintExtras(x.r, x.s.plan, flowPoRemOf(x.r, x.s)), fabric: (x.s.plan && x.s.plan.fabric && x.s.plan.fabric.name) || '', pcs: x.s.fabUnit === 'pcs' ? (pc != null ? pc : flowFabOwed(x.r, x.s).left) : (preOf(x) ? preOf(x).pcs : flowToPrint(x.r, x.s.plan).pcs), metres: flowR2(m),
           /* the ruffle cloth goes once, on the first challan for the line — never when it has a printer of its own */ ...(x.s.fabSent > 0 || flowRufflePrinter(x.s.plan) ? { extras: [] } : {}) }) };
+      const backend = flowBackendUrl();
+      if (backend) {
+        /* NEW BACKEND: one call does the number, the challan, the line marks and the printers together */
+        const setP0 = picked.filter(y => !y.ruf && !flowPlanPrinter(y.x.s)).map(y => y.x.s.key);
+        const requestId = 'rfd-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        let out;
+        try {
+          out = await flowChallanByBackend(backend, { requestId, test: isTest, date, orderNo, orders, vendor: ch.vendor, note: ch.note, lines: ch.lines, setPrinter: setP0 });
+        } catch (e) { return 'Could not save (new backend): ' + (e.message || e); }
+        const bno = out.no; ch.no = bno;
+        const mark = l => ({ at: now, by: ME.email || '', what: l.fabric, metres: l.metres, note: `Challan ${bno} to ${vname}`, challan: bno, vendor: vname });
+        FLOW.ch = Object.assign({}, FLOW.ch, { [bno]: ch });
+        if (setP0.length) { FLOW.ppc = Object.assign({}, FLOW.ppc); setP0.forEach(k => { FLOW.ppc[k] = Object.assign({}, FLOW.ppc[k], { printer: { code: v.code, name: vname, why: 'set by challan ' + bno } }); }); }
+        const dem0 = Object.assign({}, FLOW.dem);
+        ch.lines.filter(l => !l.ruffleOnly).forEach(l => { dem0[l.key] = Object.assign({}, dem0[l.key] || {}, { fabricReady: mark(l) }); });
+        FLOW.dem = dem0;
+        renderFlow();
+        const err0 = flowChallanPrint(bno);
+        if (err0) { $('flMsg').className = 'err'; $('flMsg').textContent = `Challan ${bno} saved. ${err0}`; }
+        if (typeof after === 'function') setTimeout(after, 0);
+        return '';
+      }
       const unplanned = picked.filter(y => !y.ruf && !flowPlanPrinter(y.x.s)).map(y => y.x.s.key);
       const wrote = await flowChallanWrite(ch, v, { isTest, unplanned });
       if (wrote) return wrote;
