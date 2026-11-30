@@ -224,11 +224,17 @@ function clWithCat(fn) {
 // The protected words a new title keeps: the clone's (its brand, product, shape, material, print) with the new colour and size.
 function clKeep(c) {
   if (typeof aiProtected !== 'function') return [];
-  const base = aiProtected(CL.srcTitle || '', 'title', c.facts).filter(p => p.cls !== 'colour' && p.cls !== 'size');
+  // the shape goes with the size (30 Nov 2026): a new size of another shape keeps the NEW shape word, never the clone's
+  const F = CL.size ? clTitleFacts(c) : null;
+  const newShape = F && F.shape && F.famShape ? F.shape : '';
+  const base = aiProtected(CL.srcTitle || '', 'title', c.facts).filter(p => p.cls !== 'colour' && p.cls !== 'size' && !(newShape && p.cls === 'shape'));
+  if (newShape) base.push({ text: newShape, cls: 'shape', keys: [typeof lrSwKey === 'function' ? lrSwKey(newShape) : newShape.toLowerCase()] });
   if (CL.colour) base.push({ text: CL.colour, cls: 'colour', keys: CL.colour.split(/\s+/).map(w => (typeof lrSwKey === 'function' ? lrSwKey(w) : w.toLowerCase())).filter(Boolean) });
   if (CL.size) base.push({ text: CL.size, cls: 'size', keys: [] });
   return base;
 }
+// The new listing's title facts (listing-ai.js aiTitleFacts): its colour and size, the shape its size says, the family's size format and order.
+const clTitleFacts = c => (typeof aiTitleFacts === 'function' ? aiTitleFacts(c, { colour: CL.colour, size: CL.size, srcTitle: CL.srcTitle, srcColour: CL.srcColour, srcSize: CL.srcSize }) : null);
 const clTidy = list => list.map(f => String(f).replace(/^(still|would add): /, ''));
 /** The four content fields judged: { title, bullets, desc, kw } — each { pass, fails, notes }. */
 function clChecks() {
@@ -246,13 +252,24 @@ function clChecks() {
   });
 }
 // A failed check's priority (listing-priority.js), as if the listing were live: a trademark is Critical, a broken rule Important.
-function clPrio(fails, field) {
-  if (typeof prLevel !== 'function' || !fails.length) return '';
+function clPrioKeys(fails, field) {
   const keys = [];
   if (fails.some(f => /another brand|risky word/i.test(f))) keys.push('tm');
   if (field === 'title') keys.push('title_template');
   if (field === 'kw' && fails.some(f => /bytes/.test(f))) keys.push('keyword_bytes');
-  return typeof prChipHtml === 'function' ? prChipHtml(prLevel({ stock: null, live: true, problems: keys })) : '';
+  if (fails.some(f => /still (?:names|says)/.test(f))) keys.push('size_format');      // an old size / shape / colour left in the text (30 Nov 2026)
+  return keys;
+}
+function clPrio(fails, field) {
+  if (typeof prLevel !== 'function' || !fails.length) return '';
+  return typeof prChipHtml === 'function' ? prChipHtml(prLevel({ stock: null, live: true, problems: clPrioKeys(fails, field) })) : '';
+}
+// An AI suggestion may be used when no Important or Critical issue is left (30 Nov 2026); without the priority file: when it passes.
+function clAiOk(chk, field) {
+  if (!chk) return false;
+  if (chk.pass) return true;
+  if (typeof prLevel !== 'function') return false;
+  return prLevel({ stock: null, live: true, problems: clPrioKeys(chk.fails, field) }) === 'wait';
 }
 
 /* ============================================================================================
@@ -327,21 +344,31 @@ async function clAiWrite() {
   const words = clKeep(c).map(p => p.text);
   const avoid = typeof aiAvoid === 'function' ? aiAvoid(c) : [];
   const style = typeof aiStyleParam === 'function' ? aiStyleParam(CL.pt) : '';
-  const base = { words, avoid, style, newsku: CL.sku || 'NEW', colour: CL.colour, size: CL.size };
+  // the facts first (30 Nov 2026): the shape the new size says, the family's size format, our title order, the old values never to copy
+  const F = clWithCat(() => clTitleFacts(c));
+  const tp = typeof aiTitleParams === 'function' ? aiTitleParams(F) : {};
+  const base = Object.assign({ words, avoid, style, newsku: CL.sku || 'NEW', colour: CL.colour, size: CL.size }, tp.shape ? { shape: tp.shape } : {}, tp.fmt ? { fmt: tp.fmt } : {}, tp.was ? { was: tp.was } : {});
   let tpl = '';
   try { const t = typeof lrTemplateFor === 'function' ? lrTemplateFor(Object.assign({}, c.row, { sku: CL.src }), c.cfg) : null; tpl = t && t.template ? t.template : ''; } catch (e) { tpl = ''; }
   CL.ai = {};
   for (const [task, field] of [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']]) {
     // search terms: the winning words of its product type go with the question (kw-win.js — our ads, the bestseller scout; none without data)
     if (task === 'kw' && typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without them */ } }
-    const extra = task === 'title' ? { max: 75, tpl } : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [] } : {};
+    const extra = task === 'title' ? Object.assign({ max: 75, tpl }, tp.order ? { order: tp.order } : {}) : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [] } : {};
     const r = await aiAsk(task, CL.brand, CL.src, Object.assign({}, base, extra));
     if (!r.ok) { CL.ai[field] = { err: r.reason }; if (/not set up|limit reached/i.test(r.reason || '')) break; continue; }
     const v = r.result || {};
     // search terms: our one rule runs on the answer first (repeats, other brands, title words it added, the limit) — listing-ai.js aiKwClean
     const kwClean = task === 'kw' && typeof aiKwClean === 'function' ? aiKwClean(c, v.kw, CL.kw) : null;
     CL.ai[field] = { text: task === 'title' ? v.title : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description : kwClean ? kwClean.text : v.kw, style: r.style || null, cost: r.costUsd,
-      cleaned: kwClean ? kwClean.removed : [], putBack: kwClean ? kwClean.putBack || [] : [] };
+      cleaned: kwClean ? kwClean.removed : [], putBack: kwClean ? kwClean.putBack || [] : [], fixed: [], left: [] };
+    // Sellora fixes the simple rule breaks itself: the title (shape, size format, old values, a missing part); bullets / description (the
+    // old colour / size / shape → the new ones, anything else left is flagged)
+    const s = CL.ai[field];
+    try {
+      if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
+      else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
+    } catch (e) { /* shown as the AI wrote it; the checks still run */ }
   }
   CL.busy = '';
   clDraw();
@@ -355,12 +382,14 @@ function clAiCheck(field) {
   Object.assign(CL, { [field === 'title' ? 'title' : field === 'bullets' ? 'bullets' : field === 'desc' ? 'desc' : 'kw']: field === 'bullets' ? (s.text || []).concat(['', '', '', '', '']).slice(0, 5) : s.text });
   const r = clChecks()[field];
   Object.assign(CL, was);
+  // what Sellora could not fix by itself (another size in cm, another shape word) stays red until it is fixed by hand
+  if (s.left && s.left.length) { r.fails = r.fails.concat(s.left.filter(x => !r.fails.includes(x))); r.pass = false; }
   return r;
 }
 function clAiUse(field) {
   const s = CL.ai[field];
   const chk = clAiCheck(field);
-  if (!s || !chk || !chk.pass) return null;
+  if (!s || !clAiOk(chk, field)) return null;
   if (field === 'bullets') CL.bullets = (s.text || []).concat(['', '', '', '', '']).slice(0, Math.max(5, (s.text || []).length));
   else CL[field] = s.text;
   CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
@@ -382,8 +411,9 @@ function clAiHtml(field) {
   const chk = clAiCheck(field);
   const text = Array.isArray(s.text) ? s.text.map((b, i) => `${i + 1}. ${b}`).join('\n') : s.text;
   const line = typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
-  return `<div class="ai-card cl-ai"><div class="ai-h"><b>✨ AI suggestion</b></div><div class="tt-new ai-txt">${clEsc(text)}</div>${clChkHtml(chk, field)}`
-    + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}"${chk && chk.pass ? '' : ' disabled'}>Use it</button></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
+  const fixedLine = s.fixed && s.fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${s.fixed.map(clEsc).join(' · ')}</p>` : '';
+  return `<div class="ai-card cl-ai"><div class="ai-h"><b>✨ AI suggestion</b></div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${clChkHtml(chk, field)}`
+    + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}"${clAiOk(chk, field) ? '' : ' disabled'}>Use it</button></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
 }
 function clDraw() {
   const box = typeof $ === 'function' ? $('clPane') : null;

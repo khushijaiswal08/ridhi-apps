@@ -108,7 +108,7 @@ async function aiAsk(task, brand, sku, opts) {
   if (opts.words && opts.words.length) params.words = list(opts.words);
   if (opts.avoid && opts.avoid.length) params.avoid = list(opts.avoid);
   if (opts.win && opts.win.length) params.win = list(opts.win);          // search terms: the winning words (kw-win.js), best first
-  ['field', 'season', 'word', 'code', 'tpl', 'max', 'hlmax', 'pt', 'style', 'newsku', 'colour', 'size'].forEach(k => { if (opts[k] != null && opts[k] !== '') params[k] = String(opts[k]).slice(0, 200); });
+  ['field', 'season', 'word', 'code', 'tpl', 'max', 'hlmax', 'pt', 'style', 'newsku', 'colour', 'size', 'shape', 'fmt', 'order', 'was'].forEach(k => { if (opts[k] != null && opts[k] !== '') params[k] = String(opts[k]).slice(0, 200); });
   if (opts.d) params.d = (typeof opts.d === 'string' ? opts.d : JSON.stringify(opts.d)).slice(0, 8000);      // a page task's facts: numbers, ids, rule names
   const key = JSON.stringify(params);
   if (AI.memo.has(key)) return AI.memo.get(key);
@@ -198,6 +198,199 @@ function aiOurBrands(c, text) {
 }
 const aiTitleLimits = c => (typeof ttLimits === 'function' ? ttLimits(c.cfg) : { min: 60, max: 75 });
 const aiKwMax = c => (typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249);
+
+/* ----- AN AI TITLE THAT PASSES OUR RULES (30 Nov 2026) -----
+ * BEFORE the question: aiTitleFacts gives the AI the facts — the brand, the (new) colour and size, the SHAPE the size says (equal sides =
+ * Square, a round size or a round family = Round, else the family's own word: Rectangle / Rectangular / Oblong / Oval), the family's size
+ * format ("54x54 Inch" / "54 x 54 Inch", smaller number first, "Inch"), our title in the family's order (Brand · Colour · Hand Block Print ·
+ * Shape · Product · Size Inch — the old title with only its colour, shape and size changed) and the old values it must never copy.
+ * AFTER the answer: aiTitleAutoFix fixes the simple rule breaks itself — "was …" / old values out, the shape word to the size, the size to the
+ * family's format, a missing colour / shape / size put back in the family's place — and says what it fixed ("Rectangle → Square"). The card
+ * then re-checks with the same rules (aiCheck); "Use it" is enabled when nothing red is left. aiTextSwap does the same for bullets and the
+ * description of a new listing: the old colour / size / shape → the new ones, and any other size or shape left is flagged. Nothing is sent. */
+const AI_SHAPE_RE = /\b(?:square|rectangle|rectangular|oblong|round|circle|circular|oval)\b/gi;
+const AI_ROUND_SIZE_RE = /\b(?:round|dia(?:meter|\.)?|circle)\b|Ø/i;
+const aiNums = s => (String(s || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
+const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const aiWordRe = (w, flags) => new RegExp(`(^|[^\\p{L}\\p{N}])(${String(w).trim().split(/\s+/).map(aiRx).join('\\s+')})(?=$|[^\\p{L}\\p{N}])`, (flags || 'i') + 'u');
+const aiHasPhrase = (t, w) => !!w && aiWordRe(w).test(String(t || ''));
+const aiCapW = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\b[a-z]/g, ch => ch.toUpperCase()));
+const aiSameNums = (a, b) => a.length === b.length && a.slice().sort((x, y) => x - y).every((n, i) => n === b.slice().sort((x, y) => x - y)[i]);
+/** The family's word for a shape that is not square or round: the old title's, else a sibling's (Oblong / Rectangular / Oval), else Rectangle. */
+function aiFamilyLong(c, title) {
+  const of = t => ((String(t || '').match(/\b(rectangle|rectangular|oblong|oval)\b/i) || [])[1] || '');
+  let w = of(title);
+  if (!w && c && c.row && c.row.parent && c.ctx && c.ctx.rows) {
+    const n = {};
+    c.ctx.rows.forEach(r => { if (r.parent === c.row.parent) { const s = of(typeof hTitleText === 'function' ? hTitleText(r) : r.title); if (s) n[s.toLowerCase()] = (n[s.toLowerCase()] || 0) + 1; } });
+    w = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+  }
+  return w ? aiCapW(w.toLowerCase()) : 'Rectangle';
+}
+/** The facts of the title to write. o (Create Listing): { colour, size, srcTitle, srcColour, srcSize } — the new values and the clone's;
+ *  left out: the listing's own (c.facts, c.now.title). → { brand, colour, size, nums, shape, round, fmt, sep, order, old: { colour, size, shape } }. */
+function aiTitleFacts(c, o) {
+  o = o || {};
+  const f = c.facts || {};
+  const row = c.fresh || c.row || {};
+  const title0 = String(o.srcTitle != null ? o.srcTitle : (c.now && c.now.title) || '');
+  let brand = '';
+  try { brand = typeof lrBrandName === 'function' ? lrBrandName(row, c.cfg) : ''; } catch (e) { brand = ''; }
+  const colour = aiLine(o.colour != null && o.colour !== '' ? o.colour : f.colour || '');
+  const sizeIn = String(o.size != null && o.size !== '' ? o.size : f.size || '');
+  let famRound = false;
+  try { famRound = typeof lrIsRound === 'function' ? lrIsRound(row, title0) : /\bround\b/i.test(title0); } catch (e) { famRound = false; }
+  const srcSz = typeof hTitleSizes === 'function' ? hTitleSizes(title0, famRound)[0] : null;
+  // a size Sellora can write our way: two or three numbers, or a round one ("70", "70 Inch", "70 Round") — never "Set of 4", never cm
+  let nums = /\bcm\b/i.test(sizeIn) ? [] : aiNums(sizeIn);
+  const oneRound = nums.length === 1 && /^\s*\d+(?:\.\d+)?\s*(?:inch(?:es)?|in\.?|"|”|″)?\s*(?:round|dia(?:meter)?\.?)?\s*$/i.test(sizeIn);
+  const round = oneRound || (nums.length >= 1 && AI_ROUND_SIZE_RE.test(sizeIn)) || (famRound && (nums.length === 1 || (nums.length === 2 && nums[0] === nums[1])));
+  if (!round && nums.length < 2) nums = [];
+  const shape = !nums.length ? '' : round ? 'Round' : nums.length === 2 && nums[0] === nums[1] ? 'Square' : nums.length === 2 ? aiFamilyLong(c, title0) : '';
+  let sep = 'x';
+  try { sep = typeof lrSizeSep === 'function' ? lrSizeSep(row, c.ctx, srcSz ? srcSz.text : '') : 'x'; } catch (e) { sep = 'x'; }
+  const fmt = !nums.length ? '' : round ? `${nums[0]} Inch` : (nums.length === 2 ? [Math.min(nums[0], nums[1]), Math.max(nums[0], nums[1])] : nums).join(sep) + ' Inch';
+  const srcShape = ((title0.match(AI_SHAPE_RE) || [])[0]) || '';
+  const srcColour = aiLine(o.srcColour != null ? o.srcColour : '');
+  const old = {
+    colour: srcColour && srcColour.toLowerCase() !== colour.toLowerCase() && !aiHasPhrase(colour, srcColour) ? srcColour : '',
+    size: srcSz && nums.length && !aiSameNums(aiNums(srcSz.text), nums) ? srcSz.text : o.srcSize && nums.length && !aiSameNums(aiNums(o.srcSize), nums) ? String(o.srcSize) : '',
+    shape: srcShape && shape && srcShape.toLowerCase() !== shape.toLowerCase() ? aiCapW(srcShape.toLowerCase()) : '',
+  };
+  // our title in the family's order: the old title with only its colour, shape and size changed (Brand · Colour · Print · Shape · Product · Size)
+  let order = title0;
+  if (order) {
+    if (old.colour && aiHasPhrase(order, old.colour)) order = order.replace(aiWordRe(old.colour), (m, p) => p + aiCapW(colour));
+    else if (colour && !aiHasPhrase(order, colour) && brand && aiHasPhrase(order, brand)) order = order.replace(aiWordRe(brand), (m, p, b) => `${p}${b} ${aiCapW(colour)}`);
+    if (shape) { const sm = order.match(AI_SHAPE_RE); if (sm) order = order.replace(sm[0], shape); }
+    if (srcSz && fmt) order = order.replace(srcSz.text, fmt);
+    order = order.replace(/\s{2,}/g, ' ').trim();
+  }
+  return { brand, colour, size: fmt || sizeIn, nums, shape, round, fmt, sep, order, old, famShape: !!srcShape };
+}
+/** The words the backend gets with a title question (aiAsk params): shape, fmt (the family's size format), order (our title), was (old values). */
+function aiTitleParams(F) {
+  if (!F) return {};
+  const was = [F.old.colour, F.old.size, F.old.shape].filter(Boolean).join(' | ');
+  return Object.assign({}, F.shape ? { shape: F.shape } : {}, F.fmt ? { fmt: F.fmt } : {}, F.order ? { order: F.order } : {}, was ? { was } : {});
+}
+// Where a missing part goes: after the brand (colour), before the product (shape), after the product (size).
+function aiProductAt(c, t) {
+  const prods = ((c.facts && c.facts.product) || []).concat((c.facts && c.facts.names) || []).filter(Boolean).sort((a, b) => String(b).length - String(a).length);
+  for (const p of prods) { const m = String(t).match(aiWordRe(p)); if (m) return { s: m.index + m[1].length, e: m.index + m[1].length + m[2].length }; }
+  return null;
+}
+/** The simple rule breaks of an AI title, fixed by Sellora: → { text, fixed: ['Rectangle → Square', '54 × 54 → 54x54 Inch', …] }. */
+function aiTitleAutoFix(text, F, c) {
+  let t = aiLine(text);
+  const fixed = [];
+  if (!t || !F) return { text: t, fixed };
+  c = c || {};
+  // 1 "(was …)" and "was <old value>": out
+  t = t.replace(/\s*[([]\s*(?:was|previously|formerly|old|replaces?)\b[^)\]]*[)\]]/gi, m => { fixed.push(`Removed "${aiLine(m)}"`); return ''; });
+  [F.old.colour, F.old.size, F.old.shape].filter(Boolean).forEach(v => {
+    t = t.replace(new RegExp(`\\s*[-–,]?\\s*\\b(?:was|previously|formerly)\\s+${aiRx(v)}`, 'gi'), m => { fixed.push(`Removed "${aiLine(m).replace(/^[-–,]\s*/, '')}"`); return ''; });
+  });
+  // 2 the old colour: → the new one (or out when the new one is there too)
+  if (F.old.colour && aiHasPhrase(t, F.old.colour)) {
+    if (F.colour && !aiHasPhrase(t, F.colour)) { t = t.replace(aiWordRe(F.old.colour), (m, p) => p + aiCapW(F.colour)); fixed.push(`${F.old.colour} → ${aiCapW(F.colour)}`); }
+    t = t.replace(aiWordRe(F.old.colour, 'gi'), (m, p) => { fixed.push(`Removed old colour "${F.old.colour}"`); return p; });
+  }
+  // 3 the shape word: the one the size says (one of them; a second one out); none while the family writes one → put in before the product
+  if (F.shape) {
+    let first = true;
+    t = t.replace(AI_SHAPE_RE, w => {
+      if (!first) { fixed.push(`Removed second shape "${w}"`); return ''; }
+      first = false;
+      if (w.toLowerCase() === F.shape.toLowerCase()) return w;
+      fixed.push(`${aiCapW(w.toLowerCase())} → ${F.shape}`);
+      return F.shape;
+    });
+    if (first && F.famShape) {
+      const p = aiProductAt(c, t);
+      if (p) { t = t.slice(0, p.s) + F.shape + ' ' + t.slice(p.s); fixed.push(`Added shape: ${F.shape}`); }
+    }
+  }
+  // 4 the size: the family's format and order; another size (the old one) → the new one, a second one out
+  if (F.fmt) {
+    const sizes = typeof hTitleSizes === 'function' ? hTitleSizes(t, F.round) : [];
+    let have = false;
+    sizes.forEach(s => {
+      const same = aiSameNums(aiNums(s.text), F.nums) || (F.round && s.a === F.nums[0] && s.b === F.nums[0]);
+      if ((same || !have) && !have) {
+        if (s.text !== F.fmt) { t = t.replace(s.text, F.fmt); fixed.push(`${s.text} → ${F.fmt}`); }
+        have = true;
+      } else if (s.text !== F.fmt || have) { t = t.replace(s.text, ''); fixed.push(`Removed old size "${s.text}"`); }
+    });
+    t = t.replace(new RegExp(`(${aiRx(F.fmt)})(\\s+(?:inch(?:es)?|in\\.?|"))+(?![\\p{L}])`, 'iu'), '$1');   // "54x54 Inch Inch"
+    if (!have) {
+      const p = aiProductAt(c, t);
+      t = p ? t.slice(0, p.e) + ' ' + F.fmt + t.slice(p.e) : t + ' ' + F.fmt;
+      fixed.push(`Added size: ${F.fmt}`);
+    }
+  }
+  // 5 the colour missing: after the brand (the family's place), else first
+  if (F.colour && !aiHasPhrase(t, F.colour)) {
+    const m = F.brand ? t.match(aiWordRe(F.brand)) : null;
+    t = m ? t.slice(0, m.index + m[1].length + m[2].length) + ' ' + aiCapW(F.colour) + t.slice(m.index + m[1].length + m[2].length) : aiCapW(F.colour) + ' ' + t;
+    fixed.push(`Added colour: ${aiCapW(F.colour)}`);
+  }
+  t = t.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/([-–,])\s*$/, '').replace(/\(\s*\)/g, '').trim();
+  return { text: t, fixed: [...new Set(fixed)] };
+}
+/** Bullets / description of a new listing: the old colour, size and shape → the new ones (each text as it writes them), and whatever
+ *  other size or shape is left, flagged. value: a string or a list. → { value, fixed: [], left: ['bullet 3 still names 305 x 203 cm'] }. */
+function aiTextSwap(value, F, what) {
+  const list = Array.isArray(value) ? value.slice() : [String(value == null ? '' : value)];
+  const fixed = [], left = [];
+  if (!F) return { value, fixed, left };
+  const out = list.map((s0, i) => {
+    let s = String(s0 || '');
+    const where = Array.isArray(value) ? `bullet ${i + 1}` : what || 'the description';
+    if (F.old.colour && F.colour && aiHasPhrase(s, F.old.colour)) {
+      s = s.replace(aiWordRe(F.old.colour, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.colour.toLowerCase() : aiCapW(F.colour)));
+      // "An Indigo …" → "A Natural …" (and back): the article before the colour follows its first letter
+      const vowel = /^[aeiou]/i.test(F.colour);
+      s = s.replace(new RegExp(`\\b(an?)(\\s+)(${aiRx(F.colour)})`, 'gi'), (m, a, sp, w) => (vowel ? (a[0] === 'A' ? 'An' : 'an') : (a[0] === 'A' ? 'A' : 'a')) + sp + w);
+      fixed.push(`${F.old.colour} → ${aiCapW(F.colour)}`);
+    }
+    const oldN = aiNums(F.old.size);
+    if (oldN.length && F.nums.length && typeof hTitleSizes === 'function') {
+      hTitleSizes(s, false).concat(F.round || oldN.length === 1 ? hTitleSizes(s, true).filter(x => x.one) : []).forEach(sz => {
+        if (!aiSameNums(sz.c == null && !sz.one ? [sz.a, sz.b] : sz.one ? [sz.a] : [sz.a, sz.b, sz.c], oldN)) return;
+        const unit = (sz.text.match(/(\s*(?:"|”|″|inc\.?|in\.?|inch(?:es)?|cm))\s*$/i) || [, ''])[1];
+        const sp = /\d\s+[x×X*]\s+\d/.test(sz.text) ? ' x ' : 'x';
+        const nn = F.round ? String(F.nums[0]) : (F.nums.length === 2 ? [Math.min(F.nums[0], F.nums[1]), Math.max(F.nums[0], F.nums[1])] : F.nums).join(sp);
+        const to = nn + (unit || (F.round ? ' inches' : ''));
+        if (to !== sz.text) { s = s.replace(sz.text, to); fixed.push(`${sz.text} → ${to}`); }
+      });
+    }
+    if (F.old.shape && F.shape) {
+      const variants = F.old.shape.toLowerCase() === 'rectangle' ? ['rectangular', 'rectangle'] : [F.old.shape];
+      variants.forEach(v => {
+        if (!aiHasPhrase(s, v)) return;
+        s = s.replace(aiWordRe(v, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.shape.toLowerCase() : F.shape));
+        fixed.push(`${aiCapW(v)} → ${F.shape}`);
+      });
+    }
+    // what is still another size or another shape than the new listing's: flagged (never guessed — a cm size is not converted)
+    if (F.nums.length && typeof hTitleSizes === 'function') {
+      hTitleSizes(s, F.round).forEach(sz => {
+        const n = sz.one ? [sz.a] : sz.c == null ? [sz.a, sz.b] : [sz.a, sz.b, sz.c];
+        if (!aiSameNums(n, F.nums) && !(F.round && n.length === 2 && n[0] === F.nums[0] && n[1] === F.nums[0])) left.push(`${where} still names another size: ${sz.text}`);
+      });
+    }
+    if (F.shape) (s.match(AI_SHAPE_RE) || []).forEach(w => {
+      const k = w.toLowerCase(), want = F.shape.toLowerCase();
+      const fine = k === want || (want === 'round' && /^(circle|circular)$/.test(k)) || (want === 'rectangle' && k === 'rectangular') || (want === 'rectangular' && k === 'rectangle');
+      if (!fine) left.push(`${where} still says "${w}" (the new size is ${F.shape})`);
+    });
+    if (F.old.colour && aiHasPhrase(s, F.old.colour)) left.push(`${where} still names the old colour ${F.old.colour}`);
+    return s;
+  });
+  return { value: Array.isArray(value) ? out : out[0], fixed: [...new Set(fixed)], left: [...new Set(left)] };
+}
+const aiFixedHtml = fixed => (fixed && fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${fixed.map(aiEsc).join(' · ')}</p>` : '');
 // The words this listing may take (kw-win.js): proven in our own ads first (by orders), then the bestseller words; [] without any data.
 function aiWinWords(c, before) { return aiWinAll(c, before).words; }
 // …the whole answer: { words, proof (the listing's own words with evidence — a proven word never pushes those out) }.
@@ -413,6 +606,7 @@ function aiOptsFor(task, field, c, x, before) {
   if (field === 'title') {
     o.max = aiTitleLimits(c).max;
     try { const tpl = typeof lrTemplateFor === 'function' ? lrTemplateFor(c.row, c.cfg) : null; if (tpl && tpl.template) o.tpl = tpl.template; } catch (e) { /* the backend's default order */ }
+    try { Object.assign(o, aiTitleParams(aiTitleFacts(c))); } catch (e) { /* asked without them */ }   // the shape, size format and our order
   }
   if (field === 'kw') {
     o.max = aiKwMax(c);
@@ -480,6 +674,8 @@ async function aiOpen(btn) {
   job.text = aiTextOf(job, reply.result || {});
   // search terms: our one rule runs on the AI's answer before it is shown (what it took out is said on the card)
   if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; }
+  // a title: the simple rule breaks fixed by Sellora before it is shown (shape to the size, the family's size format, a missing part)
+  if (field === 'title') { try { const af = aiTitleAutoFix(job.text, aiTitleFacts(c), c); job.text = af.text; job.fixed = af.fixed; } catch (e) { job.fixed = []; } }
   job.keep =field === 'aplus' || field === 'explain' || field === 'image' || field === 'page' ? [] : aiProtected(Array.isArray(job.before) ? job.before.join(' ') : job.before,
     field === 'kw' ? 'kw' : field === 'hl' ? 'hl' : 'title', c.facts);
   if (field === 'bullets' || field === 'desc') job.keep = [];      // a rewrite of the bullets / description keeps the facts, not each word
@@ -566,6 +762,7 @@ function aiCardHtml(job) {
     + `<details class="kf-ed"><summary>Edit the AI text</summary><textarea data-ai-edit="${aiEsc(job.id)}" rows="${rows}" spellcheck="false">${aiEsc(val)}</textarea>${job.field === 'bullets' ? '<small class="muted">One bullet per line.</small>' : ''}</details></div></div>`
     + (job.putBack && job.putBack.length ? `<p class="ai-clean ai-put">Put back: ${job.putBack.map(x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins> (${aiEsc(x.why)})`).join(', ')}</p>` : '')
     + (job.cleaned && job.cleaned.length ? `<p class="muted ai-clean">Our rules took out of the AI's answer: ${job.cleaned.slice(0, 12).map(x => `<s>${aiEsc(x.w)}</s> (${aiEsc(x.why)})`).join(', ')}${job.cleaned.length > 12 ? ` +${job.cleaned.length - 12}` : ''}</p>` : '')
+    + aiFixedHtml(job.fixed)
     + `<div data-ai-chks>${aiChkHtml(job.chk)}</div><div class="ai-a">${aiActHtml(job)}</div>` + foot;
 }
 // The card follows an edit of the AI text: its length, its checks, its button (the box being typed in keeps its place).

@@ -194,6 +194,11 @@ var AI_SYSTEM = [
 '',
 'NEW LISTING: when FACTS.newListing is given, write for a NEW listing made from this one (the same product in its own colour or',
 '   size): use FACTS.colour and FACTS.size — never the old listing\'s colour or size — and every other fact as it is.',
+'TITLE FACTS (30 Nov 2026): FACTS.shape is the shape the size says (equal sides = Square, a round size = Round, else the family\'s',
+'   word) — write that shape, never another. FACTS.sizeFormat is how this family writes a size ("54x54 Inch") — write the size exactly',
+'   so. FACTS.titleOrder is our title in this family\'s word order (Brand · Colour · Hand Block Print · Shape · Product · Size Inch) —',
+'   keep that order. FACTS.neverUse are the OLD colour / size / shape — never write them, and never write "was …" or "(old …)".',
+'   In bullets and the description use the same new colour, size and shape.',
 '',
 'READ-ONLY ANSWERS (only from FACTS — when a fact is missing, say which one is missing; never guess a number or a cause):',
 'FIX FIRST (task fix_first): from FACTS.items pick the best 10 to fix today (Critical before Important, then the most sales or stock)',
@@ -375,6 +380,11 @@ function aiFacts_(task, brand, sku, asin, p) {
       if (p.colour) f.colour = aiCut_(p.colour, 60);
       if (p.size) f.size = aiCut_(p.size, 40);
     }
+    // TITLE FACTS (30 Nov 2026, Sellora works them out): the shape from the size, the family's size format, our order, the old values
+    if (p.shape) f.shape = aiCut_(p.shape, 30);
+    if (p.fmt) f.sizeFormat = aiCut_(p.fmt, 40);
+    if (p.order && (task === 'title' || task === 'season')) f.titleOrder = aiCut_(p.order, 200);
+    if (p.was) f.neverUse = aiList_(p.was, 6);
     if (task === 'title' || task === 'season') {
       f.max = Math.min(200, Math.max(60, Number(p.max) || 75));
       f.template = String(p.tpl || '{brand} {product} {shape} {material} {size} {pattern} - {color}').slice(0, 200);
