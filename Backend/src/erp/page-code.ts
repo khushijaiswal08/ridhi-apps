@@ -30,15 +30,19 @@ export interface PageSettings {
 }
 
 export interface PageApp {
-  set(name: 'PTG' | 'PT' | 'QC' | 'SOX' | 'MDBX' | 'FLOW' | 'ORD', patch: object): void;
+  set(name: 'PTG' | 'PT' | 'QC' | 'SOX' | 'MDBX' | 'FLOW' | 'ORD' | 'FGI' | 'VO' | 'ODR', patch: object): void;
+  /** true when the page has this function (an older release may not) */
+  has(fn: string): boolean;
   get(name: string): any;
   call<T = any>(fn: string, ...args: unknown[]): T;
   /** ptList as the page writes it: a stored list (object keyed by id) → the page's array */
   list(raw: unknown): any[];
 }
 
-const EXPORTS = ['ordLines', 'ordDueIndex', 'ptList', 'oalEntry', 'oalKey', 'mdbYnFix', 'shpInsertProduct', 'ordApply', 'ordSrcOf', 'ordBrandOf'];
-const STATES = ['PTG', 'PT', 'QC', 'SOX', 'MDBX', 'FLOW', 'ORD', 'ORD_IX'];
+const EXPORTS = ['ordLines', 'ordDueIndex', 'ptList', 'oalEntry', 'oalKey', 'mdbYnFix', 'shpInsertProduct', 'ordApply', 'ordSrcOf', 'ordBrandOf',
+  // the Order Console's own columns and tiles (Phase C)
+  'ordQcOf', 'ordFgAt', 'ordVendorShown', 'ordQtyAdj', 'ordQtyUnseen', 'odrPendingOf', 'odrId', 'ordOrphans'];
+const STATES = ['PTG', 'PT', 'QC', 'SOX', 'MDBX', 'FLOW', 'ORD', 'FGI', 'VO', 'ODR', 'ORD_IX', 'ORD_KPI_FIELDS'];
 
 export function loadPage(htmlPath: string, s: PageSettings = {}): PageApp {
   const html = readFileSync(htmlPath, 'utf8').replace(/\r\n/g, '\n');
@@ -89,6 +93,7 @@ export function loadPage(htmlPath: string, s: PageSettings = {}): PageApp {
     // any change of data clears the page's own order-line cache, so the next ordLines() works the lines out again
     set(name, patch) { app.__set(name, Object.assign({}, app.__get(name) || {}, patch)); app.__set('ORD_IX', {}); },
     get(name) { return app.__get(name); },
+    has(fn) { return typeof app[fn] === 'function'; },
     call(fn, ...args) { if (typeof app[fn] !== 'function') throw new Error(`page-code: ${fn} is not in the page`); return app[fn](...args); },
     list(raw) { return app.ptList(raw); },
   };

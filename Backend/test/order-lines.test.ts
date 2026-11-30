@@ -62,6 +62,20 @@ test('fresh enough: worked out again only after 30 s; requests in between share 
   t = 31_000; await s.query({}); assert.equal(refreshes(), 2);
 });
 
+test('book view: pending vs complete, dropdowns, tiles, the picked tile, and per-row columns that never throw', async () => {
+  const { s } = service();
+  const b: any = await s.book({ book: true });
+  assert.equal(b.ok, true); assert.equal(b.view, 'book'); assert.equal(b.total, 2);               // AMZ-3 is done: not pending
+  assert.deepEqual(b.options.ord, ['AMZ-1', 'SHP-2']);
+  assert.deepEqual([b.tiles.orders, b.tiles.lines, b.tiles.ordered], [2, 2, 6]);
+  assert.deepEqual(Object.keys(b.rows[0].cols).sort(), ['fg', 'odrPending', 'odrRow', 'qc', 'qtyAdj', 'qtyUnseen', 'vendor']);
+  assert.equal(b.rows[0].cols.qc, null);                                                          // the tiny page has no ordQcOf: null, not a crash
+  const done: any = await s.book({ book: true, view: 'bookdone' });
+  assert.deepEqual(done.rows.map((r: any) => r.orderNo), ['AMZ-3']);
+  const bad: any = await s.book({ book: true, filters: { st: 'nope' } });
+  assert.equal(bad.ok, false);
+});
+
 test('registers that could not be read: no lines at all is an error, never an empty list', async () => {
   const { s } = service({ failed: ['pt_baseData'] });
   await assert.rejects(s.query({}), /not ready yet: registers not read: pt_baseData/);

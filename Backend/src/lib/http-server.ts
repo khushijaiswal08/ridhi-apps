@@ -26,7 +26,7 @@ export interface ServerDeps extends Omit<Deps, 'routes'> {
   /** The ERP rules' look at ERP data (server key). Without it the door saves with no rule notes. */
   erpRules?: DoorDeps['rules'];
   /** The Order Console's lines worked out on the server (erp/order-lines.ts). Without it the route says it is off. */
-  orderLines?: { query(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }> };
+  orderLines?: { query(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }>; book?(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }> };
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
@@ -69,7 +69,8 @@ export async function orderLinesRead(d: ServerDeps, method: string, raw: string)
   } catch { return { ok: false, error: 'Could not check your access — try again.' }; }
   const t0 = Date.now();
   try {
-    const out = await d.orderLines.query(p);
+    // { book: true } = the whole book view (columns, dropdowns, tiles); otherwise plain lines
+    const out = p && p.book === true && d.orderLines.book ? await d.orderLines.book(p) : await d.orderLines.query(p);
     d.log?.({ read: 'order-lines', who: email, ok: out.ok, total: (out as any).total, ms: Date.now() - t0 });
     return out;
   } catch (e) {
