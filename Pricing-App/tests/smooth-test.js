@@ -181,7 +181,17 @@ console.log('== no new calls ==');
   // calls are READS of Amazon a person starts ("Read modules now" = ?lh=aplusdoc, the read Preview A+ makes), the team's A+ standard
   // (listingrules/aplusstd, lsGet / lsSave like the marks) and one more cache read (?cache=lmAplus_Mods_<brand>); (4 Dec 2026) the Product
   // details panel reads that ONE listing from Amazon when a person opens it (?lfix=get — read-only, kept for the session)
-  const mine = changed.filter(f => f !== 'listing-ai.js' && f !== 'fix-status.js' && f !== 'kw-win.js' && f !== 'aplus-audit.js' && f !== 'listing-match.js');
+  // create-listing.js (30 Nov 2026) is set aside too, with its own check: a clone of a SKU the listing cache does not hold (yet) reads that
+  // ONE listing from Amazon (?lfix=get — read-only, the read "Read every attribute from Amazon" already makes); nothing new sends
+  const mine = changed.filter(f => f !== 'listing-ai.js' && f !== 'fix-status.js' && f !== 'kw-win.js' && f !== 'aplus-audit.js' && f !== 'listing-match.js' && f !== 'create-listing.js');
+  if (old['create-listing.js'] !== undefined && changed.includes('create-listing.js')) {
+    const c0 = old['create-listing.js'], c1 = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'create-listing.js'), 'utf8');
+    const all = /\b(baCall|lmNet|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave|sqSendWithCheck)\(/g;
+    const count = (s, re) => (s.match(re) || []).length;
+    ok('create-listing.js: its one new call is the clone\'s read-only Amazon read (?lfix=get) — no new send', count(c1, all) - count(c0, all) === 1
+      && count(c1, /baCall\(\{ lfix: 'get', brand: b, sku \}\)/g) - count(c0, /baCall\(\{ lfix: 'get', brand: b, sku \}\)/g) === 1
+      && count(c1, /\b(imPost|sqSendWithCheck|setDoc)\(/g) === count(c0, /\b(imPost|sqSendWithCheck|setDoc)\(/g));
+  }
   const now2 = f => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', f), 'utf8');
   const count = (s, re) => (s.match(re) || []).length;
   if (old['aplus-audit.js'] !== undefined && changed.includes('aplus-audit.js')) {

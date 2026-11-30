@@ -49,7 +49,8 @@ function cacheOf(at) {
   return { lmMeta: meta, lmListings_SP_1_0: { b: 'SP', items }, lmCatalog_SP_1_0: { b: 'SP', items: cat }, lmListings_CPC_1_0: { b: 'CPC', items: {} }, lmCatalog_CPC_1_0: { b: 'CPC', items: {} } };
 }
 const memStore = () => { let v = null; return { get: async () => (v ? JSON.parse(JSON.stringify(v)) : null), put: async x => { v = JSON.parse(JSON.stringify(x)); }, del: async () => { v = null; } }; };
-async function setup() {
+async function setup(opts) {
+  opts = opts || {};
   const now = Date.now();
   const tabs = cacheOf(now - H);
   let C;
@@ -57,6 +58,15 @@ async function setup() {
   const baCall = async q => {
     C.asked.push(q);
     if (q.cache) { const d = tabs[q.cache]; if (!d) throw new Error('nothing cached'); return { ok: true, name: q.cache, data: JSON.parse(JSON.stringify(d)) }; }
+    if (q.lfix === 'get') {
+      // Amazon's read (read-only): RTC211-7777 is on Amazon but not in the listing cache; anything else unknown is not on Amazon either
+      if (q.sku !== 'RTC211-7777' && !KIDS.some(k => k.sku === q.sku)) return { ok: false, error: 'Reading listing ' + q.sku + ': NOT_FOUND' };
+      return { ok: true, productType: 'TABLECLOTH', sku: q.sku, asin: 'B0AMZ7777X', status: ['BUYABLE'], issues: [], title: T('Moss Green', 'Rectangle', '70x70'),
+        attributes: { item_name: [{ value: T('Moss Green', 'Rectangle', '70x70'), language_tag: 'en_US' }], color: [{ value: 'Moss Green', language_tag: 'en_US' }], size: [{ value: '70x70', language_tag: 'en_US' }],
+          brand: [{ value: 'Ridhi', language_tag: 'en_US' }], item_type_keyword: [{ value: 'tablecloths' }], child_parent_sku_relationship: [{ child_relationship_type: 'variation', parent_sku: 'SP-RTC' }],
+          variation_theme: [{ name: 'COLOR/SIZE' }], bullet_point: [{ value: 'One bullet.', language_tag: 'en_US' }], main_product_image_locator: [{ media_location: 'https://x/y.jpg' }],
+          externally_assigned_product_identifier: [{ type: 'upc', value: '012345678905' }] } };
+    }
     if (q.lfix === 'schema') {
       const names = String(q.attrs).split(',');
       if (/^zz_sellora_required_/.test(names[0])) return { ok: true, productType: 'TABLECLOTH', attrs: { [names[0]]: { missing: true }, _required: SCHEMA_REQ } };
@@ -82,8 +92,7 @@ async function setup() {
   C.setCat('SP', Object.fromEntries(KIDS.map(k => [k.sku, { subcat: 'Tablecloth', color: k.va.color, size: k.va.size }])));
   const mem = { copy: null };
   C.lmStoreUse({ get: async () => mem.copy, put: async c => { mem.copy = JSON.parse(JSON.stringify(c)); return true; } });
-  await C.lmEnsure();
-  await C.lmRefresh();
+  if (!opts.cold) { await C.lmEnsure(); await C.lmRefresh(); }        // cold: the listing cache not loaded yet (Create Listing opened first)
   C.reset();
   C.clStoreUse(memStore());
   if (C.aiStatusCheck) await C.aiStatusCheck();
@@ -213,6 +222,33 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     ok('…aiCheck: words the title also says are never "already in the title" for an AI suggestion', !chk.fails.some(f => /already in the title/.test(f)), chk.fails.join(' | '));
     const chk2 = C.aiCheck(c, 'kw', 'hand block print ridhi');
     ok('…and the important words never count as "already in the title" in the field check either', !chk2.fails.some(f => /already in the title/.test(f)), chk2.fails.join(' | '));
+  }
+
+  console.log('== the clone: cache not loaded yet → loads it; not in the cache → Amazon (read-only); not found only when Amazon has none ==');
+  {
+    const K = await setup({ cold: true });
+    const p = K.clClone('RTC211-6090');
+    ok('the cache not loaded yet: the clone waits for it ("Loading listings…") instead of saying "not found"', p && typeof p.then === 'function' && K.getCL().msg === 'Loading listings…' && /Copying…/.test(html(K)), K.getCL().msg);
+    const got = await p;
+    ok('…then copies it: TABLECLOTH, parent, theme', got === true && K.getCL().pt === 'TABLECLOTH' && K.getCL().parentSku === 'RTC211-P' && K.getCL().theme === 'COLOR_NAME' && /^Copied from RTC211-6090: product type TABLECLOTH/.test(K.getCL().msg), K.getCL().msg);
+    ok('…the "Read every attribute from Amazon" button is there', /data-cl="readall"[^>]*>Read every attribute from Amazon/.test(html(K)));
+    const a = await K.clClone('RTC211-7777');
+    const L = K.getCL();
+    ok('a SKU on Amazon but not in the cache → read from Amazon (?lfix=get, read-only): product type, parent SP-RTC, theme COLOR/SIZE, every attribute (no picture, no product id)', a === true && L.pt === 'TABLECLOTH' && L.parentSku === 'SP-RTC' && L.theme === 'COLOR/SIZE'
+      && L.readAll && L.attrs.brand && !L.attrs.main_product_image_locator && !L.attrs.externally_assigned_product_identifier && L.srcColour === 'Moss Green' && L.srcSize === '70x70' && /read from Amazon/.test(L.msg) && K.asked.some(q => q.lfix === 'get' && q.sku === 'RTC211-7777'), L.msg);
+    const n = await K.clClone('RTC211-0000');
+    ok('"not found" only when Amazon has no such SKU for the brand either', n === false && /RTC211-0000 was not found: it is not in the auto refresh data of Ridhi, and Amazon has no SKU RTC211-0000 for Ridhi either/.test(K.getCL().msg), K.getCL().msg);
+    K.getCL().src = 'RTC211-6090';
+    ok('a SKU typed but not copied yet: "Read every attribute from Amazon" is there and copies it from Amazon', /data-cl="readall"/.test(html(K)) && (await K.clReadAll()) === true && K.getCL().cloned === 'RTC211-6090' && K.getCL().readAll === true, K.getCL().msg);
+    K.clClone('RTC211-6090');
+    ok('SKU suggestion only after the new colour AND size are typed', K.clSkuSuggest() === null && (K.getCL().colour = 'Indigo Garden', K.clSkuSuggest() === null) && (K.getCL().size = '54x54', K.clSkuSuggest().sku === 'RTC211-5454'), JSON.stringify(K.clSkuSuggest()));
+    K.getCL().src = 'RTC211-80120';
+    ok('…never "the next number" (RTC211-80121): a SKU typed but not copied gives no suggestion', K.clSkuSuggest() === null);
+    const N = await setup();
+    N.clClone('RTC211-6090');
+    N.getCL().src = 'XYZ-12'; N.getCL().cloned = 'XYZ-12'; Object.assign(N.getCL(), { colour: 'Blue', size: '54x54' });
+    ok('…a clone SKU with no size in it: no suggestion at all (never +1)', N.clSkuSuggest() === null);
+    ok('…nothing is ever sent: only reads (cache, ?lfix=get)', K.posts.length === 0 && K.asked.every(q => q.cache || q.lfix === 'get' || q.lfix === 'schema'));
   }
 
   console.log('== nothing sent ==');

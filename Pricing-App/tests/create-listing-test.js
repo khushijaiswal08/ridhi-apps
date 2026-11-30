@@ -59,6 +59,7 @@ async function setup(opts) {
     C.asked.push(q);
     if (q.cache) { const d = tabs[q.cache]; if (!d) throw new Error('nothing cached'); return { ok: true, name: q.cache, data: JSON.parse(JSON.stringify(d)) }; }
     if (q.lfix === 'get') {
+      if (/^NOPE/.test(q.sku)) return { ok: false, error: 'Reading listing ' + q.sku + ': NOT_FOUND' };
       const k = KIDS.find(x => x.sku === q.sku) || { t: 'New', color: 'Sage', size: '18x18' };
       return { ok: true, productType: 'NAPKIN', status: ['BUYABLE'], issues: [], sku: q.sku, asin: A(q.sku), title: k.t,
         attributes: { item_name: [{ value: k.t, language_tag: 'en_US' }], brand: [{ value: 'Ridhi', language_tag: 'en_US' }], item_type_keyword: [{ value: 'cloth-napkins' }], color: [{ value: k.color, language_tag: 'en_US' }],
@@ -117,7 +118,7 @@ const fillGood = C => { const L = C.getCL(); Object.assign(L, { sku: 'NP-9', col
   {
     ok('Copy from NP-1: product type, parent, theme, title, bullets, description, search terms and the attributes Sellora holds', C.clClone('NP-1') && C.getCL().pt === 'NAPKIN' && C.getCL().parentSku === 'NP-P' && C.getCL().theme === 'COLOR_NAME'
       && C.getCL().title === GOOD('18 x 18', 'Blue') && C.getCL().bullets.length === 5 && C.getCL().attrs.color[0].value === 'Blue' && C.getCL().attrs.material[0].value === 'Cotton' && C.getCL().parentAsin === A('NP-P'), JSON.stringify(C.getCL()).slice(0, 300));
-    ok('…a SKU Sellora does not hold is said plainly', !C.clClone('NOPE-1') && /not in the auto refresh data/.test(C.getCL().msg));
+    ok('…a SKU neither the cache nor Amazon has is said plainly (30 Nov 2026: Amazon is asked first, read-only)', (await C.clClone('NOPE-1')) === false && /NOPE-1 was not found: it is not in the auto refresh data of Ridhi, and Amazon has no SKU NOPE-1 for Ridhi either/.test(C.getCL().msg) && C.asked.some(q => q.lfix === 'get' && q.sku === 'NOPE-1'), C.getCL().msg);
     C.clClone('NP-1');
     await C.clReadAll();
     const a = C.getCL().attrs;
