@@ -133,10 +133,11 @@ const fillGood = C => { const L = C.getCL(); Object.assign(L, { sku: 'NP-9', col
     ok('grouped: Basics (brand, item type, product id) · Variation (colour) · Content (title, bullets) · Offer (price) · Shipping (package weight)',
       by('Basics') === 'brand,externally_assigned_product_identifier,item_type_keyword' && by('Variation') === 'color' && by('Content') === 'bullet_point,item_name' && by('Offer') === 'purchasable_offer' && by('Shipping') === 'item_package_weight', req.map(r => r.group + ':' + r.name).join(' '));
     const miss = req.filter(r => !r.filled).map(r => r.name).sort();
-    ok('Missing before the new values: the product id (never copied), the price', miss.join() === 'externally_assigned_product_identifier,purchasable_offer', miss.join());
+    ok('Missing before the new values: the colour (the clone\'s is only a placeholder — 30 Nov 2026), the product id (never copied), the price', miss.join() === 'color,externally_assigned_product_identifier,purchasable_offer', miss.join());
     const h = html(C);
     ok('…shown as Filled / Missing, in that order of groups, with the rest folded under "Good to fill"', /✕ Missing/.test(h) && /✓ Filled/.test(h) && /<summary>Good to fill \(\d+\)<\/summary>/.test(h) && h.indexOf('>Basics ') < h.indexOf('>Variation ') && h.indexOf('>Variation ') < h.indexOf('>Offer '));
     C.getCL().price = '24.99';
+    C.getCL().colour = 'Sage';
     C.getCL().fields.externally_assigned_product_identifier = '036000291452';
     ok('the price and the new listing\'s own UPC typed → every required field Filled', C.clRequired().every(r => r.filled), C.clRequired().filter(r => !r.filled).map(r => r.name).join());
   }

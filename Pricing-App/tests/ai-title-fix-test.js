@@ -5,7 +5,7 @@
  * Checks: the facts go WITH the question (shape from the size, the family's size format, our title order, the old values); a 54x54 clone of
  * an 80x120 Rectangle → "Ridhi Natural Spring Hand Block Print Square Tablecloth 54x54 Inch" and Use it enabled; the fixes are listed;
  * old colour / size / missing parts / "(was …)" fixed; round sizes → Round; the family's own size format kept (54 x 54); what cannot be fixed
- * stays red with Use it disabled; bullets / description: old values swapped, a cm size flagged; nothing is sent to Amazon. */
+ * is said in plain words ("Still wrong by house style") and Use it stays enabled; bullets / description: old values swapped, a cm size flagged; nothing is sent to Amazon. */
 const fs = require('fs'), path = require('path');
 const { load } = require('./listing-rules-test.js');
 let pass = 0, fail = 0;
@@ -93,7 +93,7 @@ async function cloneWrite(C, src, sku, colour, size) {
   return C.getCL();
 }
 const html = C => { C.clDraw(); return C.el('clPane').innerHTML; };
-const titleCard = h => { const i = h.indexOf('data-cl-f="title"'); const a = h.lastIndexOf('<div class="ai-card cl-ai">', i); return a >= 0 ? h.slice(a, h.indexOf('</div></div>', i) + 12) : ''; };
+const titleCard = h => { const i = h.indexOf('data-cl-f="title"'); const a = h.lastIndexOf('<div class="ai-card cl-ai"', i); return a >= 0 ? h.slice(a, h.indexOf('</div></div>', i) + 12) : ''; };
 const GOOD_BULLETS = B5;
 
 (async () => {
@@ -127,11 +127,11 @@ const GOOD_BULLETS = B5;
     ok('bullets: Indigo Garden → Natural Spring, 80 x 120 inches → 54 x 54 inches, rectangular → square', /every Natural Spring tablecloth/.test(L.ai.bullets.text[0]) && /this square tablecloth measures 54 x 54 inches/.test(L.ai.bullets.text[1])
       && L.ai.bullets.fixed.includes('Indigo Garden → Natural Spring') && L.ai.bullets.fixed.includes('80 x 120 inches → 54 x 54 inches'), L.ai.bullets.text.slice(0, 2).join(' | ') + ' :: ' + L.ai.bullets.fixed.join(' · '));
     ok('…nothing left → the bullets pass', C.clAiCheck('bullets').pass, C.clAiCheck('bullets').fails.join(' | '));
-    ok('description: swapped, but "203 x 305 cm" can\'t be converted → flagged red, Use it disabled', /^A Natural Spring tablecloth, 54 x 54 inches, printed by hand\./.test(L.ai.desc.text) && L.ai.desc.left.some(x => /another size: 203 x 305 cm/.test(x))
-      && !C.clAiCheck('desc').pass && /data-cl="aiuse" data-cl-f="desc" disabled/.test(html(C)) && /🟠 Important[\s\S]{0,200}still names another size/.test(html(C)), L.ai.desc.text + ' :: ' + L.ai.desc.left.join(' | '));
+    ok('description: swapped, but "203 x 305 cm" can\'t be converted → flagged (Important), Use it still enabled (30 Nov 2026: it only fills the box)', /^A Natural Spring tablecloth, 54 x 54 inches, printed by hand\./.test(L.ai.desc.text) && L.ai.desc.left.some(x => /another size: 203 x 305 cm/.test(x))
+      && !C.clAiCheck('desc').pass && /data-cl="aiuse" data-cl-f="desc">Use it/.test(html(C)) && /🟠 Important[\s\S]{0,200}still names another size/.test(html(C)), L.ai.desc.text + ' :: ' + L.ai.desc.left.join(' | '));
   }
 
-  console.log('== 3b. "Use it" = no Important / Critical issue left ==');
+  console.log('== 3b. "Use it" is always enabled ==');
   {
     AIR.answer.bullets = () => ({ bullets: GOOD_BULLETS.slice(0, 4) });
     AIR.answer.title = () => ({ title: 'Ridhi Natural Spring Hand Block Print Square Tablecloth 54x54 Inch' });
@@ -153,7 +153,7 @@ const GOOD_BULLETS = B5;
     AIR.answer.title = () => ({ title: 'Ridhi Natural Spring Hand Block Print Square Tablecloth 54x54 Inch Pottery Barn Style' });
     L = await cloneWrite(C, 'TC-1', 'TC-9', 'Natural Spring', '54x54');
     const chk = C.clAiCheck('title');
-    ok('something Sellora cannot fix (another brand\'s name) → the AI title shown with the issue explained, Use it disabled', !chk.pass && chk.fails.some(f => /Pottery Barn/.test(f)) && /data-cl="aiuse" data-cl-f="title" disabled/.test(titleCard(html(C))), chk.fails.join(' | '));
+    ok('something Sellora cannot fix (another brand\'s name) → the AI title shown with "Still wrong by house style: …", Use it still enabled', !chk.pass && chk.fails.some(f => /Pottery Barn/.test(f)) && /Still wrong by house style: [^<]*Pottery Barn/.test(titleCard(html(C))) && /data-cl="aiuse" data-cl-f="title">Use it/.test(titleCard(html(C))), chk.fails.join(' | '));
   }
 
   console.log('== 3. round sizes → Round; the family\'s format kept ==');

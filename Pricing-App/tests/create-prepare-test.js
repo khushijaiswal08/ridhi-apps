@@ -1,0 +1,223 @@
+/* Intelligent Create Listing (30 Nov 2026): src/app/listing/create-listing.js — empty colour / size boxes (the clone's only a placeholder),
+ * item_shape from the new size, the SKU from the family's pattern, the required fields prepared from the family (marked), ✨ Prepare listing
+ * (title, bullets, description, search terms in one go, each fixed by our rules, Use it always enabled, Use all), search terms CORRECTED not
+ * rewritten (listing-ai.js aiKwClean / aiKwDiff: phrases whole, the important words may repeat the title, no shape against the size, the
+ * diff kept · removed · added), and the readiness checklist with its plain summary. Real Listing Rules, ListingMatch reader and AI file in a
+ * stub page; the backend is mocked here (GET ?ai=ask, ?lfix=schema) — no Amazon, no Claude, nothing sent.
+ *   node tests/create-prepare-test.js */
+const fs = require('fs'), path = require('path');
+const { load } = require('./listing-rules-test.js');
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
+const H = 3600000;
+const IST = ms => new Date(ms + 5.5 * H).toISOString().slice(0, 16).replace('T', ' ');
+const A = sku => 'B0' + sku.replace(/[^A-Z0-9]/gi, '').toUpperCase().padEnd(8, 'X').slice(0, 8);
+const strip = html => String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+const T = (colour, shape, size) => `Ridhi ${colour} Hand Block Print ${shape} Tablecloth ${size} Inch`;
+const BL = c => [
+  `Hand block printed: every ${c} tablecloth is printed by hand with carved wooden blocks, so each piece is a little different.`,
+  'Made to fit: this rectangular tablecloth measures 80 x 120 inches, made for a table that seats six to eight people at dinner.',
+  'Soft cotton: a soft, thick cotton that feels good in the hand and gets softer with every wash, the way a good tablecloth should.',
+  'Easy care: machine wash cold with like colours and tumble dry low; iron warm if you like a crisp table for a dinner with friends.',
+  'For every table: everyday meals, holidays and brunch — the colour goes well with plain plates and with patterned ones as well.'];
+const KW_SRC = 'rectangular tablecloth natural spring hand block print table cover 120x80 cotton dining linen';
+const KIDS = [
+  { sku: 'RTC211-80120', t: T('Natural Spring', 'Rectangle', '80x120'), va: { color: 'Natural Spring', size: '120x80', material: 'Cotton', item_shape: 'Rectangle', pattern: 'Floral', care_instructions: 'Machine Wash' }, kw: KW_SRC },
+  { sku: 'RTC211-6090', t: T('Rust Orange', 'Rectangle', '60x90'), va: { color: 'Rust Orange', size: '60x90', material: 'Cotton', fabric_type: '100% Cotton', country_of_origin: 'IN', care_instructions: 'Machine Wash', item_shape: 'Rectangle' }, kw: 'table cover' },
+  { sku: 'RTC211-6060', t: T('Sage Leaf', 'Square', '60x60'), va: { color: 'Sage Leaf', size: '60x60', material: 'Cotton', fabric_type: '100% Cotton', country_of_origin: 'IN', care_instructions: 'Hand Wash', item_shape: 'Square' }, kw: 'table cover' },
+];
+const PARENT = 'RTC211-P';
+const SCHEMA_REQ = ['item_name', 'brand', 'item_type_keyword', 'externally_assigned_product_identifier', 'purchasable_offer', 'color', 'size', 'bullet_point', 'fabric_type', 'material',
+  'country_of_origin', 'supplier_declared_dg_hz_regulation', 'care_instructions', 'pattern'];
+const AIR = { calls: [], status: 'ready', answer: {} };
+const aiFetch = async url => {
+  const q = Object.fromEntries(new URL(String(url)).searchParams.entries());
+  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80 }) };
+  AIR.calls.push(q);
+  const res = (AIR.answer[q.task] || (() => ({})))(q);
+  return { text: async () => JSON.stringify({ ok: true, task: q.task, result: res, why: 'x', model: 'claude-sonnet-5-5', costUsd: 0.01, monthUsd: 1, limitUsd: 80, style: null }) };
+};
+function cacheOf(at) {
+  const items = {}, cat = {};
+  KIDS.forEach(k => {
+    items[k.sku] = { sku: k.sku, asin: A(k.sku), b: 'SP', as: 'BUYABLE,DISCOVERABLE', pt: 'TABLECLOTH', t: k.t, bl: BL(k.va.color), d: `A ${k.va.color} tablecloth, 80 x 120 inches, printed by hand on soft cotton. `.repeat(3), hl: [], kw: k.kw,
+      lvl: 'child', psku: PARENT, theme: 'COLOR_NAME', itk: 'tablecloths', va: k.va, img: {}, iss: [], readAt: at, rs: 'Active', price: 40, ch: 'AMAZON_NA', rAt: at, fba: 5, fyp: null, inSupReport: false, sup: null };
+    cat[A(k.sku)] = { asin: A(k.sku), t: k.t, brand: '', img: {}, pa: [A(PARENT)], kids: [], theme: 'COLOR_NAME', tattrs: [], vals: {}, bc: 'Home & Kitchen', rk: { main: null, sub: null }, aplus: null, readAt: at };
+  });
+  const meta = { v: 2, kind: 'full', startedAt: IST(at), finishedAt: IST(at), upTo: IST(at), lastFull: { finishedAt: IST(at), brands: ['SP', 'CPC'], gaveUp: [] }, hash: 'h9',
+    parts: { listings: { SP: ['lmListings_SP_1_0'], CPC: ['lmListings_CPC_1_0'] }, catalog: { SP: ['lmCatalog_SP_1_0'], CPC: ['lmCatalog_CPC_1_0'] } } };
+  return { lmMeta: meta, lmListings_SP_1_0: { b: 'SP', items }, lmCatalog_SP_1_0: { b: 'SP', items: cat }, lmListings_CPC_1_0: { b: 'CPC', items: {} }, lmCatalog_CPC_1_0: { b: 'CPC', items: {} } };
+}
+const memStore = () => { let v = null; return { get: async () => (v ? JSON.parse(JSON.stringify(v)) : null), put: async x => { v = JSON.parse(JSON.stringify(x)); }, del: async () => { v = null; } }; };
+async function setup() {
+  const now = Date.now();
+  const tabs = cacheOf(now - H);
+  let C;
+  const posts = [];
+  const baCall = async q => {
+    C.asked.push(q);
+    if (q.cache) { const d = tabs[q.cache]; if (!d) throw new Error('nothing cached'); return { ok: true, name: q.cache, data: JSON.parse(JSON.stringify(d)) }; }
+    if (q.lfix === 'schema') {
+      const names = String(q.attrs).split(',');
+      if (/^zz_sellora_required_/.test(names[0])) return { ok: true, productType: 'TABLECLOTH', attrs: { [names[0]]: { missing: true }, _required: SCHEMA_REQ } };
+      const shape = n => (n === 'purchasable_offer' || n === 'externally_assigned_product_identifier' ? { name: n, title: n.replace(/_/g, ' '), fields: [{ field: 'value' }, { field: 'unit' }] }
+        : n === 'supplier_declared_dg_hz_regulation' ? { name: n, title: 'Dangerous goods', fields: [{ field: 'value', type: 'string', enum: ['not_applicable', 'ghs', 'other'] }] }
+          : { name: n, title: n.replace(/_/g, ' '), fields: [{ field: 'value', type: 'string' }] });
+      return { ok: true, productType: 'TABLECLOTH', attrs: Object.fromEntries(names.map(n => [n, shape(n)])) };
+    }
+    return {};
+  };
+  const scrolled = [];
+  C = load({ lm: true, ws: true, sp: true, fa: true, lh: true, ai: true, pr: true, cl: true, baCall,
+    post: body => { posts.push(body); return { ok: true, status: 'ACCEPTED' }; }, setDoc: async () => {},
+    ctx: { imOnly() {}, leOnly() {}, leShow() {}, leListEnsure() {}, imListRender() {}, ME: { email: 'v@example.com' }, parentName: (b, asin, f) => f,
+      fetch: aiFetch, API: { url: 'https://backend.test/exec', key: 'k' }, sessionStorage: { getItem: () => null, setItem() {} } } });
+  C.asked = []; C.posts = posts; C.scrolled = scrolled;
+  C.setHealthLoaded(true);
+  C.LI_WS.stored = true;
+  C.SP.log = []; C.FA.log = [];
+  C.HEALTH.SP = { at: new Date(), rows: KIDS.map(k => ({ brand: 'SP', sku: k.sku, asin: A(k.sku), parent: A(PARENT), title: k.t, qty: 5, status: 'Active', channel: 'AMAZON_NA', price: 40, aplus: true, aplusAt: now, checked: now,
+    content: { titleLen: k.t.length, images: 8, bullets: 5, descLen: 300, title: k.t } })) };
+  C.HEALTH.CPC = { at: new Date(), rows: [] };
+  C.setCat('SP', Object.fromEntries(KIDS.map(k => [k.sku, { subcat: 'Tablecloth', color: k.va.color, size: k.va.size }])));
+  const mem = { copy: null };
+  C.lmStoreUse({ get: async () => mem.copy, put: async c => { mem.copy = JSON.parse(JSON.stringify(c)); return true; } });
+  await C.lmEnsure();
+  await C.lmRefresh();
+  C.reset();
+  C.clStoreUse(memStore());
+  if (C.aiStatusCheck) await C.aiStatusCheck();
+  return C;
+}
+const html = C => { C.clDraw(); return C.el('clPane').innerHTML; };
+const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) return ''; const a = h.lastIndexOf('<div class="ai-card cl-ai"', i); return h.slice(a, h.indexOf('<div class="ai-foot', i)); };
+
+(async () => {
+  // the AI's answers: the old shape and size the AI sometimes keeps, a lone "print" beside "hand block print", another brand, one new word
+  AIR.answer.title = () => ({ title: 'Ridhi Indigo Garden Hand Block Print Rectangle Tablecloth 54 × 54 Inch' });
+  AIR.answer.bullets = q => ({ bullets: BL('Natural Spring') });
+  AIR.answer.description = () => ({ description: 'A Natural Spring tablecloth, 80 x 120 inches, printed by hand on soft cotton with carved wooden blocks. Wash cold, dry low.' });
+  AIR.answer.kw = q => ({ kw: q.now.replace('square', 'rectangular').replace('hand block print', 'hand block print print') + ' pottery barn wedding' });
+
+  const C = await setup();
+  console.log('== A1. the colour / size boxes after "Copy from this SKU": empty, the clone\'s only as a placeholder ==');
+  {
+    ok('Copy from RTC211-80120', C.clClone('RTC211-80120'));
+    const L = C.getCL(), h = html(C);
+    ok('the Colour and Size boxes are EMPTY, the clone\'s as grey placeholders "was Natural Spring" / "was 120x80"', L.colour === '' && L.size === ''
+      && /data-cl-in="colour" value="" placeholder="was Natural Spring"/.test(h) && /data-cl-in="size" value="" placeholder="was 120x80"/.test(h), (h.match(/data-cl-in="(colour|size)"[^>]*>/g) || []).join(' '));
+    ok('…empty → "Type the new colour" / "Type the new size"', /Type the new colour/.test(h) && /Type the new size/.test(h));
+    ok('…no check and no AI reads the placeholder: the rules\' colour / size are empty, nothing of the clone\'s is sent', C.clAttributes().color === undefined && C.clAttributes().size === undefined
+      && C.clPreSubmit().checks.some(x => /type the new colour \/ size/.test(x.why)));
+    AIR.calls.length = 0;
+    await C.clPrepare();
+    ok('…Prepare listing with empty boxes: asks for them, no AI call', AIR.calls.length === 0 && /Type the new colour and size first/.test(C.getCL().msg), C.getCL().msg);
+  }
+
+  console.log('== A2 / B5. the new values: item_shape from the size, the SKU from the family\'s pattern ==');
+  {
+    const L = C.getCL();
+    Object.assign(L, { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
+    ok('item_shape set from the new size: Square (the clone was Rectangle)', C.clAttributes().item_shape[0].value === 'Square', JSON.stringify(C.clAttributes().item_shape));
+    ok('…the size box shows "Shape: Square (from the size)"', /Shape: <b>Square<\/b> \(from the size\)/.test(html(C)));
+    const sg = C.clSkuSuggest();
+    ok('SKU from the family\'s pattern: RTC211-80120 (120x80) → RTC211-5454 for 54x54, not taken', sg && sg.sku === 'RTC211-5454' && !sg.taken, JSON.stringify(sg));
+    ok('…offered beside the SKU box ("Use RTC211-5454"), editable', /data-cl="skuuse" data-cl-v="RTC211-5454"[^>]*>Use RTC211-5454/.test(html(C)));
+    L.size = '60x90';
+    const sg2 = C.clSkuSuggest();
+    ok('…a size the family already has (60x90 → RTC211-6090) is warned: "already a listing of ours"', sg2.sku === 'RTC211-6090' && sg2.taken && /already a listing of ours/.test(html(C)), JSON.stringify(sg2));
+    L.size = '70 Round';
+    ok('…a round size: RTC211-70, shape Round', C.clSkuSuggest().sku === 'RTC211-70' && C.clAttributes().item_shape[0].value === 'Round');
+    L.size = '54x54';
+  }
+
+  console.log('== B6-B7. ✨ Prepare listing: one click ==');
+  {
+    AIR.calls.length = 0;
+    await C.clPrepare();
+    const L = C.getCL();
+    ok('the SKU box takes the suggestion (RTC211-5454)', L.sku === 'RTC211-5454');
+    ok('the required fields were read once (the existing ?lfix=schema)', L.schema && L.schema.required.length === SCHEMA_REQ.length);
+    const req = C.clRequired(), by = n => req.find(r => r.name === n);
+    ok('from the family, marked: brand Ridhi · fabric 100% Cotton (every sibling) · origin IN · dangerous goods Not Applicable · material · pattern', ['brand', 'fabric_type', 'country_of_origin', 'supplier_declared_dg_hz_regulation', 'material', 'pattern'].every(n => by(n).filled && by(n).fam)
+      && C.clAttributes().brand[0].value === 'Ridhi' && C.clAttributes().fabric_type[0].value === '100% Cotton' && C.clAttributes().country_of_origin[0].value === 'IN' && C.clAttributes().supplier_declared_dg_hz_regulation[0].value === 'not_applicable',
+      req.map(r => `${r.name}:${r.filled ? 'F' : 'M'}${r.fam ? '(fam)' : ''}`).join(' '));
+    ok('…care instructions: the clone has it (Machine Wash) — from family; never invented where the family disagrees', by('care_instructions').filled && by('care_instructions').fam && C.clAttributes().care_instructions[0].value === 'Machine Wash');
+    ok('…the new colour and size are NOT "from family"; the UPC stays Missing', by('color').filled && !by('color').fam && !by('size').fam && !by('externally_assigned_product_identifier').filled);
+    ok('…shown "from family" on the screen', (html(C).match(/class="cl-fam"/g) || []).length >= 6);
+    ok('four AI questions: title, bullets, description, search terms — the search terms with the CURRENT ones (clone\'s, new colour / size / shape in)', AIR.calls.map(q => q.task).join() === 'title,bullets,description,kw'
+      && AIR.calls[3].now === 'square tablecloth indigo garden hand block print table cover 54x54 cotton dining linen', JSON.stringify(AIR.calls[3]));
+    ok('title fixed and listed: "Ridhi Indigo Garden Hand Block Print Square Tablecloth 54x54 Inch" · Fixed: Rectangle → Square · 54 × 54 Inch → 54x54 Inch',
+      L.ai.title.text === 'Ridhi Indigo Garden Hand Block Print Square Tablecloth 54x54 Inch' && L.ai.title.fixed.join(' · ') === 'Rectangle → Square · 54 × 54 Inch → 54x54 Inch', L.ai.title.text + ' :: ' + L.ai.title.fixed.join(' · '));
+    ok('bullets fixed: Natural Spring → Indigo Garden, 80 x 120 inches → 54 x 54 inches, rectangular → square', L.ai.bullets.fixed.includes('Natural Spring → Indigo Garden') && L.ai.bullets.fixed.includes('80 x 120 inches → 54 x 54 inches')
+      && /this square tablecloth measures 54 x 54 inches/.test(L.ai.bullets.text[1]), L.ai.bullets.fixed.join(' · '));
+    ok('description fixed: "An/A" follows the new colour', /^An Indigo Garden tablecloth, 54 x 54 inches/.test(L.ai.desc.text), L.ai.desc.text);
+    const kw = L.ai.kw;
+    ok('search terms: "hand block print" kept whole, no lone "print", no "rectangular", no other brand', /\bhand block print\b/.test(kw.text) && !/\bprint print\b/.test(kw.text) && (kw.text.match(/\bprint\b/g) || []).length === 1
+      && !/rectangular/.test(kw.text) && !/pottery|barn/.test(kw.text), kw.text);
+    ok('…"already in the title" is never an issue for the AI\'s search terms', !C.clAiCheck('kw').fails.some(f => /already in the title/.test(f)), C.clAiCheck('kw').fails.join(' | '));
+    ok('…minimal change against the current: everything kept but what broke a rule, + wedding (the AI added it)', kw.diff && kw.diff.removed.length === 0 && kw.diff.added.length === 1 && kw.diff.added[0].w === 'wedding'
+      && ['square', 'tablecloth', 'indigo garden', 'hand block print', '54x54'].every(w => kw.diff.kept.includes(w)), JSON.stringify(kw.diff));
+    const h = html(C), kc = cardOf(h, 'kw');
+    ok('…the card shows the diff: Kept: … · Added: + wedding (the AI added it)', /Kept: square, tablecloth, indigo garden, hand block print/.test(strip(kc)) && /Added: \+ wedding \(the AI added it\)/.test(strip(kc)), strip(kc));
+    ok('every card has its own Fixed / diff line and its own Use it — ALWAYS enabled; plus Use all', ['title', 'bullets', 'desc', 'kw'].every(f => new RegExp(`data-cl="aiuse" data-cl-f="${f}">Use it`).test(h))
+      && !/data-cl="aiuse"[^>]*disabled/.test(h) && /data-cl="aiuseall"[^>]*>Use all/.test(h) && /data-ai-fixed>Fixed: Rectangle → Square/.test(cardOf(h, 'title')));
+    fs.writeFileSync(path.join(require('os').tmpdir(), 'cl-prepare.html'), h);
+    C.clAiUseAll();
+    ok('Use all → the four boxes take the suggestions', L.title === L.ai.title.text && L.kw === L.ai.kw.text && L.desc === L.ai.desc.text && L.bullets[1] === L.ai.bullets.text[1]);
+  }
+
+  console.log('== B8-B9. the readiness checklist ==');
+  {
+    const r = C.clReady();
+    const st = k => { const i = r.items.find(x => x.k === k); return i.ok ? 'ok' : i.warn ? 'warn' : 'no'; };
+    ok('✅ SKU · colour/size/price · required fields (13 of 13) · title · bullets · description · keywords; ⚠️ pictures · ⚠️ UPC', ['sku', 'csp', 'req', 'title', 'bullets', 'desc', 'kw'].every(k => st(k) === 'ok') && st('pics') === 'warn' && st('upc') === 'warn'
+      && r.items.find(x => x.k === 'req').t === 'required fields (13 of 13)', r.items.map(i => `${i.k}:${st(i.k)}:${i.why}`).join(' | '));
+    ok('the summary: "Ready to check with Amazon. 2 things to do after: add pictures, add the UPC."', r.plain === 'Ready to check with Amazon. 2 things to do after: add pictures, add the UPC.', r.plain);
+    const h = html(C);
+    ok('…sticky at the top of the screen, the summary under it', /<div class="card cl-card cl-ready is-ready" id="clReady" style="position:sticky;top:0/.test(h) && h.indexOf('id="clReady"') < h.indexOf('1 · Start'));
+    ok('"Check with Amazon" highlighted and enabled (all must-haves ✅); Create still needs the UPC', /class="sp-main cl-amz-go" data-cl="amz"/.test(h) && !/data-cl="amz" disabled/.test(h) && /data-cl="create"[^>]*disabled/.test(h));
+    ok('a click on an item goes to its part (title → #clSecTitle)', /data-cl="goto" data-cl-t="clSecTitle"/.test(h) && /id="clSecTitle"/.test(h) && /id="clSecKw"/.test(h) && /id="clSecReq"/.test(h));
+    fs.writeFileSync(path.join(require('os').tmpdir(), 'cl-ready2.html'), h);
+    C.getCL().title = 'Ridhi Indigo Garden Tablecloth Pottery Barn Style 54x54 Inch';
+    const r2 = C.clReady();
+    ok('a broken title → ✕ title, "Not ready yet", Check with Amazon not highlighted', !r2.ready && r2.items.find(x => x.k === 'title').ok === false && /^Not ready yet — 1 to do: title/.test(r2.plain) && !/cl-amz-go/.test(html(C)), r2.plain);
+    C.getCL().title = C.getCL().ai.title.text;
+    C.getCL().fields.externally_assigned_product_identifier = '036000291452';
+    ok('the UPC typed → ✅ UPC, "1 thing to do after: add pictures"', C.clReady().items.find(x => x.k === 'upc').ok && C.clReady().plain === 'Ready to check with Amazon. 1 thing to do after: add pictures.', C.clReady().plain);
+    fs.writeFileSync(path.join(require('os').tmpdir(), 'cl-ready.html'), html(C));
+  }
+
+  console.log('== without the AI: Prepare still prepares, from the clone fixed by our rules ==');
+  {
+    AIR.status = 'off';
+    const D = await setup();
+    AIR.status = 'ready';
+    D.clClone('RTC211-80120');
+    Object.assign(D.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
+    AIR.calls.length = 0;
+    await D.clPrepare();
+    const L = D.getCL();
+    ok('no AI call; title / bullets / description / search terms prepared from the clone, fixed (Natural Spring → Indigo Garden, Rectangle → Square, 80x120 Inch → 54x54 Inch)', AIR.calls.length === 0
+      && L.ai.title.by === 'rules' && L.ai.title.text === 'Ridhi Indigo Garden Hand Block Print Square Tablecloth 54x54 Inch' && L.ai.kw.text === 'square tablecloth indigo garden hand block print table cover 54x54 cotton dining linen'
+      && /Prepared suggestion/.test(html(D)), L.ai.title.text + ' | ' + L.ai.kw.text);
+  }
+
+  console.log('== every search-terms suggestion (listing-ai.js) ==');
+  {
+    const c = C.aiCtx('SP', 'RTC211-6090');
+    const r = C.aiKwClean(c, 'table cover hand block print print block print ridhi oblong round', 'table cover');
+    ok('phrases whole ("block print" inside "hand block print" is the repeat), our brand kept, a shape the size (60x90) does not say goes', /hand block print/.test(r.text) && !/\bprint print\b/.test(r.text) && (r.text.match(/block print/g) || []).length === 1
+      && /ridhi/.test(r.text) && !/\bround\b/.test(r.text) && /oblong/.test(r.text), r.text + ' :: ' + JSON.stringify(r.removed));
+    const chk = C.aiCheck(c, 'kw', 'hand block print ridhi handmade', { ai: true });
+    ok('…aiCheck: words the title also says are never "already in the title" for an AI suggestion', !chk.fails.some(f => /already in the title/.test(f)), chk.fails.join(' | '));
+    const chk2 = C.aiCheck(c, 'kw', 'hand block print ridhi');
+    ok('…and the important words never count as "already in the title" in the field check either', !chk2.fails.some(f => /already in the title/.test(f)), chk2.fails.join(' | '));
+  }
+
+  console.log('== nothing sent ==');
+  ok('no POST, only cache and schema reads', C.posts.length === 0 && C.asked.every(q => q.cache || q.lfix === 'schema'), JSON.stringify(C.posts) + JSON.stringify(C.asked.filter(q => !q.cache && q.lfix !== 'schema')));
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('  FAIL threw — ' + (e && e.stack || e)); process.exit(1); });

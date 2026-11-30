@@ -5218,6 +5218,20 @@
   .cl-amz{font-size:12.5px}
   .cl-amz.is-ok{color:var(--ok)}
   .cl-more summary{cursor:pointer;font-size:12px;color:var(--accent-ink)}
+  /* Create Listing readiness checklist (30 Nov 2026): sticky at the top, one chip per part (a click goes there), the plain summary under it */
+  .cl-ready{background:var(--card,var(--bg));box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .cl-rd-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .cl-rd{display:inline-flex;align-items:center;gap:4px;width:auto;min-height:0;margin:0;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .cl-rd small{font-weight:400;color:var(--muted)}
+  .cl-rd.is-ok{border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+  .cl-rd.is-warn{border-color:color-mix(in srgb,var(--warn) 55%,transparent);background:var(--warn-bg)}
+  .cl-rd.is-no{border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad-ink)}
+  .cl-rd-go{margin-left:auto}
+  .cl-rd-sum{margin-top:6px;font-size:12.5px;font-weight:600}
+  .cl-ready.is-ready .cl-rd-sum{color:var(--ok)}
+  .cl-fam{font-size:10.5px;font-weight:600;padding:0 6px;border-radius:999px;background:var(--accent-bg,var(--warn-bg));color:var(--accent-ink);white-space:nowrap}
+  .cl-amz-go{width:auto;padding:5px 14px}
+  .ai-kwdiff ins{text-decoration:none}
   /* 🔴 Critical · 🟠 Important · ⚪ Can wait (listing-priority.js): the same small pill as the screens' own chips — inside the Family / A+ / IP panes
      their fc-chip; elsewhere this one (same size, the level colours) */
   .pr-chip:not(.fc-chip):not(.im-chip){display:inline-block;font-size:11px;font-weight:600;line-height:1.5;padding:0 6px;border-radius:999px;white-space:nowrap;vertical-align:middle;margin-right:4px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
@@ -40761,7 +40775,7 @@ async function aiAsk(task, brand, sku, opts) {
   if (opts.words && opts.words.length) params.words = list(opts.words);
   if (opts.avoid && opts.avoid.length) params.avoid = list(opts.avoid);
   if (opts.win && opts.win.length) params.win = list(opts.win);          // search terms: the winning words (kw-win.js), best first
-  ['field', 'season', 'word', 'code', 'tpl', 'max', 'hlmax', 'pt', 'style', 'newsku', 'colour', 'size', 'shape', 'fmt', 'order', 'was'].forEach(k => { if (opts[k] != null && opts[k] !== '') params[k] = String(opts[k]).slice(0, 200); });
+  ['field', 'season', 'word', 'code', 'tpl', 'max', 'hlmax', 'pt', 'style', 'newsku', 'colour', 'size', 'shape', 'fmt', 'order', 'was', 'now'].forEach(k => { if (opts[k] != null && opts[k] !== '') params[k] = String(opts[k]).slice(0, k === 'now' ? 600 : 200); });
   if (opts.d) params.d = (typeof opts.d === 'string' ? opts.d : JSON.stringify(opts.d)).slice(0, 8000);      // a page task's facts: numbers, ids, rule names
   const key = JSON.stringify(params);
   if (AI.memo.has(key)) return AI.memo.get(key);
@@ -41052,6 +41066,15 @@ function aiWinAll(c, before) {
   const r = c.row || {};       // its ASIN, family and price (Create Listing: the listing it is copied from — the same family)
   try { const w = kwWinFor({ brand: c.brand, sku: c.sku, asin: r.asin || c.asin, parent: r.parent, price: r.price, title: c.now.title, kw: String(before == null ? c.now.kw : before), facts: c.facts, pt: c.pt, cfg: c.cfg }); return { words: w.words || [], proof: w.proof || [] }; } catch (e) { return { words: [], proof: [] }; }
 }
+/* SEARCH TERMS FROM THE AI = CORRECT, NOT REWRITE (30 Nov 2026). The AI gets the CURRENT search terms (Create Listing: the clone's, with the
+ * new colour / size / shape swapped in) and is asked for the fewest changes; then Sellora:
+ *   - keeps PHRASES together: "hand block print", "block print", "hand printed", the colour phrase ("natural spring"); our two-word brands are kept whole by the rule itself
+ *     — each is one unit for every rule below (never half of it cut, a lone "print" beside "hand block print" is the repeat that goes);
+ *   - lets the important words repeat the title, once each: print, block print, hand block print, blockprint, hand, handmade, hand printed
+ *     and our brands (Ridhi, Whimsical Corner, CPC, Cotton Print Club) — "already in the title" is never an issue for an AI suggestion;
+ *   - silently takes out: repeats, other brands, another colour / size, a shape the size contradicts (54x54 → "rectangular" goes), an
+ *     out-of-season name, and what is over 249 bytes (the rule's own order);
+ *   - shows the change against the current text: kept · removed (reason) · + added (reason) — aiKwDiff. */
 /** THE AI'S SEARCH TERMS THROUGH OUR RULE (27 Nov 2026; 2 Dec 2026: put back + the product checks), before the answer is shown:
  *  1 PUT BACK every 🔒 protected word of the search terms before (our brands, hand block print, its product, shape, own colour, size,
  *    material, use words) the AI left out — next to the word it stood beside, else at the end (a size counts as there when its numbers
@@ -41060,13 +41083,38 @@ function aiWinAll(c, before) {
  *    every suggestion (listing-rules.js lrSuggestWords): repeats, other brands, another colour / size, low value, leftovers, a title
  *    word it added, then the 249-byte limit — a protected word never goes.
  *  → { text, removed: [{ w, why }], putBack: [{ w, why }] } (both said on the card). */
-function aiKwClean(c, text, before) {
+const AI_KW_PHRASES = ['hand block printed', 'hand block print', 'block printed', 'block print', 'hand printed', 'hand print'];      // our two-word brands are kept whole by the rule itself
+const AI_KW_TITLE_OK = ['print', 'printed', 'block', 'blockprint', 'hand', 'handmade', 'handprinted', 'ridhi', 'cpc'];
+const AI_KW_SHAPES = new Set(['square', 'rectangle', 'rectangular', 'oblong', 'round', 'circle', 'circular', 'oval']);
+// The phrases of one listing, longest first: ours, and its own colour when it is more than one word.
+function aiKwPhrases(c, F) {
+  const col = aiLine((F && F.colour) || (c && c.facts && c.facts.colour) || '');
+  const list = AI_KW_PHRASES.concat(/\s/.test(col) ? [col.toLowerCase()] : []);
+  return [...new Set(list)].sort((a, b) => b.length - a.length);
+}
+const aiKwJoin = (text, ph) => ph.reduce((t, p) => t.replace(aiWordRe(p, 'gi'), (m, pre, w) => pre + w.replace(/\s+/g, '-')), String(text || ''));
+const aiKwUnjoin = (text, ph) => ph.reduce((t, p) => t.replace(new RegExp(`(^|[\\s,;|])(${p.split(/\s+/).map(aiRx).join('-')})(?=$|[\\s,;|])`, 'gi'), (m, pre, w) => pre + w.replace(/-/g, ' ')), String(text || ''));
+const aiKwKey = w => (typeof lrSwKey === 'function' ? lrSwKey(w) : String(w).toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, ''));
+// A shape word that the new size does not say (54x54 is Square: "rectangular", "oblong" go; Round keeps "circle" / "circular").
+function aiKwShapeWrong(k, shape) {
+  if (!shape || !AI_KW_SHAPES.has(k)) return false;
+  const want = shape.toLowerCase();
+  if (k === want) return false;
+  if (want === 'round' && (k === 'circle' || k === 'circular')) return false;
+  if ((want === 'rectangle' || want === 'rectangular' || want === 'oblong') && (k === 'rectangle' || k === 'rectangular' || k === 'oblong')) return false;
+  return true;
+}
+function aiKwClean(c, text, before, o) {
+  o = o || {};
   if (typeof lrSuggestWords !== 'function') return { text: String(text || ''), removed: [], putBack: [] };
+  let F = o.F || null;
+  if (!F) { try { F = aiTitleFacts(c); } catch (e) { F = null; } }
+  const ph = aiKwPhrases(c, F);
   const max = aiKwMax(c);
-  const bef = String(before == null ? '' : before);
+  const bef = aiKwJoin(before == null ? '' : before, ph);
   const brands = typeof lrBrandWords === 'function' ? lrBrandWords(c.fresh, c.cfg) : [];
   const strip = w => String(w).replace(/^[^\p{L}\p{N}%]+|[^\p{L}\p{N}%"”″]+$/gu, '');
-  let words = String(text || '').split(/[\s,;|]+/).filter(Boolean);
+  let words = aiKwJoin(text, ph).split(/[\s,;|]+/).filter(Boolean);
   const putBack = [], pre = [];
   try {
     // 1 put back the protected words of the search terms before that the answer left out
@@ -41075,7 +41123,7 @@ function aiKwClean(c, text, before) {
     const nums = () => new Set(words.join(' ').match(/\d+(?:\.\d+)?/g) || []);
     const seen = new Set();
     bt.forEach((t, idx) => {
-      if (!t.cls || seen.has(t.k)) return;
+      if (!t.cls || seen.has(t.k) || /-/.test(t.w)) return;           // one of our joined phrases: step 1b puts it back, whole and in place
       seen.add(t.k);
       // a size: the whole size ("70 x 118 inch") when one of its numbers is gone from the answer — never a lone "x" or "inch"
       if (t.cls === 'size') {
@@ -41099,21 +41147,81 @@ function aiKwClean(c, text, before) {
       words.splice(at, 0, t.w);
       putBack.push({ w: t.w, why: 'protected, put back' });
     });
+    // 1b one of OUR phrases the text had ("hand block print") and the answer dropped or cut ("block print" left): back, whole, in its place
+    bef.split(/[\s,;|]+/).filter(w => /-/.test(w) && AI_KW_PHRASES.includes(w.toLowerCase().replace(/-/g, ' '))).forEach(w => {
+      if (words.some(x => aiKwKey(x) === aiKwKey(w))) return;
+      const full = w.toLowerCase().split('-');
+      const part = words.findIndex(x => /-/.test(x) && full.join(' ').includes(x.toLowerCase().split('-').join(' ')));
+      if (part >= 0) {
+        const had = words[part].toLowerCase().split('-');
+        words[part] = w;
+        putBack.push({ w: full.filter(x => !had.includes(x)).join(' '), why: 'protected, put back' });
+        return;
+      }
+      words.push(w);
+      putBack.push({ w: w.replace(/-/g, ' '), why: 'protected, put back' });
+    });
     // 2 the words it added that are not this product
     if (typeof kwAiNotThis === 'function') {
       const no = kwAiNotThis({ brand: c.brand, sku: c.sku, title: c.now.title, kw: bef, facts: c.facts, cfg: c.cfg }, words);
-      words = words.filter((w, i) => { if (!no.has(i)) return true; pre.push({ w: strip(w), why: no.get(i) }); return false; });
+      words = words.filter((w, i) => { if (!no.has(i)) return true; pre.push({ w: strip(w).replace(/-/g, ' '), why: no.get(i) }); return false; });
     }
   } catch (e) { /* the rule below still runs on the answer as written */ }
   let r;
   try {
-    r = lrSuggestWords(words.join(' '), { mode: 'kw', facts: c.facts, title: c.now.title, brands: typeof lrBrandWords === 'function' ? lrBrandWords(c.fresh, c.cfg) : [],
-      others: typeof kwOthers === 'function' ? kwOthers(c.cfg) : [], had: bef,
+    // the important words may repeat the title (given as "had"): never taken out as "in the title"
+    r = lrSuggestWords(words.join(' '), { mode: 'kw', facts: c.facts, title: c.now.title, brands,
+      others: typeof kwOthers === 'function' ? kwOthers(c.cfg) : [], had: bef + ' ' + AI_KW_TITLE_OK.join(' '),
       risk: typeof ipgKwRisk === 'function' && c.sku ? ipgKwRisk(c.brand, c.sku, c.fresh, c.cfg) : null, fits: t => !lrKwCheck(t, max).over });
-  } catch (e) { return { text: words.join(' '), removed: pre, putBack }; }
-  // only important words left and still over: nothing protected is cut — the checks say it is over the limit (Use is not enabled)
-  return { text: r.after, removed: pre.concat(r.removed.map(x => ({ w: x.w, why: typeof kwWhyLabel === 'function' ? kwWhyLabel(x.why) : x.why }))), putBack };
+  } catch (e) { return { text: aiKwUnjoin(words.join(' '), ph), removed: pre, putBack }; }
+  const removed = pre.concat(r.removed.map(x => ({ w: String(x.w).replace(/-/g, ' '), why: typeof kwWhyLabel === 'function' ? kwWhyLabel(x.why) : x.why })));
+  // 3 always (not only to fit): a shape the size contradicts, an out-of-season name, a lone word of a phrase that is kept
+  let toks = String(r.after || '').split(/\s+/).filter(Boolean);
+  const drop = (i, why) => { removed.push({ w: toks[i].replace(/-/g, ' '), why }); toks[i] = ''; };
+  toks.forEach((w, i) => { if (aiKwShapeWrong(aiKwKey(w), F && F.shape)) drop(i, `wrong shape (${F.fmt || 'the size'} is ${F.shape})`); });
+  try {
+    const cfg = c.cfg || {};
+    (cfg.events || []).forEach(ev => {
+      if (typeof lrSeasonState !== 'function' || !lrSeasonState(ev, new Date(), cfg.events).expired || typeof lrWords !== 'function') return;
+      const keys = new Set(lrWords(ev.words).map(aiKwKey));
+      toks.forEach((w, i) => { if (w && keys.has(aiKwKey(w))) drop(i, `out of season (${ev.name})`); });
+    });
+  } catch (e) { /* the season rule could not be read */ }
+  const inPh = new Set(), phKeys = [];
+  toks.forEach(w => { if (w && /-/.test(w)) { const parts = w.toLowerCase().split('-'); phKeys.push(parts); parts.forEach(p => inPh.add(aiKwKey(p))); } });
+  toks.forEach((w, i) => {
+    if (!w) return;
+    if (/-/.test(w)) {
+      const parts = w.toLowerCase().split('-');
+      const bigger = phKeys.find(q => q.length > parts.length && q.join(' ').includes(parts.join(' ')));
+      if (bigger) drop(i, `repeated (in “${bigger.join(' ')}”)`);
+    } else if (inPh.has(aiKwKey(w))) drop(i, 'repeated (part of a phrase kept)');
+  });
+  toks = toks.filter(Boolean);
+  return { text: aiKwUnjoin(toks.join(' '), ph), removed, putBack };
 }
+/** The change of the search terms against the current text, by units (our phrases kept whole): { kept, removed: [{ w, why }], added: [{ w, why }] }. */
+function aiKwDiff(c, now, after, removed, F) {
+  const ph = aiKwPhrases(c, F);
+  const units = t => aiKwJoin(t, ph).split(/[\s,;|]+/).filter(Boolean).map(w => ({ w: w.replace(/-/g, ' '), k: aiKwKey(w) })).filter(u => u.k);
+  const a = units(now), b = units(after);
+  const bk = new Set(b.map(u => u.k)), ak = new Set(a.map(u => u.k));
+  const why = new Map((removed || []).map(x => [aiKwKey(x.w), x.why]));
+  let win = [];
+  try { win = typeof aiWinAll === 'function' ? aiWinAll(c, now).words || [] : []; } catch (e) { win = []; }
+  const winWhy = new Map(win.map(x => [aiKwKey(x.w), x.why || 'winning word']));
+  const seen = new Set();
+  const once = u => { if (seen.has(u.k)) return false; seen.add(u.k); return true; };
+  return {
+    kept: a.filter(u => bk.has(u.k)).filter(once).map(u => u.w),
+    removed: a.filter(u => !bk.has(u.k)).filter(once).map(u => ({ w: u.w, why: why.get(u.k) || 'the AI took it out' })),
+    added: b.filter(u => !ak.has(u.k)).filter(once).map(u => ({ w: u.w, why: winWhy.get(u.k) || 'the AI added it' })),
+  };
+}
+// The diff in one line: kept · ~~removed~~ (reason) · + added (reason).
+const aiKwDiffHtml = d => (!d ? '' : `<p class="ai-clean ai-kwdiff" data-ai-kwdiff>${d.kept.length ? `Kept: ${d.kept.map(aiEsc).join(', ')}` : 'Kept: nothing'}`
+  + (d.removed.length ? ` · Removed: ${d.removed.map(x => `<s>${aiEsc(x.w)}</s> (${aiEsc(x.why)})`).join(', ')}` : '')
+  + (d.added.length ? ` · Added: ${d.added.map(x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins> (${aiEsc(x.why)})`).join(', ')}` : '') + '</p>');
 
 /** OUR RULES ON A SUGGESTION: { pass, fails: [red, Approve disabled], notes: [amber, to look at] }. field: title | kw | bullets | desc | hl |
  *  aplus. o: { season (name), seasonWords, hlMax, word (the risky word that must be gone), keep (the protected phrases of the old text) }. */
@@ -41150,7 +41258,10 @@ function aiCheck(c, field, value, o) {
     const inTitle = new Set(String(c.now.title).split(/[^\p{L}\p{N}%]+/u).filter(w => w.length > 2).map(key));
     // OUR WORD RULES (27 Nov 2026): our brands and the important words may stay though the title has them; any other title word is wasted
     const prot = new Set(aiProtected(t, 'kw', c.facts).flatMap(p => p.keys));
-    const dup = [...new Set(words.filter(w => w.length > 2 && inTitle.has(key(w)) && !prot.has(key(w))).map(w => w.toLowerCase()))];
+    // the important words (print, block print, hand block print, hand, handmade, hand printed) and our brands may repeat the title; for an
+    // AI suggestion (o.ai) a title word is never an issue at all (30 Nov 2026)
+    const okT = new Set(AI_KW_TITLE_OK.map(key).concat(typeof lrBrandWords === 'function' ? (() => { try { return lrBrandWords(c.fresh || c.row || {}, c.cfg).flatMap(b => String(b).split(/\s+/)).map(key); } catch (e) { return []; } })() : []));
+    const dup = o.ai ? [] : [...new Set(words.filter(w => w.length > 2 && inTitle.has(key(w)) && !prot.has(key(w)) && !okT.has(key(w))).map(w => w.toLowerCase()))];
     if (dup.length) add(fails, `already in the title: ${dup.slice(0, 8).join(', ')}`);
     const seen = new Map();
     words.forEach(w => { const k = key(w); if (k && !/^\d/.test(k)) seen.set(k, (seen.get(k) || 0) + 1); });
@@ -41263,7 +41374,8 @@ function aiOptsFor(task, field, c, x, before) {
   }
   if (field === 'kw') {
     o.max = aiKwMax(c);
-    o.win = aiWinWords(c, before).slice(0, 25).map(e => e.w);            // the winning words it may use (our ads, then the bestseller words), best first
+    o.win = aiWinWords(c, before).slice(0, 25).map(e => e.w);
+    o.now = Array.isArray(before) ? before.join(' ') : String(before || '');   // correct these, not a rewrite (30 Nov 2026)            // the winning words it may use (our ads, then the bestseller words), best first
   }
   if (task === 'season') { o.season = x.season; o.hlmax = x.hlmax; }
   if (task === 'ip_rewrite') o.word = x.word;
@@ -41326,7 +41438,7 @@ async function aiOpen(btn) {
   if (!reply.ok) { host.innerHTML = /not set up|limit reached/i.test(reply.reason) ? aiQuietHtml(reply.reason) : aiFailHtml(job, reply.reason); return reply; }
   job.text = aiTextOf(job, reply.result || {});
   // search terms: our one rule runs on the AI's answer before it is shown (what it took out is said on the card)
-  if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; }
+  if (field === 'kw') { const cl = aiKwClean(c, job.text, job.before); job.text = cl.text; job.cleaned = cl.removed; job.putBack = cl.putBack; job.diff = aiKwDiff(c, job.before, job.text, cl.removed); }
   // a title: the simple rule breaks fixed by Sellora before it is shown (shape to the size, the family's size format, a missing part)
   if (field === 'title') { try { const af = aiTitleAutoFix(job.text, aiTitleFacts(c), c); job.text = af.text; job.fixed = af.fixed; } catch (e) { job.fixed = []; } }
   job.keep =field === 'aplus' || field === 'explain' || field === 'image' || field === 'page' ? [] : aiProtected(Array.isArray(job.before) ? job.before.join(' ') : job.before,
@@ -41355,7 +41467,7 @@ function aiTextOf(job, r) {
 function aiRecheck(job) {
   if (job.field === 'explain' || job.field === 'image' || job.field === 'page') { job.chk = { pass: true, fails: [], notes: [] }; return job.chk; }
   const o = { keep: job.keep, word: job.task === 'ip_rewrite' ? job.x.wk || job.x.word : '', season: job.task === 'season' ? job.x.season : '', seasonWords: job.x.swords || [],
-    hlMax: job.x.hlmax };
+    hlMax: job.x.hlmax, ai: true };
   job.chk = aiCheck(job.c, job.field === 'aplus' ? 'aplus' : job.field, job.text, o);
   return job.chk;
 }
@@ -41378,14 +41490,23 @@ function aiActHtml(job) {
   const tip = job.chk.pass ? '' : ` title="${aiEsc('Fix what is red first: ' + job.chk.fails.join(' · '))}"`;
   if (job.field === 'explain' || job.field === 'image') return '';
   if (job.field === 'aplus') return `<button type="button" class="sp-main" data-ai-act="copy" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Copy A+ text</button><span class="muted ai-hint">A+ is made in Seller Central → A+ Content Manager; paste it there.</span>`;
-  if (job.use === 'lc') return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Use AI version</button><span class="muted ai-hint">Fills the box above — Check and Apply as always.</span>`;
-  if (job.use === 'tt' || job.use === 'kf') return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Use AI version</button><span class="muted ai-hint">Puts it in this row — then Check with Amazon &amp; send as always.</span>`;
-  if (job.use === 'ipg' && (job.field === 'title' || job.field === 'kw')) return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Use in Fix all ${job.field === 'kw' ? 'search terms' : 'titles'}</button>`;
+  // the buttons that only FILL a box or a row: always enabled (30 Nov 2026) — "Approve & send" still waits for the rules
+  if (job.use === 'lc') return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}">Use AI version</button><span class="muted ai-hint">Fills the box above — Check and Apply as always.</span>`;
+  if (job.use === 'tt' || job.use === 'kf') return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}">Use AI version</button><span class="muted ai-hint">Puts it in this row — then Check with Amazon &amp; send as always.</span>`;
+  if (job.use === 'ipg' && (job.field === 'title' || job.field === 'kw')) return `<button type="button" class="sp-main" data-ai-act="use" data-ai-id="${aiEsc(job.id)}">Use in Fix all ${job.field === 'kw' ? 'search terms' : 'titles'}</button>`;
   return `<button type="button" class="sp-main" data-ai-act="approve" data-ai-id="${aiEsc(job.id)}"${dis}${tip}>Approve &amp; send</button><span class="muted ai-hint">Amazon checks it first; you see before → after.</span>`;
 }
 // The checks, as the suggestions show them: ✓ passes / ✕ red reasons, and amber notes.
-const aiChkHtml = chk => `<div class="tt-chk ai-chk${chk.pass ? '' : ' is-bad'}" data-ai-chk>${chk.pass ? '✓ Passes every rule we check' : '✕ ' + aiEsc(chk.fails.join(' · '))}</div>`
+// What is still wrong, in plain words (30 Nov 2026): "Still wrong by house style: … → change to …" (the fix our rules would make, when one exists).
+const aiStillText = (fails, fixTo) => `Still wrong by house style: ${fails.join(' · ')}${fixTo ? ` → change to “${fixTo}”` : ''}`;
+const aiJobFixTo = job => (job && job.field === 'title' && job.chk && !job.chk.pass ? aiTitleFixTo(job.c, aiLine(job.text)) : '');
+const aiChkHtml = (chk, fixTo) => `<div class="tt-chk ai-chk${chk.pass ? '' : ' is-bad'}" data-ai-chk>${chk.pass ? '✓ Passes every rule we check' : '✕ ' + aiEsc(aiStillText(chk.fails, fixTo))}</div>`
   + (chk.notes.length ? `<div class="ai-note">• ${aiEsc(chk.notes.join(' · '))}</div>` : '');
+/** The title our rules would make of an AI title that still breaks one (lrTitleFix — the smallest change), '' when there is none. */
+function aiTitleFixTo(c, t) {
+  if (typeof lrTitleFix !== 'function' || !c || !c.ctx || !t) return '';
+  try { const r = lrTitleFix(Object.assign({}, c.row || {}, { shownTitle: t }), c.ctx, { title: t }); return r && !r.held && r.after && r.after !== t ? r.after : ''; } catch (e) { return ''; }
+}
 /** One card: old and AI side by side, the checks, the action, the cost. */
 function aiCardHtml(job) {
   const r = (job.reply && job.reply.result) || {};
@@ -41415,8 +41536,8 @@ function aiCardHtml(job) {
     + `<details class="kf-ed"><summary>Edit the AI text</summary><textarea data-ai-edit="${aiEsc(job.id)}" rows="${rows}" spellcheck="false">${aiEsc(val)}</textarea>${job.field === 'bullets' ? '<small class="muted">One bullet per line.</small>' : ''}</details></div></div>`
     + (job.putBack && job.putBack.length ? `<p class="ai-clean ai-put">Put back: ${job.putBack.map(x => `<ins class="kf-add">+ ${aiEsc(x.w)}</ins> (${aiEsc(x.why)})`).join(', ')}</p>` : '')
     + (job.cleaned && job.cleaned.length ? `<p class="muted ai-clean">Our rules took out of the AI's answer: ${job.cleaned.slice(0, 12).map(x => `<s>${aiEsc(x.w)}</s> (${aiEsc(x.why)})`).join(', ')}${job.cleaned.length > 12 ? ` +${job.cleaned.length - 12}` : ''}</p>` : '')
-    + aiFixedHtml(job.fixed)
-    + `<div data-ai-chks>${aiChkHtml(job.chk)}</div><div class="ai-a">${aiActHtml(job)}</div>` + foot;
+    + aiFixedHtml(job.fixed) + aiKwDiffHtml(job.diff)
+    + `<div data-ai-chks>${aiChkHtml(job.chk, aiJobFixTo(job))}</div><div class="ai-a">${aiActHtml(job)}</div>` + foot;
 }
 // The card follows an edit of the AI text: its length, its checks, its button (the box being typed in keeps its place).
 function aiEdited(el) {
@@ -41432,7 +41553,7 @@ function aiEdited(el) {
   const nw = card.querySelector('[data-ai-new]');
   if (nw) nw.innerHTML = aiMarkHtml(job.before, job.text);
   const chks = card.querySelector('[data-ai-chks]');
-  if (chks) chks.innerHTML = aiChkHtml(job.chk);
+  if (chks) chks.innerHTML = aiChkHtml(job.chk, aiJobFixTo(job));
   const act = card.querySelector('.ai-a');
   if (act) act.innerHTML = aiActHtml(job);
   return null;
@@ -41483,7 +41604,9 @@ function aiSay(job, text) {
 }
 /** Use AI version: into the screen it came from — Listing Content's box, a Fix all row, or the Fix all popup of IP & Trademark Guard. */
 function aiUse(job) {
-  if (!job.chk || !job.chk.pass) return null;
+  // USE IS ALWAYS ALLOWED (30 Nov 2026): it only fills a box or a row — what is still wrong is said on the card, and the box's own checks
+  // and the send's Amazon check follow as always
+  if (!job || job.text == null) return null;
   aiMarkUsed(job.brand, job.sku, job.text);
   if (job.use === 'lc') return aiUseLc(job);
   if (job.use === 'tt' || job.use === 'kf') return aiUseRow(job.use, job.x.key, job.text);
@@ -42145,6 +42268,13 @@ function clSimple(shape) {
 function clAttributes() {
   const a = JSON.parse(JSON.stringify(CL.attrs || {}));
   Object.keys(a).forEach(k => { if (CL_NEVER_COPY.test(k) && k !== 'externally_assigned_product_identifier') delete a[k]; });
+  // the clone's colour / size never go with the new listing: only what is typed (below)
+  delete a.color; delete a.size;
+  // the safe fields the family agrees on, where the clone holds none (brand, fabric, material, origin, dangerous goods, care, pattern, style)
+  Object.entries(clFamFill()).forEach(([k, v]) => { if (!clFilled(a[k])) a[k] = v; });
+  // item_shape from the NEW size (30 Nov 2026 — the same shape rule as the AI title): Square for 54x54, Round for a round size
+  const F = clF();
+  if (F && F.shape && (a.item_shape || F.famShape)) a.item_shape = [clOne(F.shape)];
   Object.entries(CL.fields || {}).forEach(([k, v]) => { if (String(v).trim()) a[k] = k === 'externally_assigned_product_identifier' ? [{ type: 'upc', value: String(v).trim() }] : [clOne(String(v).trim())]; });
   if (CL.title) a.item_name = [clOne(CL.title)];
   const bl = (CL.bullets || []).map(s => String(s).trim()).filter(Boolean);
@@ -42163,14 +42293,76 @@ function clAttributes() {
   if (!a.condition_type) a.condition_type = [{ value: 'new_new' }];
   return a;
 }
-// The required fields and where each one stands: [{ name, title, group, filled, simple }].
+// The required fields and where each one stands: [{ name, title, group, filled, simple, fam }] — fam: the value came from the family
+// (the clone or its siblings), not typed here.
 function clRequired() {
   if (!CL.schema) return [];
   const a = clAttributes();
   return CL.schema.required.map(name => {
     const shape = CL.schema.shapes[name] || {};
-    return { name, title: shape.title || name, group: clGroupOf(name), filled: clFilled(a[name]), simple: clSimple(shape), shape };
+    const filled = clFilled(a[name]);
+    return { name, title: shape.title || name, group: clGroupOf(name), filled, simple: clSimple(shape), shape, fam: filled && clFromFamily(name) };
   });
+}
+
+/* ----- PREPARED FROM THE FAMILY (30 Nov 2026): only what is safe, never invented — unknown stays Missing ----- */
+const CL_FAM_SAFE = ['brand', 'fabric_type', 'material', 'country_of_origin', 'supplier_declared_dg_hz_regulation', 'care_instructions', 'pattern', 'pattern_name', 'style', 'style_name'];
+const CL_FAM_PLAIN = /^(country_of_origin|supplier_declared_dg_hz_regulation)$/;     // a code, no language tag
+// The family's listings (the clone's siblings under the same parent) as Sellora holds them.
+function clFamily() {
+  if (!CL.parentAsin || typeof lmGet !== 'function') return [];
+  return ((typeof HEALTH !== 'undefined' && HEALTH[CL.brand] && HEALTH[CL.brand].rows) || []).filter(r => r.parent === CL.parentAsin).map(r => lmGet(r.sku, CL.brand)).filter(Boolean);
+}
+/** The safe fields the clone does not hold, from the family: { name: attribute value }. Brand = the brand; dangerous goods = Not Applicable
+ *  (when the schema allows it); fabric, material, origin, care, pattern, style = the value every sibling that has one agrees on. */
+function clFamFill() {
+  const out = {};
+  if (!CL.src) return out;
+  const has = k => clFilled((CL.attrs || {})[k]);
+  const allowed = (name, v) => { const s = CL.schema && CL.schema.shapes && CL.schema.shapes[name]; const e = s && clSimple(s) && clSimple(s).enum; return !e || e.map(x => String(x).toLowerCase()).includes(String(v).toLowerCase()); };
+  const put = (name, v) => { out[name] = [CL_FAM_PLAIN.test(name) ? { value: v } : clOne(v)]; };
+  if (!has('brand')) { let b = ''; try { b = typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, (typeof LR !== 'undefined' && LR) || LR_DEFAULT) : ''; } catch (e) { b = ''; } if (b) put('brand', b); }
+  if (!has('supplier_declared_dg_hz_regulation') && allowed('supplier_declared_dg_hz_regulation', 'not_applicable')) put('supplier_declared_dg_hz_regulation', 'not_applicable');
+  const fam = clFamily();
+  CL_FAM_SAFE.filter(n => n !== 'brand' && n !== 'supplier_declared_dg_hz_regulation' && !has(n)).forEach(n => {
+    const vals = [...new Set(fam.map(m => String(((m.va || {})[n]) || '').trim()).filter(Boolean))];
+    if (vals.length === 1 && allowed(n, vals[0])) put(n, vals[0]);
+  });
+  return out;
+}
+// A field's value came from the family (the clone's attributes or clFamFill) — not typed, not the content, not the new colour / size / shape.
+const clFromFamily = name => !String((CL.fields || {})[name] || '').trim() && !CL_CONTENT.includes(name) && !/^(color|size|item_shape|purchasable_offer|condition_type|parentage_level|child_parent_sku_relationship|variation_theme|externally_assigned_product_identifier)$/.test(name)
+  && (clFilled((CL.attrs || {})[name]) || Object.prototype.hasOwnProperty.call(clFamFill(), name));
+
+/* ----- THE NEW SKU FROM THE FAMILY'S PATTERN (30 Nov 2026) — RTC211-80120 (80x120) → RTC211-5454 for 54x54; else the next number ----- */
+const clTaken = sku => !!sku && (['SP', 'CPC'].some(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).some(r => r.sku === sku)) || (typeof lmGet === 'function' && !!lmGet(sku)));
+/** → { sku, why, taken } or null. */
+function clSkuSuggest() {
+  if (!CL.src) return null;
+  const F = clF();
+  const src = String(CL.src);
+  const old = (String(CL.srcSize || '').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  if (F && F.nums && F.nums.length && old.length) {
+    const forms = old.length === 1 ? [String(old[0])] : [old.join(''), old.slice().reverse().join(''), old.slice().sort((x, y) => x - y).join(''), old.slice().sort((x, y) => y - x).join('')];
+    for (const f of [...new Set(forms)]) {
+      const m = src.match(new RegExp(`(^|[^0-9])(${f})(?![0-9])`));
+      if (!m) continue;
+      // the new size in the same order the old one was written in the SKU (smaller first when it was)
+      const smallFirst = old.length === 1 || f === old.slice().sort((x, y) => x - y).join('');
+      const n = F.round ? [F.nums[0]] : F.nums.slice().sort((x, y) => (smallFirst ? x - y : y - x));
+      const sku = src.slice(0, m.index + m[1].length) + n.join('') + src.slice(m.index + m[0].length);
+      if (sku !== src) return { sku, why: `the family's pattern: ${src} is ${CL.srcSize}`, taken: clTaken(sku) };
+    }
+  }
+  // no size in the SKU: the family's own numbering (NP-1, NP-2 → NP-3)
+  const pm = src.match(/^(.*?)(\d+)$/);
+  if (pm) {
+    const nums = ((typeof HEALTH !== 'undefined' && HEALTH[CL.brand] && HEALTH[CL.brand].rows) || []).map(r => String(r.sku)).filter(s => s.startsWith(pm[1]) && /^\d+$/.test(s.slice(pm[1].length))).map(s => Number(s.slice(pm[1].length)));
+    let n = Math.max(Number(pm[2]), ...nums) + 1;
+    while (clTaken(pm[1] + n)) n++;
+    return { sku: pm[1] + n, why: `the next number in the family (${pm[1]}…)`, taken: false };
+  }
+  return null;
 }
 
 /* ============================================================================================
@@ -42184,9 +42376,25 @@ function clCtx() {
   const row = Object.assign({}, srcRow || {}, { brand: b, sku, title: CL.title, shownTitle: CL.title, submittedTitle: CL.title, qty: null,
     content: Object.assign({}, (srcRow && srcRow.content) || {}, { title: CL.title, titleLen: CL.title.length }) });
   delete row._h;
-  return Object.assign(c, { sku, row, fresh: row, rows: !!(c.rows && srcRow), pt: CL.pt, asin: '',
+  // the NEW colour and size only (30 Nov 2026): an empty box is empty — the clone's value is a grey placeholder, never used by a check or the AI
+  const out = Object.assign(c, { sku, row, fresh: row, rows: !!(c.rows && srcRow), pt: CL.pt, asin: '',
     now: { title: CL.title, bullets: CL.bullets.slice(), desc: CL.desc, kw: CL.kw, hl: [] },
-    facts: Object.assign({}, c.facts || {}, CL.colour ? { colour: CL.colour } : {}, CL.size ? { size: CL.size } : {}) });
+    facts: Object.assign({}, c.facts || {}, { colour: CL.colour || '', size: CL.size || '' }) });
+  // …and the shape its new size says (Square for 54x54), for the word rules
+  if (CL.size && typeof aiTitleFacts === 'function') {
+    try { const F = clTitleFacts(out); if (F && F.shape) out.facts.shape = /oblong|rectangular/i.test(F.shape) ? 'rectangle' : F.shape.toLowerCase(); } catch (e) { /* the clone's shape */ }
+  } else if (!CL.size) out.facts.shape = '';
+  return out;
+}
+// The new listing's title facts, worked out once per colour / size (clCtx inside clWithCat — the catalogue sees the new listing).
+function clF() {
+  if (!CL.src || !CL.size || typeof aiTitleFacts !== 'function') return null;
+  const k = [CL.brand, CL.src, CL.colour, CL.size, CL.srcTitle, CL.srcColour, CL.srcSize].join('|');
+  if (clF.k === k && clF.v) return clF.v;
+  let v = null;
+  try { v = clWithCat(() => clTitleFacts(clCtx())); } catch (e) { v = null; }
+  clF.k = k; clF.v = v;
+  return v;
 }
 // The new listing in the catalogue while it is judged (the title template is matched by the catalogue's sub-category), then out again.
 function clWithCat(fn) {
@@ -42196,7 +42404,7 @@ function clWithCat(fn) {
   if (!cats || !src) return fn();
   const had = Object.prototype.hasOwnProperty.call(cats[b], sku);
   const was = cats[b][sku];
-  cats[b][sku] = Object.assign({}, src, CL.colour ? { color: CL.colour } : {}, CL.size ? { size: CL.size } : {});
+  cats[b][sku] = Object.assign({}, src, { color: CL.colour || '', size: CL.size || '' });
   try { return fn(); } finally { if (had) cats[b][sku] = was; else delete cats[b][sku]; }
 }
 // The protected words a new title keeps: the clone's (its brand, product, shape, material, print) with the new colour and size.
@@ -42264,14 +42472,17 @@ function clPreSubmit() {
   if (CL.parentSku) {
     const sib = ['SP', 'CPC'].flatMap(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).filter(r => r.parent && r.parent === CL.parentAsin).map(r => lmGet && lmGet(r.sku, b)).filter(Boolean));
     const same = sib.find(m => String((m.va || {}).color || '').toLowerCase() === CL.colour.toLowerCase() && String((m.va || {}).size || '').toLowerCase() === CL.size.toLowerCase());
-    add((CL.colour || CL.size) && !same, 'Its own colour / size in the family', !(CL.colour || CL.size) ? 'type the new colour or size' : same ? `${same.sku} already has this colour and size` : '');
+    add(CL.colour && CL.size && !same, 'Its own colour / size in the family', !CL.colour && !CL.size ? 'type the new colour / size' : !CL.colour ? 'type the new colour' : !CL.size ? 'type the new size' : same ? `${same.sku} already has this colour and size` : '');
   }
   const req = clRequired();
   const miss = req.filter(r => !r.filled);
   add(!!CL.schema && !miss.length, 'Every required field filled', !CL.schema ? 'read the required fields first' : miss.length ? `${miss.length} missing: ${miss.slice(0, 6).map(r => r.title).join(', ')}` : '');
+  out[out.length - 1].k = 'req';
   const chk = clChecks();
   [['title', 'The title passes our title rules'], ['bullets', 'The bullets pass'], ['desc', 'The description passes'], ['kw', 'The search terms pass']].forEach(([k, t]) => add(chk[k].pass, t, chk[k].fails.join(' · ')));
-  return { checks: out, pass: out.every(x => x.ok), chk };
+  // "Check with Amazon" may run before the UPC and the pictures (the person adds those after); Create still needs every field
+  const reqAmz = !!CL.schema && !miss.some(r => r.name !== 'externally_assigned_product_identifier');
+  return { checks: out, pass: out.every(x => x.ok), amzPass: out.every(x => x.ok || (x.k === 'req' && reqAmz)), chk, req, miss };
 }
 /** "Check with Amazon": Amazon's VALIDATION_PREVIEW of the whole new listing (nothing is created). The test site cannot ask. */
 async function clAmazonCheck() {
@@ -42291,7 +42502,7 @@ async function clAmazonCheck() {
 /** Create: THE ONE SEND PATH — Amazon's check → the person approves → send → read again → Listing History "Created". */
 function clCreate() {
   const pre = clPreSubmit();
-  if (!pre.pass || clTestSite() || typeof sqSendWithCheck !== 'function') return null;
+  if (!pre.pass || clTestSite() || typeof sqSendWithCheck !== 'function') return null;     // Create: every check, the UPC too
   const job = { brand: CL.brand, sku: CL.sku, asin: '', label: CL.title || CL.sku,
     body: { lcreate: 'put', brand: CL.brand, sku: CL.sku, productType: CL.pt, attributes: clAttributes() },
     changes: [{ field: 'Created', old: '', new: CL.title, attr: '' }] };
@@ -42314,9 +42525,35 @@ function clClose() {
 /* ============================================================================================
  * 6. ✨ AI WRITE — the shared aiAsk, the approved house style (hidden until AI is set up)
  * ============================================================================================ */
-async function clAiWrite() {
-  if (typeof aiAsk !== 'function' || typeof aiOn !== 'function' || !aiOn() || !CL.src) return null;
-  CL.busy = 'ai';
+const CL_AI_FIELDS = [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']];
+// The clone's text of a field, with the new colour / size / shape swapped in (what the AI is asked to CORRECT, not rewrite).
+function clNowOf(field, F) {
+  const v = field === 'bullets' ? CL.bullets.map(s => String(s).trim()).filter(Boolean) : String(CL[field] || '');
+  if (!F || typeof aiTextSwap !== 'function') return v;
+  try { return aiTextSwap(v, F, field === 'kw' ? 'the search terms' : undefined).value; } catch (e) { return v; }
+}
+/** Sellora's own fixes on a field's text — the AI's answer, or (no AI) the clone's text: { text, fixed, left, diff, cleaned }. */
+function clFix(field, text, c, F) {
+  const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
+  try {
+    if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
+    else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
+    else if (field === 'kw' && typeof aiKwClean === 'function') {
+      // search terms: corrected against the CURRENT ones (the clone's, new colour / size / shape in): phrases whole, the important words may
+      // repeat the title, repeats / other brands / another colour, size, shape or season / the 249 bytes out — and the change shown
+      const now = clNowOf('kw', F);
+      const cl = aiKwClean(c, s.text, now, { F });
+      s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || [];
+      s.diff = typeof aiKwDiff === 'function' ? aiKwDiff(c, now, s.text, cl.removed, F) : null;
+    }
+  } catch (e) { /* shown as written; the checks still run */ }
+  return s;
+}
+async function clAiWrite(o) {
+  o = o || {};
+  const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
+  if ((!ai && !o.prep) || !CL.src) return null;
+  CL.busy = o.prep ? 'prep' : 'ai';
   clDraw();
   const c = clWithCat(() => clCtx());
   const words = clKeep(c).map(p => p.text);
@@ -42329,30 +42566,31 @@ async function clAiWrite() {
   let tpl = '';
   try { const t = typeof lrTemplateFor === 'function' ? lrTemplateFor(Object.assign({}, c.row, { sku: CL.src }), c.cfg) : null; tpl = t && t.template ? t.template : ''; } catch (e) { tpl = ''; }
   CL.ai = {};
-  for (const [task, field] of [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']]) {
-    // search terms: the winning words of its product type go with the question (kw-win.js — our ads, the bestseller scout; none without data)
-    if (task === 'kw' && typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without them */ } }
-    const extra = task === 'title' ? Object.assign({ max: 75, tpl }, tp.order ? { order: tp.order } : {}) : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [] } : {};
-    const r = await aiAsk(task, CL.brand, CL.src, Object.assign({}, base, extra));
-    if (!r.ok) { CL.ai[field] = { err: r.reason }; if (/not set up|limit reached/i.test(r.reason || '')) break; continue; }
-    const v = r.result || {};
-    // search terms: our one rule runs on the answer first (repeats, other brands, title words it added, the limit) — listing-ai.js aiKwClean
-    const kwClean = task === 'kw' && typeof aiKwClean === 'function' ? aiKwClean(c, v.kw, CL.kw) : null;
-    CL.ai[field] = { text: task === 'title' ? v.title : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description : kwClean ? kwClean.text : v.kw, style: r.style || null, cost: r.costUsd,
-      cleaned: kwClean ? kwClean.removed : [], putBack: kwClean ? kwClean.putBack || [] : [], fixed: [], left: [] };
-    // Sellora fixes the simple rule breaks itself: the title (shape, size format, old values, a missing part); bullets / description (the
-    // old colour / size / shape → the new ones, anything else left is flagged)
-    const s = CL.ai[field];
-    try {
-      if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
-      else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
-    } catch (e) { /* shown as the AI wrote it; the checks still run */ }
+  let off = !ai;
+  for (const [task, field] of CL_AI_FIELDS) {
+    let r = null;
+    if (!off) {
+      // search terms: the winning words of its product type go with the question (kw-win.js — our ads, the bestseller scout; none without data)
+      if (task === 'kw' && typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without them */ } }
+      const extra = task === 'title' ? Object.assign({ max: 75, tpl }, tp.order ? { order: tp.order } : {})
+        : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [], now: clNowOf('kw', F) } : {};
+      r = await aiAsk(task, CL.brand, CL.src, Object.assign({}, base, extra));
+      if (!r.ok && /not set up|limit reached/i.test(r.reason || '')) off = true;
+    }
+    if (r && r.ok) {
+      const v = r.result || {};
+      const text = task === 'title' ? v.title || '' : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description || '' : v.kw || '';
+      CL.ai[field] = Object.assign(clFix(field, text, c, F), { style: r.style || null, cost: r.costUsd, by: 'ai' });
+    } else if (o.prep) {
+      // Prepare listing without the AI (not set up, or it failed): the clone's own text, fixed by the same rules
+      CL.ai[field] = Object.assign(clFix(field, clNowOf(field, field === 'kw' ? F : null), c, F), { by: 'rules', why: r && r.reason ? r.reason : '' });
+    } else CL.ai[field] = { err: (r && r.reason) || 'AI not set up yet' };
   }
   CL.busy = '';
   clDraw();
   return CL.ai;
 }
-// A suggestion judged by the same rules as the field (it can be used only when it passes).
+// A suggestion judged by the same rules as the field — shown in plain words, never blocking (Use it only fills the box).
 function clAiCheck(field) {
   const s = CL.ai[field];
   if (!s || s.err) return null;
@@ -42360,20 +42598,87 @@ function clAiCheck(field) {
   Object.assign(CL, { [field === 'title' ? 'title' : field === 'bullets' ? 'bullets' : field === 'desc' ? 'desc' : 'kw']: field === 'bullets' ? (s.text || []).concat(['', '', '', '', '']).slice(0, 5) : s.text });
   const r = clChecks()[field];
   Object.assign(CL, was);
-  // what Sellora could not fix by itself (another size in cm, another shape word) stays red until it is fixed by hand
+  // a suggested search term that the title also says is never an issue (30 Nov 2026)
+  if (field === 'kw') { r.fails = r.fails.filter(f => !/already in the title/.test(f)); r.pass = !r.fails.length; }
+  // what Sellora could not fix by itself (another size in cm, another shape word) is said too
   if (s.left && s.left.length) { r.fails = r.fails.concat(s.left.filter(x => !r.fails.includes(x))); r.pass = false; }
   return r;
 }
-function clAiUse(field) {
+/** Use it: ALWAYS (30 Nov 2026) — it only fills the box; the box's own checks and the pre-submit check follow. */
+function clAiUse(field, quiet) {
   const s = CL.ai[field];
-  const chk = clAiCheck(field);
-  if (!s || !clAiOk(chk, field)) return null;
+  if (!s || s.err || s.text == null) return null;
   if (field === 'bullets') CL.bullets = (s.text || []).concat(['', '', '', '', '']).slice(0, Math.max(5, (s.text || []).length));
   else CL[field] = s.text;
-  CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
+  if (field === 'kw') CL.kwNote = null;
+  if (s.by === 'ai') CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
+  s.used = true;
+  if (!quiet) { clDraftSoon(); clDraw(); }
+  return true;
+}
+/** Use all: every suggestion into its box. */
+function clAiUseAll() {
+  const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length;
+  CL.msg = n ? `${n} suggestion${n === 1 ? '' : 's'} put in the boxes — the checks below follow them.` : CL.msg;
   clDraftSoon();
   clDraw();
-  return true;
+  return n;
+}
+/** ✨ PREPARE LISTING (30 Nov 2026), one click after the clone and the new colour / size / price: the SKU from the family's pattern (when
+ *  the box is empty), the required fields (read once), the safe fields from the family, item_shape from the size, and the title, bullets,
+ *  description and search terms in one go (the AI when it is set up, else the clone's text) — each fixed by our rules, each with its own
+ *  Use it, plus Use all. Nothing is sent: Check with Amazon → approve stays the only way. */
+async function clPrepare() {
+  if (!CL.src) { CL.msg = 'Copy a SKU first.'; clDraw(); return null; }
+  if (!CL.colour || !CL.size) { CL.msg = `Type the new ${!CL.colour && !CL.size ? 'colour and size' : !CL.colour ? 'colour' : 'size'} first — the clone's is only shown grey.`; clDraw(); return null; }
+  CL.busy = 'prep';
+  clDraw();
+  if (!CL.sku) { const sg = clSkuSuggest(); if (sg) { CL.sku = sg.sku; CL.skuSug = sg; } }
+  if (!CL.schema && CL.pt) { await clSchemaRead(); CL.busy = 'prep'; }
+  await clAiWrite({ prep: true });
+  CL.prepared = Date.now();
+  const n = Object.values(CL.ai).filter(s => s && !s.err).length;
+  CL.msg = `Prepared: ${n} of 4 texts suggested${Object.values(CL.ai).some(s => s && s.by === 'rules') ? ' (from the clone, fixed by our rules — the AI is not set up)' : ''}. Use each one, or Use all.`;
+  CL.busy = '';
+  clDraftSoon();
+  clDraw();
+  return CL.ai;
+}
+
+/* ----- THE READINESS CHECKLIST (30 Nov 2026) — sticky at the top; a click goes to the part ----- */
+function clReady(pre) {
+  pre = pre || clPreSubmit();
+  const by = t => pre.checks.find(x => x.t === t) || { ok: true, why: '' };
+  const skuC = by('A new SKU'), own = CL.parentSku ? by('Its own colour / size in the family') : { ok: !!(CL.colour && CL.size), why: 'type the new colour / size' };
+  const req = pre.req || [];
+  const reqNoUpc = req.filter(r => r.name !== 'externally_assigned_product_identifier');
+  const upcReq = req.find(r => r.name === 'externally_assigned_product_identifier');
+  const upc = String((CL.fields || {}).externally_assigned_product_identifier || '').trim();
+  const items = [
+    { k: 'sku', ok: skuC.ok, t: 'SKU', why: skuC.why, to: 'clSecNew' },
+    { k: 'csp', ok: own.ok && Number(CL.price) > 0, t: 'colour / size / price', why: !own.ok ? own.why : Number(CL.price) > 0 ? '' : 'type the price', to: 'clSecNew' },
+    { k: 'req', ok: !!CL.schema && reqNoUpc.every(r => r.filled), t: CL.schema ? `required fields (${reqNoUpc.filter(r => r.filled).length} of ${reqNoUpc.length})` : 'required fields', why: CL.schema ? reqNoUpc.filter(r => !r.filled).map(r => r.title).slice(0, 4).join(', ') : 'read them', to: 'clSecReq' },
+    { k: 'title', ok: pre.chk.title.pass, t: 'title', why: pre.chk.title.fails.join(' · '), to: 'clSecTitle' },
+    { k: 'bullets', ok: pre.chk.bullets.pass, t: 'bullets', why: pre.chk.bullets.fails.join(' · '), to: 'clSecBullets' },
+    { k: 'desc', ok: pre.chk.desc.pass, t: 'description', why: pre.chk.desc.fails.join(' · '), to: 'clSecDesc' },
+    { k: 'kw', ok: pre.chk.kw.pass, t: 'keywords', why: pre.chk.kw.fails.join(' · '), to: 'clSecKw' },
+    { k: 'pics', warn: true, ok: false, t: 'pictures', why: 'add later in Image Manager', to: 'clSecCreate' },
+    { k: 'upc', warn: !upc, ok: !!upc, t: 'UPC / product ID', why: upc ? '' : 'add the new listing\'s own UPC', to: 'clSecReq', opt: !upcReq },
+  ];
+  const must = items.filter(i => !i.warn && i.k !== 'upc');
+  const ready = must.every(i => i.ok);
+  const after = items.filter(i => i.warn).map(i => (i.k === 'pics' ? 'add pictures' : 'add the UPC'));
+  const todo = must.filter(i => !i.ok);
+  const plain = ready ? `Ready to check with Amazon.${after.length ? ` ${after.length} thing${after.length === 1 ? '' : 's'} to do after: ${after.join(', ')}.` : ''}`
+    : `Not ready yet — ${todo.length} to do: ${todo.map(i => i.t + (i.why ? ` (${i.why.slice(0, 80)})` : '')).join(' · ')}.`;
+  return { items, ready, plain };
+}
+function clReadyHtml(pre) {
+  const r = clReady(pre);
+  const chip = i => `<button type="button" class="cl-rd ${i.ok ? 'is-ok' : i.warn ? 'is-warn' : 'is-no'}" data-cl="goto" data-cl-t="${i.to}" title="${clEsc(i.why || '')}">${i.ok ? '✅' : i.warn ? '⚠️' : '✕'} ${clEsc(i.t)}${i.warn && i.why ? ` <small>${clEsc(i.why)}</small>` : ''}</button>`;
+  const prep = CL.src ? `<button type="button" class="ghost im-b ai-btn" data-cl="prep"${CL.busy ? ' disabled' : ''} title="${clEsc(!CL.colour || !CL.size ? 'Type the new colour and size first' : 'The SKU, the required fields from the family and the four texts, in one go — nothing is sent')}">${CL.busy === 'prep' ? '✨ Preparing…' : '✨ Prepare listing'}</button>` : '';
+  return `<div class="card cl-card cl-ready${r.ready ? ' is-ready' : ''}" id="clReady" style="position:sticky;top:0;z-index:6;padding:8px 14px;margin-bottom:10px">`
+    + `<div class="cl-rd-row">${r.items.map(chip).join('')}<span class="cl-rd-go">${prep}</span></div><div class="cl-rd-sum" data-cl-sum>${clEsc(r.plain)}</div></div>`;
 }
 
 /* ============================================================================================
@@ -42388,10 +42693,17 @@ function clAiHtml(field) {
   if (s.err) return `<div class="ai-quiet">✨ ${clEsc(s.err)}</div>`;
   const chk = clAiCheck(field);
   const text = Array.isArray(s.text) ? s.text.map((b, i) => `${i + 1}. ${b}`).join('\n') : s.text;
-  const line = typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
+  const line = s.by === 'rules' ? `From ${CL.src}'s own text, fixed by our rules${s.why ? ' — the AI: ' + s.why : ''}` : typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
   const fixedLine = s.fixed && s.fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${s.fixed.map(clEsc).join(' · ')}</p>` : '';
-  return `<div class="ai-card cl-ai"><div class="ai-h"><b>✨ AI suggestion</b></div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${clChkHtml(chk, field)}`
-    + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}"${clAiOk(chk, field) ? '' : ' disabled'}>Use it</button></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
+  const diff = field === 'kw' && s.diff && typeof aiKwDiffHtml === 'function' ? aiKwDiffHtml(s.diff) : '';
+  // what is still wrong, in plain words — never blocking (Use it only fills the box)
+  let fixTo = '';
+  if (chk && !chk.pass && field === 'title' && typeof aiTitleFixTo === 'function') { try { fixTo = clWithCat(() => aiTitleFixTo(clCtx(), s.text)); } catch (e) { fixTo = ''; } }
+  const still = !chk ? '' : chk.pass ? '<div class="tt-chk">✓ Passes every rule we check</div>'
+    : `<div class="tt-chk is-bad">${clPrio(chk.fails, field)} ${clEsc(typeof aiStillText === 'function' ? aiStillText(chk.fails, fixTo) : 'Still wrong by house style: ' + chk.fails.join(' · '))}</div>`;
+  const head = s.by === 'rules' ? '✨ Prepared suggestion' : '✨ AI suggestion';
+  return `<div class="ai-card cl-ai" data-cl-ai="${field}"><div class="ai-h"><b>${head}</b>${s.used ? ' <span class="muted">· in the box</span>' : ''}</div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${diff}${still}`
+    + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}">Use it</button><span class="muted ai-hint">Fills the box — the checks follow it.</span></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
 }
 function clDraw() {
   const box = typeof $ === 'function' ? $('clPane') : null;
@@ -42418,16 +42730,22 @@ function clDraw() {
     + (research.length ? `<select data-cl-in="research">${research.map((r, i) => `<option value="${i}">${clEsc(r.name || r.title || 'Research ' + (i + 1))}</option>`).join('')}</select>`
       : '<button type="button" class="ghost im-b" disabled title="Sellora keeps no saved research or costing record yet">No research records yet</button>') + '</div></div>');
   // --- the new listing ---
-  const newer = card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;font-size:12.5px">`
-    + `<label>New SKU<br>${input('sku', CL.sku, 'e.g. RTC14-9')}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}</label>`
-    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
-    + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`);
+  // the clone's colour / size: only a grey placeholder — an empty box says so, and no check or AI reads the placeholder
+  const need = t => `<div class="cl-need" style="font-size:11.5px;color:var(--warn, #b45309)">Type the new ${t}</div>`;
+  const sg = CL.src ? clSkuSuggest() : null;
+  const skuTip = sg && sg.sku !== CL.sku ? `<div style="font-size:11.5px"><button type="button" class="ghost im-b" data-cl="skuuse" data-cl-v="${clEsc(sg.sku)}" title="${clEsc(sg.why)}">Use ${clEsc(sg.sku)}</button>${sg.taken ? ' <span class="err">already a listing of ours</span>' : ''}</div>`
+    : sg && sg.sku === CL.sku ? `<div class="muted" style="font-size:11.5px">From ${clEsc(sg.why)}${sg.taken ? ' — <span class="err">already a listing of ours</span>' : ''}</div>` : '';
+  const takenNow = CL.sku && clTaken(CL.sku) ? `<div class="err" style="font-size:11.5px">${clEsc(CL.sku)} already exists</div>` : '';
+  const newer = `<div id="clSecNew">` + card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;font-size:12.5px">`
+    + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}</label>`
+    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
+    + `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · theme <b>${clEsc(CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`) + '</div>';
   // --- the required fields ---
   const groups = CL_GROUPS.map(g => {
     const list = req.filter(r => r.group === g);
     if (!list.length) return '';
     return `<div class="cl-g"><div class="cl-gh">${g} <span class="muted">${list.filter(r => r.filled).length} of ${list.length} filled</span></div>`
-      + list.map(r => `<div class="cl-f">${clChip(r.filled, r.filled ? 'Filled' : 'Missing')} <b>${clEsc(r.title)}</b> <span class="muted ui-mono">${clEsc(r.name)}</span>`
+      + list.map(r => `<div class="cl-f">${clChip(r.filled, r.filled ? 'Filled' : 'Missing')} <b>${clEsc(r.title)}</b> <span class="muted ui-mono">${clEsc(r.name)}</span>${r.fam ? ' <span class="cl-fam" title="Copied from the family (the SKU you cloned or its sizes and colours) — change it if this one differs">from family</span>' : ''}`
         + (r.simple && !CL_CONTENT.includes(r.name) && !['color', 'size'].includes(r.name) ? ' ' + (r.simple.enum ? `<select data-cl-field="${clEsc(r.name)}"><option value="">—</option>${r.simple.enum.slice(0, 200).map((v, i) => `<option value="${clEsc(v)}"${String(CL.fields[r.name] || clVal((CL.attrs || {})[r.name])) === String(v) ? ' selected' : ''}>${clEsc((r.simple.enumNames || [])[i] || v)}</option>`).join('')}</select>`
           : `<input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] != null ? CL.fields[r.name] : clVal((CL.attrs || {})[r.name]))}" style="width:220px">`)
           : r.name === 'externally_assigned_product_identifier' ? ` <input data-cl-field="${clEsc(r.name)}" value="${clEsc(CL.fields[r.name] || '')}" placeholder="the new listing's own UPC" style="width:160px">`
@@ -42435,28 +42753,30 @@ function clDraw() {
   }).join('');
   const reqNames = new Set((CL.schema && CL.schema.required) || []);
   const extra = Object.keys(clAttributes()).filter(n => !reqNames.has(n));
-  const reqCard = card('3 · Required fields', CL.schema
-    ? groups + (extra.length ? `<details class="cl-more"><summary>Good to fill (${extra.length})</summary><div class="muted" style="font-size:12px">${extra.map(n => clEsc(n)).join(', ')}</div></details>` : '')
+  const allA = clAttributes();
+  const reqCard = `<div id="clSecReq">` + card('3 · Required fields', CL.schema
+    ? groups + (extra.length ? `<details class="cl-more"><summary>Good to fill (${extra.length})</summary><div class="muted" style="font-size:12px">${extra.map(n => `${clEsc(n)}${n === 'item_shape' || clFromFamily(n) ? ': <b>' + clEsc(clVal(allA[n]).slice(0, 40)) + '</b>' : ''}`).join(', ')}</div></details>` : '')
     : `<button type="button" class="ghost im-b" data-cl="schema"${CL.pt && CL.busy !== 'schema' ? '' : ' disabled'}>${CL.busy === 'schema' ? 'Reading…' : 'Read the required fields'}</button> <span class="muted" style="font-size:12px">${CL.pt ? 'From Amazon\'s schema for ' + clEsc(CL.pt) + ' (kept with the draft).' : 'Clone a SKU first.'}</span>`,
-    CL.schema ? `${req.filter(r => r.filled).length} of ${req.length} filled` : '');
+    CL.schema ? `${req.filter(r => r.filled).length} of ${req.length} filled` : '') + '</div>';
   // --- the content ---
   const aiBtn = typeof aiOn === 'function' && aiOn() && CL.src ? ` <button type="button" class="ghost im-b ai-btn" data-cl="ai"${CL.busy === 'ai' ? ' disabled' : ''}>${CL.busy === 'ai' ? '✨ Writing…' : '✨ AI write'}</button>` : '';
-  const content = card('4 · Content' + aiBtn,
-    `<div class="cl-c"><b>Title</b> <span class="muted">${CL.title.length} characters</span><textarea data-cl-in="title" rows="2" style="width:100%">${clEsc(CL.title)}</textarea>${clChkHtml(chk.title, 'title')}${clAiHtml('title')}</div>`
-    + `<div class="cl-c"><b>Bullet points</b>${CL.bullets.map((b, i) => `<textarea data-cl-in="bullet" data-cl-i="${i}" rows="2" style="width:100%">${clEsc(b)}</textarea>`).join('')}${clChkHtml(chk.bullets, 'bullets')}${clAiHtml('bullets')}</div>`
-    + `<div class="cl-c"><b>Description</b> <span class="muted">${CL.desc.length} characters</span><textarea data-cl-in="desc" rows="4" style="width:100%">${clEsc(CL.desc)}</textarea>${clChkHtml(chk.desc, 'desc')}${clAiHtml('desc')}</div>`
-    + `<div class="cl-c"><b>Search terms</b> <span class="muted">${typeof lrKwBytes === 'function' ? lrKwBytes(CL.kw) : CL.kw.length} bytes of words</span> <button type="button" class="ghost im-b" data-cl="kwsug" title="Our word rules on the text in the box, and the winning words of its product type added when they fit">Suggest search terms</button><textarea data-cl-in="kw" rows="2" style="width:100%">${clEsc(CL.kw)}</textarea>${clKwNoteHtml()}${clChkHtml(chk.kw, 'kw')}${clAiHtml('kw')}</div>`,
+  const useAll = Object.values(CL.ai || {}).some(s => s && !s.err) ? ' <button type="button" class="sp-main" data-cl="aiuseall" style="width:auto;padding:4px 12px">Use all</button>' : '';
+  const content = card('4 · Content' + aiBtn + useAll,
+    `<div class="cl-c" id="clSecTitle"><b>Title</b> <span class="muted">${CL.title.length} characters</span><textarea data-cl-in="title" rows="2" style="width:100%">${clEsc(CL.title)}</textarea>${clChkHtml(chk.title, 'title')}${clAiHtml('title')}</div>`
+    + `<div class="cl-c" id="clSecBullets"><b>Bullet points</b>${CL.bullets.map((b, i) => `<textarea data-cl-in="bullet" data-cl-i="${i}" rows="2" style="width:100%">${clEsc(b)}</textarea>`).join('')}${clChkHtml(chk.bullets, 'bullets')}${clAiHtml('bullets')}</div>`
+    + `<div class="cl-c" id="clSecDesc"><b>Description</b> <span class="muted">${CL.desc.length} characters</span><textarea data-cl-in="desc" rows="4" style="width:100%">${clEsc(CL.desc)}</textarea>${clChkHtml(chk.desc, 'desc')}${clAiHtml('desc')}</div>`
+    + `<div class="cl-c" id="clSecKw"><b>Search terms</b> <span class="muted">${typeof lrKwBytes === 'function' ? lrKwBytes(CL.kw) : CL.kw.length} bytes of words</span> <button type="button" class="ghost im-b" data-cl="kwsug" title="Our word rules on the text in the box, and the winning words of its product type added when they fit">Suggest search terms</button><textarea data-cl-in="kw" rows="2" style="width:100%">${clEsc(CL.kw)}</textarea>${clKwNoteHtml()}${clChkHtml(chk.kw, 'kw')}${clAiHtml('kw')}</div>`,
     'checked by the same rules as every suggestion');
   // --- the pre-submit check and Create ---
   const amz = CL.amz ? `<div class="cl-amz ${CL.amz.test ? 'muted' : CL.amz.ok ? 'is-ok' : 'err'}">${clEsc(CL.amz.text)}</div>` : '';
   const checks = card('5 · Pre-submit check', `<ul class="cl-checks">${pre.checks.map(x => `<li>${clChip(x.ok, x.t)}${x.why ? ` <span class="muted">— ${clEsc(x.why)}</span>` : ''}</li>`).join('')}</ul>`
-    + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="ghost im-b" data-cl="amz"${pre.pass && CL.busy !== 'amz' ? '' : ' disabled'}>${CL.busy === 'amz' ? 'Checking…' : 'Check with Amazon'}</button>${amz}</div>`,
-    pre.pass ? 'all our checks pass' : 'every one must pass');
+    + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="${pre.amzPass ? 'sp-main cl-amz-go' : 'ghost im-b'}" data-cl="amz"${pre.amzPass && CL.busy !== 'amz' ? '' : ' disabled'} title="Amazon's own check of the whole listing — nothing is created">${CL.busy === 'amz' ? 'Checking…' : 'Check with Amazon'}</button>${amz}</div>`,
+    pre.pass ? 'all our checks pass' : pre.amzPass ? 'ready for Amazon\'s check — Create also needs the UPC' : 'every one must pass');
   const after = CL.sent ? `<div style="margin-top:8px;font-size:12.5px">${CL.sent.state === 'accepted' ? '✅ Created on Amazon' : CL.sent.state === 'working' ? '⏳ Amazon is still working on it' : '✕ ' + clEsc(CL.sent.why || CL.sent.state)} — ${clEsc(CL.sent.sku)}</div>`
     + (CL.sent.state === 'accepted' || CL.sent.state === 'working' ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="ghost im-b" data-cl="pics">Add pictures in Image Manager</button><button type="button" class="ghost im-b" data-cl="close" title="A new SKU cannot be put back: this sets its quantity to 0, through Amazon's check">Close this listing</button></div>` : '') : '';
-  const create = card('6 · Create', `<button type="button" data-cl="create" style="width:auto;padding:6px 14px"${pre.pass && !test ? '' : ' disabled'}>Create on Amazon</button> `
-    + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`);
-  box.innerHTML = `<div class="cl-wrap">${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
+  const create = '<div id="clSecCreate">' + card('6 · Create', `<button type="button" data-cl="create" style="width:auto;padding:6px 14px"${pre.pass && !test ? '' : ' disabled'}>Create on Amazon</button> `
+    + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`) + '</div>';
+  box.innerHTML = `<div class="cl-wrap">${CL.src ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
 }
 
 /* ----- the screen's typing and clicks ----- */
@@ -42516,6 +42836,10 @@ function clClick(el) {
   if (act === 'clear') return clDraftClear();
   if (act === 'ai') return clAiWrite();
   if (act === 'aiuse') return clAiUse(el.dataset.clF);
+  if (act === 'aiuseall') return clAiUseAll();
+  if (act === 'prep') return clPrepare();
+  if (act === 'skuuse') { CL.sku = el.dataset.clV || CL.sku; clDraftSoon(); return clDraw(); }
+  if (act === 'goto') { const n = typeof document !== 'undefined' && document.getElementById ? document.getElementById(el.dataset.clT) : null; if (n && n.scrollIntoView) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return n; }
   return null;
 }
 /** Opening the screen: the draft kept in this browser comes back; nothing is read from Amazon or asked of the AI. */

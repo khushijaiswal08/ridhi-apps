@@ -175,6 +175,11 @@ var AI_SYSTEM = [
   '   title. Then add the words of FACTS.winningWords (searches other brands win; best first) that are missing, then the customer search',
   '   words that brought sales and are not in the title; then synonyms, uses, rooms, other spellings (table cloth / tablecloth).',
   '   No season words (the season planner adds those).',
+  '   CORRECT, NOT REWRITE (30 Nov 2026): FACTS.searchTermsNow are the CURRENT search terms (for a new listing: the cloned ones with the',
+  '   new colour / size / shape already in). Change as few words as possible: keep every word that breaks no rule, in its order; take out',
+  '   only what breaks a rule; add new words at the end. Keep phrases together (hand block print, block print, hand printed, a colour',
+  '   phrase). The important words (print, block print, hand block print, blockprint, hand, handmade, hand printed) and our brands may',
+  '   repeat the title, once each. Never a shape the size does not say (FACTS.shape: 54x54 is Square — no "rectangular" or "oblong").',
   'SEASON (task season): field hl = Item Highlights for the season FACTS.season: one text of at most FACTS.hlMax characters that names',
   '   the season once and keeps the product\'s own facts; field title = a title as above that also names the season once. Never a sale word.',
   'A+ TEXT (task aplus_text): a headline (at most 80 characters) and 3 or 4 blocks, each a heading (at most 60 characters) and a body',
@@ -385,6 +390,8 @@ function aiFacts_(task, brand, sku, asin, p) {
     if (p.fmt) f.sizeFormat = aiCut_(p.fmt, 40);
     if (p.order && (task === 'title' || task === 'season')) f.titleOrder = aiCut_(p.order, 200);
     if (p.was) f.neverUse = aiList_(p.was, 6);
+    // search terms to CORRECT (30 Nov 2026): Sellora sends the current ones (a new listing: the clone's with its new colour / size / shape)
+    if (p.now && task === 'kw') f.searchTermsNow = String(p.now).replace(/\s+/g, ' ').trim().slice(0, 600);
     if (task === 'title' || task === 'season') {
       f.max = Math.min(200, Math.max(60, Number(p.max) || 75));
       f.template = String(p.tpl || '{brand} {product} {shape} {material} {size} {pattern} - {color}').slice(0, 200);
