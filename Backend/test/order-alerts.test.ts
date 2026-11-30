@@ -1,6 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeBase, diffEntries, fingerprint } from '../src/erp/order-alerts.ts';
+import { mergeBase, diffEntries, fingerprint, safeToWrite } from '../src/erp/order-alerts.ts';
+
+test('a result that looks broken is refused before any write, with the reason', () => {
+  const mk = (n: number) => new Map(Array.from({ length: n }, (_, i) => [`O${i}__S`, { id: `O${i}__S`, no: `O${i}`, sku: 'S' }]));
+  const stored = Object.fromEntries([...mk(200)].map(([k, e]) => [k, e]));
+  const none = { add: [], change: [], remove: [] };
+  assert.equal(safeToWrite(mk(200), stored, none), '');
+  assert.match(safeToWrite(new Map(), stored, none), /no lines at all/);
+  assert.match(safeToWrite(mk(100), stored, none), /only 100 lines against 200/);
+  assert.match(safeToWrite(mk(200), stored, { add: [], change: Array(150).fill('x'), remove: [] }), /150 of 200 lines would change/);
+  const odd = mk(200); odd.set('BAD', { id: 'OTHER' } as any);
+  assert.match(safeToWrite(odd, stored, none), /BAD is not a proper entry/);
+  assert.equal(safeToWrite(mk(5), {}, none), '');   // a first list (nothing stored yet) is not held to the old size
+});
 import { patchRecord } from '../src/erp/registers-cache.ts';
 
 test('a changed record from the feed lands at its key; null takes it out; a day/id key goes one level down', () => {
