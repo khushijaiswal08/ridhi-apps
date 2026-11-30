@@ -787,7 +787,10 @@ function clDraw() {
     + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`) + '</div>';
   // B · New: the rest of the form once "Use selected" has filled it
   if (CL.mode === 'new' && !clNewUsed()) { box.innerHTML = `<div class="cl-wrap">${head}${start}</div>`; return; }
-  box.innerHTML = `<div class="cl-wrap">${CL.src || clNewUsed() ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
+  // Bulk variations + the flat file (flat-file.js, 30 Nov 2026): under the content, once there is a product type
+  const bulk = typeof ffHtml === 'function' ? ffHtml() : '';
+  box.innerHTML = `<div class="cl-wrap">${CL.src || clNewUsed() ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${bulk}${checks}${create}</div>`;
+  if (typeof ffAfterDraw === 'function') ffAfterDraw();
 }
 
 /* ----- the screen's typing and clicks ----- */
@@ -860,6 +863,7 @@ function clClick(el) {
 async function clOpen() {
   if (!clOpen.done) { clOpen.done = true; await clDraftLoad(); }
   clDraw();
+  if (typeof ffDraftLoad === 'function') ffDraftLoad();         // the bulk draft shared per person (flat-file.js)
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', e => { const el = e.target && e.target.closest ? e.target.closest('[data-cl]') : null; if (el && !el.disabled) clClick(el); });

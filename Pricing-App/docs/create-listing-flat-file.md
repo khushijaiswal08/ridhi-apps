@@ -37,3 +37,46 @@ never sends.
    - The new family: the theme our listings of that product type use; the parent SKU box.
    - The required fields are read from the schema.
    - The rest of Create Listing then works as for a clone.
+
+## Phase 2 — Bulk variations + flat file
+
+A card under Create Listing's content (`flat-file.js`, every name `ff` / `FF`), for either start, once there is a product type.
+
+1. **Amazon's template**, once per product type: Seller Central → Add Products via Upload (.xlsm / .xlsx).
+   - Sellora reads the **Template** sheet:
+     - the attribute-name row (`item_sku`… or `contribution_sku#1.value`…);
+     - required columns (the *Data Definitions* "Required?" column, or a Required / Optional row);
+     - valid values (the sheet's dropdown lists: named ranges, sheet ranges, inline lists; an `INDIRECT` list is a dependent one and is
+       not checked).
+   - Kept **shared** per product type: `history/fftpl_<PT>_<n>`, the file in base64 chunks; chunk 0 holds who and when.
+   - Shown as "template from <date>" with **Replace**. The test site keeps it in the browser only.
+2. **Colours × sizes** → every child row plus the **parent row**.
+   - The parent row carries parentage Parent and a variation theme from the template's values (SizeColor / Color / Size by what varies).
+   - `Natural Sage = 305` gives a colour its own design code.
+   - Sizes are written length × breadth, bigger first.
+   - Each row has a shape from its size, a price per size, a quantity, and a UPC or GTIN-exempt. Required columns the family has no value
+     for become table columns (fill all, or per row).
+3. **SKU generator**: `{PREFIX}{DESIGN}-{L}{B}` → RTC305-12080. Tokens: `{SIZE}`, `{COLOR_CODE}`, `{COLOR}`, `{N}`.
+   - Each SKU is checked against every SKU Sellora holds (both brands) and the rest of the file. A duplicate is red and blocks the
+     download.
+4. **Each row's text** = the chosen title, bullets, description, keywords and Item Highlights, with the row's colour, size and shape swapped
+   in by the clone's rules (`aiTitleFacts` → `aiTitleAutoFix` / `aiTextSwap`).
+   - The parent's title has no colour, size or shape.
+   - Click a row (or press Enter) to change its text or cells; the change is kept as an override. ↑ ↓ move between rows.
+   - The table draws only the rows in view.
+5. **Check rows**:
+   - Errors (they block the download): SKUs, price, the 200-character title limit, the template's required columns, and its values
+     exactly as listed ("blue" → did you mean "Blue"?).
+   - Warnings (allowed): our house-style title checks. Each row is judged as a new listing.
+   - The list is grouped by problem.
+6. **Download flat file**: the uploaded template's own Template sheet, filled from its first data row.
+   - Exact columns; price and quantity are written as numbers.
+   - Every other sheet and the dropdowns are kept.
+   - An .xlsm's macros and calculation chain are left out, so the file opens as an .xlsx.
+   - Or a tab-delimited **.txt** (the header rows, then the rows).
+   - Named `<product type>-<design>-<date>.xlsx`.
+   - Sellora sends nothing: the person uploads the file in Seller Central.
+7. **The draft** is kept with Create Listing's draft in the browser, and shared per person (`history/ffdraft_<person>`) so it can be
+   continued on any computer.
+
+Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase 2, a sample tablecloth .xlsm built in the test).

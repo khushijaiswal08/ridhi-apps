@@ -5250,6 +5250,35 @@
   .cn-count{font-weight:600}
   .cn-use{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
   .cn-used{margin-top:6px;font-size:12px}
+  /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
+  .ff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;font-size:12.5px}
+  .ff-grid textarea{width:100%;font-size:12.5px}
+  .ff-prices{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0}
+  .ff-prices label{display:inline-flex;gap:4px;align-items:center;font-size:12px}
+  .ff-chk{display:inline-flex;gap:6px;align-items:center;font-size:12px}
+  .ff-chk input{width:auto;margin:0}
+  .ff-file{display:inline-flex;align-items:center;cursor:pointer;width:auto;padding:3px 10px}
+  .ff-fills{font-size:12px;margin-bottom:6px}
+  .ff-vt{position:relative;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card,transparent);overscroll-behavior:contain}
+  .ff-tr{display:grid;align-items:center;gap:0;height:34px;font-size:12px;border-bottom:1px solid var(--line);min-width:max-content}
+  .ff-tr>span{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .ff-tr input,.ff-tr select{width:100%;height:26px;min-height:0;margin:0;padding:2px 6px;font-size:12px}
+  .ff-th{position:sticky;top:0;z-index:2;background:var(--bg);font-weight:600;color:var(--muted)}
+  .ff-tb{position:relative}
+  .ff-tb .ff-tr{position:absolute;left:0;right:0;cursor:pointer}
+  .ff-tr.is-parent{background:var(--accent-bg,transparent);font-weight:600}
+  .ff-tr.is-sel{box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+  .ff-tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .ff-bad input{border-color:var(--bad);color:var(--bad-ink)}
+  .ff-warn{color:var(--warn-ink)}
+  .ff-ok{color:var(--ok)}
+  .ff-ed{margin-top:8px;border:1px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:12.5px;display:grid;gap:6px}
+  .ff-ed textarea{width:100%;font-size:12.5px}
+  .ff-ed-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .ff-probs,.ff-list{margin:4px 0 0;padding-left:16px;font-size:12px}
+  .ff-list{max-height:220px;overflow:auto}
+  .ff-go{width:auto;min-height:0;margin:0;padding:0 6px;font-size:11.5px;border:1px solid var(--line);border-radius:999px;background:transparent;color:inherit;cursor:pointer}
+  @media (max-width:640px){.ff-grid{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:640px){.cn-modes{grid-template-columns:minmax(0,1fr)}.cn-comps{grid-template-columns:minmax(0,1fr)}.cn-basics label{flex:1 1 140px}.cn-basics input{width:100%!important}}
   .ai-kwdiff ins{text-decoration:none}
   /* 🔴 Critical · 🟠 Important · ⚪ Can wait (listing-priority.js): the same small pill as the screens' own chips — inside the Family / A+ / IP panes

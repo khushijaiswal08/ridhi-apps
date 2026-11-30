@@ -39,7 +39,14 @@ function cnBlank() {
     basics: { pt: '', product: '', colour: '', size: '', material: '', design: '', print: CN_PRINT_DEF, price: '' },
     gen: null, bmax: CN_BMAX_DEF, used: false };
 }
-const cnS = () => { if (!CL.cn) CL.cn = cnBlank(); CL.cn.basics = Object.assign(cnBlank().basics, CL.cn.basics || {}); return CL.cn; };
+// Mode B's state, the SAME objects every time (missing keys filled in place — a reference held across a read never goes stale).
+const cnS = () => {
+  if (!CL.cn) CL.cn = cnBlank();
+  const b = cnBlank();
+  Object.keys(b).forEach(k => { if (CL.cn[k] == null) CL.cn[k] = b[k]; });
+  Object.keys(b.basics).forEach(k => { if (CL.cn.basics[k] == null) CL.cn.basics[k] = b.basics[k]; });
+  return CL.cn;
+};
 const cnOn = () => CL.mode === 'new';
 const cnEsc = s => (typeof clEsc === 'function' ? clEsc(s) : String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch])));
 const cnCaps = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, ch => ch.toUpperCase()));

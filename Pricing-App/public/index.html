@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ================================================================================================
-     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 97 files of src/ joined into one page.
+     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 98 files of src/ joined into one page.
      The real, grouped source: Pricing-App/src/   (map and workflow: src/README.md)
        src/index.html   page markup        src/styles.css   stylesheet        src/app/ORDER   join order
        src/app/<group>/ the code, by group: core, research, sales, inventory, reimb, listing, ads
@@ -5275,6 +5275,35 @@
   .cn-count{font-weight:600}
   .cn-use{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
   .cn-used{margin-top:6px;font-size:12px}
+  /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
+  .ff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;font-size:12.5px}
+  .ff-grid textarea{width:100%;font-size:12.5px}
+  .ff-prices{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0}
+  .ff-prices label{display:inline-flex;gap:4px;align-items:center;font-size:12px}
+  .ff-chk{display:inline-flex;gap:6px;align-items:center;font-size:12px}
+  .ff-chk input{width:auto;margin:0}
+  .ff-file{display:inline-flex;align-items:center;cursor:pointer;width:auto;padding:3px 10px}
+  .ff-fills{font-size:12px;margin-bottom:6px}
+  .ff-vt{position:relative;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card,transparent);overscroll-behavior:contain}
+  .ff-tr{display:grid;align-items:center;gap:0;height:34px;font-size:12px;border-bottom:1px solid var(--line);min-width:max-content}
+  .ff-tr>span{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .ff-tr input,.ff-tr select{width:100%;height:26px;min-height:0;margin:0;padding:2px 6px;font-size:12px}
+  .ff-th{position:sticky;top:0;z-index:2;background:var(--bg);font-weight:600;color:var(--muted)}
+  .ff-tb{position:relative}
+  .ff-tb .ff-tr{position:absolute;left:0;right:0;cursor:pointer}
+  .ff-tr.is-parent{background:var(--accent-bg,transparent);font-weight:600}
+  .ff-tr.is-sel{box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+  .ff-tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .ff-bad input{border-color:var(--bad);color:var(--bad-ink)}
+  .ff-warn{color:var(--warn-ink)}
+  .ff-ok{color:var(--ok)}
+  .ff-ed{margin-top:8px;border:1px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:12.5px;display:grid;gap:6px}
+  .ff-ed textarea{width:100%;font-size:12.5px}
+  .ff-ed-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .ff-probs,.ff-list{margin:4px 0 0;padding-left:16px;font-size:12px}
+  .ff-list{max-height:220px;overflow:auto}
+  .ff-go{width:auto;min-height:0;margin:0;padding:0 6px;font-size:11.5px;border:1px solid var(--line);border-radius:999px;background:transparent;color:inherit;cursor:pointer}
+  @media (max-width:640px){.ff-grid{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:640px){.cn-modes{grid-template-columns:minmax(0,1fr)}.cn-comps{grid-template-columns:minmax(0,1fr)}.cn-basics label{flex:1 1 140px}.cn-basics input{width:100%!important}}
   .ai-kwdiff ins{text-decoration:none}
   /* 🔴 Critical · 🟠 Important · ⚪ Can wait (listing-priority.js): the same small pill as the screens' own chips — inside the Family / A+ / IP panes
@@ -43081,7 +43110,10 @@ function clDraw() {
     + `<span class="muted" style="font-size:12px">${test ? 'Test site — not sent to Amazon. Creating runs on live Sellora only.' : 'Amazon checks it first; you see it and approve; then it is created and read again. Listing History keeps it ("Created").'}</span>${after}`) + '</div>';
   // B · New: the rest of the form once "Use selected" has filled it
   if (CL.mode === 'new' && !clNewUsed()) { box.innerHTML = `<div class="cl-wrap">${head}${start}</div>`; return; }
-  box.innerHTML = `<div class="cl-wrap">${CL.src || clNewUsed() ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${checks}${create}</div>`;
+  // Bulk variations + the flat file (flat-file.js, 30 Nov 2026): under the content, once there is a product type
+  const bulk = typeof ffHtml === 'function' ? ffHtml() : '';
+  box.innerHTML = `<div class="cl-wrap">${CL.src || clNewUsed() ? clReadyHtml(pre) : ''}${head}${start}${newer}${reqCard}${content}${bulk}${checks}${create}</div>`;
+  if (typeof ffAfterDraw === 'function') ffAfterDraw();
 }
 
 /* ----- the screen's typing and clicks ----- */
@@ -43154,6 +43186,7 @@ function clClick(el) {
 async function clOpen() {
   if (!clOpen.done) { clOpen.done = true; await clDraftLoad(); }
   clDraw();
+  if (typeof ffDraftLoad === 'function') ffDraftLoad();         // the bulk draft shared per person (flat-file.js)
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', e => { const el = e.target && e.target.closest ? e.target.closest('[data-cl]') : null; if (el && !el.disabled) clClick(el); });
@@ -43204,7 +43237,14 @@ function cnBlank() {
     basics: { pt: '', product: '', colour: '', size: '', material: '', design: '', print: CN_PRINT_DEF, price: '' },
     gen: null, bmax: CN_BMAX_DEF, used: false };
 }
-const cnS = () => { if (!CL.cn) CL.cn = cnBlank(); CL.cn.basics = Object.assign(cnBlank().basics, CL.cn.basics || {}); return CL.cn; };
+// Mode B's state, the SAME objects every time (missing keys filled in place — a reference held across a read never goes stale).
+const cnS = () => {
+  if (!CL.cn) CL.cn = cnBlank();
+  const b = cnBlank();
+  Object.keys(b).forEach(k => { if (CL.cn[k] == null) CL.cn[k] = b[k]; });
+  Object.keys(b.basics).forEach(k => { if (CL.cn.basics[k] == null) CL.cn.basics[k] = b.basics[k]; });
+  return CL.cn;
+};
 const cnOn = () => CL.mode === 'new';
 const cnEsc = s => (typeof clEsc === 'function' ? clEsc(s) : String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch])));
 const cnCaps = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, ch => ch.toUpperCase()));
@@ -43709,6 +43749,819 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('dragover', e => { const r = e.target && e.target.closest ? e.target.closest('[data-cn-drag]') : null; if (r && dragFrom >= 0) e.preventDefault(); });
   document.addEventListener('drop', e => { const r = e.target && e.target.closest ? e.target.closest('[data-cn-drag]') : null; if (!r || dragFrom < 0) return; e.preventDefault(); if (cnMove(dragFrom, Number(r.dataset.cnDrag))) clDraw(); dragFrom = -1; });
   document.addEventListener('dragend', () => { dragFrom = -1; });
+}
+/* ============================== FILE: src/app/listing/flat-file.js ============================== */
+/* ================= LISTING · CREATE LISTING — BULK VARIATIONS + FLAT FILE ("Flat File Pro", phase 2, 30 Nov 2026) =================
+ * Under Create Listing's content (either start: A · the clone, or B · New — from competitors), the card "Bulk variations":
+ *   1 AMAZON'S TEMPLATE, once per product type: the category flat file from Seller Central → Add Products via Upload (.xlsm / .xlsx).
+ *     Sellora reads its "Template" sheet — the attribute-name row (the row of machine names: item_sku, color_name… or the newer
+ *     contribution_sku#1.value…), the required columns ("Data Definitions" Required?, or a Required / Optional row) and the valid values
+ *     (the sheet's dropdown lists: data validations by named range, sheet range or inline list). Kept SHARED per product type in the
+ *     history collection (history/fftpl_<PT>_<n>, the file in base64 chunks, chunk 0 holds who / when) with "template from <date>" and
+ *     Replace. The test site keeps it in this browser only.
+ *   2 ROWS: colours (one per line; "Natural Sage = 305" gives that colour its own design code) × sizes (one per line, each written
+ *     length × breadth, bigger first) → every child row, plus the PARENT row (parentage parent, the variation theme from the template's
+ *     values — SizeColor / Color / Size by what varies); children link to it. Each row: SKU, colour, size, shape (from the size), price
+ *     (per size, editable), quantity, UPC (or GTIN-exempt), and every required column the family gives no value for (fill all / per row).
+ *   3 SKU GENERATOR: a pattern with tokens {PREFIX} {DESIGN} {L} {B} {SIZE} {COLOR_CODE} {COLOR} {N} (L × B bigger first:
+ *     {PREFIX}{DESIGN}-{L}{B} → RTC305-12080). Every SKU is checked against ALL our SKUs (both brands, the listing cache) and within the
+ *     file: a duplicate is red and blocks the download.
+ *   4 CONTENT PER ROW: the chosen title / bullets / description / keywords / Item Highlights with that row's colour, size and shape swapped
+ *     in (the clone's own rules: listing-ai.js aiTitleFacts → aiTitleAutoFix / aiTextSwap, sizes bigger first). Click a row to change
+ *     its text or any of its cells (an override, kept).
+ *   5 CHECK ROWS: SKUs, the template's required columns, the valid values (exactly as the template's list), price, Amazon's 200-letter
+ *     title; our house-style checks as warnings. Download is blocked only by errors.
+ *   6 DOWNLOAD: the uploaded template's own Template sheet filled (data rows under its header rows, its exact columns), every other
+ *     sheet kept → .xlsx (an .xlsm's macros are left out so it opens as .xlsx), or the tab-delimited .txt Seller Central also takes.
+ *     "<product type>-<design>-<date>.xlsx". NOTHING is sent to Amazon — the person uploads the file in Seller Central.
+ *   7 THE DRAFT: kept in Create Listing's draft (this browser) and shared per person (history/ffdraft_<person>).
+ * The table draws only the rows in view (fast with 200+), arrow keys move between rows, Enter opens one. Every name starts with ff / FF. */
+
+const FF_ROW_H = 34, FF_VIEW_H = 440, FF_PAD_ROWS = 8;
+const FF_CHUNK = 700000;                          // base64 characters per history/fftpl_<PT>_<n> document (Firestore: 1 MB a document)
+const FF_PATTERN = '{PREFIX}{DESIGN}-{L}{B}', FF_PARENT_PATTERN = '{PREFIX}{DESIGN}-P';
+const FF_TITLE_MAX = 200;
+const FF_MAIN_MACRO = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml', FF_MAIN_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
+let FF = { tpl: {}, bytes: {}, loading: {}, msg: '', checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false };
+
+const ffEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+const ffLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const ffTest = () => typeof sqIsTest === 'function' && sqIsTest();
+const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, price: {}, qty: '', exempt: false, fills: {}, over: {}, savedAt: 0 });
+// The bulk state, the SAME object every time (missing keys filled in place — a held reference never goes stale).
+const ffS = () => { if (!CL.ff) CL.ff = ffBlank(); const b = ffBlank(); Object.keys(b).forEach(k => { if (CL.ff[k] == null) CL.ff[k] = b[k]; }); return CL.ff; };
+const ffPt = () => String(CL.pt || '').toUpperCase();
+
+/* ============================================================================================
+ * 1. THE TEMPLATE — read, kept per product type (shared)
+ * ============================================================================================ */
+const FF_TD = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+const ffText = b => (b ? FF_TD.decode(b) : '');
+const ffUnesc = s => (typeof lcUnesc === 'function' ? lcUnesc(s) : String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'));
+const ffColIx = ref => { let n = 0; for (const ch of String(ref).replace(/[^A-Z]/gi, '').toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
+const ffColName = i => { let s = ''; i++; while (i) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
+// Every entry of a zip, inflated: { name: bytes } in the zip's own order (listing-content.js lcUnzip).
+async function ffUnzip(bytes) {
+  if (typeof lcUnzip !== 'function') throw new Error('The xlsx reader is not loaded');
+  return lcUnzip(bytes, () => true);
+}
+// The shared strings of a workbook.
+function ffShared(files) {
+  const x = ffText(files['xl/sharedStrings.xml']);
+  return x ? x.split(/<si>|<si [^>]*>/).slice(1).map(si => { let t = ''; for (const m of si.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)) t += m[1]; return ffUnesc(t); }) : [];
+}
+// A sheet's rows: [{ r (1-based row number), cells: [text…] }].
+function ffRowsOf(xml, shared) {
+  const out = [];
+  for (const rm of String(xml || '').matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const r = Number((rm[1].match(/\br="(\d+)"/) || [])[1]) || (out.length ? out[out.length - 1].r + 1 : 1);
+    const cells = [];
+    for (const cm of String(rm[2] || '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const attrs = cm[1] || '', body = cm[2] || '';
+      const ref = (attrs.match(/\br="([A-Z]+)\d+"/) || [])[1];
+      const type = (attrs.match(/\bt="([^"]+)"/) || [])[1] || 'n';
+      let v = '';
+      if (type === 'inlineStr') { for (const t of body.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)) v += t[1]; v = ffUnesc(v); }
+      else { const m = body.match(/<v>([\s\S]*?)<\/v>/); v = m ? ffUnesc(m[1]) : ''; if (type === 's') v = shared[Number(v)] != null ? shared[Number(v)] : ''; }
+      const at = ref ? ffColIx(ref) : cells.length;
+      while (cells.length < at) cells.push('');
+      cells[at] = v;
+    }
+    out.push({ r, cells });
+  }
+  return out;
+}
+// The workbook's sheets: [{ name, path }] and its named ranges { name: "'Sheet'!$A$1:$A$9" }.
+function ffBook(files) {
+  const wb = ffText(files['xl/workbook.xml']), rels = ffText(files['xl/_rels/workbook.xml.rels']);
+  const target = {};
+  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+    const id = (m[0].match(/\bId="([^"]+)"/) || [])[1], t = (m[0].match(/\bTarget="([^"]+)"/) || [])[1];
+    if (id && t) target[id] = t.replace(/^\/?xl\//, '').replace(/^\//, '');
+  }
+  const sheets = [...wb.matchAll(/<sheet\b[^>]*>/g)].map(m => ({ name: ffUnesc((m[0].match(/\bname="([^"]*)"/) || [])[1] || ''), path: 'xl/' + (target[(m[0].match(/\br:id="([^"]+)"/) || [])[1]] || '') }));
+  const names = {};
+  for (const m of wb.matchAll(/<definedName\b([^>]*)>([\s\S]*?)<\/definedName>/g)) { const n = (m[1].match(/\bname="([^"]+)"/) || [])[1]; if (n && !/localSheetId/.test(m[1])) names[n] = ffUnesc(m[2]); }
+  return { sheets, names };
+}
+// A machine attribute name (item_sku, color_name, bullet_point3, contribution_sku#1.value, child_parent_sku_relationship#1.parent_sku).
+const FF_ATTR_RE = /^[a-z][a-z0-9_]*(?:#\d+)?(?:\.[a-z0-9_]+(?:#\d+)?)*$/;
+/** Read an Amazon category template: → { ok, sheet, path, attrRow, dataStart, cols: [{ i, name, label, req, valid, dep }], head: [[text…] rows
+ *  above the data], pt, version, nReq, nValid } or { ok: false, error }. */
+async function ffParseTemplate(bytes) {
+  let files;
+  try { files = await ffUnzip(bytes); } catch (e) { return { ok: false, error: 'That is not an Excel file (.xlsm / .xlsx).' }; }
+  if (!files['xl/workbook.xml']) return { ok: false, error: 'That is not an Excel workbook.' };
+  const shared = ffShared(files);
+  const book = ffBook(files);
+  const sh = book.sheets.find(s => /^template$/i.test(s.name.trim())) || book.sheets.find(s => /template/i.test(s.name) && !/instruction|example/i.test(s.name));
+  if (!sh || !files[sh.path]) return { ok: false, error: 'No "Template" sheet in that file — download the category template from Seller Central → Add Products via Upload.' };
+  const xml = ffText(files[sh.path]);
+  const rows = ffRowsOf(xml, shared);
+  // the attribute-name row: the one of the first 10 with the most machine names
+  let best = null;
+  rows.filter(r => r.r <= 10).forEach(r => { const n = r.cells.filter(c => FF_ATTR_RE.test(String(c).trim())).length; if (n >= 3 && (!best || n > best.n)) best = { r: r.r, n }; });
+  if (!best) return { ok: false, error: 'The Template sheet has no row of attribute names (like item_sku, item_name) in its first 10 rows.' };
+  const attr = rows.find(r => r.r === best.r).cells;
+  const labelRow = rows.find(r => r.r === best.r - 1);
+  // a Required / Optional row (newer templates) just above or below the names
+  const reqRow = rows.filter(r => Math.abs(r.r - best.r) <= 2 && r.r !== best.r).find(r => r.cells.filter(c => /^(required|optional|preferred|conditionally required)$/i.test(String(c).trim())).length >= 3);
+  const skuCol = attr.findIndex(n => /^(item_sku|contribution_sku|sku)\b/.test(String(n)));
+  // the data rows start after the header rows: the first row after the names whose SKU cell is empty and is not the Required row
+  const after = rows.filter(r => r.r > best.r && (!reqRow || r.r !== reqRow.r));
+  let dataStart = best.r + 1 + (reqRow && reqRow.r > best.r ? 1 : 0);
+  if (skuCol >= 0) { const filled = after.filter(r => String(r.cells[skuCol] || '').trim() && /^(example|e\.g|sample)/i.test(String(r.cells[skuCol]).trim())); if (filled.length) dataStart = Math.max(dataStart, filled[filled.length - 1].r + 1); }
+  // Required? from "Data Definitions"
+  const req = {};
+  const dd = book.sheets.find(s => /data definitions/i.test(s.name));
+  if (dd && files[dd.path]) {
+    const dr = ffRowsOf(ffText(files[dd.path]), shared);
+    const hd = dr.find(r => r.cells.some(c => /^field name$/i.test(String(c).trim())) && r.cells.some(c => /required/i.test(String(c))));
+    if (hd) {
+      const fi = hd.cells.findIndex(c => /^field name$/i.test(String(c).trim())), ri = hd.cells.findIndex(c => /required/i.test(String(c)));
+      dr.filter(r => r.r > hd.r).forEach(r => { const n = String(r.cells[fi] || '').trim(); if (n) n.split(/\s*[-–]\s*|\s*,\s*/).forEach(x => { if (FF_ATTR_RE.test(x)) req[x] = String(r.cells[ri] || '').trim(); }); });
+    }
+  }
+  // valid values: the sheet's list validations (classic and x14), resolved through named ranges and sheet ranges
+  const valid = {};
+  const ranges = (sqref) => String(sqref || '').split(/\s+/).filter(Boolean).map(rg => { const [a, b] = rg.split(':'); return [ffColIx(a), ffColIx(b || a)]; });
+  const sheetCache = {};
+  const rangeVals = ref => {
+    let f = String(ref || '').trim().replace(/^=/, '');
+    if (/^INDIRECT\s*\(/i.test(f)) return { dep: true };
+    if (/^"/.test(f)) return { list: f.replace(/^"|"$/g, '').split(',').map(s => s.trim()).filter(Boolean) };
+    if (book.names[f]) f = book.names[f].replace(/^=/, '');
+    const m = f.match(/^'?(.+?)'?!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/);
+    if (!m) return {};
+    const s = book.sheets.find(x => x.name === m[1].replace(/''/g, "'"));
+    if (!s || !files[s.path]) return {};
+    const sr = sheetCache[s.path] || (sheetCache[s.path] = ffRowsOf(ffText(files[s.path]), shared));
+    const c1 = ffColIx(m[2]), c2 = ffColIx(m[4] || m[2]), r1 = +m[3], r2 = +(m[5] || m[3]);
+    const out = [];
+    sr.filter(r => r.r >= r1 && r.r <= r2).forEach(r => { for (let c = c1; c <= c2; c++) { const v = String(r.cells[c] == null ? '' : r.cells[c]).trim(); if (v) out.push(v); } });
+    return { list: out };
+  };
+  const addVal = (sq, formula) => {
+    const got = rangeVals(formula);
+    ranges(sq).forEach(([a, b]) => { for (let c = a; c <= b; c++) { if (got.dep) valid[c] = { dep: true }; else if (got.list && got.list.length) valid[c] = { list: [...new Set(got.list)] }; } });
+  };
+  for (const m of xml.matchAll(/<dataValidation\b([^>]*)>([\s\S]*?)<\/dataValidation>/g)) {
+    if (!/type="list"/.test(m[1])) continue;
+    addVal((m[1].match(/\bsqref="([^"]+)"/) || [])[1], ffUnesc((m[2].match(/<formula1>([\s\S]*?)<\/formula1>/) || [])[1] || ''));
+  }
+  for (const m of xml.matchAll(/<x14:dataValidation\b([^>]*)>([\s\S]*?)<\/x14:dataValidation>/g)) {
+    if (!/type="list"/.test(m[1])) continue;
+    addVal((m[2].match(/<xm:sqref>([\s\S]*?)<\/xm:sqref>/) || [])[1], ffUnesc((m[2].match(/<xm:f>([\s\S]*?)<\/xm:f>/) || [])[1] || ''));
+  }
+  const cols = [];
+  attr.forEach((n, i) => {
+    const name = String(n || '').trim();
+    if (!name) return;
+    const rq = reqRow ? String(reqRow.cells[i] || '').trim() : req[name] || req[name.split('#')[0]] || '';
+    cols.push({ i, name, label: labelRow ? String(labelRow.cells[i] || '').trim() : '', req: /^required$/i.test(rq) ? 'required' : /preferred/i.test(rq) ? 'preferred' : /conditional/i.test(rq) ? 'conditional' : rq ? 'optional' : '',
+      valid: valid[i] && valid[i].list ? valid[i].list : null, dep: !!(valid[i] && valid[i].dep) });
+  });
+  const head = rows.filter(r => r.r < dataStart).map(r => r.cells.slice());
+  const first = String((rows[0] && rows[0].cells[0]) || '');
+  const ptCol = cols.find(c => /^(feed_product_type|product_type)\b/.test(c.name));
+  return { ok: true, sheet: sh.name, path: sh.path, attrRow: best.r, dataStart, cols, head, version: first.slice(0, 160),
+    pt: ptCol && ptCol.valid && ptCol.valid.length === 1 ? ptCol.valid[0] : '', nReq: cols.filter(c => c.req === 'required').length, nValid: cols.filter(c => c.valid).length,
+    xlsm: !!files['xl/vbaProject.bin'] || /macroEnabled/.test(ffText(files['[Content_Types].xml'])) };
+}
+const ffB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); };
+const ffUnB64 = b64 => { const s = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary'); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
+const ffDocId = (kind, key, n) => `${kind}_${String(key).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80)}${n == null ? '' : '_' + n}`;
+/** The template a person picked (a file input) for the current product type: read, then kept (shared; the test site: this browser). */
+async function ffTemplateUpload(file) {
+  const pt = ffPt();
+  if (!pt) { FF.msg = 'The product type comes first (clone a SKU, or Use selected).'; return ffRedraw(); }
+  const bytes = file && file.arrayBuffer ? new Uint8Array(await file.arrayBuffer()) : file;
+  const t = await ffParseTemplate(bytes);
+  if (!t.ok) { FF.msg = t.error; return ffRedraw(); }
+  const me = (typeof ME !== 'undefined' && ME && ME.email) || '';
+  const meta = { pt, file: String((file && file.name) || 'template.xlsx').slice(0, 120), at: Date.now(), by: me, size: bytes.length };
+  FF.tpl[pt] = Object.assign(t, { meta }); FF.bytes[pt] = bytes;
+  FF.checked = null; FF.memo.k = '';
+  if (ffTest()) FF.msg = `Template read: ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values. Test site — kept in this browser only.`;
+  else {
+    try {
+      const b64 = ffB64(bytes), of = Math.max(1, Math.ceil(b64.length / FF_CHUNK));
+      for (let i = 0; i < of; i++) await setDoc(doc(db, 'history', ffDocId('fftpl', pt, i)), Object.assign({ kind: 'fftpl', pt, n: i, of, at: meta.at, part: b64.slice(i * FF_CHUNK, (i + 1) * FF_CHUNK) }, i === 0 ? { meta } : {}));
+      FF.msg = `Template saved for ${pt} (shared): ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values.`;
+    } catch (e) { FF.msg = `Template read, but it could not be saved for the team (${(e && (e.code || e.message)) || 'no access'}) — kept in this browser.`; }
+  }
+  return ffRedraw();
+}
+/** The kept template of a product type (shared), read once. */
+async function ffTemplateLoad(pt) {
+  pt = pt || ffPt();
+  if (!pt || FF.tpl[pt] || FF.loading[pt] || ffTest() || typeof getDoc !== 'function') return FF.tpl[pt] || null;
+  FF.loading[pt] = true;
+  try {
+    const d0 = await getDoc(doc(db, 'history', ffDocId('fftpl', pt, 0)));
+    if (d0 && d0.exists && d0.exists()) {
+      const h = d0.data() || {};
+      const parts = [h.part || ''];
+      for (let i = 1; i < (h.of || 1); i++) { const d = await getDoc(doc(db, 'history', ffDocId('fftpl', pt, i))); const v = d && d.exists && d.exists() ? d.data() : null; if (!v || v.at !== h.at) throw new Error('a part of the template is missing'); parts.push(v.part || ''); }
+      const bytes = ffUnB64(parts.join(''));
+      const t = await ffParseTemplate(bytes);
+      if (t.ok) { FF.tpl[pt] = Object.assign(t, { meta: h.meta || { pt, at: h.at } }); FF.bytes[pt] = bytes; }
+    }
+  } catch (e) { FF.msg = 'The saved template could not be read (' + ((e && (e.code || e.message)) || 'no access') + ').'; }
+  FF.loading[pt] = false;
+  ffRedraw();
+  return FF.tpl[pt] || null;
+}
+
+/* ============================================================================================
+ * 2. THE ROWS — colours × sizes, the parent, the SKUs
+ * ============================================================================================ */
+// "Natural Sage = 305" → { colour: 'Natural Sage', code: '305' }; one per line (or ; ,).
+const ffColours = s => [...new Map(String(s || '').split(/\n|;/).map(x => x.trim()).filter(Boolean).map(x => { const [c, code] = x.split(/\s*=\s*/); const colour = ffLine(c); return [colour.toLowerCase(), { colour: typeof lrCaps === 'function' ? lrCaps(colour) : colour, code: ffLine(code || '') }]; })).values()];
+// Sizes, one per line: each written bigger first (120x80), each once.
+const ffSizes = s => [...new Set(String(s || '').split(/\n|;|,(?!\d)/).map(x => ffLine(x)).filter(Boolean).map(x => (typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(x).text : x)))];
+const ffNums = s => (String(s || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
+const ffRoundSize = s => /\b(?:round|dia(?:meter)?)\b|Ø/i.test(s) || ffNums(s).length === 1;
+// The size's shape: equal sides Square, a round size Round, else the family's long word (the content's own, else Rectangle).
+function ffShapeOf(size, long) {
+  const n = ffNums(size);
+  if (!n.length) return '';
+  if (ffRoundSize(size)) return 'Round';
+  return n.length === 2 && n[0] === n[1] ? 'Square' : long || 'Rectangle';
+}
+// L and B of a size, bigger first (listing-rules.js lrDimPair — the one size-order rule).
+function ffLB(size) {
+  const n = ffNums(size);
+  if (n.length === 1 || ffRoundSize(size)) return [n[0], ''];
+  if (n.length >= 2) { const p = typeof lrDimPair === 'function' ? lrDimPair(n[0], n[1]) : [Math.max(n[0], n[1]), Math.min(n[0], n[1])]; return p; }
+  return ['', ''];
+}
+const ffColourCode = c => { const w = String(c || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean); return w.length > 1 ? w.map(x => x[0]).join('') : (w[0] || '').slice(0, 3); };
+/** One SKU from the pattern. o: { prefix, design, colour, code, size, n } */
+function ffSku(pattern, o) {
+  const [L, B] = ffLB(o.size || '');
+  const num = v => (v === '' || v == null ? '' : String(v).replace(/\.0+$/, '').replace('.', ''));
+  return String(pattern || '').replace(/\{(PREFIX|DESIGN|L|B|SIZE|COLOR_CODE|COLOUR_CODE|COLOR|COLOUR|N)\}/gi, (m, k) => {
+    k = k.toUpperCase();
+    if (k === 'PREFIX') return o.prefix || '';
+    if (k === 'DESIGN') return o.code || o.design || '';
+    if (k === 'L') return num(L);
+    if (k === 'B') return num(B);
+    if (k === 'SIZE') return num(L) + num(B);
+    if (k === 'COLOR_CODE' || k === 'COLOUR_CODE') return ffColourCode(o.colour);
+    if (k === 'COLOR' || k === 'COLOUR') return String(o.colour || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+    if (k === 'N') return String(o.n || 0).padStart(2, '0');
+    return m;
+  }).replace(/\s+/g, '');
+}
+// Every SKU Sellora holds, both brands (Listing Health rows and the listing cache).
+function ffOurSkus() {
+  const set = new Set();
+  ['SP', 'CPC'].forEach(b => ((typeof HEALTH !== 'undefined' && HEALTH[b] && HEALTH[b].rows) || []).forEach(r => set.add(String(r.sku))));
+  return set;
+}
+const ffTaken = (sku, ours) => (ours || ffOurSkus()).has(sku) || (typeof lmGet === 'function' && !!lmGet(sku));
+const ffKey = (colour, size) => String(colour).toLowerCase() + '|' + String(size).toLowerCase();
+/** The rows: the parent first, then every colour × size. → [{ key, parent, sku, colour, code, size, shape, price, qty, upc, n, over }] */
+function ffRows() {
+  const s = ffS();
+  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.price, s.qty, s.exempt, s.over, CL.price, CL.title, CL.colour, CL.size, CL.parentSku]);
+  if (FF.memo.k === k && FF.memo.rows) return FF.memo.rows;
+  const colours = ffColours(s.colours), sizes = ffSizes(s.sizes);
+  const long = (((CL.title || '').match(/\b(rectangle|rectangular|oblong|oval)\b/i) || [])[1] || '');
+  const longW = long ? long[0].toUpperCase() + long.slice(1).toLowerCase() : '';
+  const rows = [];
+  if (colours.length && sizes.length) {
+    const pSku = ffSku(s.parentPattern, { prefix: s.prefix, design: s.design });
+    const po = s.over.parent || {};
+    rows.push({ key: 'parent', parent: true, sku: po.sku || pSku, colour: '', size: '', shape: '', price: '', qty: '', upc: '', n: 0, over: po });
+    let n = 0;
+    colours.forEach(c => sizes.forEach(z => {
+      n++;
+      const key = ffKey(c.colour, z), o = s.over[key] || {};
+      rows.push({ key, parent: false, sku: o.sku || ffSku(s.pattern, { prefix: s.prefix, design: s.design, colour: c.colour, code: c.code, size: z, n }), colour: c.colour, code: c.code, size: z,
+        shape: ffShapeOf(z, longW), price: o.price != null && o.price !== '' ? o.price : (s.price[z.toLowerCase()] != null && s.price[z.toLowerCase()] !== '' ? s.price[z.toLowerCase()] : CL.price || ''),
+        qty: o.qty != null && o.qty !== '' ? o.qty : s.qty, upc: o.upc || '', n, over: o });
+    }));
+  }
+  // duplicates: within the file, and against every SKU of ours
+  const ours = ffOurSkus(), seen = new Map();
+  rows.forEach(r => seen.set(r.sku, (seen.get(r.sku) || 0) + 1));
+  rows.forEach(r => { r.dup = seen.get(r.sku) > 1; r.taken = !!r.sku && ffTaken(r.sku, ours); });
+  FF.memo = { k, rows };
+  return rows;
+}
+
+/* ============================================================================================
+ * 3. EACH ROW'S CONTENT — the chosen text with the row's colour, size and shape (the clone's own rules)
+ * ============================================================================================ */
+const ffHl = () => String((CL.fields || {}).title_differentiation || '');
+/** { title, bullets, desc, kw, hl, fixed } for one row (an override wins field by field). */
+function ffContent(row) {
+  const o = row.over || {};
+  const k = JSON.stringify([row.key, row.colour, row.size, CL.title, CL.bullets, CL.desc, CL.kw, ffHl(), CL.colour, CL.size, CL.brand]);
+  let base = FF.cmemo.get(k);
+  if (!base) {
+    base = { title: CL.title || '', bullets: (CL.bullets || []).map(x => String(x).trim()).filter(Boolean), desc: CL.desc || '', kw: CL.kw || '', hl: ffHl(), fixed: [] };
+    if (row.parent) base.title = ffParentTitle();
+    else if (typeof aiTitleFacts === 'function' && (row.colour !== CL.colour || row.size !== CL.size)) {
+      try {
+        const c = typeof clCtx === 'function' ? clCtx() : null;
+        const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size });
+        const t = aiTitleAutoFix(CL.title, F, c);
+        const sw = (v, what) => aiTextSwap(v, F, what);
+        const b = sw(base.bullets), d = sw(base.desc), w = sw(base.kw, 'the search terms'), h = sw(base.hl, 'Item Highlights');
+        base = { title: t.text, bullets: b.value, desc: d.value, kw: w.value, hl: h.value, fixed: [...new Set(t.fixed.concat(b.fixed, d.fixed, w.fixed, h.fixed))], left: [...new Set(b.left.concat(d.left, w.left, h.left))] };
+      } catch (e) { /* the chosen text as it is; the checks say so */ }
+    }
+    FF.cmemo.set(k, base);
+    if (FF.cmemo.size > 2000) FF.cmemo.delete(FF.cmemo.keys().next().value);
+  }
+  return Object.assign({}, base, ['title', 'desc', 'kw', 'hl'].reduce((a, f) => (o[f] != null ? Object.assign(a, { [f]: o[f] }) : a), {}), o.bullets ? { bullets: o.bullets } : {});
+}
+// The parent's title: the chosen title without a colour, size or "Inch" (a parent has no colour or size of its own).
+function ffParentTitle() {
+  let t = String(CL.title || '');
+  if (CL.colour) t = t.replace(new RegExp(`\\b${String(CL.colour).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), '');
+  const sz = typeof hTitleSizes === 'function' ? hTitleSizes(t, false).concat(hTitleSizes(t, true).filter(x => x.one)) : [];
+  sz.forEach(z => { t = t.replace(z.text, ''); });
+  t = t.replace(/\b(square|rectangle|rectangular|oblong|round|oval)\b/i, '').replace(/\binch(es)?\b/gi, '');
+  return t.replace(/\s{2,}/g, ' ').replace(/\s+([,.-])/g, '$1').trim();
+}
+
+/* ============================================================================================
+ * 4. THE TEMPLATE'S COLUMNS ← OUR VALUES
+ * ============================================================================================ */
+/** What a template column holds: { k: sku | pt | brand | title | parentage | parentSku | relType | theme | colour | size | shape | material |
+ *  price | qty | upc | upcType | bullet | desc | kw | hl | itk | action | condition | '' , n (bullet number) }. */
+function ffConcept(name) {
+  const nm = String(name || '').toLowerCase();
+  const base = nm.split(/[#.]/)[0], sub = (nm.match(/\.([a-z_]+)(?:#\d+)?$/) || [])[1] || '';
+  const idx = Number((nm.match(/#(\d+)/) || [])[1]) || Number((base.match(/(\d+)$/) || [])[1]) || 1;
+  const b0 = base.replace(/\d+$/, '');
+  if (/^(item_sku|contribution_sku|sku)$/.test(base)) return { k: 'sku' };
+  if (/^(feed_product_type|product_type)$/.test(base)) return { k: 'pt' };
+  if (/^(brand_name|brand)$/.test(base)) return { k: 'brand' };
+  if (base === 'item_name') return { k: 'title' };
+  if (/^(parent_child|parentage_level)$/.test(base)) return { k: 'parentage' };
+  if (base === 'parent_sku' || (base === 'child_parent_sku_relationship' && sub === 'parent_sku')) return { k: 'parentSku' };
+  if (base === 'relationship_type' || (base === 'child_parent_sku_relationship' && sub === 'child_relationship_type')) return { k: 'relType' };
+  if (base === 'variation_theme') return { k: 'theme' };
+  if (/^(color_name|color)$/.test(base)) return { k: 'colour' };
+  if (/^(size_name|size)$/.test(base)) return { k: 'size' };
+  if (base === 'item_shape') return { k: 'shape' };
+  if (/^(material_type|material)$/.test(base)) return { k: 'material' };
+  if (base === 'standard_price' || (base === 'purchasable_offer' && /our_price|value_with_tax/.test(nm))) return { k: 'price' };
+  if (base === 'quantity' || (base === 'fulfillment_availability' && sub === 'quantity')) return { k: 'qty' };
+  if (/^(external_product_id|externally_assigned_product_identifier|amazon_product_id)$/.test(base) && (!sub || sub === 'value')) return { k: 'upc' };
+  if (base === 'external_product_id_type' || (base === 'externally_assigned_product_identifier' && sub === 'type')) return { k: 'upcType' };
+  if (b0 === 'bullet_point') return { k: 'bullet', n: idx };
+  if (base === 'product_description') return { k: 'desc' };
+  if (/^(generic_keywords?)$/.test(b0)) return { k: 'kw' };
+  if (/^(title_differentiation|item_highlights?)$/.test(base)) return { k: 'hl' };
+  if (/^(item_type|item_type_keyword)$/.test(base)) return { k: 'itk' };
+  if (/^(update_delete|::record_action|record_action)$/.test(base)) return { k: 'action' };
+  if (base === 'condition_type') return { k: 'condition' };
+  return { k: '', base };
+}
+// A value as the template writes it: its own list's spelling when one matches without case (Parent / parent, SizeColor / Size-Color).
+const ffPick = (col, wants) => {
+  const list = col && col.valid;
+  const want = [].concat(wants).filter(v => v != null && v !== '');
+  if (!list) return want[0] != null ? String(want[0]) : '';
+  const norm = v => String(v).toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const w of want) { const hit = list.find(v => norm(v) === norm(w)); if (hit) return hit; }
+  return want[0] != null ? String(want[0]) : '';
+};
+// The variation theme by what varies: colours and sizes → SizeColor; colours only → Color; sizes only → Size (the template's spelling).
+function ffTheme(col) {
+  const s = ffS(), nc = ffColours(s.colours).length, nz = ffSizes(s.sizes).length;
+  const list = (col && col.valid) || [];
+  const both = list.find(v => /size.*colou?r|colou?r.*size/i.test(v) && !/[^a-z\-_/ ]/i.test(v)) || list.find(v => /size.*colou?r|colou?r.*size/i.test(v));
+  const colOnly = list.find(v => /^colou?r(_?name)?$/i.test(v)), sizeOnly = list.find(v => /^size(_?name)?$/i.test(v));
+  if (nc > 1 && nz > 1) return both || 'SizeColor';
+  if (nc > 1) return colOnly || both || 'Color';
+  if (nz > 1) return sizeOnly || both || 'Size';
+  return both || CL.theme || 'SizeColor';
+}
+// The form's other attributes with one plain value (country_of_origin, care_instructions…), by attribute name.
+function ffAttrPlain() {
+  const out = {};
+  let a = {};
+  try { a = typeof clAttributes === 'function' ? clAttributes() : {}; } catch (e) { a = {}; }
+  Object.keys(a).forEach(k => { const v = (a[k] || [])[0]; if (v && v.value != null && typeof v.value !== 'object') out[k] = String(v.value); });
+  return out;
+}
+/** One output row's cells, aligned to the template's columns: [text…]. tpl: the parsed template. */
+function ffCells(row, tpl, plain, parentSku) {
+  const s = ffS(), c = row.parent ? null : ffContent(row);
+  const pc = row.parent ? ffContent(row) : null;
+  const t = c || pc;
+  const brand = (() => { try { return typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, (typeof LR !== 'undefined' && LR) || LR_DEFAULT) : ''; } catch (e) { return ''; } })();
+  const out = [];
+  tpl.cols.forEach(col => {
+    const cc = ffConcept(col.name);
+    const own = (row.over && row.over.cells && row.over.cells[col.name]);
+    let v = '';
+    if (own != null && own !== '') v = own;
+    else if (cc.k === 'sku') v = row.sku;
+    else if (cc.k === 'pt') v = ffPick(col, [tpl.pt, ffPt(), ffPt().toLowerCase()]);
+    else if (cc.k === 'brand') v = brand;
+    else if (cc.k === 'title') v = t.title;
+    else if (cc.k === 'parentage') v = ffPick(col, row.parent ? ['Parent', 'parent'] : ['Child', 'child']);
+    else if (cc.k === 'parentSku') v = row.parent ? '' : parentSku;
+    else if (cc.k === 'relType') v = row.parent ? '' : ffPick(col, ['Variation', 'variation']);
+    else if (cc.k === 'theme') v = ffTheme(col);
+    else if (cc.k === 'colour') v = row.colour;
+    else if (cc.k === 'size') v = row.size;
+    else if (cc.k === 'shape') v = row.parent ? '' : ffPick(col, [row.shape]);
+    else if (cc.k === 'material') v = row.parent ? '' : (CL.fields || {}).material || plain[col.name.split(/[#.]/)[0]] || plain.material || '';
+    else if (cc.k === 'price') v = row.parent ? '' : row.price;
+    else if (cc.k === 'qty') v = row.parent ? '' : row.qty;
+    else if (cc.k === 'upc') v = row.parent || s.exempt ? '' : row.upc;
+    else if (cc.k === 'upcType') v = row.parent || s.exempt || !row.upc ? '' : ffPick(col, [String(row.upc).replace(/\D/g, '').length === 13 ? 'EAN' : 'UPC']);
+    else if (cc.k === 'bullet') v = row.parent ? '' : (t.bullets[cc.n - 1] || '');
+    else if (cc.k === 'desc') v = row.parent ? '' : t.desc;
+    else if (cc.k === 'kw') v = row.parent ? '' : t.kw;
+    else if (cc.k === 'hl') v = row.parent ? '' : t.hl;
+    else if (cc.k === 'itk') v = (CL.fields || {}).item_type_keyword || plain.item_type_keyword || '';
+    else if (cc.k === 'action') v = col.valid ? ffPick(col, ['Update', 'full_update', 'update']) : '';
+    else if (cc.k === 'condition') v = row.parent ? '' : ffPick(col, ['New', 'new_new']);
+    else if (!row.parent) v = s.fills[col.name] != null && s.fills[col.name] !== '' ? s.fills[col.name] : plain[cc.base] || '';
+    out.push(v == null ? '' : String(v));
+  });
+  return out;
+}
+// The required columns the family gives no value for (a column of the table: fill all / per row).
+function ffExtraCols(tpl) {
+  if (!tpl) return [];
+  const plain = ffAttrPlain();
+  return tpl.cols.filter(c => c.req === 'required' && !ffConcept(c.name).k && !plain[ffConcept(c.name).base]);
+}
+
+/* ============================================================================================
+ * 5. CHECK ROWS — errors block the download, warnings do not
+ * ============================================================================================ */
+const FF_CORE_PARENT = ['sku', 'pt', 'brand', 'title', 'parentage', 'theme'];
+function ffCheck() {
+  const tpl = FF.tpl[ffPt()];
+  const rows = ffRows();
+  const errs = [], warns = [];
+  const E = (r, col, msg) => errs.push({ key: r.key, sku: r.sku, col, msg });
+  const W = (r, col, msg) => warns.push({ key: r.key, sku: r.sku, col, msg });
+  if (!rows.length) return { errs: [{ key: '', sku: '', col: '', msg: 'No rows yet — type the colours and sizes.' }], warns, rows: 0, at: Date.now() };
+  if (!CL.title) errs.push({ key: '', sku: '', col: 'title', msg: 'No title chosen yet — fill the content above first.' });
+  const plain = ffAttrPlain(), parent = rows[0];
+  rows.forEach(r => {
+    if (!r.sku) E(r, 'SKU', 'No SKU — check the SKU pattern');
+    else if (typeof CL_SKU_RE !== 'undefined' && !CL_SKU_RE.test(r.sku)) E(r, 'SKU', `"${r.sku}": letters, numbers, . _ - / only, at most 40`);
+    if (r.dup) E(r, 'SKU', `${r.sku} is in the file more than once`);
+    if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
+    if (!r.parent) {
+      if (!(Number(r.price) > 0)) E(r, 'Price', 'No price');
+      if (!ffS().exempt && r.upc && !/^\d{12,14}$/.test(String(r.upc).replace(/\s/g, ''))) E(r, 'UPC', `"${r.upc}" is not a 12–14 digit UPC / EAN`);
+    }
+    const c = ffContent(r);
+    if ((c.title || '').length > FF_TITLE_MAX) E(r, 'Title', `${c.title.length} characters — Amazon's limit is ${FF_TITLE_MAX}`);
+    (c.left || []).forEach(x => W(r, 'Text', x));
+  });
+  // house style (warnings): every child title by the same title rules as a single listing
+  if (typeof aiCheck === 'function' && typeof clCtx === 'function') {
+    let cx = null;
+    // each row is a NEW listing (its own colour and size): judged with no old title, so the safety check does not ask it to keep the chosen one's
+    try { cx = clCtx(); cx = Object.assign({}, cx, { now: Object.assign({}, cx.now, { title: '' }) }); } catch (e) { cx = null; }
+    if (cx) rows.filter(r => !r.parent).forEach(r => { try { aiCheck(cx, 'title', ffContent(r).title).fails.forEach(f => W(r, 'Title', 'House style: ' + f)); } catch (e) { /* not judged */ } });
+  }
+  if (!tpl) errs.push({ key: '', sku: '', col: '', msg: `Upload Amazon's template for ${ffPt() || 'this product type'} first.` });
+  else {
+    rows.forEach(r => {
+      const cells = ffCells(r, tpl, plain, parent.sku);
+      tpl.cols.forEach((col, j) => {
+        const v = cells[j], cc = ffConcept(col.name);
+        const label = col.label || col.name;
+        if (!v) {
+          if (col.req !== 'required' || (r.parent && !FF_CORE_PARENT.includes(cc.k))) return;
+          if (cc.k === 'upcType') return;                           // follows the UPC: said once, there
+          if (cc.k === 'upc') { if (!ffS().exempt && !r.parent) E(r, col.name, `Required: ${label} — add the UPC, or tick GTIN-exempt`); return; }
+          E(r, col.name, `Required: ${label}`);
+          return;
+        }
+        if (col.valid && !col.valid.includes(v)) {
+          const near = col.valid.find(x => x.toLowerCase() === v.toLowerCase());
+          E(r, col.name, `"${v}" is not one of the template's values for ${label}${near ? ` — did you mean "${near}"?` : col.valid.length <= 8 ? ` (${col.valid.join(', ')})` : ''}`);
+        }
+      });
+    });
+  }
+  FF.checked = { errs, warns, rows: rows.length, at: Date.now(), k: FF.memo.k + '|' + (tpl && tpl.meta ? tpl.meta.at : '') };
+  if (/to fix first|Downloaded /.test(FF.msg)) FF.msg = '';          // the line beside Check rows says where things stand now
+  return FF.checked;
+}
+const ffCheckFresh = () => !!(FF.checked && FF.checked.k === FF.memo.k + '|' + ((FF.tpl[ffPt()] && FF.tpl[ffPt()].meta) ? FF.tpl[ffPt()].meta.at : ''));
+
+/* ============================================================================================
+ * 6. DOWNLOAD — the template's own Template sheet filled; every other sheet kept
+ * ============================================================================================ */
+const ffXml = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+// A zip of [{ name, data (bytes) }], each deflated when the browser can (CompressionStream), else stored.
+async function ffZip(entries) {
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  const enc = new TextEncoder();
+  const crc32 = typeof lcCrc32 === 'function' ? lcCrc32 : null;
+  const deflate = async b => { if (typeof CompressionStream === 'undefined') return null; return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); };
+  const parts = [], central = [];
+  let offset = 0;
+  for (const e of entries) {
+    const name = enc.encode(e.name), data = e.data instanceof Uint8Array ? e.data : enc.encode(String(e.data));
+    const crc = crc32(data);
+    const z = data.length > 64 ? await deflate(data) : null;
+    const method = z && z.length < data.length ? 8 : 0, body = method ? z : data;
+    const head = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(method), u16(0), u16(0x21), u32(crc), u32(body.length), u32(data.length), u16(name.length), u16(0));
+    parts.push(new Uint8Array(head), name, body);
+    central.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(method), u16(0), u16(0x21), u32(crc), u32(body.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset))), name);
+    offset += head.length + name.length + body.length;
+  }
+  const cd = central.reduce((a, p) => a + p.length, 0);
+  const all = parts.concat(central, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(cd), u32(offset), u16(0)))]);
+  const out = new Uint8Array(all.reduce((a, p) => a + p.length, 0));
+  let pos = 0;
+  all.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+/** The output rows (parent first) as cells aligned to the template's columns. */
+function ffMatrix(tpl) {
+  const rows = ffRows(), plain = ffAttrPlain();
+  return rows.map(r => ffCells(r, tpl, plain, rows[0] ? rows[0].sku : ''));
+}
+// The numbers the template takes as numbers (price, quantity); every other cell as text.
+const ffIsNum = (col, v) => /^(price|qty)$/.test(ffConcept(col.name).k) && /^\d+(\.\d+)?$/.test(String(v));
+/** The filled workbook: → { bytes, name, rows } (bytes: the .xlsx). Nothing sent. */
+async function ffBuildXlsx() {
+  const pt = ffPt(), tpl = FF.tpl[pt], src = FF.bytes[pt];
+  if (!tpl || !src) throw new Error('No template for ' + pt);
+  const files = await ffUnzip(src);
+  const matrix = ffMatrix(tpl);
+  let xml = ffText(files[tpl.path]);
+  const keep = [];
+  const sd = xml.match(/<sheetData\b[^>]*>([\s\S]*?)<\/sheetData>|<sheetData\b[^>]*\/>/);
+  if (sd && sd[1]) for (const rm of sd[1].matchAll(/<row\b([^>]*?)(?:\/>|>[\s\S]*?<\/row>)/g)) { const r = Number((rm[1].match(/\br="(\d+)"/) || [])[1]); if (r && r < tpl.dataStart) keep.push(rm[0]); }
+  const lastCol = Math.max(...tpl.cols.map(c => c.i));
+  const ours = matrix.map((cells, k) => {
+    const r = tpl.dataStart + k;
+    return `<row r="${r}">` + tpl.cols.map((col, j) => { const v = cells[j]; if (v === '' || v == null) return ''; const ref = ffColName(col.i) + r;
+      return ffIsNum(col, v) ? `<c r="${ref}"><v>${Number(v)}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${ffXml(v)}</t></is></c>`; }).join('') + '</row>';
+  });
+  const body = `<sheetData>${keep.join('')}${ours.join('')}</sheetData>`;
+  xml = sd ? xml.replace(sd[0], () => body) : xml.replace('</worksheet>', body + '</worksheet>');
+  xml = xml.replace(/<dimension\b[^>]*\/>/, `<dimension ref="A1:${ffColName(lastCol)}${tpl.dataStart + matrix.length - 1}"/>`);
+  const out = Object.assign({}, files, { [tpl.path]: new TextEncoder().encode(xml) });
+  // an .xlsm becomes an .xlsx: the macros out (and the calculation chain, which Excel rebuilds)
+  const drop = n => /^xl\/vbaProject(Signature)?\.bin$/.test(n) || n === 'xl/calcChain.xml';
+  Object.keys(out).forEach(n => { if (drop(n)) delete out[n]; });
+  let ct = ffText(out['[Content_Types].xml']);
+  ct = ct.split(FF_MAIN_MACRO).join(FF_MAIN_XLSX).replace(/<Override\b[^>]*PartName="\/xl\/(vbaProject(Signature)?\.bin|calcChain\.xml)"[^>]*\/>/g, '').replace(/<Default\b[^>]*Extension="bin"[^>]*ContentType="application\/vnd\.ms-office\.vbaProject"[^>]*\/>/g, '');
+  out['[Content_Types].xml'] = new TextEncoder().encode(ct);
+  const relsName = 'xl/_rels/workbook.xml.rels';
+  if (out[relsName]) out[relsName] = new TextEncoder().encode(ffText(out[relsName]).replace(/<Relationship\b[^>]*Target="[^"]*(vbaProject|calcChain)[^"]*"[^>]*\/>/g, ''));
+  const bytes = await ffZip(Object.keys(out).map(name => ({ name, data: out[name] })));
+  return { bytes, name: ffFileName('xlsx'), rows: matrix.length };
+}
+/** The tab-delimited .txt: the template's header rows as they are, then the rows. */
+function ffBuildTxt() {
+  const tpl = FF.tpl[ffPt()];
+  if (!tpl) throw new Error('No template');
+  const width = Math.max(...tpl.cols.map(c => c.i)) + 1;
+  const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
+  const lines = tpl.head.map(r => Array.from({ length: width }, (x, i) => clean(r[i])).join('\t'));
+  ffMatrix(tpl).forEach(cells => { const line = Array(width).fill(''); tpl.cols.forEach((col, j) => { line[col.i] = clean(cells[j]); }); lines.push(line.join('\t')); });
+  return { text: lines.join('\r\n') + '\r\n', name: ffFileName('txt') };
+}
+const ffFileName = ext => `${(ffPt() || 'listing').toLowerCase()}-${(ffS().design || ffS().prefix || 'new').replace(/[^A-Za-z0-9_-]+/g, '') || 'new'}-${new Date().toISOString().slice(0, 10)}.${ext}`;
+/** Download (a click): only after Check rows with no error. Nothing is sent anywhere — a file for Seller Central → Add Products via Upload. */
+async function ffDownload(kind) {
+  const chk = ffCheckFresh() ? FF.checked : ffCheck();
+  if (chk.errs.length) { FF.msg = `${chk.errs.length} error${chk.errs.length === 1 ? '' : 's'} to fix first — download is blocked only by errors.`; ffRedraw(); return null; }
+  let blob, name;
+  try {
+    if (kind === 'txt') { const t = ffBuildTxt(); blob = new Blob([t.text], { type: 'text/plain;charset=utf-8' }); name = t.name; }
+    else { const x = await ffBuildXlsx(); blob = new Blob([x.bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); name = x.name; }
+  } catch (e) { FF.msg = 'Could not build the file: ' + String((e && e.message) || e); ffRedraw(); return null; }
+  if (typeof document !== 'undefined' && document.createElement && typeof URL !== 'undefined' && URL.createObjectURL) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; if (a.click) a.click();
+    setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) { /* gone */ } }, 4000);
+  }
+  FF.msg = `Downloaded ${name} — ${chk.rows} rows${chk.warns.length ? `, ${chk.warns.length} warning${chk.warns.length === 1 ? '' : 's'}` : ''}. Upload it in Seller Central → Add Products via Upload. Nothing was sent by Sellora.`;
+  ffRedraw();
+  return { name, blob };
+}
+
+/* ============================================================================================
+ * 7. THE DRAFT — with Create Listing's (this browser) and shared per person
+ * ============================================================================================ */
+const ffMe = () => String((typeof ME !== 'undefined' && ME && ME.email) || 'me').toLowerCase();
+function ffDraftSoon() {
+  if (typeof clDraftSoon === 'function') clDraftSoon();
+  clearTimeout(FF.saveT);
+  FF.saveT = setTimeout(ffDraftSave, 1500);
+}
+async function ffDraftSave() {
+  const s = ffS();
+  s.savedAt = Date.now();
+  if (ffTest() || typeof setDoc !== 'function') return false;
+  try { await setDoc(doc(db, 'history', ffDocId('ffdraft', ffMe())), { kind: 'ffdraft', by: ffMe(), at: s.savedAt, pt: ffPt(), brand: CL.brand, ff: JSON.parse(JSON.stringify(s)) }); FF.draftAt = s.savedAt; return true; } catch (e) { return false; }
+}
+/** This person's shared draft, when this browser has none (or an older one) for the same product type. */
+async function ffDraftLoad() {
+  if (FF.draftLoaded || ffTest() || typeof getDoc !== 'function') return null;
+  FF.draftLoaded = true;
+  try {
+    const d = await getDoc(doc(db, 'history', ffDocId('ffdraft', ffMe())));
+    const v = d && d.exists && d.exists() ? d.data() : null;
+    if (v && v.ff && (!CL.ff || (CL.ff.savedAt || 0) < (v.at || 0)) && (!ffPt() || v.pt === ffPt())) { CL.ff = Object.assign(ffBlank(), v.ff); FF.draftAt = v.at; ffRedraw(); return v; }
+  } catch (e) { /* this browser's draft stays */ }
+  return null;
+}
+
+/* ============================================================================================
+ * 8. THE CARD (under Create Listing's content)
+ * ============================================================================================ */
+const ffHelp = t => `<div class="cn-help muted">${t}</div>`;
+const ffDate = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+function ffCellsTable(rows, extra) {
+  return `<div class="ff-vt" id="ffVt" style="height:${Math.min(FF_VIEW_H, (rows.length + 1) * FF_ROW_H + 2)}px" tabindex="-1">`
+    + `<div class="ff-tr ff-th" style="${ffGrid(extra)}" role="row"><span>SKU</span><span>Colour</span><span>Size</span><span>Shape</span><span>Price</span><span>Qty</span><span>UPC</span>${extra.map(c => `<span title="${ffEsc(c.name)}">${ffEsc(c.label || c.name)}</span>`).join('')}<span>Check</span></div>`
+    + `<div class="ff-tb" id="ffTb" style="height:${rows.length * FF_ROW_H}px">${ffPaintHtml(rows, extra, 0)}</div></div>`;
+}
+const ffGrid = extra => `grid-template-columns:minmax(130px,1.4fr) minmax(100px,1fr) 80px 80px 74px 56px 120px${extra.map(() => ' 120px').join('')} 70px`;
+// The rows in view only (+ a few each side): the table stays fast with hundreds of rows.
+function ffPaintHtml(rows, extra, top) {
+  const from = Math.max(0, Math.floor(top / FF_ROW_H) - FF_PAD_ROWS), to = Math.min(rows.length, Math.ceil((top + FF_VIEW_H) / FF_ROW_H) + FF_PAD_ROWS);
+  const by = new Map();
+  if (FF.checked && ffCheckFresh()) { FF.checked.errs.forEach(e => { const x = by.get(e.key) || { e: 0, w: 0 }; x.e++; by.set(e.key, x); }); FF.checked.warns.forEach(e => { const x = by.get(e.key) || { e: 0, w: 0 }; x.w++; by.set(e.key, x); }); }
+  const s = ffS();
+  let h = '';
+  for (let i = from; i < to; i++) {
+    const r = rows[i], st = by.get(r.key);
+    const inp = (f, v, w, ph) => `<input data-ff-cell="${ffEsc(r.key)}" data-ff-f="${f}" value="${ffEsc(v)}" placeholder="${ffEsc(ph || '')}" aria-label="${f} of ${ffEsc(r.sku)}">`;
+    h += `<div class="ff-tr${r.parent ? ' is-parent' : ''}${FF.sel === r.key ? ' is-sel' : ''}" role="row" tabindex="0" data-ff-row="${ffEsc(r.key)}" data-ff-ix="${i}" style="top:${i * FF_ROW_H}px;${ffGrid(extra)}">`
+      + `<span class="${r.dup || r.taken ? 'ff-bad' : ''}" title="${r.dup ? 'In the file more than once' : r.taken ? 'Already a listing of ours' : ''}">${inp('sku', r.sku, 0)}</span>`
+      + (r.parent ? `<span class="muted">Parent · ${ffEsc(ffTheme((FF.tpl[ffPt()] || { cols: [] }).cols.find(c => ffConcept(c.name).k === 'theme')))}</span><span></span><span></span><span></span><span></span><span></span>`
+        : `<span title="${ffEsc(r.colour)}">${ffEsc(r.colour)}</span><span>${ffEsc(r.size)}</span><span>${ffEsc(r.shape)}</span><span>${inp('price', r.price, 0, '0.00')}</span><span>${inp('qty', r.qty, 0)}</span><span>${s.exempt ? '<span class="muted">exempt</span>' : inp('upc', r.upc, 0, '12 digits')}</span>`)
+      + extra.map(c => (r.parent ? '<span></span>' : `<span>${c.valid ? `<select data-ff-cell="${ffEsc(r.key)}" data-ff-f="cell:${ffEsc(c.name)}"><option value="">${ffEsc(s.fills[c.name] || '—')}</option>${c.valid.slice(0, 300).map(v => `<option${((r.over.cells || {})[c.name]) === v ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : inp('cell:' + c.name, (r.over.cells || {})[c.name] || '', 0, s.fills[c.name] || '')}</span>`)).join('')
+      + `<span>${st ? `${st.e ? `<b class="err">✕ ${st.e}</b> ` : ''}${st.w ? `<span class="ff-warn">⚠ ${st.w}</span>` : ''}` : FF.checked && ffCheckFresh() ? '<span class="ff-ok">✓</span>' : ''}</span></div>`;
+  }
+  return h;
+}
+// The open row: its text (an override per field) and its problems.
+function ffEditorHtml(rows) {
+  const r = rows.find(x => x.key === FF.sel);
+  if (!r) return '';
+  const c = ffContent(r);
+  const probs = FF.checked && ffCheckFresh() ? FF.checked.errs.filter(e => e.key === r.key).map(e => `<li class="err">✕ ${ffEsc(e.msg)}</li>`).concat(FF.checked.warns.filter(e => e.key === r.key).map(e => `<li class="ff-warn">⚠ ${ffEsc(e.msg)}</li>`)) : [];
+  const ta = (f, v, rowsN) => `<textarea data-ff-over="${f}" rows="${rowsN}" style="width:100%">${ffEsc(v)}</textarea>`;
+  return `<div class="ff-ed" id="ffEd"><div class="ff-ed-h"><b>${ffEsc(r.sku)}</b> <span class="muted">${r.parent ? 'the parent row' : ffEsc(r.colour + ' · ' + r.size + ' · ' + r.shape)}</span>`
+    + `<span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="ghost im-b" data-ff="reset"${r.over && Object.keys(r.over).length ? '' : ' disabled'}>Back to the chosen content</button><button type="button" class="ghost im-b" data-ff="close">Close</button></span></div>`
+    + (probs.length ? `<ul class="ff-probs">${probs.join('')}</ul>` : '')
+    + (c.fixed && c.fixed.length ? `<p class="ai-clean ai-fixed">Fixed for this row: ${c.fixed.map(ffEsc).join(' · ')}</p>` : '')
+    + `<label>Title <span class="muted">${c.title.length} characters</span>${ta('title', c.title, 2)}</label>`
+    + (r.parent ? '' : `<label>Bullet points <span class="muted">one per line</span>${ta('bullets', c.bullets.join('\n'), 5)}</label><label>Description${ta('desc', c.desc, 3)}</label><label>Search terms${ta('kw', c.kw, 2)}</label><label>Item Highlights${ta('hl', c.hl, 1)}</label>`)
+    + '</div>';
+}
+/** The whole card. */
+function ffHtml() {
+  if (!CL.pt) return '';
+  const s = ffS(), pt = ffPt(), tpl = FF.tpl[pt];
+  if (!tpl && !FF.loading[pt]) ffTemplateLoad(pt);
+  const rows = ffRows(), extra = ffExtraCols(tpl);
+  const nKids = rows.filter(r => !r.parent).length, dups = rows.filter(r => r.dup || r.taken).length;
+  const tplLine = tpl ? `<b>Amazon template for ${ffEsc(pt)}</b> — template from ${ffDate((tpl.meta && tpl.meta.at) || Date.now())}${tpl.meta && tpl.meta.file ? ` (${ffEsc(tpl.meta.file)})` : ''}: ${tpl.cols.length} columns, ${tpl.nReq} required, ${tpl.nValid} with a list of values`
+    : FF.loading[pt] ? `<span class="spin"></span> Looking for the saved template of ${ffEsc(pt)}…` : `<b>No template for ${ffEsc(pt)} yet</b>`;
+  const step1 = `<div class="cn-step"><div class="cn-sh">1 · Amazon's template</div>${ffHelp('Seller Central → Catalog → Add Products via Upload → download the template for this category (.xlsm or .xlsx) and upload it here once — the whole team uses it for this product type.')}`
+    + `<div class="cn-row">${tplLine} <label class="ghost im-b ff-file">${tpl ? 'Replace' : 'Upload template'}<input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden></label></div></div>`;
+  const sizes = ffSizes(s.sizes);
+  const inp = (k, v, ph, w) => `<input data-ff-in="${k}" value="${ffEsc(v)}" placeholder="${ffEsc(ph)}" style="width:${w}px">`;
+  const step2 = `<div class="cn-step"><div class="cn-sh">2 · Colours × sizes</div>${ffHelp('One colour per line ("Natural Sage = 305" gives it its own design code for {DESIGN}); one size per line — written length × breadth, bigger first (80x120 becomes 120x80).')}`
+    + `<div class="ff-grid"><label>Colours<textarea data-ff-in="colours" rows="4" placeholder="Natural Sage = 305&#10;Indigo = 306">${ffEsc(s.colours)}</textarea></label><label>Sizes<textarea data-ff-in="sizes" rows="4" placeholder="120x80&#10;90x60&#10;70 Round">${ffEsc(s.sizes)}</textarea></label>`
+    + `<div><label>Price per size (US $)</label><div class="ff-prices">${sizes.map(z => `<label><span>${ffEsc(z)}</span><input data-ff-price="${ffEsc(z.toLowerCase())}" value="${ffEsc(s.price[z.toLowerCase()] || '')}" placeholder="${ffEsc(CL.price || '0.00')}" style="width:70px"></label>`).join('') || '<span class="muted">sizes first</span>'}</div>`
+    + `<div class="cn-row"><label>Quantity ${inp('qty', s.qty, '0', 60)}</label><label class="ff-chk"><input type="checkbox" data-ff-in="exempt"${s.exempt ? ' checked' : ''}> GTIN-exempt (no UPC)</label></div></div></div></div>`;
+  const prev = rows.slice(0, 3).map(r => r.sku).filter(Boolean).join(' · ');
+  const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>${ffHelp('Tokens: {PREFIX} {DESIGN} {L} {B} (length × breadth, bigger first) {SIZE} {COLOR_CODE} {COLOR} {N}. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
+    + `<div class="cn-row"><label>Prefix ${inp('prefix', s.prefix, 'RTC', 70)}</label><label>Design ${inp('design', s.design, '305', 70)}</label><label>Child SKU ${inp('pattern', s.pattern, FF_PATTERN, 210)}</label><label>Parent SKU ${inp('parentPattern', s.parentPattern, FF_PARENT_PATTERN, 170)}</label></div>`
+    + (prev ? `<div class="muted" style="font-size:11.5px;margin-top:4px">Preview: ${ffEsc(prev)}${rows.length > 3 ? ' …' : ''}${dups ? ` · <b class="err">${dups} SKU${dups === 1 ? '' : 's'} already used — fix the pattern (e.g. add {COLOR_CODE}) or the design codes</b>` : ''}</div>` : '') + '</div>';
+  const fillAll = extra.length ? `<div class="cn-row ff-fills"><span class="muted">Required by the template, not in the family — fill all:</span>${extra.map(c => `<label>${ffEsc(c.label || c.name)} ${c.valid ? `<select data-ff-fill="${ffEsc(c.name)}"><option value="">—</option>${c.valid.slice(0, 300).map(v => `<option${s.fills[c.name] === v ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : `<input data-ff-fill="${ffEsc(c.name)}" value="${ffEsc(s.fills[c.name] || '')}" style="width:120px">`}</label>`).join('')}</div>` : '';
+  const chk = FF.checked && ffCheckFresh() ? FF.checked : null;
+  const step4 = rows.length ? `<div class="cn-step"><div class="cn-sh">4 · Rows <span class="muted" style="font-weight:400">${rows.length} (1 parent + ${nKids})</span></div>${ffHelp('Each row gets the chosen title, bullets, description, keywords and Item Highlights with its own colour, size and shape. Click a row (or Enter) to change its text; ↑ ↓ move between rows.')}`
+    + fillAll + ffCellsTable(rows, extra) + ffEditorHtml(rows) + '</div>' : '';
+  const errs = chk ? chk.errs : [], warns = chk ? chk.warns : [];
+  // the problems grouped (one line per problem, how many rows, a button to the first one)
+  const group = (list, cls, mark) => {
+    const g = new Map();
+    list.forEach(e => { const k = e.msg.replace(/\b\d+ characters\b/, 'N characters'); const x = g.get(k) || { msg: e.msg, n: 0, first: e, skus: [] }; x.n++; if (x.skus.length < 3) x.skus.push(e.sku); g.set(k, x); });
+    return [...g.values()].map(x => `<li><button type="button" class="ff-go" data-ff="go" data-ff-k="${ffEsc(x.first.key)}">${ffEsc(x.first.sku || 'File')}</button> <span class="${cls}">${mark} ${ffEsc(x.n > 1 ? x.msg.replace(/^House style: \d+ characters, (under|over) (\d+)$/, 'House style: title $1 $2 characters') : x.msg)}</span>${x.n > 1 ? ` <span class="muted">— ${x.n} rows (${ffEsc(x.skus.join(', '))}${x.n > 3 ? ', …' : ''})</span>` : ''}</li>`);
+  };
+  const list = chk ? group(errs, 'err', '✕').slice(0, 30).concat(group(warns, 'ff-warn', '⚠').slice(0, 15)).join('') : '';
+  const can = chk && !errs.length;
+  const step5 = `<div class="cn-step"><div class="cn-sh">5 · Check and download</div>${ffHelp('Check rows: the SKUs, the template\'s required columns and its exact values (errors — they block the download), and our house style (warnings — allowed). The file is for Seller Central → Add Products via Upload; Sellora sends nothing.')}`
+    + `<div class="cn-row"><button type="button" class="${rows.length ? 'sp-main' : 'ghost im-b'}" data-ff="check" style="width:auto;padding:4px 14px"${rows.length ? '' : ' disabled'}>Check rows</button>`
+    + `<button type="button" class="${can ? 'sp-main' : 'ghost im-b'}" data-ff="dl" style="width:auto;padding:4px 14px"${can && tpl ? '' : ' disabled'}${can ? '' : ' title="Check rows first — download opens when there is no error"'}>Download flat file (.xlsx)</button>`
+    + `<button type="button" class="ghost im-b" data-ff="dltxt"${can && tpl ? '' : ' disabled'}>.txt (tab-delimited)</button>`
+    + (chk ? `<span class="${errs.length ? 'err' : 'ff-ok'}" data-ff-sum>${errs.length ? `✕ ${errs.length} error${errs.length === 1 ? '' : 's'}` : '✓ No errors'}${warns.length ? ` · ⚠ ${warns.length} warning${warns.length === 1 ? '' : 's'}` : ''} in ${chk.rows} rows</span>` : FF.checked ? '<span class="muted">Changed since the last check — check again</span>' : '') + '</div>'
+    + (list ? `<ul class="ff-list">${list}${errs.length + warns.length > 40 ? `<li class="muted">… and ${errs.length + warns.length - 40} more</li>` : ''}</ul>` : '') + '</div>';
+  const saved = s.savedAt ? `<span class="muted" style="font-size:11.5px">Draft saved ${new Date(s.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${ffTest() ? ' (this browser — test site)' : FF.draftAt ? ' — yours, on any computer' : ''}</span>` : '';
+  return `<div id="ffBox"><div class="card cl-card" style="padding:10px 14px;margin-bottom:10px" id="clSecBulk"><div style="font-weight:600;font-size:13px;margin-bottom:6px;display:flex;gap:8px;align-items:center">Bulk variations — flat file <span class="muted" style="font-weight:400;font-size:11.5px">every colour × size in one file for Seller Central</span><span style="margin-left:auto">${saved}</span></div>`
+    + (FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : '') + step1 + step2 + step3 + step4 + step5 + '</div></div>';
+}
+// Only the card again (the rest of Create Listing stays as it is), the box being typed in keeps its place.
+function ffRedraw() {
+  if (typeof document === 'undefined' || !document.getElementById) return null;
+  const box = document.getElementById('ffBox');
+  if (!box) return typeof clDraw === 'function' ? clDraw() : null;
+  const a = document.activeElement, sel = a && a.dataset ? ['ffIn', 'ffFill', 'ffPrice', 'ffOver'].map(k => (a.dataset[k] !== undefined ? `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${a.dataset[k]}"]` : '')).find(Boolean) : '';
+  const pos = a && a.selectionStart;
+  box.outerHTML = ffHtml();
+  ffAfterDraw();
+  if (sel) { const n = document.querySelector(sel); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* not text */ } } }
+  return true;
+}
+// After any draw: the table's scroll comes back.
+function ffAfterDraw() {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  const vt = document.getElementById('ffVt');
+  if (vt && FF.scroll) { vt.scrollTop = FF.scroll; ffPaint(); }
+}
+function ffPaint() {
+  const vt = typeof document !== 'undefined' && document.getElementById ? document.getElementById('ffVt') : null, tb = vt && document.getElementById('ffTb');
+  if (!tb) return;
+  tb.innerHTML = ffPaintHtml(ffRows(), ffExtraCols(FF.tpl[ffPt()]), vt.scrollTop);
+}
+
+/* ----- typing, clicks, keys ----- */
+function ffChanged(redraw) { FF.memo.k = ''; ffDraftSoon(); clearTimeout(ffChanged.t); ffChanged.t = setTimeout(ffRedraw, redraw ? 0 : 400); }
+function ffInput(el) {
+  const s = ffS(), d = el.dataset;
+  if (d.ffIn !== undefined) { s[d.ffIn] = el.type === 'checkbox' ? el.checked : el.value; return ffChanged(el.type === 'checkbox'); }
+  if (d.ffPrice !== undefined) { s.price[d.ffPrice] = el.value; return ffChanged(); }
+  if (d.ffFill !== undefined) { s.fills[d.ffFill] = el.value; return ffChanged(el.tagName === 'SELECT'); }
+  if (d.ffCell !== undefined) {
+    const o = s.over[d.ffCell] || (s.over[d.ffCell] = {});
+    if (/^cell:/.test(d.ffF)) { o.cells = o.cells || {}; o.cells[d.ffF.slice(5)] = el.value; } else o[d.ffF] = el.value;
+    FF.memo.k = ''; ffDraftSoon(); return null;                                   // the row's own cell: no redraw while typing
+  }
+  if (d.ffOver !== undefined && FF.sel) {
+    const o = s.over[FF.sel] || (s.over[FF.sel] = {});
+    o[d.ffOver] = d.ffOver === 'bullets' ? el.value.split('\n').map(x => x.trim()).filter(Boolean) : el.value;
+    FF.memo.k = ''; ffDraftSoon(); return null;
+  }
+  return null;
+}
+function ffClick(el) {
+  const act = el.dataset.ff;
+  if (act === 'check') { ffCheck(); return ffRedraw(); }
+  if (act === 'dl') return ffDownload('xlsx');
+  if (act === 'dltxt') return ffDownload('txt');
+  if (act === 'close') { FF.sel = ''; return ffRedraw(); }
+  if (act === 'reset') { delete ffS().over[FF.sel]; FF.memo.k = ''; ffDraftSoon(); return ffRedraw(); }
+  if (act === 'go') { ffSelect(el.dataset.ffK); return null; }
+  return null;
+}
+function ffSelect(key) {
+  const rows = ffRows(), i = rows.findIndex(r => r.key === key);
+  if (i < 0) return;
+  FF.sel = key;
+  FF.scroll = Math.max(0, i * FF_ROW_H - FF_VIEW_H / 2);
+  ffRedraw();
+  const n = typeof document !== 'undefined' && document.querySelector ? document.querySelector(`[data-ff-row="${(typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(key) : key}"]`) : null;
+  if (n && n.focus) n.focus();
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', e => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-ff]') : null;
+    if (el && !el.disabled) return ffClick(el);
+    const row = e.target && e.target.closest ? e.target.closest('[data-ff-row]') : null;
+    if (row && !(e.target.closest('input,select,textarea,button'))) ffSelect(row.dataset.ffRow);
+  });
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && (t.dataset.ffIn !== undefined || t.dataset.ffPrice !== undefined || t.dataset.ffFill !== undefined || t.dataset.ffCell !== undefined || t.dataset.ffOver !== undefined) && t.type !== 'checkbox' && t.tagName !== 'SELECT') ffInput(t); });
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (!t || !t.dataset) return;
+    if (t.dataset.ffFile !== undefined && t.files && t.files[0]) { ffTemplateUpload(t.files[0]); t.value = ''; return; }
+    if (t.type === 'checkbox' || t.tagName === 'SELECT') ffInput(t);
+  });
+  document.addEventListener('scroll', e => { if (e.target && e.target.id === 'ffVt') { FF.scroll = e.target.scrollTop; if (!ffPaint.raf) ffPaint.raf = requestAnimationFrame(() => { ffPaint.raf = 0; ffPaint(); }); } }, true);
+  document.addEventListener('keydown', e => {
+    const row = e.target && e.target.dataset && e.target.dataset.ffRow !== undefined ? e.target : null;
+    if (!row) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ffSelect(row.dataset.ffRow); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const rows = ffRows(), i = Number(row.dataset.ffIx) + (e.key === 'ArrowDown' ? 1 : -1);
+    if (i < 0 || i >= rows.length) return;
+    const vt = document.getElementById('ffVt');
+    if (vt) { const y = i * FF_ROW_H; if (y < vt.scrollTop + FF_ROW_H) vt.scrollTop = Math.max(0, y - FF_ROW_H); else if (y > vt.scrollTop + FF_VIEW_H - 2 * FF_ROW_H) vt.scrollTop = y - FF_VIEW_H + 2 * FF_ROW_H; FF.scroll = vt.scrollTop; ffPaint(); }
+    const n = document.querySelector(`[data-ff-ix="${i}"]`);
+    if (n) n.focus();
+  });
 }
 
 /* ####################################################################################################
