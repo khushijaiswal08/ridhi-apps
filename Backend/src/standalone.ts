@@ -28,6 +28,7 @@ import { rulesFromDb } from './erp/door.ts';
 import { SAVE_ROUTES } from './saves/index.ts';
 import { JOBS } from './jobs/index.ts';
 import { TIMERS } from './jobs/timers.ts';
+import { makeOrderAlertsJob, alertsMode as alertsModeOf } from './jobs/order-alerts-job.ts';
 
 const env = processEnv;
 const log = (line: object) => console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
@@ -47,7 +48,20 @@ const gateway = async () => new AmazonGateway({ env, limiter: new DbLimiter(db),
 const projectId = env('FIREBASE_PROJECT_ID') || 'price-research-48ff3';
 const startedAt = new Date().toISOString();
 
-const runOne = (t: Task) => runTask(t, { jobs: JOBS, env, db, gateway });
+/* ORDER ALERT LIST (jobs/order-alerts-job.ts): scheduled only when ALERTS_JOB is 'dry' or 'write' and the database link is
+ * there. Off by default. 'write' changes live ERP data: never set it without Umesh's yes. */
+const alertsMode = alertsModeOf(env('ALERTS_JOB'));
+const jobs = { ...JOBS };
+const timerList = [...TIMERS];
+if (alertsMode !== 'off' && pgdb) {
+  jobs['order-alerts'] = makeOrderAlertsJob({
+    pg: pgdb, mode: alertsMode, log,
+    pagePath: env('ERP_PAGE') || new URL('../../Replenish-App/public/index.html', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
+    storage: env('ALERTS_LINE_HOLD') === '1' ? { lineHold: '1' } : {},
+  });
+  timerList.push({ name: 'orderalerts', schedule: 'every 5 minutes', tasks: () => [{ job: 'order-alerts' }] });
+}
+const runOne = (t: Task) => runTask(t, { jobs, env, db, gateway });
 const qOpts = { concurrency: Number(env('QUEUE_CONCURRENCY')) || 2, log };
 const runAtStart = env('RUN_AT_START') !== 'no';
 
@@ -59,7 +73,7 @@ const dbUrl = env('DATABASE_URL') || env('SUPABASE_DB_URL');
 if (env('QUEUE') === 'durable' && dbUrl) {
   const pq = new PgQueue(dbUrl, runOne, qOpts);
   await pq.start();
-  timers = await pq.startTimers(TIMERS, { runAtStart, log });
+  timers = await pq.startTimers(timerList, { runAtStart, log });
   let last: object = { durable: true };
   const refresh = async () => { last = await pq.stats(); };
   await refresh();
@@ -70,7 +84,7 @@ if (env('QUEUE') === 'durable' && dbUrl) {
   process.once('SIGTERM', bye);
 } else {
   const lq = new LocalQueue(runOne, qOpts);
-  timers = startTimers(TIMERS, t => lq.enqueue(t), { runAtStart, log });
+  timers = startTimers(timerList, t => lq.enqueue(t), { runAtStart, log });
   queueStats = () => ({ durable: false, ...lq.stats() });
 }
 
