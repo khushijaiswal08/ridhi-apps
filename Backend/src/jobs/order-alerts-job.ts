@@ -32,7 +32,8 @@ export function alertChanges(next: Map<string, AlertEntry>, d: { add: string[]; 
 
 export interface AlertsJobDeps {
   pg: PgDb;
-  pagePath: string;
+  /** the built ERP page to run: a fixed file, or a source that answers the LIVE page (deployed-page.ts livePageSource) */
+  pagePath: string | (() => { path: string; sha?: string });
   mode: AlertsMode;
   storage?: Record<string, string>;
   now?: () => number;
@@ -45,14 +46,15 @@ export interface AlertsJobDeps {
 export function makeOrderAlertsJob(d: AlertsJobDeps): JobDef {
   const now = d.now || Date.now;
   const cache = d.cache || new RegistersCache(d.pg, [...SOURCES.map(s => s.path), 'pt_baseDone', NODE]);
-  let page: { app: PageApp; mtime: number } | null = null;
+  let page: { app: PageApp; key: string; sha: string } | null = null;
   let busy = false;
 
-  /** The page's code, loaded again whenever the built page file changes (a new ERP release). */
-  const pageNow = (): PageApp => {
-    const mtime = statSync(d.pagePath).mtimeMs;
-    if (!page || page.mtime !== mtime) page = { app: loadPage(d.pagePath, { storage: d.storage || {} }), mtime };
-    return page.app;
+  /** The page's code, loaded again whenever the page changes (a new live release, or the fixed file edited). */
+  const pageNow = (): { app: PageApp; sha: string } => {
+    const src = typeof d.pagePath === 'string' ? { path: d.pagePath, sha: '' } : d.pagePath();
+    const key = src.path + '|' + statSync(src.path).mtimeMs;
+    if (!page || page.key !== key) page = { app: loadPage(src.path, { storage: d.storage || {} }), key, sha: src.sha || '' };
+    return page;
   };
 
   /** One all-or-nothing save per chunk, as the server (service role): the database's own rt_save, as pages save. */
@@ -76,12 +78,13 @@ export function makeOrderAlertsJob(d: AlertsJobDeps): JobDef {
         const failed = await cache.refresh();
         if (failed.length || !cache.complete) throw new Error(`registers not read: ${failed.join(', ') || 'first read incomplete'}`);
         const t1 = now();
-        const next = buildEntries(pageNow(), { ...cache.data });
+        const pg = pageNow();
+        const next = buildEntries(pg.app, { ...cache.data });
         const stored = ((cache.data[NODE] || {}) as any).l || {};
         const diff = diffEntries(next, stored);
         const why = safeToWrite(next, stored, diff);
         const changes = alertChanges(next, diff, now());
-        const facts = { mode: d.mode, lines: next.size, stored: Object.keys(stored).length, add: diff.add.length, change: diff.change.length,
+        const facts = { mode: d.mode, erpRelease: pg.sha.slice(0, 12) || 'fixed file', lines: next.size, stored: Object.keys(stored).length, add: diff.add.length, change: diff.change.length,
           remove: diff.remove.length, readMs: t1 - t0, workMs: now() - t1 };
         if (why) throw new Error('refused to write: ' + why);
         if (d.mode === 'write' && changes.length) await save(changes);

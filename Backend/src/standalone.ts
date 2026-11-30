@@ -29,6 +29,7 @@ import { SAVE_ROUTES } from './saves/index.ts';
 import { JOBS } from './jobs/index.ts';
 import { TIMERS } from './jobs/timers.ts';
 import { makeOrderAlertsJob, alertsMode as alertsModeOf } from './jobs/order-alerts-job.ts';
+import { livePageSource } from './erp/deployed-page.ts';
 
 const env = processEnv;
 const log = (line: object) => console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
@@ -56,7 +57,11 @@ const timerList = [...TIMERS];
 if (alertsMode !== 'off' && pgdb) {
   jobs['order-alerts'] = makeOrderAlertsJob({
     pg: pgdb, mode: alertsMode, log,
-    pagePath: env('ERP_PAGE') || new URL('../../Replenish-App/public/index.html', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
+    // the page code the staff run: the commit tagged live-site (ERP_PAGE = a fixed file instead, for tests)
+    pagePath: env('ERP_PAGE') || livePageSource(
+      new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
+      new URL('../.erp-pages', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
+      { onError: e => log({ job: 'order-alerts', warn: 'could not read the live ERP release; using the last one', error: String((e as Error)?.message || e).slice(0, 200) }) }),
     storage: env('ALERTS_LINE_HOLD') === '1' ? { lineHold: '1' } : {},
   });
   timerList.push({ name: 'orderalerts', schedule: 'every 5 minutes', tasks: () => [{ job: 'order-alerts' }] });
