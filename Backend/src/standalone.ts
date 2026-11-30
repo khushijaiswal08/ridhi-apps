@@ -14,6 +14,7 @@
 
 import { processEnv, SUPABASE_URL } from './lib/env.ts';
 import { Db } from './lib/db.ts';
+import { pgFromEnv } from './lib/pg.ts';
 import { AmazonGateway } from './lib/gateway.ts';
 import { DbLimiter } from './lib/limiter.ts';
 import { loadControls } from './lib/controls.ts';
@@ -36,6 +37,11 @@ if (!env('SUPABASE_SERVICE_KEY')) {
 }
 
 const db = new Db(SUPABASE_URL, env('SUPABASE_SERVICE_KEY'), 'backend');
+const pgdb = pgFromEnv(env);   // direct database link for all-or-nothing saves (DATABASE_URL in .env)
+let dbCheck: object = { ok: false, error: 'DATABASE_URL is not set' };
+const checkDb = async () => { if (pgdb) dbCheck = await pgdb.ping(); };
+await checkDb();
+setInterval(checkDb, 60_000).unref();
 const gateway = async () => new AmazonGateway({ env, limiter: new DbLimiter(db), controls: await loadControls(db) });
 const projectId = env('FIREBASE_PROJECT_ID') || 'price-research-48ff3';
 const startedAt = new Date().toISOString();
@@ -54,7 +60,7 @@ await startServer({
   erpRules: rulesFromDb(new Db(SUPABASE_URL, env('SUPABASE_SERVICE_KEY'), 'core')),
   apiRoutes: ROUTES,
   saveRoutes: SAVE_ROUTES,
-  health: () => ({ startedAt, timers, queue: queue.stats() }),
+  health: () => ({ startedAt, timers, queue: queue.stats(), database: dbCheck }),
 }, port, host);
 
 log({ msg: `R-one backend running on http://${host}:${port}`, timers, check: `http://${host}:${port}/health` });
