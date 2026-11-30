@@ -46,15 +46,33 @@ export function buildEntries(app: PageApp, given: Record<string, unknown>): Map<
   const lists: Record<string, unknown> = { ...given, pt_baseData: mergeBase(given.pt_baseData, given.pt_baseDone) };
   for (const s of SOURCES) s.put(app, lists[s.path] ?? null);
   const soDue = app.call('ordDueIndex');
+  const lines = app.call<any[]>('ordLines');
+  if (!Array.isArray(lines)) throw new Error('order-alerts: the page code gave no order lines');
   const out = new Map<string, AlertEntry>();
-  for (const l of app.call<any[]>('ordLines')) {
+  for (const l of lines) {
     const e = app.call('oalEntry', l, soDue);
     if (e) out.set(e.id, e);
   }
   return out;
 }
 
-const FIELDS = ['no', 'sku', 'ch', 'what', 'qty', 'pr', 'fs', 'due', 'dh', 'st', 'tab', 'id'];
+/** BEFORE ANY WRITE: refuse a result that looks broken, with the reason. A server copy of the page that failed quietly (a list
+ *  not read, a rule throwing) shows up as far fewer lines, or as most lines changing at once; writing that would wipe the
+ *  list everybody reads. '' = safe to write. */
+export function safeToWrite(next: Map<string, AlertEntry>, stored: Record<string, any> | null, d: { add: string[]; change: string[]; remove: string[] },
+  o: { minKeep?: number; maxChangeShare?: number } = {}): string {
+  const had = Object.keys(stored || {}).length;
+  if (next.size === 0) return 'the server worked out no lines at all';
+  const keep = o.minKeep ?? 0.8, share = o.maxChangeShare ?? 0.5;
+  if (had >= 100 && next.size < had * keep) return `only ${next.size} lines against ${had} stored (below ${Math.round(keep * 100)}%)`;
+  if (had >= 100 && (d.change.length + d.remove.length) > had * share) return `${d.change.length + d.remove.length} of ${had} lines would change or go (over ${Math.round(share * 100)}%)`;
+  for (const [k, e] of next) {
+    if (!e || e.id !== k || typeof (e as any).no !== 'string' || typeof (e as any).sku !== 'string') return `line ${k} is not a proper entry`;
+  }
+  return '';
+}
+
+const FIELDS =['no', 'sku', 'ch', 'what', 'qty', 'pr', 'fs', 'due', 'dh', 'st', 'tab', 'id'];
 export const fingerprint = (e: any) => (e ? FIELDS.map(f => e[f]).join('|') : '');
 
 /** What a write would change: lines to add, to update, to remove. */
