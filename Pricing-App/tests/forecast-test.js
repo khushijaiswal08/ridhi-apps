@@ -48,6 +48,7 @@ function load(opt) {
   }, opt.extra || {}));
   vm.runInContext(AL_SRC + '\n' + FO_SRC + `
 ;this.__x = { FO, FO_M, FO_DEF, FO_ST, foCompute, foModel, foBacktest, foLyIndex, foKid, foFor, foRender, foShownFams, foChipsHtml, foTableHtml, foActHtml, foHeroHtml,
+  FO_RS, foRsGo, foRsAuto, foRsLineHtml, foRsBtnHtml, foAvailHtml, foBarHtml,
   AL, foDrawerOpen, foDrawerClose, foDrawerHtml, foFind, foStory, foTrace, foCsvText, foVisibleKids, alGroupAdd, alAdd, alCompute };`, ctx);
   return Object.assign(ctx.__x, { ctx, store, dom });
 }
@@ -388,7 +389,10 @@ console.log('== 14. the wiring: tab, menu, pane, ORDER, styles only for this pag
   ok('every Forecast style is under #paneFcast (or the page behind it while it is open)', a > 0 && sels.length > 80 && sels.every(sel => split(sel).every(p => /#paneFcast|body:has\(#paneFcast:not\(\.hide\)\)/.test(p))), sels.filter(sel => !split(sel).every(p => /#paneFcast|body:has\(#paneFcast/.test(p))).slice(0, 3).join(' | '));
   ok('light and dark tokens, the dark ones twice (the 🌙 switch and the system)', /:root\[data-theme="dark"\] #paneFcast \{/.test(block) && /:root:not\(\[data-theme="light"\]\) #paneFcast \{/.test(block));
   ok('no library on the page itself (ECharts loads only when the drawer opens)', !/<script[^>]+echarts/i.test(html) && /sdcLoadCharts\(\)/.test(FO_SRC));
-  ok('the engine never calls Amazon or writes a number: only the settings document', !/baCall\(|spCall|adsPost|saveStockDoc|saveHealthCache/.test(FO_SRC) && (FO_SRC.match(/setDoc\(/g) || []).length === 1 && /FO_DOC = \['history', 'forecast'\]/.test(FO_SRC));
+  const rsA = FO_SRC.indexOf('/* ----- FRESH STOCK'), rsB = FO_SRC.indexOf('/* ----- ⬇ CSV'), RS = FO_SRC.slice(rsA, rsB), NO_RS = FO_SRC.slice(0, rsA) + FO_SRC.slice(rsB);
+  ok('the engine never calls Amazon or writes a number: only the settings document (outside the fresh-stock block)', rsA > 0 && rsB > rsA && !/baCall\(|spCall|adsPost|saveStockDoc|saveHealthCache|pollReport/.test(NO_RS) && (NO_RS.match(/setDoc\(/g) || []).length === 1 && /FO_DOC = \['history', 'forecast'\]/.test(NO_RS));
+  ok('…the fresh-stock block: READ-ONLY on Amazon (the FBA stock report only), saved with saveStockDoc, one lock document', !/baCall\(|spCall|adsPost|saveHealthCache|setDoc\(doc\(db, 'stock'/.test(RS) && (RS.match(/pollReport\(/g) || []).length === 1
+    && /pollReport\(\{ age: 'create', brand: b \}, \{ age: 'poll', brand: b \}/.test(RS) && (RS.match(/saveStockDoc\(/g) || []).length === 1 && /saveStockDoc\(b, map, inMap\)/.test(RS) && (RS.match(/setDoc\(/g) || []).length === 1 && /doc: \['history', 'forecast_stock'\]/.test(RS));
   ok('docs/sales-metrics.md has the forecast rules', ['### Forecast — weeks used', '### Forecast — base', '### Forecast — season', '### Forecast — trend', '### Forecast — range and confidence', '### Days of cover and runs out', '### Reorder status'].every(s => fs.readFileSync(path.join(__dirname, '..', 'docs', 'sales-metrics.md'), 'utf8').includes(s)));
 }
 
@@ -471,5 +475,121 @@ console.log('== 16. the family total, sizes out, no stock data, the "on the way"
   ok('"some SKUs: no stock data" is a grey ⓘ beside the number', /<i class="fo-i" title="Some SKUs: no stock data" aria-label="Some SKUs: no stock data">ⓘ<\/i>8,000/.test(html));
 }
 
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+/* ---- FRESH STOCK (30 Nov 2026): auto refresh > 24 h on live, one at a time for the team, the button, the date badge, available, test site ---- */
+const H = 36e5, iso = t => new Date(t).toISOString();
+/** One shared fake Firestore (every "user" reads and writes the same documents) + the FBA stock report. */
+function fakeFs(pullMs) {
+  const docs = {}, calls = { pull: [], save: [] };
+  const clone = v => JSON.parse(JSON.stringify(v));
+  return { docs, calls,
+    user(who, opt) {
+      opt = opt || {};
+      const P = page({ fx: false, extra: opt.extra });
+      P.ctx.VI.data.stock = clone(W.stock);
+      ['SP', 'CPC'].forEach(b => { P.ctx.VI.data.stock[b].at = opt.at === null ? '' : iso(opt.at || Date.now() - 30 * H); });
+      Object.assign(P.ctx, {
+        db: {}, doc: (d, a, b) => a + '/' + b, HEALTH: {}, myBrands: () => ['SP', 'CPC'],
+        getDoc: async k => ({ exists: () => k in docs, data: () => { const v = clone(docs[k]); if (k.startsWith('stock/')) v.at = { toDate: () => new Date(v.atMs) }; return v; } }),
+        setDoc: async (k, v) => { docs[k] = clone(v); },
+        pollReport: async c => { calls.pull.push(who + ':' + c.brand); await new Promise(r => setTimeout(r, pullMs)); return { rows: [{ sku: 'K1-SKU', available: 320, reserved: 20, onhand: 344, total: 999, inb: [0, 5, 0] }] }; },
+        stockInMap: rows => { const o = {}; rows.forEach(r => { if (r.inb) o[r.sku] = r.inb; }); return o; },
+        saveStockDoc: async (b, map, inMap) => { calls.save.push(who + ':' + b); docs['stock/' + b] = { m: map, n: Object.keys(map).length, atMs: Date.now(), in: inMap }; return 1; },
+      });
+      P.ctx.ME = { admin: true, tabs: [], email: who };
+      P.FO_RS.confirm = 5; P.FO_RS.poll = 10;
+      return P;
+    } };
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  console.log('== 17. fresh stock: auto refresh, one at a time, button, date badge, available, test site ==');
+  {
+    const F = fakeFs(40), A = F.user('a@x.com');
+    const p = A.foRsAuto();
+    await wait(20);
+    ok('opening Forecast with stock older than 24 h starts the refresh at once, with the progress line', /Getting today's stock from Amazon… \(1–3 min\)/.test(A.foRsLineHtml()) && F.calls.pull.length === 1, A.foRsLineHtml());
+    ok('…and the Refresh stock button is disabled while it runs', /data-fo-act="rstock"[^>]* disabled>Getting stock…/.test(A.foRsBtnHtml()), A.foRsBtnHtml());
+    await p;
+    ok('…both brands pulled with the FBA stock report and saved with saveStockDoc', F.calls.pull.join() === 'a@x.com:SP,a@x.com:CPC' && F.calls.save.join() === 'a@x.com:SP,a@x.com:CPC', F.calls.pull.join());
+    const st = A.ctx.VI.data.stock.SP;
+    ok('…the Forecast now reads today\'s stock (AVAILABLE units, not on-hand / total), inbound kept', st.m['K1-SKU'] === 320 && Date.now() - Date.parse(st.at) < 6e4 && st.in['K1-SKU'][1] === 5);
+    const r = A.foFor('SP'), k1 = r.fams.flatMap(f => f.kids).find(k => k.asin === 'K1');
+    ok('…its cover uses 320 available; reserved 20 / on-hand 344 only shown', k1 && k1.stock === 320 && k1.stockRes === 20 && k1.stockOh === 344, k1 && [k1.stock, k1.stockRes, k1.stockOh].join());
+    ok('…the drawer says "Available 320 · Reserved 20 · On-hand 344"', /Available 320 · Reserved 20 · On-hand 344/.test(A.foAvailHtml(k1)) && /Available 320 <span/.test(A.foAvailHtml({ stock: 320, stockRes: null, stockOh: null })));
+    ok('…the drawer itself carries the line', /fo-avail/.test(A.foDrawerHtml(A.foFind(k1.key))));
+    ok('…the shared lock says done, by whom', F.docs['history/forecast_stock'].state === 'done' && F.docs['history/forecast_stock'].by === 'a@x.com');
+    ok('…the badge is green "Stock as of … IST" and the button shows the last refresh time', /fo-rs-b is-fresh">Stock as of \d+ \w{3} \d\d:\d\d IST</.test(A.foRsLineHtml()) && /title="Last refresh [^"]+ by a@x\.com"/.test(A.foRsBtnHtml()) && /Refresh stock <small class="muted">\d\d:\d\d IST<\/small>/.test(A.foRsBtnHtml()), A.foRsBtnHtml());
+    ok('the bar has the Refresh stock button and the stock line', /data-fo-act="rstock"/.test(A.foBarHtml()) && /<p class="fo-rs" id="foRs" role="status">/.test(A.foBarHtml()));
+  }
+  {
+    const F = fakeFs(5), A = F.user('a@x.com', { at: Date.now() - 2 * H });
+    await A.foRsAuto();
+    ok('stock 2 hours old: opening Forecast does NOT pull', F.calls.pull.length === 0);
+  }
+  {
+    const F = fakeFs(40), A = F.user('a@x.com'), B = F.user('b@x.com');
+    await Promise.all([A.foRsAuto(), B.foRsAuto()]);
+    const who = [...new Set(F.calls.pull.map(c => c.split(':')[0]))];
+    ok('two users opening at once: only ONE pulls (2 reports, one browser)', F.calls.pull.length === 2 && who.length === 1, F.calls.pull.join());
+    const other = who[0] === 'a@x.com' ? B : A;
+    ok('…the other waited and re-read today\'s stock', other.ctx.VI.data.stock.SP.m['K1-SKU'] === 320 && other.ctx.VI.data.stock.CPC.m['K1-SKU'] === 320);
+    const C = F.user('c@x.com');
+    await C.foRsAuto();
+    ok('a third user within the hour after: no pull, only a re-read', F.calls.pull.length === 2 && C.ctx.VI.data.stock.SP.m['K1-SKU'] === 320);
+    const D = F.user('d@x.com');
+    F.docs['history/forecast_stock'] = { state: 'run', id: 'zz', by: 'e@x.com', at: Date.now(), beat: Date.now() };
+    const pd = D.foRsAuto();
+    await wait(15);
+    ok('a colleague\'s run still beating: wait, "started by" them, no pull', D.FO.rs.wait === true && /started by e@x\.com/.test(D.foRsLineHtml()) && F.calls.pull.length === 2, D.foRsLineHtml());
+    F.docs['history/forecast_stock'] = { state: 'done', id: 'zz', by: 'e@x.com', at: Date.now() };
+    await pd;
+    ok('…when it is done the stock is re-read, still no pull', D.FO.rs.wait === false && F.calls.pull.length === 2);
+    F.docs['history/forecast_stock'] = { state: 'run', id: 'zz', by: 'e@x.com', at: Date.now() - 2 * H, beat: Date.now() - 15 * 6e4 };
+    const E = F.user('e2@x.com');
+    await E.foRsAuto();
+    ok('a run that stopped beating (> 10 min) does not block: this browser pulls', F.calls.pull.filter(c => c.startsWith('e2@')).length === 2);
+  }
+  {
+    const F = fakeFs(5), A = F.user('a@x.com', { at: Date.now() - 2 * H });
+    F.docs['history/forecast_stock'] = { state: 'done', id: 'old', by: 'x@x.com', at: Date.now() - 3 * H };
+    await A.foRsGo(true);
+    ok('Refresh stock on fresh stock: pulls both brands on demand', F.calls.pull.length === 2);
+    await A.foRsGo(true);
+    ok('…pressed again within the hour: re-reads, says when and by whom, no second pull', F.calls.pull.length === 2 && /Stock was refreshed .* by a@x\.com — read again\./.test(A.foRsLineHtml()), A.foRsLineHtml());
+  }
+  {
+    const F = fakeFs(5), now = Date.parse('2026-11-30T06:10:00Z');
+    const A = F.user('a@x.com', { at: Date.parse('2026-11-30T05:10:00Z') });
+    ok('badge: "Stock as of 30 Nov 10:40 IST" in green within 24 h', /<span class="fo-rs-b is-fresh">Stock as of 30 Nov 10:40 IST<\/span>/.test(A.foRsLineHtml(now)), A.foRsLineHtml(now));
+    ok('…amber "may be out of date" after 24 h', /<span class="fo-rs-b is-old">Stock as of 30 Nov 10:40 IST — may be out of date<\/span>/.test(A.foRsLineHtml(now + 25 * H)));
+    A.ctx.VI.data.stock.CPC.at = '2026-11-28T05:10:00Z'; A.FO.brand = 'ALL';
+    ok('…Both shows the OLDER brand\'s date', /Stock as of 28 Nov 10:40 IST — may be out of date/.test(A.foRsLineHtml(now)));
+    const N = F.user('n@x.com', { at: null }); N.FO.brand = 'SP';
+    ok('…no stock at all: "No stock data" (amber)', /fo-rs-b is-old">No stock data/.test(N.foRsLineHtml()));
+    const css = SRC('styles.css');
+    ok('…green / amber tokens on the badge', /#paneFcast \.fo-rs-b\.is-fresh \{ background: var\(--fo-green-bg\); color: var\(--fo-green\); \}/.test(css) && /#paneFcast \.fo-rs-b\.is-old \{ background: var\(--fo-amber-bg\); color: var\(--fo-amber\); \}/.test(css));
+  }
+  for (const [name, extra] of [['test site', { window: { __TEST_ERP: { sbOn: true } } }], ['localhost', { location: { hostname: 'localhost' } }]]) {
+    const F = fakeFs(5), A = F.user('a@x.com', { extra });
+    const before = A.ctx.VI.data.stock.SP.m;
+    await A.foRsAuto(); await A.foRsGo(true);
+    ok(`${name}: never pulls; "Test site — stock refreshes on live Sellora"; the saved stock stays; the button is off`, F.calls.pull.length === 0 && F.calls.save.length === 0 && A.ctx.VI.data.stock.SP.m === before
+      && /Test site — stock refreshes on live Sellora/.test(A.foRsLineHtml()) && /data-fo-act="rstock" title="Test site — stock refreshes on live Sellora" disabled>/.test(A.foRsBtnHtml()));
+  }
+  {
+    const F = fakeFs(5), A = F.user('a@x.com');
+    A.ctx.pollReport = async () => { throw new Error('quota'); };
+    const before = A.ctx.VI.data.stock.SP.m;
+    await A.foRsAuto();
+    ok('a failed pull keeps the saved stock and says so', A.ctx.VI.data.stock.SP.m === before && /Could not get today's stock: Ridhi: quota/.test(A.foRsLineHtml()) && F.docs['history/forecast_stock'].state === 'fail', A.foRsLineHtml());
+  }
+  {
+    const F = fakeFs(5), A = F.user('v@x.com', { extra: {} });
+    A.ctx.ME = { admin: false, tabs: ['fcast'], email: 'v@x.com' };
+    await A.foRsAuto();
+    ok('no Listing Health / Inventory Age right (cannot write stock): no pull, the button says why', F.calls.pull.length === 0 && /title="Needs Listing Health or Inventory Age access" disabled/.test(A.foRsBtnHtml()));
+  }
+})().catch(e => { fail++; console.log('  FAIL fresh-stock tests threw — ' + (e && e.stack || e)); }).then(() => {
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+});
