@@ -263,19 +263,18 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     Object.assign(K.getCL(), { sku: 'RTC210-80120', colour: 'Moss Green', size: '120x80', price: '39.99' });
     await K.clPrepare();
     const L = K.getCL();
-    ok('title "…Tablecloth 120x80 Inch" — the AI\'s 80x120 written bigger-first, under Fixed', L.ai.title.text === 'Ridhi Moss Green Hand Block Print Rectangle Tablecloth 120x80 Inch' && L.ai.title.fixed.includes('80x120 Inch → 120x80 Inch'), L.ai.title.text + ' :: ' + L.ai.title.fixed.join(' · '));
+    ok('title "…Tablecloth 120x80 Inch" — the size AS TYPED (120x80), the AI\'s own 80x120 put back to it (2 Dec 2026: the typed size is the source)', L.ai.title.text === 'Ridhi Moss Green Hand Block Print Rectangle Tablecloth 120x80 Inch' && L.ai.title.fixed.includes('80x120 Inch → 120x80 Inch'), L.ai.title.text + ' :: ' + L.ai.title.fixed.join(' · '));
     ok('search terms keep "120x80" (never 80x120); "seater" alone and the seasons its title does not say (fall, holiday) are gone', /\b120x80\b/.test(L.ai.kw.text) && !/80x120|seater|\bfall\b|holiday/.test(L.ai.kw.text), L.ai.kw.text);
-    ok('bullets / description: "80 x 120 inches" → "120 x 80 inches", under Fixed', /120 x 80 inches/.test(L.ai.bullets.text[1]) && L.ai.bullets.fixed.includes('80 x 120 inches → 120 x 80 inches') && /120 x 80 inches/.test(L.ai.desc.text) && L.ai.desc.fixed.includes('80 x 120 inches → 120 x 80 inches'), L.ai.bullets.fixed.join(' · ') + ' | ' + L.ai.desc.text);
+    ok('bullets / description: the copied "80 x 120 inches" (the same size, the other way round) → the TYPED order "120 x 80 inches", each text\'s own spacing kept, "(as typed)" under Fixed (2 Dec 2026)', /120 x 80 inches/.test(L.ai.bullets.text[1]) && (L.ai.bullets.fixed || []).includes('80 x 120 inches → 120 x 80 inches (as typed)') && /120 x 80 inches/.test(L.ai.desc.text), (L.ai.bullets.fixed || []).join(' · ') + ' | ' + L.ai.desc.text);
     const h = html(K), kc = cardOf(h, 'kw');
     ok('the keyword diff is short: "Kept N · Removed N · Added N", three short lines, the full lists folded under "Show details"', /<b data-ai-kwcount>Kept \d+ · Removed \d+ · Added \d+<\/b>/.test(kc) && (kc.match(/class="ai-kwl"/g) || []).length >= 3
       && /<details class="ai-kwmore"><summary>Show details<\/summary>/.test(kc), strip(kc).slice(0, 300));
     fs.writeFileSync(path.join(require('os').tmpdir(), 'cl-sizeorder.html'), h);
-    // the size box: typed smaller-first → said, with a one-click fix
+    // (2 Dec 2026) the size box: "80x120" typed is accepted as typed — no "Size order" suggestion anywhere
     L.size = '80x120';
     const h2 = html(K);
-    ok('the Size box: "80x120" → "Size order — 80x120 should be 120x80 (length × breadth, bigger first)" with "Use 120x80"', /Size order — 80x120 should be 120x80 \(length × breadth, bigger first\) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="120x80">Use 120x80<\/button>/.test(h2));
-    K.clClick({ dataset: { cl: 'sizeuse', clV: '120x80' } });
-    ok('…one click: 120x80', L.size === '120x80');
+    ok('the Size box: "80x120" → no "Size order" line, no "Use 120x80"; the readiness list does not ask for it either', !/Size order/.test(h2) && !/data-cl-v="120x80">Use 120x80/.test(h2) && L.size === '80x120');
+    L.size = '120x80';
     // likely typos before Check with Amazon: a suggestion only, one click to take it
     L.colour = 'Nature Spring';
     L.fields.fabric_type = '1005 cotton';

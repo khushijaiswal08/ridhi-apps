@@ -1,7 +1,7 @@
 /* Fix all titles (src/app/listing/title-fix.js) over the real Listing Rules, Workspace, Fix all, send path and Listing History, in a stub page.
  *   node tests/title-fix-test.js
- * Mock data: parent PB of napkins — good siblings that say "Block Print", one child per title problem (template, size format, dimension
- * order, under-optimized, too long, keyword missing), one child with ALL of them, one whose Amazon facts have no material, one whose
+ * Mock data: parent PB of napkins — good siblings that say "Block Print", one child per title problem (template — a word said twice in S1
+ * and D1 since 2 Dec 2026, when size format / order stopped being problems — under-optimized, too long, keyword missing), one child with ALL of them, one whose Amazon facts have no material, one whose
  * Amazon colour is not the catalogue's, one whose colour is so long the required parts pass 75; parent PC (no Block Print in the family)
  * with a child whose print goes to fit 75. Every new title is judged again by every rule; edits are judged live; the test site sends
  * nothing; each send is in the change log (History, Put back) and Listing History ("Titles · Fix all"); fixed children leave the rows. */
@@ -23,12 +23,13 @@ const KIDS = {
   G4: { title: GOOD('18x18', 'Sage'), cat: { color: 'Sage', size: '18x18' } },
   // OUR TITLE FORMAT (20 Nov 2026): a title in its own word order is not an error — T1 now holds a real mistake, a misspelt word
   T1: { title: 'Ridhi Cloth Napkns 100% Cotton 18 x 18 Inch Block Print - Rust', cat: { color: 'Rust', size: '18x18' }, want: ['title_template'] },
-  S1: { title: 'Ridhi Cloth Napkins 100% Cotton 20x20 Inches Block Print - Navy', cat: { color: 'Navy', size: '20x20' }, want: ['size_format'] },
-  D1: { title: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print - Teal', cat: { color: 'Teal', size: '20x14' }, want: ['dimension_order'] },
+  // (2 Dec 2026) a size is accepted as written: S1 and D1 now each say a word twice (a real title mistake); D1's "14 x 20" stays as written
+  S1: { title: 'Ridhi Cloth Napkins Napkins 100% Cotton 20 x 20 Inch Block Print - Navy', cat: { color: 'Navy', size: '20x20' }, want: ['title_template'] },
+  D1: { title: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print Print - Teal', cat: { color: 'Teal', size: '20x14' }, want: ['title_template'] },
   O1: { title: 'Ridhi Cloth Napkins Cotton 18 x 18 Inch Block Print - Pink', cat: { color: 'Pink', size: '18x18' }, want: ['title_length'] },
   L1: { title: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Reusable Dinner Napkins for Kitchen Party - Ivory', cat: { color: 'Ivory', size: '18x18' }, want: ['title_length'] },
   K1: { title: 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Reusable Dinner - Mustard', cat: { color: 'Mustard', size: '20x20' }, want: ['title_keyword'] },
-  A1: { title: 'Napkins Ridhi Cotton 14x20 - Plum', cat: { color: 'Plum', size: '20x14' }, want: ['dimension_order', 'title_keyword', 'title_length', 'title_template'] },   // no unit: "Missing Inch" (title_template)
+  A1: { title: 'Napkins Ridhi Cotton 14x20 - Plum', cat: { color: 'Plum', size: '20x14' }, want: ['title_keyword', 'title_length'] },   // (2 Dec 2026) "14x20", no unit: accepted as written
   M1: { title: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Reusable Dinner Napkins for Party - Olive', cat: { color: 'Olive', size: '18x18' }, amz: { material: '' } },
   C1: { title: 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Reusable Dinner Napkins Set - Black', cat: { color: 'Black', size: '20x20' }, amz: { color: 'Red' } },
   X1: { title: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Reusable Napkins - Indigo Blue and Rust Orange Stripe', cat: { color: 'Indigo Blue and Rust Orange Stripe', size: '18x18' } },
@@ -117,7 +118,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const by = Object.fromEntries(rows.map(r => [r.row.sku, r.hits.map(h => h.detector).sort()]));
     Object.entries(KIDS).filter(([, k]) => k.want).forEach(([sku, k]) => ok(`${sku}: ${k.want.join(' + ')}`, JSON.stringify(by[sku]) === JSON.stringify(k.want.slice().sort()), JSON.stringify(by[sku])));
     ok('the good siblings (G0–G4, P0, P1) have no title problem', ['G0', 'G1', 'G2', 'G3', 'G4', 'P0', 'P1'].every(s => !by[s]), Object.keys(by).join());
-    ok('the six problems are the ones fixed (TT_DETS)', JSON.stringify(C.TT_DETS) === JSON.stringify(['title_template', 'size_format', 'dimension_order', 'title_length', 'title_keyword']));
+    ok('the problems fixed (TT_DETS): title mistake, length, keyword — no size format / size order (2 Dec 2026)', JSON.stringify(C.TT_DETS) === JSON.stringify(['title_template', 'title_length', 'title_keyword']));
   }
 
   console.log('== the Workspace: each title row gets ONE "Fix N titles" — its own count; the popup is the family\'s ==');
@@ -126,8 +127,8 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const kids = C.faKids('SP', 'PB');
     const groups = C.faGroups('SP', 'PB', kids);
     const tt = groups.filter(g => g.kind === 'ttl');
-    ok('every title problem is a "ttl" row (one per problem, "Title too long" its own)', tt.length >= 5 && tt.some(g => g.key === 'title' && g.name === 'Title too long') && tt.some(g => g.name === 'Size formatting inconsistent')
-      && tt.some(g => g.name === 'Size order') && tt.some(g => g.name === 'Title mistake') && tt.some(g => g.name === 'Important title keyword missing') && tt.some(g => g.name === 'Title slightly under-optimized'),
+    ok('every title problem is a "ttl" row (one per problem, "Title too long" its own); no size rows', tt.length >= 4 && tt.some(g => g.key === 'title' && g.name === 'Title too long') && !tt.some(g => /Size formatting|Size order|Variation naming/.test(g.name))
+      && tt.some(g => g.name === 'Title mistake') && tt.some(g => g.name === 'Important title keyword missing') && tt.some(g => g.name === 'Title slightly under-optimized'),
       groups.map(g => g.key + ':' + g.kind + ':' + g.kids.length).join(' '));
     const html = C.faBlockHtml('SP', 'PB');
     const n = C.ttRows('SP').filter(r => r.row.parent === 'PB').length;
@@ -137,12 +138,12 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     ok(`each title row's button shows ITS OWN count ("Fix ${own.join(' / ')} titles"), not the family's ${n}`, btns.length === tt.length && JSON.stringify(btns) === JSON.stringify(want) && own.some(k => k !== n) && !/>Fix all \d+ children</.test(html), btns.join(' ') + ' | want ' + want.join(' '));
     ok('…its tooltip names the family total the popup shows', tt.every(g => new RegExp(`data-fa-row="SP\\|PB\\|${g.key.replace(/[|:]/g, m => '\\' + m)}"[^>]*title="[^"]*the preview shows all ${n} children of this family`).test(html)), html.match(/data-fa-act="fix"[^>]*>/g));
     ok('…what we will do, in plain words', /Each child keeps its own title — only its real mistakes corrected, every other word as it is — every title problem of the family fixed at once/.test(html));
-    C.FA.open.add('SP|PB|rule:size_format');
+    C.FA.open.add('SP|PB|rule:title_template');
     ok('"› Show all": a child whose facts are not read yet says "read from Amazon when you press Fix all", with its own Fix', /S1[^]*read from Amazon when you press Fix all[^]*data-fa-act="one"[^>]*data-fa-sku="S1"/.test(C.faBlockHtml('SP', 'PB')));
     ok('nothing read from Amazon just by drawing', gets.length === 0, gets.join());
 
     console.log('== Fix all → the preview reads what Sellora does not hold, then shows every child ==');
-    const pr = C.faStart('SP|PB|rule:size_format');
+    const pr = C.faStart('SP|PB|rule:title_template');
     ok('the popup says it is reading (nothing changes on Amazon)', /Reading the listings' attributes from Amazon… 0 of \d+/.test(C.el('spModalBox').innerHTML), strip(C.el('spModalBox').innerHTML).slice(0, 200));
     await ready(C);
     const run = C.TT.run;
@@ -153,7 +154,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const expect = {
       T1: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print - Rust',
       S1: 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print - Navy',
-      D1: 'Ridhi Cloth Napkins 100% Cotton 20 x 14 Inch Block Print - Teal',
+      D1: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print - Teal',
       // THE REMOVE-ALLOWLIST (22 Nov 2026): too long → only the material, the approved filler (whole phrases), the 74–75 short forms and —
       // last — the shape go; every other word stays ("Dinner" goes, "Napkins" stays; "Napkins Set" stays whole)
       L1: 'Ridhi Cloth Napkins 18 x 18 Inch Block Print Reusable Napkins - Ivory',
@@ -163,14 +164,14 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     };
     Object.entries(expect).forEach(([sku, t]) => ok(`${sku} → "${t}"`, p(sku).ok && p(sku).after === t, p(sku).after + ' · ' + p(sku).why));
     const diff = (x, y) => { const a = x.split(' '), b = y.split(' '); return a.length === b.length ? a.filter((w, i) => w !== b[i]).length : -1; };
-    ok('each keeps its own words in its own order: T1 only "Napkns" → "Napkins", D1 only the numbers swapped, S1 only its size', diff(KIDS.T1.title, p('T1').after) === 1 && diff(KIDS.D1.title, p('D1').after) === 2
-      && p('S1').after === KIDS.S1.title.replace('20x20 Inches', '20 x 20 Inch'), [p('T1').after, p('D1').after, p('S1').after].join(' | '));
-    ok('the size the family\'s way ("20 x 20 Inch", not "20x20 Inches"), the BIGGER number first — length × breadth, 30 Nov 2026 ("20 x 14", not "14 x 20")', p('S1').after.includes('20 x 20 Inch ') && p('D1').after.includes('20 x 14 Inch') && p('A1').after.includes('20 x 14 Inch'));
+    ok('each keeps its own words in its own order: T1 only "Napkns" → "Napkins", D1 only its second "Print" out, S1 only its second "Napkins" out', diff(KIDS.T1.title, p('T1').after) === 1 && p('D1').after === KIDS.D1.title.replace(' Print Print', ' Print')
+      && p('S1').after === KIDS.S1.title.replace('Napkins Napkins', 'Napkins'), [p('T1').after, p('D1').after, p('S1').after].join(' | '));
+    ok('(2 Dec 2026) every size exactly as written — D1 "14 x 20 Inch" and A1 "14x20" are never turned round or reformatted', p('D1').after.includes('14 x 20 Inch') && p('A1').after.includes('14x20') && !/20 x 14|20x14/.test(p('D1').after + p('A1').after), p('D1').after + ' | ' + p('A1').after);
     ok('"Block Print" added where the family says it (K1, A1), in its place in our order (before the product)', /Ridhi Block Print Cloth Napkins/.test(p('K1').after) && /Ridhi Block Print Cotton/.test(p('A1').after), p('K1').after + ' | ' + p('A1').after);
     ok('too long: the suggestion-words rule takes words out, its order kept (L1, M1, C1 — the colour the title says stays: C1 "Black")', ['L1', 'M1', 'C1'].every(s0 => p(s0).after.length <= 75) && /- Black$/.test(p('C1').after));
     ok('nothing invented: a title under 60 is not padded (O1, 58 characters) — held, "add words by hand"', !p('O1').ok && /^58 characters, under 60 — add words by hand in Listing Errors/.test(p('O1').why), p('O1').why);
     ok('every new title within 60–75 characters', Object.keys(expect).every(s0 => p(s0).after.length >= 60 && p(s0).after.length <= 75));
-    ok('what each fixes, in words ("Spelling: Napkns → Napkins", "Size: 20x20 Inches → 20 x 20 Inch")', p('T1').fixes.includes('Spelling: Napkns → Napkins') && p('S1').fixes.includes('Size: 20x20 Inches → 20 x 20 Inch'), p('T1').fixes.join() + ' | ' + p('S1').fixes.join());
+    ok('what each fixes, in words ("Spelling: Napkns → Napkins", "Repeated word: Napkins")', p('T1').fixes.includes('Spelling: Napkns → Napkins') && p('S1').fixes.includes('Repeated word: Napkins') && !p('S1').fixes.some(x => /^Size/.test(x)), p('T1').fixes.join() + ' | ' + p('S1').fixes.join());
     // every rule again on each new title, the family as it will be
     const ctx2 = p('S1').ctx2;
     Object.keys(expect).forEach(sku => {
@@ -181,7 +182,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     ok('every rule again on every new title: no title rule fails, nothing new fails', Object.keys(expect).every(sku => C.ttCheck('SP', C.HEALTH.SP.rows.find(r => r.sku === sku), p(sku).after, C.hCtx(), ctx2).pass));
 
     console.log('== held back, with the reason — nothing guessed, nothing reordered ==');
-    ok('A1: its mistakes corrected in place (Inch, 20 x 14, Block Print) — but its brand is not at the start, so it is held for a person (Sellora never reorders)', !p('A1').ok && /the brand is not at the start/.test(p('A1').why) && /^Napkins Ridhi/.test(p('A1').after), p('A1').why + ' · ' + p('A1').after);
+    ok('A1: its mistakes corrected in place (Block Print; its "14x20" as written) — but its brand is not at the start, so it is held for a person (Sellora never reorders)', !p('A1').ok && /the brand is not at the start/.test(p('A1').why) && /^Napkins Ridhi/.test(p('A1').after), p('A1').why + ' · ' + p('A1').after);
     // THE REMOVE-ALLOWLIST: X1 loses its material and "Reusable" — every other word (its second "Napkins", its long colour) stays, and it is
     // still over 75 → no suggestion: "Can't fit: needs a manual title"
     ok('X1: only the allowlist may go ("100% Cotton", "Reusable") — still over 75 with the rest → held back: "Can\'t fit: needs a manual title", nothing suggested',
@@ -191,8 +192,8 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const pop = C.el('spModalBox').innerHTML;
     const t = strip(pop);
     ok('title, sum line: "N children · every new title passes every title rule · 3 held back"', /Fix all titles — Parent PB/.test(t) && new RegExp(`${n - 3} children · every new title passes every title rule · 3 held back`).test(t), t.slice(0, 300));
-    ok('per child: SKU, colour · size, current → new title, characters before → after, what it fixes', /<b>S1<\/b><small>Navy · 20 x 20 Inch<\/small>/.test(pop) && /<small>Now<\/small> /.test(pop) && /<small>New<\/small> /.test(pop)
-      && /data-tt-n="SP\|S1">\d+<\/span> characters/.test(pop) && /Fixes: Size: 20x20 Inches → 20 x 20 Inch/.test(t), t.slice(0, 900));
+    ok('per child: SKU, colour · size, current → new title, characters before → after, what it fixes', /<b>S1<\/b><small>Navy · 20 ?x ?20 Inch<\/small>/.test(pop) && /<small>Now<\/small> /.test(pop) && /<small>New<\/small> /.test(pop)
+      && /data-tt-n="SP\|S1">\d+<\/span> characters/.test(pop) && /Fixes: Repeated word: Napkins/.test(t), t.slice(0, 900));
     ok('the changes marked: words that go struck through, words that come in highlighted', /<span class="kf-cut">Napkns<\/span>/.test(pop) && /<span class="tt-add">Napkins<\/span>/.test(pop) && /<span class="tt-add">Block<\/span>/.test(pop));
     ok('each one: "✓ Passes every title rule", a tick (ticked), "Edit new title"', (pop.match(/✓ Passes every title rule/g) || []).length === n - 3 && (pop.match(/data-tt-tick="[^"]+" checked/g) || []).length === n - 3 && (pop.match(/Edit new title/g) || []).length === n - 3);
     ok('held-back children listed with the reason (and Edit by hand)', (pop.match(/⚠ Held back: /g) || []).length === 3 && /⚠ Held back: 58 characters, under 60 — add words by hand/.test(pop) && (pop.match(/data-tt="hand"/g) || []).length === 3);
@@ -207,21 +208,21 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     C.ttInput({ dataset: { ttQ: '' }, value: 'plum' });
     ok('search "plum" → the search kept (the rows not matching hidden)', C.TT.run.q === 'plum');
     C.ttInput({ dataset: { ttQ: '' }, value: '' });
-    C.ttInput({ dataset: { ttEdit: 'SP|S1' }, value: 'Ridhi Cloth Napkins 100% Cotton 20x20 Block Print - Navy' });
+    C.ttInput({ dataset: { ttEdit: 'SP|S1' }, value: 'Ridhi Cloth Napkins Napkins 100% Cotton 20x20 Block Print - Navy' });
     let chk = C.ttRunCheck(C.TT.run, planOf(C, 'S1'));
-    ok('an edit that brings a problem back ("20x20", no unit) → ✕ with the rule, and it would be held back', !chk.pass && chk.fails.some(f => /Missing "Inch"/.test(f)), chk.fails.join(' | '));
+    ok('an edit that brings a problem back (the word twice) → ✕ with the rule, and it would be held back — its "20x20" with no unit is no problem (2 Dec 2026)', !chk.pass && chk.fails.some(f => /Repeated word/.test(f)) && !chk.fails.some(f => /Inch|Size/.test(f)), chk.fails.join(' | '));
     C.ttInput({ dataset: { ttEdit: 'SP|S1' }, value: 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Set - Navy' });
     chk = C.ttRunCheck(C.TT.run, planOf(C, 'S1'));
     ok('…edited again so it passes → ✓', chk.pass, chk.fails.join(' | '));
-    C.ttInput({ dataset: { ttEdit: 'SP|D1' }, value: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print - Teal' });
-    ok('D1 edited back to "14 x 20" → ✕ Size order', C.ttRunCheck(C.TT.run, planOf(C, 'D1')).fails.some(f => /Size order/.test(f)));
+    C.ttInput({ dataset: { ttEdit: 'SP|D1' }, value: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print Print - Teal' });
+    ok('D1 edited back to "Print Print" → ✕ Repeated word', C.ttRunCheck(C.TT.run, planOf(C, 'D1')).fails.some(f => /Repeated word/.test(f)));
 
     console.log('== Check with Amazon & send → the one send path ==');
     C.ttGo();
     await C.SQ.run.checked;
     const sq = C.SQ.run;
     ok(`Amazon checks the ${n - 4} that pass (D1's failing edit held back with its reason), nothing sent yet`, patchCalls(C, false).length === n - 4 && patchCalls(C, true).length === 0 && sq.jobs.length === n - 4
-      && !sq.jobs.some(j => j.sku === 'D1') && sq.opts.held.some(h => h.sku === 'D1' && /the edited title fails: still: Size order/.test(h.why)) && C.SQ.screens.slice(-1)[0] === 'Titles · Fix all', sq.opts.held.map(h => h.sku + ': ' + h.why).join(' | '));
+      && !sq.jobs.some(j => j.sku === 'D1') && sq.opts.held.some(h => h.sku === 'D1' && /the edited title fails: still: Title mistake/.test(h.why)) && C.SQ.screens.slice(-1)[0] === 'Titles · Fix all', sq.opts.held.map(h => h.sku + ': ' + h.why).join(' | '));
     ok('the edited S1 goes as edited; each patch is only that child\'s item_name', patchCalls(C, false).find(c => c.sku === 'S1').patches[0].value[0].value === 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Set - Navy'
       && patchCalls(C, false).every(c => c.patches.length === 1 && c.patches[0].path === '/attributes/item_name' && c.productType === 'NAPKIN'));
     await C.sqApprove();
@@ -274,12 +275,12 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
   console.log('== one child\'s Fix (any screen): the same popup, that one child, the same new title ==');
   {
     const { C } = setup({ facts: true });
-    const html = C.lrProblemHtml(C.healthOf(Object.assign({}, C.HEALTH.SP.rows.find(r => r.sku === 'S1')), C.hCtx()).found.find(h => h.detector === 'size_format'), { brand: 'SP', sku: 'S1' });
-    ok('a title problem\'s Fix button carries its rule (data-lr-det) and says what it opens', /data-lr-fix="lerr\|SP\|S1" data-lr-det="size_format" title="Shows the new title for this listing first \(Fix all titles\)">Fix</.test(html), html);
+    const html = C.lrProblemHtml(C.healthOf(Object.assign({}, C.HEALTH.SP.rows.find(r => r.sku === 'S1')), C.hCtx()).found.find(h => h.detector === 'title_template'), { brand: 'SP', sku: 'S1' });
+    ok('a title problem\'s Fix button carries its rule (data-lr-det) and says what it opens', /data-lr-fix="lerr\|SP\|S1" data-lr-det="title_template" title="Shows the new title for this listing first \(Fix all titles\)">Fix</.test(html), html);
     const other = C.lrProblemHtml({ sev: 'action', name: 'No price', detail: 'no price', detector: 'no_price', kind: 'lerr' }, { brand: 'SP', sku: 'A1' });
     ok('…any other problem\'s Fix is as it was (Opens Listing Errors)', !/data-lr-det/.test(other) && /title="Opens Listing Errors"/.test(other));
-    const rec = C.lrRecHtml({ sev: 'action', name: 'Dimension order inconsistent', detector: 'dimension_order', kind: 'lerr' }, { brand: 'SP', sku: 'A1' });
-    ok('the Workspace child view\'s rows too (lrRecHtml)', /data-lr-det="dimension_order"/.test(rec));
+    const rec = C.lrRecHtml({ sev: 'action', name: 'Title mistake', detector: 'title_template', kind: 'lerr' }, { brand: 'SP', sku: 'A1' });
+    ok('the Workspace child view\'s rows too (lrRecHtml)', /data-lr-det="title_template"/.test(rec));
     C.ttStartOne('SP', 'S1');
     await ready(C);
     ok('ttStartOne → the popup with only S1, the same new title as in Fix all', C.TT.run.plans.length === 1 && planOf(C, 'S1').after === 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print - Navy');
@@ -293,7 +294,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     await ready(C);
     ok('closed with Escape → the next Fix still opens its own popup', !C.TT.run.closed && C.TT.run.plans.length === 1 && C.TT.run.plans[0].sku === 'T1' && /Fix all titles — T1/.test(C.el('spModalBox').innerHTML));
     C.ttClick({ dataset: { tt: 'cancel' } });
-    C.faStart('SP|PB|rule:size_format', 'S1');
+    C.faStart('SP|PB|rule:title_template', 'S1');
     await ready(C);
     ok('the Workspace\'s own Fix on one child → that one child', C.TT.run.plans.length === 1 && C.TT.run.plans[0].sku === 'S1');
     C.ttClick({ dataset: { tt: 'cancel' } });
@@ -327,13 +328,14 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const tc = (sku, color, size) => C.ttBuild('SP', C.HEALTH.SP.rows.find(r => r.sku === sku), C.hCtx(), { va: { color, size, material: 'Cotton', item_shape: 'Rectangle' } });
     const b1 = tc('TC1', 'Mustard', '102x60');
     // OUR TITLE FORMAT (20 Nov 2026): its own words and order; "Hand Block Print" (the family's words) put in its place, whole — "Hand" never dropped
-    ok('TC1: "Hand Block Print" (as its sibling writes it) added before the shape, whole; to fit 75 "Cotton" and "Dining" go (the allowlist), "Table Cover" stays whole, then the 74–75 short forms; the shape stays; its own order kept',
-      b1.after === 'Ridhi Hand Block Print Rectangle Tablecloth 102x60 Inch Table Cover Mustard' && !b1.why && b1.fixWhat.includes('Missing "Hand Block Print"'), b1.after + ' · ' + b1.after.length + ' · ' + b1.why);
+    // (2 Dec 2026) the size is never shortened ("102 x 60 Inch" stays as written) — so the shape goes last to fit
+    ok('TC1: "Hand Block Print" (as its sibling writes it) added, whole; to fit 75 "Cotton" and "Dining" go (the allowlist), "Table Cover" stays whole; the size "102 x 60 Inch" as written; the shape goes last; its own order kept',
+      b1.after === 'Ridhi Hand Block Print Tablecloth 102 x 60 Inch Table Cover - Mustard' && !b1.why && b1.fixWhat.includes('Missing "Hand Block Print"'), b1.after + ' · ' + b1.after.length + ' · ' + b1.why);
     const b2 = tc('TC2', 'Red', '90x60');
     ok('…a title with no mistake is left exactly as it is', b2.after === 'Ridhi Tablecloth Rectangle 100% Cotton 90 x 60 Inch Hand Block Print - Red' && /no mistake/.test(b2.why), b2.after + ' · ' + b2.why);
     C.TT.read.set('SP|TC1', { va: { color: 'Mustard', size: '102x60', material: 'Cotton', item_shape: 'Rectangle' }, pt: 'TABLECLOTH', at: now });
     const p1 = C.ttPlans('SP', C.ttRows('SP').filter(r => r.row.parent === 'TCP'), C.hCtx()).get('TC1');
-    ok('…and it passes every title rule — ready to send', p1 && p1.ok && p1.after === 'Ridhi Hand Block Print Rectangle Tablecloth 102x60 Inch Table Cover Mustard', p1 && (p1.why || p1.after));
+    ok('…and it passes every title rule — ready to send', p1 && p1.ok && p1.after === 'Ridhi Hand Block Print Tablecloth 102 x 60 Inch Table Cover - Mustard', p1 && (p1.why || p1.after));
   }
 
   console.log('== the rules re-check holds a new title back ==');
@@ -341,9 +343,9 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const { C } = setup({ facts: true, rules: LR => { LR.issues.find(i => i.id === 'title_opt').params = { min: 73, max: 75 }; } });
     const plans = C.ttPlans('SP', C.ttRows('SP'), C.hCtx());
     const s1 = plans.get('S1');
-    // OUR TITLE FORMAT (20 Nov 2026): S1 is 63 characters before and after — its size is corrected and it goes; its length stays its own problem
-    // (nothing is invented to lengthen it); L1 (106) is cut to within the rule
-    ok('a title-length rule of 73–75: S1 (63 before, 63 after) goes with its size corrected; L1 (106) is cut to within 73–75', s1.ok && s1.after.length === 63 && plans.get('L1').ok && plans.get('L1').after.length >= 73 && plans.get('L1').after.length <= 75, JSON.stringify([s1.ok, s1.why, plans.get('L1').after.length]));
+    // OUR TITLE FORMAT (20 Nov 2026): S1 is 71 characters before, 63 after — taking its repeated word out makes it SHORTER than the 73–75
+    // rule, so it is held (nothing is invented to lengthen it); L1 (106) is cut to within the rule
+    ok('a title-length rule of 73–75: S1 (71 → 63 with its repeated word out) is held — it would be made shorter than the rule; L1 (106) is cut to within 73–75', !s1.ok && /under-optimized — 63 characters/.test(s1.why) && plans.get('L1').ok && plans.get('L1').after.length >= 73 && plans.get('L1').after.length <= 75, JSON.stringify([s1.ok, s1.why, plans.get('L1').after.length]));
     const sizes = C.ttPlans('SP', C.ttRows('SP'), C.hCtx());
     // OUR TITLE FORMAT: a title already too short goes with its mistakes corrected when it is not made shorter (nothing is invented to lengthen it)
     ok('nothing is sent that fails a rule — except a length it already had and that is not made worse', [...sizes.values()].filter(p => p.ok).every(p => p.after.length >= 73 || (p.before.length < 73 && p.after.length >= p.before.length)), [...sizes.values()].filter(p => p.ok).map(p => p.sku + ':' + p.before.length + '→' + p.after.length).join());

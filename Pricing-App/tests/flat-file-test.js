@@ -145,18 +145,18 @@ if (require.main === module) (async () => {
     ok('another person / browser: the same template read back from the shared copy', kept && kept.cols.length === ATTRS.length && kept.nReq === 14 && kept.meta.file === 'Tablecloth.xlsm');
   }
 
-  console.log('== 3. rows: 12 colours × 10 sizes → 120 + the parent; sizes bigger first; shapes ==');
+  console.log('== 3. rows: 12 colours × 10 sizes → 120 + the parent; each size as typed, once; shapes ==');
   const s = C.ffS();
   Object.assign(s, { colours: COLOURS.join('\n'), sizes: SIZES10.concat(['80x120']).join('\n'), prefix: 'RTC', design: '305' });
   let rows = C.ffRows();
-  ok('121 rows: the parent first, then 120 children (80x120 typed again = 120x80, counted once)', rows.length === 121 && rows[0].parent && rows.filter(r => !r.parent).length === 120, rows.length);
-  ok('…sizes written bigger first; shapes from the size (Rectangle / Square / Round)', rows.find(r => r.size === '120x80') && !rows.some(r => r.size === '80x120') && rows.find(r => r.size === '54x54').shape === 'Square'
+  ok('121 rows: the parent first, then 120 children (80x120 typed after 120x80 = the same size, counted once — the first one typed is kept, 2 Dec 2026)', rows.length === 121 && rows[0].parent && rows.filter(r => !r.parent).length === 120, rows.length);
+  ok('…each size as first typed (120x80 — the later 80x120 is the same size); shapes from the size (Rectangle / Square / Round)', rows.find(r => r.size === '120x80') && !rows.some(r => r.size === '80x120') && rows.find(r => r.size === '54x54').shape === 'Square'
     && rows.find(r => r.size === '70 Round').shape === 'Round' && rows.find(r => r.size === '90x60').shape === 'Rectangle');
   ok('…price per size defaults to the form\'s price, editable per size', rows[1].price === '39.99' && (s.price['90x60'] = '29.99', C.getFF().memo.k = '', C.ffRows().find(r => r.size === '90x60').price === '29.99'));
   rows = C.ffRows();
   console.log('== 4. the SKU generator and duplicates ==');
   {
-    ok('{PREFIX}{DESIGN}-{L}{B}: RTC305-12080 (L × B bigger first); the parent RTC305-P; a round size RTC305-70', rows[0].sku === 'RTC305-P' && rows[1].sku === 'RTC305-12080' && rows.find(r => r.size === '70 Round').sku === 'RTC305-70', rows.slice(0, 3).map(r => r.sku).join());
+    ok('{PREFIX}{DESIGN}-{L}{B}: RTC305-12080 (SKU tokens unchanged: L × B bigger first); the parent RTC305-P; a round size RTC305-70', rows[0].sku === 'RTC305-P' && rows[1].sku === 'RTC305-12080' && rows.find(r => r.size === '70 Round').sku === 'RTC305-70', rows.slice(0, 3).map(r => r.sku).join());
     const dups = rows.filter(r => r.dup).length;
     ok('…12 colours with one design code: the same SKU 12 times per size — all 120 children red as duplicates', dups === 120, dups);
     ok('…shown in the preview line', /120 SKUs already used — fix the pattern/.test(C.ffHtml()) || /SKUs? already used/.test(C.ffHtml()));

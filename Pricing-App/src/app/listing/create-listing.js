@@ -317,13 +317,7 @@ function clFamFill() {
   return out;
 }
 // A field's value came from the family (the clone's attributes or clFamFill) — not typed, not the content, not the new colour / size / shape.
-/* ----- SIZE ORDER of the typed size (30 Nov 2026): length × breadth, the bigger number first — 80x120 → 120x80 (listing-rules.js lrDimPair) ----- */
-function clSizeOrder() {
-  const n = (String(CL.size || '').match(/\d+(?:\.\d+)?/g) || []).map(Number);
-  if (n.length !== 2 || n[0] >= n[1] || /\bcm\b/i.test(CL.size)) return null;
-  const to = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(CL.size).text : String(CL.size).replace(/^(\D*)(\d+(?:\.\d+)?)(\D+)(\d+(?:\.\d+)?)/, (m, a, x, mid, y) => a + y + mid + x);
-  return to && to !== CL.size ? { from: `${n[0]}x${n[1]}`, to: `${n[1]}x${n[0]}`, text: to } : null;
-}
+// (2 Dec 2026) the typed size is kept exactly as typed — no size order suggestion (60x90 stays 60x90)
 /* ----- LIKELY TYPOS before Check with Amazon (30 Nov 2026) — a suggestion only, one click to take it -----
  *  "1005 cotton" → "100% Cotton" (a percent typed as a 5); a colour, fabric or material 1–2 letters off one the family already writes
  *  ("Nature Spring" → "Natural Spring"). [{ k: 'colour' | a field name, label, from, to }] */
@@ -467,7 +461,7 @@ function clPrioKeys(fails, field) {
   if (fails.some(f => /another brand|risky word/i.test(f))) keys.push('tm');
   if (field === 'title') keys.push('title_template');
   if (field === 'kw' && fails.some(f => /bytes/.test(f))) keys.push('keyword_bytes');
-  if (fails.some(f => /still (?:names|says)/.test(f))) keys.push('size_format');      // an old size / shape / colour left in the text (30 Nov 2026)
+  if (fails.some(f => /still (?:names|says)/.test(f))) keys.push('old_size');         // an old size / shape / colour left in the text (30 Nov 2026)
   if (fails.some(f => /^copies \d+ words from /.test(f))) keys.push('copied');      // a competitor's words (Create Listing B, create-new.js)
   return keys;
 }
@@ -698,9 +692,9 @@ function clReady(pre) {
     { k: 'pics', warn: true, ok: false, t: 'pictures', why: 'add later in Image Manager', to: 'clSecCreate' },
     { k: 'upc', warn: !upc, ok: !!upc, t: 'UPC / product ID', why: upc ? '' : 'add the new listing\'s own UPC', to: 'clSecReq', opt: !upcReq },
   ];
-  const ty = clTypos(), so = clSizeOrder();
-  if (ty.length || so) items.splice(2, 0, { k: 'typo', warn: true, ok: false, t: `check ${ty.length + (so ? 1 : 0)} possible typo${ty.length + (so ? 1 : 0) === 1 ? '' : 's'}`,
-    why: ty.map(t => `${t.label} "${t.from}" — did you mean ${t.to}?`).concat(so ? [`Size order — ${so.from} should be ${so.to}`] : []).join(' · '), to: so && !ty.length ? 'clSecNew' : ty.some(t => t.k !== 'colour') ? 'clSecReq' : 'clSecNew' });
+  const ty = clTypos();
+  if (ty.length) items.splice(2, 0, { k: 'typo', warn: true, ok: false, t: `check ${ty.length} possible typo${ty.length === 1 ? '' : 's'}`,
+    why: ty.map(t => `${t.label} "${t.from}" — did you mean ${t.to}?`).join(' · '), to: ty.some(t => t.k !== 'colour') ? 'clSecReq' : 'clSecNew' });
   const must = items.filter(i => !i.warn && i.k !== 'upc');
   const ready = must.every(i => i.ok);
   const after = items.filter(i => i.warn && i.k !== 'typo').map(i => (i.k === 'pics' ? 'add pictures' : 'add the UPC'));
@@ -776,10 +770,10 @@ function clDraw() {
   const skuTip = sg && sg.sku !== CL.sku ? `<div style="font-size:11.5px"><button type="button" class="ghost im-b" data-cl="skuuse" data-cl-v="${clEsc(sg.sku)}" title="${clEsc(sg.why)}">Use ${clEsc(sg.sku)}</button>${sg.taken ? ' <span class="err">already a listing of ours</span>' : ''}</div>`
     : sg && sg.sku === CL.sku ? `<div class="muted" style="font-size:11.5px">From ${clEsc(sg.why)}${sg.taken ? ' — <span class="err">already a listing of ours</span>' : ''}</div>` : '';
   const takenNow = CL.sku && clTaken(CL.sku) ? `<div class="err" style="font-size:11.5px">${clEsc(CL.sku)} already exists</div>` : '';
-  const typos = clTypos(), sizeOrd = clSizeOrder();
+  const typos = clTypos();
   const newer = `<div id="clSecNew">` + card('2 · The new listing', `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;font-size:12.5px">`
     + `<label>New SKU<br>${input('sku', CL.sku, sg ? sg.sku : 'e.g. RTC14-9')}${takenNow || skuTip}</label><label>Colour<br>${input('colour', CL.colour, CL.srcColour ? 'was ' + CL.srcColour : 'colour', 160)}${CL.src && !CL.colour ? need('colour') : ''}${typos.filter(t => t.k === 'colour').map(clTypoHtml).join('')}</label>`
-    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${sizeOrd ? `<div class="cl-typo" style="font-size:11.5px">Size order — ${clEsc(sizeOrd.from)} should be ${clEsc(sizeOrd.to)} (length × breadth, bigger first) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="${clEsc(sizeOrd.text)}">Use ${clEsc(sizeOrd.text)}</button></div>` : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
+    + `<label>Size<br>${input('size', CL.size, CL.srcSize ? 'was ' + CL.srcSize : 'size', 120)}${CL.src && !CL.size ? need('size') : ''}${clF() && clF().shape ? `<div class="muted" style="font-size:11.5px">Shape: <b>${clEsc(clF().shape)}</b> (from the size)</div>` : ''}</label><label>Price (US $)<br>${input('price', CL.price, '0.00', 90)}</label></div>`
     + (clNewUsed() ? `<div style="font-size:12px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · <span class="cl-fam">new family</span> parent SKU ${input('parentSku', CL.parentSku, 'e.g. RTC305-P', 130)} · variation type <b>${clEsc(typeof cwTheme === 'function' ? cwTheme(CL.theme) || '—' : CL.theme || '—')}</b>`
       + `<div class="muted" style="font-size:11.5px">The parent is not on Amazon yet — it goes first, as the parent row of the flat file (Bulk variations).</div></div>`
       : `<div class="muted" style="font-size:11.5px;margin-top:6px">Product type <b>${clEsc(CL.pt || '—')}</b> · parent <b>${clEsc(CL.parentSku || '—')}</b>${CL.parentAsin ? ' (' + clEsc(CL.parentAsin) + ')' : ''} · variation type <b>${clEsc(typeof cwTheme === 'function' ? cwTheme(CL.theme) || '—' : CL.theme || '—')}</b>${CL.src ? ' · cloned from ' + clEsc(CL.src) : ''}</div>`)) + '</div>';

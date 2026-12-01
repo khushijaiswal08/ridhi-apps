@@ -88,7 +88,7 @@ function cwSync() {
   const br = CW_BRANDS.find(b => b[0] === wb.brandName);
   if (br) { CL.brand = br[1]; CL.brandName = br[0]; } else CL.brandName = '';
   const cols = cwLines(wb.colours).map(x => x.split(/\s*=\s*/)[0]);
-  const sizes = cwLines(wb.sizes).map(x => (typeof lrSizeBigFirst === 'function' && cwIsTextile() ? lrSizeBigFirst(x).text : x));
+  const sizes = cwLines(wb.sizes);                   // (2 Dec 2026) each size exactly as typed (60x90 stays 60x90)
   CL.colour = cols[0] ? (typeof lrCaps === 'function' ? lrCaps(cols[0]) : cols[0]) : '';
   CL.size = sizes[0] || '';
   CL.price = wb.price;

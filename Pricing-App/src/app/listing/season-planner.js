@@ -618,21 +618,11 @@ function spChecks(before, after, row, ctx, today, opts) {
   else push('len', `Too long by ${spNf(now.length - SP_TITLE_MAX)} letter${now.length - SP_TITLE_MAX === 1 ? '' : 's'} (${now.length} of ${SP_TITLE_MAX})`, false, `the title is too long by ${now.length - SP_TITLE_MAX} letter${now.length - SP_TITLE_MAX === 1 ? '' : 's'}`);
   // 2 Under Amazon's 200 limit
   push('amz', `Under Amazon's ${SP_AMZ_MAX} limit`, now.length <= SP_AMZ_MAX, `over Amazon's ${SP_AMZ_MAX}-letter limit`);
-  // 3 Size kept, written the house way
-  const example = (((cfg.issues || []).find(issue => issue.detector === 'size_format') || {}).params || {}).example || '14 x 36 Inch';
-  const sizesWas = hTitleSizes(was).map(size => lrSizeShape(size.text) + '|' + [size.a, size.b, size.c].filter(n => n != null).join('x'));
-  const sizesNow = hTitleSizes(now).map(size => lrSizeShape(size.text) + '|' + [size.a, size.b, size.c].filter(n => n != null).join('x'));
-  const sizeNums = list => list.map(s => s.split('|')[1]).sort().join(',');
-  if (sizesWas.length && sizeNums(sizesWas) !== sizeNums(sizesNow)) push('size', 'The size was lost or changed', false, 'the size was lost');
-  else {
-    const near = lrNear(now, cfg);
-    const badNow = hTitleSizes(now).find(size => !lrSizeOk(size.text, example) && !(near && lrSizeLoose(size.text)));
-    const badWas = hTitleSizes(was).find(size => !lrSizeOk(size.text, example) && !(lrNear(was, cfg) && lrSizeLoose(size.text)));
-    if (!sizesNow.length) push('size', 'Size kept as it was (none in the title)', true);
-    else if (!badNow) push('size', 'Size written the house way', true);
-    else if (badWas) push('size', `Size written another way (“${badNow.text}”)`, 'warn', '', true);
-    else push('size', `Size not written the house way (“${badNow.text}”)`, false, `the size should read like “${example}”`);
-  }
+  // 3 Size kept (2 Dec 2026: only that it is still there, the same numbers — never how it is written: order, "x" / "×", unit)
+  const sizesWas = hTitleSizes(was).map(size => [size.a, size.b, size.c].filter(n => n != null).sort((x, y) => x - y).join('x'));
+  const sizesNow = hTitleSizes(now).map(size => [size.a, size.b, size.c].filter(n => n != null).sort((x, y) => x - y).join('x'));
+  if (sizesWas.length && sizesWas.slice().sort().join(',') !== sizesNow.slice().sort().join(',')) push('size', 'The size was lost or changed', false, 'the size was lost');
+  else push('size', sizesNow.length ? 'Size kept as written' : 'Size kept as it was (none in the title)', true);
   // 4 Brand at the start
   const brandWords = lrBrandWords(row, cfg);
   if (!brandWords.length) push('brand', 'Brand not checked (no brand words known)', true);

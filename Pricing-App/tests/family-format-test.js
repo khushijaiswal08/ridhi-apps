@@ -214,9 +214,9 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     C.fySetOn(false);
     ok('the switch turned OFF → the family is not followed (Prepare as before), and it stays so ("set by you")', !C.fyActive() && C.getCL().fyOn === false);
     C.fySetOn(true);
-    // a family that breaks a house-style rule: kept, but said
+    // (2 Dec 2026) a family that writes "80x120": accepted as written — no "house style says 120x80" flag
     const f2 = C.fySkeleton([{ sku: 'X1', t: T('Plum', 'Rectangle', '80x120'), bl: CAPS('Plum', 'Rectangle', '80x120'), d: 'd', kw: '', va: { color: 'Plum', size: '80x120' } }], '');
-    ok('a family that writes "80x120": kept, flagged "house style says 120x80 … fix the whole family?"', f2.flags.some(f => /The family writes "80x120 Inch" — house style says 120x80 Inch \(bigger first\)\. Kept as the family writes it; fix the whole family\?/.test(f)), f2.flags.join(' | '));
+    ok('a family that writes "80x120": accepted as written — no size flag at all', f2 && !('flags' in f2), JSON.stringify(f2 && f2.flags));
     C.getCL().fyModel = ''; C.FY.memo.k = '';
   }
 
@@ -365,29 +365,22 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     D.setClWizard(false);
   }
 
-  console.log('== 8 · "fix the whole family?" — every child\'s fixed text (old vs new), nothing sent; the ticked ones through Amazon\'s check ==');
+  console.log('== 8 · (2 Dec 2026) sizes accepted as written: no "house style says 120x80" warning, no size fix of the whole family ==');
   {
     AIR.status = 'off';
     const D = await setup({ small: true });
     await D.clClone('RTC305-9060');
-    Object.assign(D.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
+    Object.assign(D.getCL(), { colour: 'Rust Orange', size: '60x90', price: '39.99', sku: 'RTC309-6090' });
     D.setClWizard(true); D.getCL().step = 2;
-    let h = html(D);
-    ok('the flag: "The family writes "80x120 Inch" (2 of 7 children) — house style says 120x80 Inch … fix the whole family?" + the button', /The family writes "80x120 Inch" \(2 of 7 children\) — house style says 120x80 Inch \(bigger first\)/.test(strip(h)) && /data-fy="fixprep">Fix the whole family — prepare it \(nothing is sent\)/.test(h), (strip(h).match(/The family writes[^?]*\?/) || [''])[0]);
-    D.fyClick({ dataset: { fy: 'fixprep' } });
-    const items = D.FY.fix.items;
-    h = html(D);
-    ok('prepared: the 2 children that write 80x120, each field old vs new (title, bullets, description) — and NOTHING sent', items.map(x => x.sku).join() === SMALL.join() && items.every(x => x.changes.map(c => c.field).join() === 'Title,Bullet points,Description') && D.posts.length === 0
-      && /data-fy-fix/.test(h) && /prepared only — nothing is sent; tick the ones to apply/.test(strip(h)), JSON.stringify(items.map(x => [x.sku, x.changes.map(c => c.field)])));
-    const t0 = items[0].changes.find(c => c.k === 't');
-    ok('…old vs new: "Ridhi Natural Sage Hand Block Print Rectangle Tablecloth 80x120 Inch" → "… 120x80 Inch"; nothing else in it changes', t0.old === T('Natural Sage', 'Rectangle', '80x120') && t0.new === T('Natural Sage', 'Rectangle', '120x80'), t0.old + ' → ' + t0.new);
-    ok('…nothing ticked yet: "Apply to the 0 ticked" is disabled', /data-fy="fixsend"[^>]*disabled>Apply to the 0 ticked — Amazon checks first/.test(h));
-    items[1].tick = true;
-    const jobs = D.fyFamSend();
-    await (D.SQ.run && D.SQ.run.checked);
-    ok('one ticked → THE ONE SEND PATH for that child only: Amazon checks first (apply: false), nothing sent yet; patches item_name / bullet_point / product_description', jobs.length === 1 && jobs[0].sku === 'RTC306-12080' && jobs[0].body.patches.map(p => p.path).join() === '/attributes/item_name,/attributes/bullet_point,/attributes/product_description'
-      && jobs[0].body.patches[1].value.length === 5 && D.SQ.run && D.SQ.run.jobs.length === 1 && D.posts.every(p => !p.apply) && D.posts.some(p => p.sku === 'RTC306-12080' && p.apply === false), JSON.stringify(D.posts.map(p => [p.sku, p.apply])));
+    const h = html(D);
+    ok('2 children write "80x120": no "The family writes … house style says …" line and no "Fix the whole family" button (its only fix was the size)', !/house style says|The family writes/.test(strip(h)) && !/data-fy="fixprep"|Fix the whole family/.test(h) && /data-fy-card/.test(h), (strip(h).match(/Follow the family.{0,300}/) || [''])[0]);
     D.setClWizard(false);
+    await D.clPrepare();
+    const L = D.getCL();
+    ok('the new child typed "60x90": its title and bullets keep "60x90" exactly as typed (never turned round to 90x60), no "60x90 → 90x60" under Fixed', /Tablecloth 60x90 Inch$/.test(L.ai.title.text) && /^SIZE: 60x90 Inch Rectangle/.test(L.ai.bullets.text[0]) && /^INCLUDES: 1 Tablecloth 60x90 Inch/.test(L.ai.bullets.text[2])
+      && !['title', 'bullets', 'desc', 'kw'].some(f => (L.ai[f].fixed || []).some(x => /→ 90 ?x ?60/.test(x))) && !/90x60/.test(L.ai.bullets.text.join(' ')), L.ai.title.text + ' | ' + L.ai.bullets.text[0]);
+    ok('…seating works with either order: 60x90 = 90x60 → "four to six people"', /for four to six people/.test(L.ai.bullets.text[0]) && D.fySeatsFor('60x90') === D.fySeatsFor('90x60') && D.fySeatsFor('80x120') === D.fySeatsFor('120x80'), L.ai.bullets.text[0]);
+    ok('…the copied sibling\'s own "80x120" text in the family is never changed or flagged', D.fyFamily().rows.filter(r => /80x120/.test(r.m.t)).length === 2 && !D.fyWrongOf({ title: T('Natural Sage', 'Rectangle', '80x120') }).length);
   }
 
   console.log('== 9 · wrong product: another product type\'s words in the family (pillow covers in a tablecloth family) ==');

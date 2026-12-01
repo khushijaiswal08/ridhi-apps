@@ -303,18 +303,7 @@ function renderOpt() {
         role and this brand's merchant token. Shown below is what shoppers actually searched.
       </div>`}
       ${kwBlock}
-      ${(keywords.altSizes && keywords.altSizes.length) ? `
-        <div class="sec" style="margin:14px 0 4px;font-size:11px">Sizes written another way</div>
-        <div class="muted" style="font-size:11.5px;margin-bottom:6px">
-          Shoppers search <b>18x18</b>; your listing says <b>18" × 18"</b>. Whether Amazon treats those as
-          the same depends on how it splits that text, and I do not know that for certain — so this is
-          neither counted as missing nor waved through as covered. Calling it missing would send you to
-          add a size the title already states; calling it covered could hide a query you do not rank
-          for, and that only ever shows up as sales that never happen.
-          <b>The cheap answer: put the joined form in your BACKEND search terms.</b> It costs nothing
-          there and settles the question.
-        </div>
-        ${loWordTable(keywords.altSizes, true)}` : ''}
+      ${''/* (2 Dec 2026) no "Sizes written another way" note: a size is accepted as written */}
       <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
         <select id="loPeriod" style="flex:0 0 110px;font-size:12px;padding:3px 6px"
                 title="Amazon builds this report per PERIOD, never for two dates you pick. A whole Sunday-to-Saturday week, a whole calendar month, or a whole quarter.">

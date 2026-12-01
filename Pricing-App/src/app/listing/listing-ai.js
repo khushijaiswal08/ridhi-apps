@@ -220,8 +220,6 @@ const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const aiWordRe = (w, flags) => new RegExp(`(^|[^\\p{L}\\p{N}])(${String(w).trim().split(/\s+/).map(aiRx).join('\\s+')})(?=$|[^\\p{L}\\p{N}])`, (flags || 'i') + 'u');
 const aiHasPhrase = (t, w) => !!w && aiWordRe(w).test(String(t || ''));
 const aiCapW = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\b[a-z]/g, ch => ch.toUpperCase()));
-// SIZE ORDER (30 Nov 2026): length × breadth, the bigger number first (listing-rules.js lrDimPair — the one rule)
-const aiBig = (a, b) => (typeof lrDimPair === 'function' ? lrDimPair(a, b) : [Math.max(a, b), Math.min(a, b)]);
 const aiSameNums = (a, b) => a.length === b.length && a.slice().sort((x, y) => x - y).every((n, i) => n === b.slice().sort((x, y) => x - y)[i]);
 /** The family's word for a shape that is not square or round: the old title's, else a sibling's (Oblong / Rectangular / Oval), else Rectangle. */
 function aiFamilyLong(c, title) {
@@ -254,9 +252,15 @@ function aiTitleFacts(c, o) {
   const round = oneRound || (nums.length >= 1 && AI_ROUND_SIZE_RE.test(sizeIn)) || (famRound && (nums.length === 1 || (nums.length === 2 && nums[0] === nums[1])));
   if (!round && nums.length < 2) nums = [];
   const shape = !nums.length ? '' : round ? 'Round' : nums.length === 2 && nums[0] === nums[1] ? 'Square' : nums.length === 2 ? aiFamilyLong(c, title0) : '';
-  let sep = 'x';
-  try { sep = typeof lrSizeSep === 'function' ? lrSizeSep(row, c.ctx, srcSz ? srcSz.text : '') : 'x'; } catch (e) { sep = 'x'; }
-  const fmt = !nums.length ? '' : round ? `${nums[0]} Inch` : (nums.length === 2 ? aiBig(nums[0], nums[1]) : nums).join(sep) + ' Inch';
+  // (2 Dec 2026) the size exactly as typed — its order ("60x90" stays 60x90), its "x" / "×" and spaces, its unit; "Inch" only when it names none
+  const typed = sizeIn.replace(/\s+/g, ' ').trim().replace(/\s*(?:round|dia(?:meter)?\.?)$/i, '').trim();
+  const sep = (typed.match(/\s*[x×X*]\s*/) || ['x'])[0];                  // the typed size's own way ("x", " x ", "×")
+  // the size as the source text already writes it, kept exactly (no "x" / "×" / spacing change): an existing listing (no new size typed) —
+  // its own title's size, the same numbers in any order; a new listing — the copied title's size when it is the typed size in the same order
+  const srcN = srcSz ? aiNums(srcSz.text) : [];
+  const newTyped = o.size != null && o.size !== '';
+  const ownSz = srcSz && nums.length && (newTyped ? srcN.length === nums.length && srcN.join() === nums.join() : aiSameNums(srcN.slice(0, nums.length), nums)) ? srcSz.text : '';
+  const fmt = !nums.length ? '' : ownSz || (round ? `${nums[0]} Inch` : /(inch(?:es)?|in\.?|"|”|″)\s*$/i.test(typed) ? typed : typed + ' Inch');
   const srcShape = ((title0.match(AI_SHAPE_RE) || [])[0]) || '';
   const srcColour = aiLine(o.srcColour != null ? o.srcColour : '');
   const old = {
@@ -270,10 +274,11 @@ function aiTitleFacts(c, o) {
     if (old.colour && aiHasPhrase(order, old.colour)) order = order.replace(aiWordRe(old.colour), (m, p) => p + aiCapW(colour));
     else if (colour && !aiHasPhrase(order, colour) && brand && aiHasPhrase(order, brand)) order = order.replace(aiWordRe(brand), (m, p, b) => `${p}${b} ${aiCapW(colour)}`);
     if (shape) { const sm = order.match(AI_SHAPE_RE); if (sm) order = order.replace(sm[0], shape); }
-    if (srcSz && fmt) order = order.replace(srcSz.text, fmt);
+    if (srcSz && fmt && !aiSameNums(aiNums(srcSz.text), nums)) order = order.replace(srcSz.text, fmt);     // the same size: as written
     order = order.replace(/\s{2,}/g, ' ').trim();
   }
-  return { brand, colour, size: fmt || sizeIn, nums, shape, round, fmt, sep, order, old, famShape: !!srcShape };
+  // typed: a NEW listing's size was typed (Create Listing) — the one source of its size in every text
+  return { brand, colour, size: fmt || sizeIn, nums, shape, round, fmt, sep, order, old, famShape: !!srcShape, typed: !!(o.size != null && o.size !== '') };
 }
 /** The words the backend gets with a title question (aiAsk params): shape, fmt (the family's size format), order (our title), was (old values). */
 function aiTitleParams(F) {
@@ -325,6 +330,8 @@ function aiTitleAutoFix(text, F, c) {
     sizes.forEach(s => {
       const same = aiSameNums(aiNums(s.text), F.nums) || (F.round && s.a === F.nums[0] && s.b === F.nums[0]);
       if ((same || !have) && !have) {
+        // (2 Dec 2026) the new listing's size is what was TYPED (F.fmt, never reordered or put in a house format): a size written any
+        // other way in the text — another size, or the same numbers in another order / with another "x" — becomes the typed one
         if (s.text !== F.fmt) { t = t.replace(s.text, F.fmt); fixed.push(`${s.text} → ${F.fmt}`); }
         have = true;
       } else if (s.text !== F.fmt || have) { t = t.replace(s.text, ''); fixed.push(`Removed old size "${s.text}"`); }
@@ -362,12 +369,21 @@ function aiTextSwap(value, F, what) {
       fixed.push(`${F.old.colour} → ${aiCapW(F.colour)}`);
     }
     const oldN = aiNums(F.old.size);
+    // (2 Dec 2026) a NEW listing: its size is what was typed — the same size written the other way round in the copied text ("90x60"
+    // for a typed "60x90") is written in the typed order, each text keeping its own "x" / spaces / unit; never put into a house format
+    if (F.typed && !F.round && F.nums.length === 2 && F.nums[0] !== F.nums[1] && typeof hTitleSizes === 'function') {
+      hTitleSizes(s, false).forEach(sz => {
+        if (sz.c != null || sz.one || !aiSameNums([sz.a, sz.b], F.nums) || sz.a === F.nums[0]) return;
+        const to = sz.text.replace(/^(\d+(?:\.\d+)?)([\s\S]*?[x×X*][\s\S]*?)(\d+(?:\.\d+)?)/, (m, a, mid, b) => b + mid + a);
+        if (to !== sz.text && s.includes(sz.text)) { s = s.replace(sz.text, to); fixed.push(`${sz.text} → ${to} (as typed)`); }
+      });
+    }
     if (oldN.length && F.nums.length && typeof hTitleSizes === 'function') {
       hTitleSizes(s, false).concat(F.round || oldN.length === 1 ? hTitleSizes(s, true).filter(x => x.one) : []).forEach(sz => {
         if (!aiSameNums(sz.c == null && !sz.one ? [sz.a, sz.b] : sz.one ? [sz.a] : [sz.a, sz.b, sz.c], oldN)) return;
         const unit = (sz.text.match(/(\s*(?:"|”|″|inc\.?|in\.?|inch(?:es)?|cm))\s*$/i) || [, ''])[1];
-        const sp = /\d\s+[x×X*]\s+\d/.test(sz.text) ? ' x ' : 'x';
-        const nn = F.round ? String(F.nums[0]) : (F.nums.length === 2 ? aiBig(F.nums[0], F.nums[1]) : F.nums).join(sp);
+        const sp = (sz.text.match(/\s*[x×X*]\s*/) || ['x'])[0];          // the text's own way: "x", " x ", "×", " × "
+        const nn = F.round ? String(F.nums[0]) : F.nums.join(sp);
         const to = nn + (unit || (F.round ? ' inches' : ''));
         if (to !== sz.text) { s = s.replace(sz.text, to); fixed.push(`${sz.text} → ${to}`); }
       });
@@ -380,8 +396,6 @@ function aiTextSwap(value, F, what) {
         fixed.push(`${aiCapW(v)} → ${F.shape}`);
       });
     }
-    // any size still written smaller-first: turned round, bigger first ("70 x 118 inches" → "118 x 70 inches"), said under Fixed
-    if (typeof lrSizeBigFirst === 'function') { const b = lrSizeBigFirst(s); s = b.text; b.fixed.forEach(x => fixed.push(`${x.from} → ${x.to}`)); }
     // what is still another size or another shape than the new listing's: flagged (never guessed — a cm size is not converted)
     if (F.nums.length && typeof hTitleSizes === 'function') {
       hTitleSizes(s, F.round).forEach(sz => {
@@ -540,10 +554,8 @@ function aiKwClean(c, text, before, o) {
     } else if (inPh.has(aiKwKey(w))) drop(i, 'repeated (part of a phrase kept)');
   });
   toks = toks.filter(Boolean);
-  // sizes length × breadth, the bigger number first (30 Nov 2026): "80x120" → "120x80", said under Fixed
-  const bf = typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(aiKwUnjoin(toks.join(' '), ph)) : { text: aiKwUnjoin(toks.join(' '), ph), fixed: [] };
-  const sized = (r.sized || []).concat(bf.fixed).map(x => `${x.from} → ${x.to}`);
-  return { text: bf.text, removed, putBack, fixed: [...new Set(sized)] };
+  // (2 Dec 2026) sizes stay as written — never turned round
+  return { text: aiKwUnjoin(toks.join(' '), ph), removed, putBack, fixed: [] };
 }
 /** The change of the search terms against the current text, by units (our phrases kept whole): { kept, removed: [{ w, why }], added: [{ w, why }] }. */
 function aiKwDiff(c, now, after, removed, F) {

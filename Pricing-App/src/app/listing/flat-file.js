@@ -7,14 +7,14 @@
  *     history collection (history/fftpl_<PT>_<n>, the file in base64 chunks, chunk 0 holds who / when) with "template from <date>" and
  *     Replace. The test site keeps it in this browser only.
  *   2 ROWS: colours (one per line; "Natural Sage = 305" gives that colour its own design code) × sizes (one per line, each written
- *     length × breadth, bigger first) → every child row, plus the PARENT row (parentage parent, the variation theme from the template's
+ *     as typed) → every child row, plus the PARENT row (parentage parent, the variation theme from the template's
  *     values — SizeColor / Color / Size by what varies); children link to it. Each row: SKU, colour, size, shape (from the size), price
  *     (per size, editable), quantity, UPC (or GTIN-exempt), and every required column the family gives no value for (fill all / per row).
- *   3 SKU GENERATOR: a pattern with tokens {PREFIX} {DESIGN} {L} {B} {SIZE} {COLOR_CODE} {COLOR} {N} (L × B bigger first:
+ *   3 SKU GENERATOR: a pattern with tokens {PREFIX} {DESIGN} {L} {B} {SIZE} {COLOR_CODE} {COLOR} {N} (SKU tokens only — L × B bigger first:
  *     {PREFIX}{DESIGN}-{L}{B} → RTC305-12080). Every SKU is checked against ALL our SKUs (both brands, the listing cache) and within the
  *     file: a duplicate is red and blocks the download.
  *   4 CONTENT PER ROW: the chosen title / bullets / description / keywords / Item Highlights with that row's colour, size and shape swapped
- *     in (the clone's own rules: listing-ai.js aiTitleFacts → aiTitleAutoFix / aiTextSwap, sizes bigger first). Click a row to change
+ *     in (the clone's own rules: listing-ai.js aiTitleFacts → aiTitleAutoFix / aiTextSwap, sizes as typed). Click a row to change
  *     its text or any of its cells (an override, kept).
  *   5 CHECK ROWS: SKUs, the template's required columns, the valid values (exactly as the template's list), price, Amazon's 200-letter
  *     title; our house-style checks as warnings. Download is blocked only by errors.
@@ -427,8 +427,17 @@ async function ffTemplateLoadOne(pt, acct) {
  * ============================================================================================ */
 // "Natural Sage = 305" → { colour: 'Natural Sage', code: '305' }; one per line (or ; ,).
 const ffColours = s => [...new Map(String(s || '').split(/\n|;/).map(x => x.trim()).filter(Boolean).map(x => { const [c, code] = x.split(/\s*=\s*/); const colour = ffLine(c); return [colour.toLowerCase(), { colour: typeof lrCaps === 'function' ? lrCaps(colour) : colour, code: ffLine(code || '') }]; })).values()];
-// Sizes, one per line: each written bigger first (120x80), each once.
-const ffSizes = s => [...new Set(String(s || '').split(/\n|;|,(?!\d)/).map(x => ffLine(x)).filter(Boolean).map(x => (typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(x).text : x)))];
+// Sizes, one per line: each EXACTLY as typed (2 Dec 2026 — 60x90 stays 60x90, "×" stays "×"), each size once — the same numbers in
+// another order or written another way ("80x120" after "120x80") are the same size: the first one typed is kept.
+function ffSizes(s) {
+  const seen = new Map();
+  String(s || '').split(/\n|;|,(?!\d)/).map(x => ffLine(x)).filter(Boolean).forEach(x => {
+    const n = (x.match(/\d+(?:\.\d+)?/g) || []).map(Number).sort((a, b) => a - b);
+    const key = n.length >= 2 && !/\b(cm|mm|ft|feet|oz|ml|lb)\b/i.test(x) ? n.join('x') + (/\bround\b/i.test(x) ? 'r' : '') : x.toLowerCase();
+    if (!seen.has(key)) seen.set(key, x);
+  });
+  return [...seen.values()];
+}
 const ffNums = s => (String(s || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
 const ffRoundSize = s => /\b(?:round|dia(?:meter)?)\b|Ø/i.test(s) || ffNums(s).length === 1;
 // The size's shape: equal sides Square, a round size Round, else the family's long word (the content's own, else Rectangle).
@@ -439,16 +448,14 @@ function ffShapeOf(size, long) {
   return n.length === 2 && n[0] === n[1] ? 'Square' : long || 'Rectangle';
 }
 const ffNum = v => String(v).replace(/\.0+$/, '');
-/** The size as the listing writes it (the Size column and the table): our textiles in house style — 60x90 → "90x60 Inch", "90 Round" →
- *  "90 Inch Round" (one number, never "90x90" or "×"). Any other product: as typed (10.5 oz). The SKU is never touched by this. */
+/** The size as the listing writes it (the Size column and the table): EXACTLY as typed (2 Dec 2026 — its order, "x" / "×", spaces);
+ *  our textiles get "Inch" only when the size names no unit ("90x60" → "90x60 Inch", "90 Round" → "90 Inch Round"). Any other product:
+ *  as typed (10.5 oz). The SKU is never touched by this. */
 function ffSizeText(z) {
   const t = ffLine(z);
   if (!t || !ffTextile() || /\b(cm|mm|ft|feet|oz|ml|lb)\b/i.test(t)) return t;
-  const n = ffNums(t);
-  if (!n.length || n.length > 2) return t;
-  if (ffRoundSize(t) && (n.length === 1 || n[0] === n[1])) return `${ffNum(n[0])} Inch Round`;
-  if (n.length === 2) { const [L, B] = ffLB(t); return `${ffNum(L)}x${ffNum(B)} Inch`; }
-  return t;
+  if (!ffNums(t).length || /(inch(?:es)?|\bin\.?|"|”|″)/i.test(t)) return t;
+  return /\bround\b/i.test(t) ? t.replace(/\s*\bround\b/i, ' Inch Round') : t + ' Inch';
 }
 // A value as the template's list words it, by whole words: "100% Cotton" → "Cotton" (Amazon's Material list), never "Cotton Blend"; the longest
 // list value whose every word is in ours. None: ours as it is (Check rows says so).
@@ -461,7 +468,7 @@ function ffWordsPick(col, v) {
 }
 // The material: the one used for the text, else the family's, else our basics (step 2).
 const ffMaterial = (plain, col) => (CL.fields || {}).material || plain[ffConcept(col.name).base] || plain[String(col.name).split(/[#.[]/)[0]] || plain.material || (typeof cwWb === 'function' && CL.wb ? cwWb().material : '') || '';
-// L and B of a size, bigger first (listing-rules.js lrDimPair — the one size-order rule).
+// L and B of a size, bigger first — ONLY for the SKU tokens {L}{B} and the template's Longer / Shorter Edge columns (never a text).
 function ffLB(size) {
   const n = ffNums(size);
   if (n.length === 1 || ffRoundSize(size)) return [n[0], ''];
@@ -543,7 +550,7 @@ function ffRows() {
   return rows;
 }
 
-// Our textiles (create-new.js cnTextile): shape from the size, "Inch", bigger-first sizes. Any other product: its own words.
+// Our textiles (create-new.js cnTextile): shape from the size, "Inch" when the size names no unit. Any other product: its own words.
 const ffTextile = () => (typeof cnTextile === 'function' ? cnTextile(CL.pt) : true);
 const ffRx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* ============================================================================================
@@ -1629,12 +1636,12 @@ function ffHtml(o) {
     + `<div><div class="ff-prices">${sizes.map(z => `<label><span>${ffEsc(ffSizeText(z))}</span><input data-ff-price="${ffEsc(z.toLowerCase())}" value="${ffEsc(s.price[z.toLowerCase()] || '')}" placeholder="${ffEsc(CL.price || '0.00')}" style="width:70px"></label>`).join('') || '<span class="muted">sizes first (step 2)</span>'}</div>`
     + `<div class="cn-row"><label>Fulfilment <select data-ff-in="fulfil"><option value="">— choose —</option><option value="FBA"${ffFulfil() === 'FBA' ? ' selected' : ''}>FBA — Amazon ships</option><option value="FBM"${ffFulfil() === 'FBM' ? ' selected' : ''}>FBM — we ship</option></select></label>${ffFulfil() ? '' : (ffFulfilOurs() ? ` <button type="button" class="ghost im-b" data-ff="fulfil" data-ff-v="${ffFulfilOurs()}">Apply default: ${ffFulfilOurs()} (most of our ${ffEsc(CL.brandName || CL.brand)} listings)</button>` : ' <span class="cw-fill">fill this</span>')}`
     + `${ffFulfil() === 'FBM' ? `<label>Quantity ${inp('qty', s.qty, '0', 60)}</label>` : ''}<label class="ff-chk"><input type="checkbox" data-ff-in="exempt"${s.exempt ? ' checked' : ''}> No UPC (GTIN-exempt)</label></div></div></div>`;
-  const step2 = `<div class="cn-step"><div class="cn-sh">2 · Colours × sizes</div>${ffHelp('One colour per line ("Natural Sage = 305" gives it its own design code for {DESIGN}); one size per line — written length × breadth, bigger first (80x120 becomes 120x80).')}`
+  const step2 = `<div class="cn-step"><div class="cn-sh">2 · Colours × sizes</div>${ffHelp('One colour per line ("Natural Sage = 305" gives it its own design code for {DESIGN}); one size per line — kept exactly as typed.')}`
     + `<div class="ff-grid"><label>Colours<textarea data-ff-in="colours" rows="4" placeholder="Natural Sage = 305&#10;Indigo = 306">${ffEsc(s.colours)}</textarea></label><label>Sizes<textarea data-ff-in="sizes" rows="4" placeholder="120x80&#10;90x60&#10;70 Round">${ffEsc(s.sizes)}</textarea></label>`
     + `<div><label>Price per size (US $)</label><div class="ff-prices">${sizes.map(z => `<label><span>${ffEsc(z)}</span><input data-ff-price="${ffEsc(z.toLowerCase())}" value="${ffEsc(s.price[z.toLowerCase()] || '')}" placeholder="${ffEsc(CL.price || '0.00')}" style="width:70px"></label>`).join('') || '<span class="muted">sizes first</span>'}</div>`
     + `<div class="cn-row"><label>Quantity ${inp('qty', s.qty, '0', 60)}</label><label class="ff-chk"><input type="checkbox" data-ff-in="exempt"${s.exempt ? ' checked' : ''}> No UPC (GTIN-exempt)</label></div></div></div></div>`;
   const prev = rows.slice(0, 3).map(r => r.sku).filter(Boolean).join(' · ');
-  const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>${ffHelp('Tokens: {PREFIX} {DESIGN} {L} {B} (length × breadth, bigger first) {SIZE} {COLOR_CODE} {COLOR} {N}. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
+  const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>${ffHelp('Tokens: {PREFIX} {DESIGN} {L} {B} (SKU only: length × breadth, bigger first) {SIZE} {COLOR_CODE} {COLOR} {N}. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
     + `<div class="cn-row"><label>Prefix ${inp('prefix', s.prefix, 'RTC', 70)}</label><label>Design ${inp('design', s.design, '305', 70)}</label><label>Child SKU ${inp('pattern', s.pattern, FF_PATTERN, 210)}</label><label>Parent SKU ${inp('parentPattern', s.parentPattern, FF_PARENT_PATTERN, 170)}</label></div>`
     + (prev ? `<div class="muted" style="font-size:11.5px;margin-top:4px">Preview: ${ffEsc(prev)}${rows.length > 3 ? ' …' : ''}${dups ? ` · <b class="err">${dups} SKU${dups === 1 ? '' : 's'} already used — fix the pattern (e.g. add {COLOR_CODE}) or the design codes</b>` : ''}</div>` : '') + '</div>';
   const impRows = rows.filter(r => r.imp);

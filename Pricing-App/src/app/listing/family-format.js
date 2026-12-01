@@ -21,8 +21,8 @@
  *     exactly the old behaviour (the copied SKU's own text, no family checks).
  *   • SEATING (tablecloths): a sentence that names seating ("six to eight people", "seats 6-8", "a 6-seater") gets the new size's number
  *     by the team's seating table (FY_SEATS_DEF, editable in the card, shared at history/fyseats); no rule → "Check seating line".
- *   • "Fix the whole family": every child's sizes written bigger first (lrSizeBigFirst), old vs new, nothing sent; the ticked ones go
- *     through the one send path (Amazon checks first, the person approves).
+ *   • (2 Dec 2026) sizes are accepted as written: no "the family writes 80x120 — house style says 120x80" flag and no size fix of the
+ *     whole family (it was "Fix the whole family"'s only fix: the button is gone).
  *   • WRONG PRODUCT: before a child is used as the model, its title / bullets / description / search terms are read for another product
  *     type's words (pillow, cushion, zipper, pillow insert in a tablecloth family; tablecloth, napkin in a pillow family — a group's own
  *     companions never count). The default model is the majority group's child without any; each one is flagged on the family card and
@@ -126,7 +126,6 @@ async function fyLoad() {
 /** After a copy: a new family — no model picked, nothing read yet; the siblings the cache does not hold are read from Amazon. */
 function fyAfterClone() {
   Object.assign(CL, { fyModel: '', fyRead: [], fy: null, fyHeads: null, fyHl: '', fyBusy: false, fyOn: null, fyFree: false });
-  FY.fix = null;
   fySeatsLoad();
   FY.memo.k = '';
   if (CL.parentAsin && typeof baCall === 'function') fyLoad();
@@ -134,7 +133,7 @@ function fyAfterClone() {
 
 /* ----- 2. THE FAMILY SKELETON: the majority form, the model sibling ----- */
 /** → { n, rows, groups: [{ heads, rows }] (most children first), model (a row: { m, f, bl, heads }), heads, title, desc, bullets, hl, kw,
- *  picked, flags } or null (no sibling with text). */
+ *  picked } or null (no sibling with text). */
 function fySkeleton(kids, pick) {
   const rows = kids.map(m => { const f = fyFactsOf(m), bl = fyBl(m.bl); return { m, f, bl, heads: bl.map(b => (fyHead(b) || { raw: '' }).raw), title: fyGeneral(m.t, f), desc: fyGeneral(m.d, f) }; }).filter(r => r.bl.length || r.m.t);
   if (!rows.length) return null;
@@ -155,18 +154,7 @@ function fySkeleton(kids, pick) {
   return { n: rows.length, rows, groups: gl, model, group, picked, heads: model.heads.slice(), title: { tpl: model.title, same: same('title') },
     desc: { tpl: model.desc, same: same('desc'), paras: fyParas(model.m.d).map(p => fyGeneral(p, model.f)) },
     bullets: model.bl.map(b => { const h = fyHead(b); return { head: h ? h.raw : '', body: fyGeneral(h ? h.body : b, model.f) }; }),
-    hl: fyGeneral(fyHlOf(model.m), model.f), kw: fyGeneral(model.m.kw, model.f), flags: fyStyleFlags(rows) };
-}
-/** House style the family breaks (kept — the family's format wins — but said, with "Fix the whole family"): a size written smaller-first,
- *  over every child: [message]. */
-function fyStyleFlags(rows) {
-  if (typeof lrSizeBigFirst !== 'function') return [];
-  const by = new Map();
-  (Array.isArray(rows) ? rows : [rows]).forEach(r => {
-    [r.m.t, r.m.d, r.m.kw].concat(r.bl).forEach(t => { try { (lrSizeBigFirst(String(t || '')).fixed || []).forEach(x => { const e = by.get(x.from) || { to: x.to, skus: new Set() }; e.skus.add(r.m.sku); by.set(x.from, e); }); } catch (e) { /* not judged */ } });
-  });
-  const n = Array.isArray(rows) ? rows.length : 1;
-  return [...by.entries()].map(([from, e]) => `The family writes "${from}"${n > 1 ? ` (${e.skus.size} of ${n} children)` : ''} — house style says ${e.to} (bigger first). Kept as the family writes it; fix the whole family?`);
+    hl: fyGeneral(fyHlOf(model.m), model.f), kw: fyGeneral(model.m.kw, model.f) };
 }
 /** The family of the SKU being copied, worked out once per copy / model / cache version. */
 function fyFamily() {
@@ -518,8 +506,6 @@ function fyCardHtml() {
     + (sk.desc.paras.length ? `<li><span class="fy-k">Description</span> ${sk.desc.paras.length} paragraph${sk.desc.paras.length === 1 ? '' : 's'}: ${sk.desc.paras.map(p => fyMarkTpl(p.length > 70 ? p.slice(0, 70) + '…' : p)).join(' ¶ ')}</li>` : '')
     + (sk.hl ? `<li><span class="fy-k">Item Highlights</span> ${fyMarkTpl(sk.hl)}</li>` : '') + (sk.kw ? `<li><span class="fy-k">Search terms</span> ${fyMarkTpl(sk.kw)}</li>` : '') + '</ol>';
   const heads = CL.fyHeads && CL.fyHeads.some(x => x != null) ? `<div class="ff-warn">Your new rows use ${CL.fyHeads.map((h, i) => (h != null ? `"${fyEsc(h)}" for bullet ${i + 1}` : '')).filter(Boolean).join(', ')} — the live children keep theirs.</div>` : '';
-  const flags = sk.flags.map(f => `<div class="ff-warn" data-fy-flag>⚠ ${fyEsc(f)}</div>`).join('')
-    + (sk.flags.length ? `<div class="cn-row"><button type="button" class="ghost im-b" data-fy="fixprep">Fix the whole family — prepare it (nothing is sent)</button></div>` : '') + fyFixHtml();
   const note = CL.fy && CL.fy.note ? `<div class="ff-warn" data-fy-note>${fyEsc(CL.fy.note)}</div>` : '';
   // another product type's words: in the family's children (the model first), and in the new child — each with "Replace this sentence"
   const fam = fyWrongHtml(sk);
@@ -527,7 +513,7 @@ function fyCardHtml() {
   const newWrong = mine.length ? `<div class="fy-wrong" data-fy-wrong-new><b>In the new child</b>${mine.map(w => `<div class="ff-warn">⚠ ${fyEsc(w.msg)} <small class="muted">"${fyEsc(w.sentence.length > 110 ? w.sentence.slice(0, 110) + '…' : w.sentence)}" → "${fyEsc(fyRulesSentence(w.f === 'bullets' ? (fyHead(fyBl(fyNewText().bullets)[w.i]) || {}).key : ''))}"</small> ${fyReplBtn(w)}</div>`).join('')}</div>` : '';
   const cmp = sk.rows.length ? `<details class="fy-cmpbox" data-fy-cmp><summary>Compare with siblings</summary>${fyCompareTable(fyStep2Cols(sk))}</details>` : '';
   return `<div class="cw-card fy-card" data-fy-card>${head}${sw}`
-    + busy + sum + srcOdd + opts + skel + heads + fam + newWrong + flags + note + (fySeatPt() ? fySeatsHtml() : '') + cmp + '</div>';
+    + busy + sum + srcOdd + opts + skel + heads + fam + newWrong + note + (fySeatPt() ? fySeatsHtml() : '') + cmp + '</div>';
 }
 // step 2's compare: the new child's prepared (or chosen) text next to the model and one more sibling
 function fyStep2Cols(sk) {
@@ -638,48 +624,6 @@ async function fySeatsSave(rows) {
   try { await setDoc(doc(db, 'history', FY_SEATS_DOC), { kind: 'fyseats', rows: FY.seats.map(([sizes, seats]) => ({ sizes, seats })), by, at: Date.now() }); return true; } catch (e) { return false; }
 }
 
-/* ----- HOUSE STYLE ACROSS THE FAMILY: "fix the whole family?" — the fixed text for every child (old vs new), ticked ones sent ----- */
-const FY_FIX_FIELDS = [['t', 'Title', 'item_name'], ['bl', 'Bullet points', 'bullet_point'], ['d', 'Description', 'product_description'], ['kw', 'Search terms', 'generic_keyword']];
-/** Every child's text with its sizes written bigger first (lrSizeBigFirst — the house style): [{ sku, asin, pt, label, changes: [{ k, field, attr, old, new }] }]
- *  — only the children that change; nothing is sent. */
-function fyFamFix() {
-  const sk = fyFamily();
-  if (!sk || typeof lrSizeBigFirst !== 'function') return [];
-  const big = t => { try { return lrSizeBigFirst(String(t || '')).text; } catch (e) { return String(t || ''); } };
-  return sk.rows.map(r => {
-    const m = r.m, changes = [];
-    FY_FIX_FIELDS.forEach(([k, field, attr]) => {
-      if (k === 'bl') { const old = fyBl(m.bl), nw = old.map(big); if (nw.join('\n') !== old.join('\n')) changes.push({ k, field, attr, old, new: nw }); return; }
-      const old = String(m[k] || ''), nw = big(old);
-      if (nw !== old) changes.push({ k, field, attr, old, new: nw });
-    });
-    return { sku: m.sku, asin: m.asin || '', pt: m.pt || CL.pt || '', label: [r.f.colour, r.f.size].filter(Boolean).join(' · '), changes, tick: false };
-  }).filter(x => x.changes.length);
-}
-// one child's patches (the changed fields only)
-const fyFixPatches = it => it.changes.map(c => ({ op: 'replace', path: '/attributes/' + c.attr, value: (Array.isArray(c.new) ? c.new : [c.new]).map(v => ({ value: v, language_tag: 'en_US' })) }));
-/** The ticked children → THE ONE SEND PATH (Amazon's check first, then the person approves). → the jobs. */
-function fyFamSend() {
-  const items = ((FY.fix && FY.fix.items) || []).filter(x => x.tick);
-  if (!items.length) { CL.msg = 'Tick the children to fix first.'; return typeof clDraw === 'function' ? clDraw() : null; }
-  const jobs = items.map(it => ({ brand: CL.brand, sku: it.sku, asin: it.asin, label: `${it.sku} · ${it.label}`,
-    body: { lfix: 'patch', brand: CL.brand, sku: it.sku, productType: it.pt, patches: fyFixPatches(it) },
-    changes: it.changes.map(c => ({ field: c.field, old: Array.isArray(c.old) ? c.old.join(' · ') : c.old, new: Array.isArray(c.new) ? c.new.join(' · ') : c.new, attr: c.attr })) }));
-  if (typeof sqSendWithCheck === 'function') sqSendWithCheck(jobs, { screen: 'Create Listing · Family size order', title: `Size order — ${jobs.length} child${jobs.length === 1 ? '' : 'ren'} of ${CL.parentSku || CL.parentAsin}` });
-  return jobs;
-}
-function fyFixHtml() {
-  const f = FY.fix;
-  if (!f) return '';
-  if (!f.items.length) return '<div class="muted" data-fy-fix>Every child already writes its sizes bigger first — nothing to fix.</div>';
-  const show = v => (Array.isArray(v) ? v.map(fyEsc).join('<br>') : fyEsc(v));
-  const n = f.items.filter(x => x.tick).length;
-  return `<div class="fy-fix" data-fy-fix><div class="fy-fix-h"><b>Fix the whole family — ${f.items.length} child${f.items.length === 1 ? '' : 'ren'} write a size smaller-first</b> <small class="muted">prepared only — nothing is sent; tick the ones to apply</small>`
-    + ` <button type="button" class="ghost im-b" data-fy="fixall">Tick all</button></div>`
-    + f.items.map((it, i) => `<div class="fy-fix-i"><label><input type="checkbox" data-fy-tick="${i}"${it.tick ? ' checked' : ''}> <b>${fyEsc(it.sku)}</b> <span class="muted">${fyEsc(it.label)}</span></label>`
-      + `<table class="fy-cmp"><thead><tr><th></th><th>Now</th><th>Fixed</th></tr></thead><tbody>${it.changes.map(c => `<tr><th>${fyEsc(c.field)}</th><td class="fa-was">${show(c.old)}</td><td class="fa-new">${show(c.new)}</td></tr>`).join('')}</tbody></table></div>`).join('')
-    + `<div class="cn-row"><button type="button" class="${n ? 'sp-main' : 'ghost im-b'}" data-fy="fixsend" style="width:auto;padding:4px 14px"${n ? '' : ' disabled'}>Apply to the ${n} ticked — Amazon checks first</button><button type="button" class="ghost im-b" data-fy="fixclose">Close</button></div></div>`;
-}
 
 /* ----- WRONG PRODUCT: a sentence about ANOTHER product type (pillow covers inside a tablecloth family, a tablecloth inside a pillow family) ----- */
 // [phrase, the product it names, its group] — a group's own companions are never wrong (a tablecloth may name napkins or a runner;
@@ -841,11 +785,6 @@ function fyClick(el) {
   const draw = () => (typeof clDraw === 'function' ? clDraw() : null);
   // a sentence about another product → our rules' sentence for this one (the new child; every row follows)
   if (act === 'repl') { fyReplace(el.dataset.fyF, Number(el.dataset.fyI)); return draw(); }
-  // house style across the family: prepared (old vs new), ticked, then the one send path
-  if (act === 'fixprep') { FY.fix = { at: Date.now(), items: fyFamFix() }; return draw(); }
-  if (act === 'fixall') { if (FY.fix) FY.fix.items.forEach(x => { x.tick = true; }); return draw(); }
-  if (act === 'fixclose') { FY.fix = null; return draw(); }
-  if (act === 'fixsend') return fyFamSend();
   // the seating table
   if (act === 'seatadd') { FY.seatEdit = (FY.seatEdit || fySeatRows().map(r => r.slice())).concat([['', '']]); return draw(); }
   if (act === 'seatdef') { FY.seatEdit = FY_SEATS_DEF.map(r => r.slice()); return draw(); }
@@ -874,6 +813,5 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     const t = e.target;
     if (!t || !t.dataset) return;
     if (t.dataset.fyOn !== undefined) fySetOn(t.checked);
-    if (t.dataset.fyTick !== undefined && FY.fix) { const it = FY.fix.items[Number(t.dataset.fyTick)]; if (it) it.tick = !!t.checked; if (typeof clDraw === 'function') clDraw(); }
   });
 }

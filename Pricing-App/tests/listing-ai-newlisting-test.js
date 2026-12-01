@@ -15,8 +15,9 @@ const nl = one(NL);
 
 console.log('== the new_listing prompt: our textiles ==');
 ok('textile: "OUR TEXTILES (FACTS.ours.textile true — tablecloth, runner, napkin, placemat, cushion / pillow cover, quilt, bedding, bag…)"', /OUR TEXTILES \(FACTS\.ours\.textile true — tablecloth, runner, napkin, placemat, cushion \/ pillow cover, quilt, bedding, bag…\)/.test(nl), nl.slice(0, 300));
-ok('…the house style exactly: Brand · Colour · Hand Block Print · Shape · Product · Size Inch, bigger first (120x80 Inch), shape from the size, pattern when given',
-  /house style exactly — Brand · Colour · Hand Block Print · Shape · Product · Size Inch/.test(nl) && /bigger number first \(120x80 Inch\)/.test(nl) && /the shape the size says/.test(nl) && /pattern \/ design name when FACTS\.ours\.design gives it/.test(nl));
+// (2 Dec 2026) no "bigger first" any more: the size exactly as FACTS.ours.size gives it, never turned round or reformatted
+ok('…the house style exactly: Brand · Colour · Hand Block Print · Shape · Product · Size Inch, the size exactly as given (never turned round), shape from the size, pattern when given',
+  /house style exactly — Brand · Colour · Hand Block Print · Shape · Product · Size Inch/.test(nl) && /the size exactly as FACTS\.ours\.size gives it \(never turned round or reformatted\)/.test(nl) && !/bigger number first|BIGGER number first/.test(one(G.AI_SYSTEM)) && /the shape the size says/.test(nl) && /pattern \/ design name when FACTS\.ours\.design gives it/.test(nl));
 
 console.log('== the new_listing prompt: any other product ==');
 ok('non-textile: "ANY OTHER PRODUCT (FACTS.ours.textile false …): Brand · key facts · Product · Size in its own unit · Pack"', /ANY OTHER PRODUCT \(FACTS\.ours\.textile false, e\.g\. a moisture absorber\): Brand · key facts \(material, colour\) · Product · Size in its own unit · Pack/.test(nl));
@@ -44,6 +45,22 @@ ok('a page from before (no textile flag): treated as a textile, as before', old.
 console.log('== nothing else changed ==');
 let base = '';
 try { base = cp.execSync('git show 1aeb341e:Pricing-API/ListingAI.gs', { cwd: path.join(__dirname, '..', '..'), maxBuffer: 1e8 }).toString('utf8'); } catch (e) { base = ''; }
+// (2 Dec 2026) NO SIZE ORDER / SIZE FORMAT: the size lines of the prompt were changed on purpose ("keep every size exactly as given") —
+// the same edits are made to the baseline here, so every OTHER word must still be as it was
+const SIZE_EDITS = [
+  [`size, "Hand Block Print") — spelled the same, at least once. A size may be written "54 x 54 Inch" or, only in a title of 74–75',\n  '   characters, "54x54 Inch".',`,
+    `size, "Hand Block Print") — spelled the same, at least once. KEEP EVERY SIZE EXACTLY AS GIVEN (2 Dec 2026): its order (60x90',\n  '   stays 60x90, 120x80 stays 120x80), "x" or "×", spaces and unit — never turn it round, never reformat it.',`],
+  ['a missing part (colour, size, product, "Inch" after the size — added in its place), a word said twice', 'a missing part (colour, size, product — added in its place), a word said twice'],
+  [`follow. Write the size the way the title (or its family) already does ("54x54 Inch" or "54 x 54 Inch"), length x breadth:',\n  '   the BIGGER number first, as Amazon\\'s size buttons on our listings (120x80, 118x70, 90x60; squares 54x54) — in the title, bullets,',\n  '   description and search terms alike; never 80x120 (30 Nov 2026).',`,
+    `follow. Keep the size EXACTLY as the title writes it — its order, "x" or "×", spaces and unit — never turned round or reformatted,',\n  '   in the title, bullets, description and search terms alike (2 Dec 2026).',`],
+  [`FACTS.sizeFormat is how this family writes a size ("54x54 Inch") — write the size exactly',\n'   so.`, `FACTS.sizeFormat is the new size exactly as typed — write it exactly',\n'   so, never turned round or reformatted.`],
+  ["the shape from the size, the family's size format, our order, the old values", 'the shape from the size, the size as typed, our order, the old values'],
+];
+if (base) {
+  base = base.replace(/\r\n/g, '\n');
+  SIZE_EDITS.forEach(([a, b]) => { if (base.includes(a)) base = base.split(a).join(b); });
+}
+const gsLF = gs.replace(/\r\n/g, '\n');
 if (base) {
   const B = new Function(base + '\n;return { AI_SYSTEM, AI_TASKS, aiPageFacts_ };')();
   // (2 Dec 2026: the follow_family task — Create Listing "Follow the family" — is added in its own blocks, set aside here; tested in
@@ -56,7 +73,7 @@ if (base) {
   const strip = t => t.replace(/'NEW LISTING FROM COMPETITORS[\s\S]*?'READ-ONLY ANSWERS/, '').replace(/  if \(task === 'new_listing'\) \{\r?\n    var o = d\.ours[\s\S]*?competitors: comps \} \};\r?\n  \}/, '')
     .replace(/ \*   follow_family {2,}[^\n]*\n \* {30,}[^\n]*\n/, '').replace(/\/\/ Create Listing "Follow the family"[^\n]*\nAI_TASKS\.follow_family = [^\n]*\n/, '')
     .replace(/  if \(task === 'follow_family'\) \{\r?\n[\s\S]*?\r?\n  \}\r?\n/g, '').replace(', tasks: Object.keys(AI_TASKS) }', ' }');
-  ok('the rest of the file is line for line the same (only the new_listing prompt and its facts changed)', strip(base) === strip(gs));
+  ok('the rest of the file is line for line the same (only the new_listing prompt and its facts changed)', strip(base) === strip(gsLF));
   for (const t of ['fix_first', 'title_template', 'bsr_why', 'category_suggest']) {
     const d = { items: [{ sku: 'A', level: 'imp', problems: ['p'] }], pt: 'TABLECLOTH', weekA: {}, weekB: {}, options: [{ id: '123', path: 'x' }] };
     let a, b;

@@ -92,7 +92,7 @@ async function lsSave(coll, id, data) {
 
 /* ----- the answers ----- */
 // Rules judged on the title: run over our submitted title (B) and the title Amazon shows (F).
-const BF_TITLE = ['title_length', 'size_format', 'dimension_order', 'variation_value_missing', 'variation_naming', 'title_keyword', 'title_contains', 'title_template'];
+const BF_TITLE = ['title_length', 'variation_value_missing', 'title_keyword', 'title_contains', 'title_template'];
 // Picture rules our own slots can answer (B) as well as the catalogue (F); the others need the catalogue's picture sizes / ids: F only.
 const BF_PICS = ['no_main_image', 'images_below', 'images_between'];
 const BF_PICS_F = ['images_small', 'main_not_square', 'images_duplicate', 'main_photo_check'];

@@ -7,12 +7,12 @@
  *     title, bullets and attributes, no rank / price / product type ("needs the backend update"). Five small cards side by side and the
  *     COMMON WORDS (words most of them use; never a brand name). Their A+ and Amazon's "Top highlights" are in no API — never read.
  *   3 OUR BASICS, typed: brand (the screen's brand), product type (the competitors' most common one, editable), product word, colour,
- *     size (length × breadth, bigger first), material, design / pattern name, print words, price.
+ *     size (kept exactly as typed), material, design / pattern name, print words, price.
  *   4 ✨ GENERATE (listing-ai.js aiAsk, page task new_listing — ListingAI.gs): 3 titles (pick 1), 7 bullets (tick up to the product
  *     type's maximum from Amazon's schema, ?lfix=schema bullet_point maxItems, default 5; drag or ↑ ↓ to reorder), Item Highlights,
  *     a description, search terms. Without the AI (not set up / failed): prepared by our rules from the typed facts only.
  *     EVERY option goes through the same house-style fixes and checks as the rest of Sellora (aiTitleAutoFix in OUR title order
- *     Brand · Colour · Hand Block Print · Shape · Product · Size Inch, lrSizeBigFirst, aiTextSwap, aiKwClean, aiCheck) + the COPIED-PHRASE
+ *     Brand · Colour · Hand Block Print · Shape · Product · Size Inch, aiTextSwap, aiKwClean, aiCheck) + the COPIED-PHRASE
  *     GUARD (cnCopied: any run of 8+ words that a competitor's title / bullets / description also has). Issues in plain words; picking is
  *     never blocked.
  *   5 USE SELECTED fills the normal Create Listing form (title, the ticked bullets in their order, description, search terms, Item
@@ -257,8 +257,8 @@ function cnWith(fn) {
   Object.assign(CL, { colour: cnLine(b.colour), size: cnSize(b.size), pt: String(b.pt || '').toUpperCase(), src: '', srcTitle: '', srcColour: '', srcSize: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '' });
   try { return fn(); } finally { Object.assign(CL, was); }
 }
-// The typed size, bigger first (80x120 → 120x80; listing-rules.js lrSizeBigFirst — the one size-order rule).
-const cnSize = s => { const t = cnLine(s); return t && typeof lrSizeBigFirst === 'function' ? lrSizeBigFirst(t).text : t; };
+// The typed size, exactly as typed (2 Dec 2026 — no size order / format rule: 60x90 stays 60x90, "×" stays "×").
+const cnSize = s => cnLine(s);
 /* ----- HOUSE STYLE ONLY WHERE IT FITS (30 Nov 2026) -----
  * "Hand Block Print", the shape from the size, "Inch" and pattern names are OUR TEXTILES' style (tablecloth, runner, napkin, placemat,
  * cushion / pillow cover, quilt, bedding, bag…). Any other product (a moisture absorber — DEHUMIDIFIER) gets only its own facts: what the
@@ -299,7 +299,7 @@ function cnLeaks(text) {
   hit(/\b(?:square|rectangle|rectangular|oblong|oval)\b/i, '', 'no shape was given');
   return out;
 }
-/** The title facts of the new listing (listing-ai.js aiTitleFacts: the shape the size says, the size in our format, bigger first) and OUR
+/** The title facts of the new listing (listing-ai.js aiTitleFacts: the shape the size says, the size as typed) and OUR
  *  title in our order: Brand · Colour · Hand Block Print · Shape · Product · Size Inch. → { c, F, keep } (keep = its protected words). */
 function cnFacts() {
   const b = cnS().basics;
@@ -432,7 +432,7 @@ function cnRulesOther(fx) {
   const hl = [mat, prod, size, pack].filter(Boolean).join(', ');
   return { titles, bullets, hl, desc, kw };
 }
-/** Our fixes on one option: title (aiTitleAutoFix in OUR order), bullets / description / highlights (aiTextSwap: sizes bigger first,
+/** Our fixes on one option: title (aiTitleAutoFix in OUR order), bullets / description / highlights (aiTextSwap: sizes as typed,
  *  another size or shape flagged), search terms (aiKwClean: our word rules, 249 bytes). → { text, fixed, left }. */
 function cnFix(field, text, fx) {
   const out = { text, fixed: [], left: [] };
@@ -442,7 +442,6 @@ function cnFix(field, text, fx) {
     else if (typeof aiTextSwap === 'function') { const w = aiTextSwap(text, fx.F, field === 'hl' ? 'Item Highlights' : field === 'bullet' ? 'this bullet' : undefined); out.text = w.value; out.fixed = w.fixed; out.left = w.left; }
     // another product: "Hand Block Print" out of the title (unless typed) — any other textile word is flagged (cnLeaks), never guessed away
     if (field === 'title' && !fx.F.textile && !/block/i.test(fx.F.print || '')) out.text = String(out.text).replace(/\s*\bhand[\s-]*block[\s-]*print(?:ed)?\b/gi, m => { out.fixed.push(`Removed "${m.trim()}"`); return ''; }).replace(/\s{2,}/g, ' ').trim();
-    if (field !== 'kw' && fx.F.textile && typeof lrSizeBigFirst === 'function' && typeof out.text === 'string') { const z = lrSizeBigFirst(out.text); if (z.text !== out.text) { out.text = z.text; z.fixed.forEach(x => out.fixed.push(`${x.from} → ${x.to}`)); } }
   } catch (e) { /* shown as written; the checks still run */ }
   out.fixed = [...new Set(out.fixed)];
   return out;
@@ -609,7 +608,7 @@ function cnHtml() {
     + `<div class="cn-common"><b>Common words</b> <span class="muted">${common.length ? 'used by most of them (no brand names)' : s.comps.length < 2 ? 'need 2 or more competitors' : 'none shared by most of them'}</span><div class="cn-row">${common.map(x => `<span class="cn-chip" title="${x.n} of ${s.comps.length}">${cnEsc(x.w)} <small>${x.n}</small></span>`).join('')}</div></div></div>` : '';
   const pts = cnOurPts();
   const inp = (k, ph, w, list) => `<input data-cn-in="${k}" value="${cnEsc(b[k])}" placeholder="${cnEsc(ph)}" style="width:${w}px"${list ? ` list="${list}"` : ''}>`;
-  const so = cnLine(b.size) && cnSize(b.size) !== cnLine(b.size) ? `<div class="cl-typo" style="font-size:11.5px">Size order — length × breadth, bigger first: <b>${cnEsc(cnSize(b.size))}</b> <button type="button" class="ghost im-b" data-cn="sizeuse">Use ${cnEsc(cnSize(b.size))}</button></div>` : '';
+  const so = '';                                // (2 Dec 2026) no size order suggestion: the size as typed
   const ptHint = s.comps.length && cnPtGuess(s.comps) ? `<div class="muted" style="font-size:11.5px">Most of them: ${cnEsc(cnPtGuess(s.comps))}</div>` : '';
   const step3 = `<div class="cn-step"><div class="cn-sh">Our basics</div>${cnHelp('Only what is true for OUR product — the writing uses these facts and nothing of the competitors\' (their size, colour or material is never copied).')}`
     + `<div class="cn-basics"><label>Brand<br><b>${CL.brand === 'CPC' ? 'CPC' : 'Ridhi'}</b> <span class="muted">(top right)</span></label>`

@@ -83,10 +83,10 @@ const keysOf = keys;
 
   console.log('== 4 sizes: only its own size is 🔒 ==');
   const sz = r146.toks.filter(t => t.cls === 'size').map(t => t.w).join(' ');
-  ok('RT146: 118x70, "70 x 118 inch" protected 🔒 (its own size, either order) — and written bigger-first in the suggestion: "118 x 70 inch" (30 Nov 2026)', sz === '118x70 70 x 118 inch' && /118x70 118 x 70 inch/.test(r146.after)
-    && (r146.sized || []).some(x => x.from === '70 x 118 inch' && x.to === '118 x 70 inch'), sz + ' | ' + r146.after);
+  ok('RT146: 118x70, "70 x 118 inch" protected 🔒 (its own size, either order) — and kept exactly as written in the suggestion (2 Dec 2026: never turned round)', sz === '118x70 70 x 118 inch' && /118x70 70 x 118 inch/.test(r146.after)
+    && !(r146.sized || []).length, sz + ' | ' + r146.after);
   ok('…60x90, 60x60, 90x60, 60x108 taken out first — "not its size"', ['60x90', '60x60', '90x60', '60x108'].every(w => why(r146, w) === 'not its size'), JSON.stringify(r146.removed.filter(x => x.why === 'not its size')));
-  ok('RT354: 70x118 (written 118x70 — bigger first, 30 Nov 2026) and "118 x 70" stay; 60x90, 90x60 out; "100%" and a count ("set of 4") are not sizes', ['60x90', '90x60'].every(w => why(r354, w) === 'not its size') && /118x70 118 x 70/.test(r354.after)
+  ok('RT354: its own size stays exactly as written (either order); 60x90, 90x60 out; "100%" and a count ("set of 4") are not sizes', ['60x90', '90x60'].every(w => why(r354, w) === 'not its size') && /\b(?:70x118|118x70)\b/.test(r354.after) && /118 x 70|70 x 118/.test(r354.after)
     && keys(r146.after).includes('100%') && C.lrSuggestWords('napkins set of 4 cotton', { mode: 'kw', facts: facts(C, T146), title: T146.title, fits }).after === 'napkins set of 4 cotton');
   ok('never added: "tablecloth 60x90" (PPC) — "skipped: not its size (60x90)"', skip(w146).includes('skipped: not its size (60x90)'), skip(w146).join(' ; '));
 
@@ -139,7 +139,7 @@ const keysOf = keys;
     const cl = C.aiKwClean(c, ans, T146.kw);
     const back = cl.putBack.map(x => x.w), out = cl.removed.map(x => x.w + ' | ' + x.why);
     ok('the AI dropped "hand": it is PUT BACK next to "block print" ("+ hand (protected, put back)")', back.includes('hand') && /\bhand block print\b/.test(cl.text) && cl.putBack.every(x => x.why === 'protected, put back'), JSON.stringify([cl.text, back]));
-    ok('…every protected word it dropped comes back: ridhi, its size (118x70 / 70 x 118 inch — written 118 x 70 inch, Fixed), rectangle, washable, everyday (aqua is a close shade, not one of its own colour words: not protected)', ['ridhi', 'rectangle', 'washable', 'everyday'].every(w => back.includes(w)) && /\b118x70\b/.test(cl.text) && /118 x 70 inch/.test(cl.text) && (cl.fixed || []).includes('70 x 118 inch → 118 x 70 inch'), JSON.stringify([back, cl.fixed]));
+    ok('…every protected word it dropped comes back: ridhi, its size (118x70 / 70 x 118 inch — as written), rectangle, washable, everyday (aqua is a close shade, not one of its own colour words: not protected)', ['ridhi', 'rectangle', 'washable', 'everyday'].every(w => back.includes(w)) && /\b118x70\b/.test(cl.text) && /70 x 118 inch/.test(cl.text) && !(cl.fixed || []).length, JSON.stringify([back, cl.fixed]));
     ok('it added "christmas" to a cloth that is not a Christmas one → removed, "skipped: not sure the product is christmas"', !/christmas/.test(cl.text) && out.includes('christmas | skipped: not sure the product is christmas'), out.join(' ; '));
     ok('…another colour (salmon, sage) → removed ("not its colour" / skipped); another shape (round) → "skipped: not its shape (round)"', !/\b(salmon|sage|round)\b/.test(cl.text) && out.some(x => /^salmon \| .*not its colour/.test(x)) && out.some(x => /^round \| skipped: not its shape \(round\)/.test(x)), out.join(' ; '));
     ok('…low value (cute, fun) and the repeat (tablecloth) go; "farmhouse" (a fine word) stays; ≤ 249 bytes', !/\b(cute|fun)\b/.test(cl.text) && keys(cl.text).filter(w => w === 'tablecloth').length === 1 && /\bfarmhouse\b/.test(cl.text) && fits(cl.text), cl.text);
@@ -155,7 +155,7 @@ const keysOf = keys;
 
   console.log('== titles are never touched ==');
   const tt = C.lrSuggestWords(T146.title + ' 60x90 Salmon', { mode: 'title', facts: facts(C, T146), fits: x => x.length <= 200 });
-  ok('a title keeps every word (the 30-Nov word rules are search terms only) — only its sizes are written bigger-first ("60x90" → "90x60", the size order rule)', tt.after === C.lrSizeBigFirst(T146.title + ' 60x90 Salmon').text && / 90x60 Salmon$/.test(tt.after) && !tt.removed.length, tt.after);
+  ok('a title keeps every word (the 30-Nov word rules are search terms only) — and its sizes exactly as written ("60x90" stays, 2 Dec 2026)', tt.after === T146.title + ' 60x90 Salmon' && !tt.removed.length, tt.after);
 
   console.log('== before → after ==');
   [[T146, r146], [T354, r354]].forEach(([L, r]) => {

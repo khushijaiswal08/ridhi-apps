@@ -19,7 +19,7 @@ never sends.
    - Five small cards side by side, and **Common words** (used by at least half of them, at least 2; never a brand name).
    - Their A+ and Amazon's "Top highlights" are in no API — never read; we write our own.
 3. **B3 · Our listing** — brand (the screen's), product type (the competitors' most common one, editable), product word, colour, size
-   (length × breadth, bigger first), material, design / pattern, print words (Hand Block Print), price.
+   (exactly as typed — 2 Dec 2026: no size order rule), material, design / pattern, print words (Hand Block Print), price.
 4. **B4 · Write it** — **✨ Generate**: the AI page task `new_listing` (`ListingAI.gs`, not deployed yet). Without the AI, our rules
    prepare the options from the typed facts only.
    - 3 titles (pick 1), in our order: Brand · Colour · Hand Block Print · Shape · Product · Size Inch.
@@ -53,7 +53,7 @@ A card under Create Listing's content (`flat-file.js`, every name `ff` / `FF`), 
 2. **Colours × sizes** → every child row plus the **parent row**.
    - The parent row carries parentage Parent and a variation theme from the template's values (SizeColor / Color / Size by what varies).
    - `Natural Sage = 305` gives a colour its own design code.
-   - Sizes are written length × breadth, bigger first.
+   - Sizes are kept exactly as typed (2 Dec 2026 — the size order / format rule is removed; SKU tokens {L}{B} unchanged).
    - Each row has a shape from its size, a price per size, a quantity, and a UPC or GTIN-exempt. Required columns the family has no value
      for become table columns (fill all, or per row).
 3. **SKU generator**: `{PREFIX}{DESIGN}-{L}{B}` → RTC305-12080. Tokens: `{SIZE}`, `{COLOR_CODE}`, `{COLOR}`, `{N}`.
@@ -348,7 +348,7 @@ when different) change.
   from Amazon (`?lfix=get`, read-only) when the cache lacks them. The **majority** form per field ("6 of 7 children use these headings",
   title / description counts); siblings that disagree are shown side by side — "Use RTC308-12080 as the model". The skeleton in plain words
   with the changing parts marked: `Bullet 1  SIZE: {size} {shape} — fits …`. A copied SKU that writes differently is said; the model is the
-  majority's (or the one picked). House style the family breaks (a size smaller-first) is kept and flagged ("fix the whole family?").
+  majority's (or the one picked). (2 Dec 2026: no size flag — a size is accepted as written.)
 - **Write (✨ Prepare):** from the model sibling's text — its colour / size / shape swapped for the new child's by the same rules as every
   row (aiTitleAutoFix / aiTextSwap), the headings put back exactly; another child's colour or size left anywhere is flagged on that field.
   "Change family format" (tick) = the old free Prepare.
@@ -368,9 +368,7 @@ when different) change.
   size from the seating table, in the text's own style; no rule for the size → kept and flagged "Check seating line". The table is in the
   card (Sizes · Seats, Add a row, Save, Back to the default), shared at history/fyseats. Default: 60x60 / 54x54 → 2–4 · 70x52 / 90x60 → 4–6
   · 102–108 → 6–8 · 120x60 / 120x80 → 8–10 · 132+ → 10–12 · 90 Round → 4–6 · 120 Round → 8–10.
-- **Fix the whole family:** under the house-style flag ("The family writes 80x120 Inch (2 of 7 children) …") a button prepares every
-  child's fixed text (title, bullets, description, search terms — sizes bigger first), old vs new, nothing sent; the ticked ones go
-  through the one send path (Amazon checks first, then you approve).
+- **Fix the whole family:** removed 2 Dec 2026 — its only fix was the size order, and sizes are now accepted as written (no flag, no button).
 - **Wrong product:** before a child is used as the model, its title / bullets / description / search terms are read for another product
   type's words — pillow, cushion, zipper, pillow insert, duvet, curtain … in a table-linen family; tablecloth, napkin, placemat … in a pillow /
   bedding family (a family's own companions never count: a tablecloth may name napkins or a runner). The default model is the majority

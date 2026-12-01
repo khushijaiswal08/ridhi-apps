@@ -242,12 +242,12 @@ if (require.main === module) (async () => {
     E.sfClick({ dataset: { sf: 'again' } });
     await E.sfUse();
     const k = E.ffRows()[0];
-    ok('Ridhi 60x90 (Rectangular): size "90x60 Inch", shape Rectangle → the template\'s "Rectangular"; the SKU stays RTC-612-6090', k.sku === 'RTC-612-6090' && E.ffSizeText(k.size) === '90x60 Inch' && cellsOf(E, 'RTC-612-6090')(`item_shape${MP}${LT}#1.value`) === 'Rectangular' && cellsOf(E, 'RTC-612-6090')(`size${MP}${LT}#1.value`) === '90x60 Inch');
+    ok('Ridhi 60x90 (Rectangular): size "60x90 Inch" — exactly as the stock file writes it (2 Dec 2026), shape Rectangle → the template\'s "Rectangular"; the SKU stays RTC-612-6090', k.sku === 'RTC-612-6090' && E.ffSizeText(k.size) === '60x90 Inch' && cellsOf(E, 'RTC-612-6090')(`item_shape${MP}${LT}#1.value`) === 'Rectangular' && cellsOf(E, 'RTC-612-6090')(`size${MP}${LT}#1.value`) === '60x90 Inch');
     E.SF.pick.clear(); E.SF.pick.add(fam(E, /Kashmiri Saffron Paisley · Square/).key);
     E.sfClick({ dataset: { sf: 'again' } });
     await E.sfUse();
     let chk = E.ffCheck();
-    ok('72x140 imported anyway: Check rows WARNS (never fixed): "… 72x140 is not a square size …"; the size stays 72x140 → "140x72 Inch"', chk.warns.some(w => w.sku === 'RTC-612-72140' && /72x140 is not a square size/.test(w.msg)) && E.ffSizeText(E.ffRows().find(x => x.sku === 'RTC-612-72140').size) === '140x72 Inch');
+    ok('72x140 imported anyway: Check rows WARNS (never fixed): "… 72x140 is not a square size …"; the size stays 72x140 → "72x140 Inch" (as written, never turned round)', chk.warns.some(w => w.sku === 'RTC-612-72140' && /72x140 is not a square size/.test(w.msg)) && E.ffSizeText(E.ffRows().find(x => x.sku === 'RTC-612-72140').size) === '72x140 Inch');
     E.SF.pick.clear(); E.SF.pick.add(fam(E, /Amber Marigold/).key);
     E.sfClick({ dataset: { sf: 'again' } });
     await E.sfUse();

@@ -40,7 +40,8 @@ const CASES = [
   ['SP', 'PNAP', 'NAP-SET', 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Reusable Dinner Napkins Set - Black', { color: 'Black', size: '20x20', subcat: 'Napkin Set' },
     'Ridhi Cloth Napkins 20 x 20 Inch Block Print Reusable Napkins Set - Black'],
   ['CPC', 'PTC', 'TC-COVER', 'Cotton Tablecloth Rectangle 90 x 60 Inch Block Print Table Cover - Red', { color: 'Red', size: '90x60', subcat: 'Rectangle Tablecloth' },
-    'Whimsical Corner Tablecloth Rectangle 90x60 In Block Print Table Cover Red'],
+    // (2 Dec 2026) the size is never shortened ("90x60 In" was a size short form): "90 x 60 Inch" stays as written; the shape goes last to fit
+    'Whimsical Corner Tablecloth 90 x 60 Inch Block Print Table Cover - Red'],
   ['SP', 'PRND', 'RND-110', 'Ridhi Block Print Round Tablecloth Brown Meadow Vine 110 Inch 100% Cotton for Dining Table Party', { color: 'Brown', size: '110', subcat: 'Round Tablecloth' },
     'Ridhi Block Print Round Tablecloth Brown Meadow Vine 110 Inch'],
   ['SP', 'PBB', 'BREAD', 'Ridhi Hand Block Print Bread Basket Liner Round 100% Cotton Kitchen Dining Table Decor - Mustard Yellow', { color: 'Mustard Yellow', size: '', subcat: 'Bread Basket Liner' },
@@ -76,22 +77,23 @@ console.log('== the Tissue Box Cover family, now ==');
 {
   const x = fix('RTBX119');
   eq('RTBX119 → "Ridhi Hand Block Print Tissue Box Cover Square Green Stripe 4.5x4.5x5 Inch" (74)', [x.after, x.after.length, x.held], ['Ridhi Hand Block Print Tissue Box Cover Square Green Stripe 4.5x4.5x5 Inch', 74, '']);
-  eq('…the size added, "100% Cotton," taken out first (the comma with it), word order kept', x.fixes, ['Missing size', 'Shortened to 74 characters']);
+  eq('…the size added ("Size missing"), "100% Cotton," taken out first (the comma with it), word order kept', x.fixes, ['Size missing', 'Shortened to 74 characters']);
   TBX.forEach(([sku]) => {
     const y = fix(sku);
     ok(`${sku}: "Tissue Box Cover", the brand, the colour and the size all in the suggestion, within 75 (${y.after.length})`,
       !y.held && /^Ridhi /.test(y.after) && /Tissue Box Cover/.test(y.after) && y.after.includes(CAT.SP[sku].color) && /4\.5x4\.5x5(?: Inch|")/.test(y.after) && y.after.length <= 75, y.held || y.after);
   });
-  // THE REMOVE-ALLOWLIST: material, then filler (none here), then the 74–75 short forms ("Inch" → '"'), and only then the shape
-  eq('RTBX129: material first, then the 74–75 short form — "Square" stays (the shape goes only last)', fix('RTBX129').after, 'Ridhi Hand Block Print Tissue Box Cover Square Blue Floral Bunch 4.5x4.5x5"');
+  // THE REMOVE-ALLOWLIST: material, then filler (none here), then the 74–75 short forms — never a size's (2 Dec 2026: "Inch" stays as
+  // written) — and only then the shape
+  eq('RTBX129: material first; the size never shortened ("Inch" stays) — so the shape goes last to fit', fix('RTBX129').after, 'Ridhi Hand Block Print Tissue Box Cover Blue Floral Bunch 4.5x4.5x5 Inch');
 }
 
 console.log('== the real colours (Taupe, Goldenrod Yellow, Light Steel Blue): every word kept, the shape too ==');
 {
   eq('Taupe → "…Tissue Box Cover Square Taupe 4.5x4.5x5 Inch" (67, nothing else taken)', [fix('RTBXT').after, fix('RTBXT').after.length], ['Ridhi Hand Block Print Tissue Box Cover Square Taupe 4.5x4.5x5 Inch', 67]);
-  // 46 + " Goldenrod Yellow" + the size = 78: "100% Cotton," goes, then the 74–75 short form ('"') — it fits, so the shape stays
-  eq('Goldenrod Yellow (78): the 74–75 short form comes before the shape → 74, "Square" kept', [fix('RTBXG').after, fix('RTBXG').after.length], ['Ridhi Hand Block Print Tissue Box Cover Square Goldenrod Yellow 4.5x4.5x5"', 74]);
-  eq('Light Steel Blue: "Light" is part of its colour, never filler → 74, "Square" kept', [fix('RTBXB').after, fix('RTBXB').after.length], ['Ridhi Hand Block Print Tissue Box Cover Square Light Steel Blue 4.5x4.5x5"', 74]);
+  // 46 + " Goldenrod Yellow" + the size = 78: "100% Cotton," goes; the size is never shortened (2 Dec 2026), so the shape goes last → 71
+  eq('Goldenrod Yellow (78): the size kept as written ("Inch"), the shape goes last → 71', [fix('RTBXG').after, fix('RTBXG').after.length], ['Ridhi Hand Block Print Tissue Box Cover Goldenrod Yellow 4.5x4.5x5 Inch', 71]);
+  eq('Light Steel Blue: "Light" is part of its colour, never filler → 71, the size as written', [fix('RTBXB').after, fix('RTBXB').after.length], ['Ridhi Hand Block Print Tissue Box Cover Light Steel Blue 4.5x4.5x5 Inch', 71]);
   ok('…"Box" and "Cover" in all three (before 22 Nov two of them lost "Box Cover")', ['RTBXT', 'RTBXG', 'RTBXB'].every(s => /Tissue Box Cover/.test(fix(s).after) && !R.lrTitleMissing(fix(s).before, fix(s).after, {}).length));
 }
 

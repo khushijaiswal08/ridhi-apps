@@ -266,7 +266,9 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
         'Ridhi Ridhi Napkins Napkins Cotton Cotton Blue Square 20 x 20 Inch', 'CPC Floral Table Runner 14 x 72 Inch Hand Block Print Cotton Wedding Decor Party'];
       const run = (X, t, mode) => { const r = X.lrSuggestWords(t, { mode, facts: X.lrSwFacts({ brand: 'SP', sku: 'R1' }, null, null, { title: t }), fits: x => x.length <= 75, shortFrom: 74 }); return JSON.stringify([r.after, r.removed.map(x => [x.w, x.why]), r.important, r.short]); };
       ok('title and Item Highlights suggestions: the very same as before this change, word for word', titles.every(t => run(A, t, 'title') === run(B, t, 'title') && run(A, t, 'hl') === run(B, t, 'hl')));
-      ok('every title check the same (Listing Health\'s findings on the sample catalogue)', JSON.stringify(A.rows.map(r => A.healthOf(r, A.hCtx()).found.map(x => [x.id, x.detail]))) === JSON.stringify(B.rows.map(r => B.healthOf(r, B.hCtx()).found.map(x => [x.id, x.detail]))));
+      // (2 Dec 2026) the size order / size format / siblings' size way rules and "Missing Inch" are retired: set aside, every other finding the same
+      const kept = X => X.rows.map(r => X.healthOf(r, X.hCtx()).found.filter(x => !/^(size_format|dim_order|var_naming)$/.test(x.id) && !/Missing "Inch"/.test(x.detail)).map(x => [x.id, x.detail.replace(/^Missing size$/, 'Size missing').replace(/^no size in the title/, 'Size missing — no size in the title')]));
+      ok('every other title check the same (Listing Health\'s findings on the sample catalogue)', JSON.stringify(kept(A)) === JSON.stringify(kept(B)), JSON.stringify(kept(A)) + ' vs ' + JSON.stringify(kept(B)));
     }
     const lc = C.lrSuggestWords('Soft cotton napkins. Soft cotton napkins.', { mode: 'title', facts: facts(C, N1) });
     ok('the search-terms rule never touches another field: a title text keeps its repeats unless it must be cut', lc.after === 'Soft cotton napkins. Soft cotton napkins.');

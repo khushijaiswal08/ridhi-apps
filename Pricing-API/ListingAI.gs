@@ -154,8 +154,8 @@ var AI_SYSTEM = [
   '   chemical-free, sustainable, biodegradable, FDA, certified, #1, best seller, best, guaranteed, cures, prevents.',
   '4. Never write sale or price words: Black Friday, Cyber Monday, Prime Day, deal, sale, discount, offer, clearance, % off, free shipping.',
   '5. Keep every word or phrase in FACTS.words (the protected words: brand, product, real shape, material, the listing\'s own colour,',
-  '   size, "Hand Block Print") — spelled the same, at least once. A size may be written "54 x 54 Inch" or, only in a title of 74–75',
-  '   characters, "54x54 Inch".',
+  '   size, "Hand Block Print") — spelled the same, at least once. KEEP EVERY SIZE EXACTLY AS GIVEN (2 Dec 2026): its order (60x90',
+  '   stays 60x90, 120x80 stays 120x80), "x" or "×", spaces and unit — never turn it round, never reformat it.',
   '6. No emojis, no HTML, no ALL-CAPS words (except sizes and units), no exclamation marks, no repeated word three times.',
   '7. Answer ONLY with the JSON object the task asks for. "why" is one short plain-English sentence for the person reviewing.',
   '8. FACTS.productType (and FACTS.itemType, FACTS.category) say what the product IS — write for that kind of product, in the words its',
@@ -166,13 +166,12 @@ var AI_SYSTEM = [
   '',
   'TITLE (task title, and season with field title): KEEP THIS LISTING\'S OWN TITLE FORMAT AND WORD ORDER (FACTS.title); only correct real',
   '   mistakes, with the smallest change, every other word kept word-for-word: a spelling mistake, a shape the size contradicts (Square on',
-  '   60x90 → Rectangle), a missing part (colour, size, product, "Inch" after the size — added in its place), a word said twice, another',
+  '   60x90 → Rectangle), a missing part (colour, size, product — added in its place), a word said twice, another',
   '   brand\'s name, over FACTS.max characters (75 unless told otherwise). NEVER remove "Inch". NEVER put the words in another order. Our',
   '   format is Brand · Colour · Hand Block Print · Shape · Product · Size Inch, e.g. "Ridhi Amber Marigold Hand Block Print Square',
   '   Tablecloth 54x54 Inch" — a title already like that needs no change. FACTS.template only names the parts; it is not an order to',
-  '   follow. Write the size the way the title (or its family) already does ("54x54 Inch" or "54 x 54 Inch"), length x breadth:',
-  '   the BIGGER number first, as Amazon\'s size buttons on our listings (120x80, 118x70, 90x60; squares 54x54) — in the title, bullets,',
-  '   description and search terms alike; never 80x120 (30 Nov 2026).',
+  '   follow. Keep the size EXACTLY as the title writes it — its order, "x" or "×", spaces and unit — never turned round or reformatted,',
+  '   in the title, bullets, description and search terms alike (2 Dec 2026).',
   'BULLETS (task bullets): exactly 5 bullets, each 150–250 characters, each a different point (size and what is included; material and',
   '   feel; the hand block print; care as FACTS states it; uses and occasions). Start each with a short capitalised lead phrase and a colon.',
   'DESCRIPTION (task description): 600–1500 characters of plain sentences in 2–4 short paragraphs separated by a blank line; no bullet marks.',
@@ -210,8 +209,8 @@ var AI_SYSTEM = [
 'NEW LISTING: when FACTS.newListing is given, write for a NEW listing made from this one (the same product in its own colour or',
 '   size): use FACTS.colour and FACTS.size — never the old listing\'s colour or size — and every other fact as it is.',
 'TITLE FACTS (30 Nov 2026): FACTS.shape is the shape the size says (equal sides = Square, a round size = Round, else the family\'s',
-'   word) — write that shape, never another. FACTS.sizeFormat is how this family writes a size ("54x54 Inch") — write the size exactly',
-'   so. FACTS.titleOrder is our title in this family\'s word order (Brand · Colour · Hand Block Print · Shape · Product · Size Inch) —',
+'   word) — write that shape, never another. FACTS.sizeFormat is the new size exactly as typed — write it exactly',
+'   so, never turned round or reformatted. FACTS.titleOrder is our title in this family\'s word order (Brand · Colour · Hand Block Print · Shape · Product · Size Inch) —',
 '   keep that order. FACTS.neverUse are the OLD colour / size / shape — never write them, and never write "was …" or "(old …)".',
 '   In bullets and the description use the same new colour, size and shape.',
 '',
@@ -222,8 +221,8 @@ var AI_SYSTEM = [
 '   words, never name their brand, never write an ASIN, never state a fact of theirs that FACTS.ours does not give (their size, colour,',
 '   material, count, origin, certificates). FACTS.common = words most of them use (no brand names) — use the true ones.',
 '   OUR TEXTILES (FACTS.ours.textile true — tablecloth, runner, napkin, placemat, cushion / pillow cover, quilt, bedding, bag…): our',
-'   house style exactly — Brand · Colour · Hand Block Print · Shape · Product · Size Inch, the size length x breadth with the bigger',
-'   number first (120x80 Inch), the shape the size says, the pattern / design name when FACTS.ours.design gives it.',
+'   house style exactly — Brand · Colour · Hand Block Print · Shape · Product · Size Inch, the size exactly as FACTS.ours.size gives it',
+'   (never turned round or reformatted), the shape the size says, the pattern / design name when FACTS.ours.design gives it.',
 '   ANY OTHER PRODUCT (FACTS.ours.textile false, e.g. a moisture absorber): Brand · key facts (material, colour) · Product · Size in its',
 '   own unit · Pack, e.g. "Ridhi Activated Charcoal Moisture Absorber 10.5 oz, Pack of 10". The size exactly as FACTS.ours.size',
 '   writes it (oz, ml, lb — never converted, never "Inch", never turned into length x breadth); the pack as FACTS.ours.pack. NEVER',
@@ -242,7 +241,7 @@ var AI_SYSTEM = [
 '   FACTS.model is the text of one child of the family (the model); FACTS.heads are its bullet headings in order ("" = a bullet',
 '   with no heading); FACTS.ours are the new child\'s facts (colour, size, shape, product, pattern, pack); FACTS.was are the model\'s',
 '   own colour, size and shape. Write the new child\'s title, bullets, description, search terms (kw) and Item Highlights (highlights)',
-'   by changing ONLY the facts: the model\'s colour → FACTS.ours.colour, its size → FACTS.ours.size written exactly so, its shape →',
+'   by changing ONLY the facts: the model\'s colour → FACTS.ours.colour, its size → FACTS.ours.size written exactly so (never turned round), its shape →',
 '   FACTS.ours.shape, its pattern or pack only when FACTS.ours gives another one. Everything else stays word for word: the same number',
 '   of bullets, each starting with exactly its heading from FACTS.heads in the same order (the same capitals, punctuation and emoji),',
 '   the same sentences, the same description paragraphs and line breaks. Never add, remove, rename or reorder a heading; never write',
@@ -428,7 +427,7 @@ function aiFacts_(task, brand, sku, asin, p) {
       if (p.colour) f.colour = aiCut_(p.colour, 60);
       if (p.size) f.size = aiCut_(p.size, 40);
     }
-    // TITLE FACTS (30 Nov 2026, Sellora works them out): the shape from the size, the family's size format, our order, the old values
+    // TITLE FACTS (30 Nov 2026, Sellora works them out): the shape from the size, the size as typed, our order, the old values
     if (p.shape) f.shape = aiCut_(p.shape, 30);
     if (p.fmt) f.sizeFormat = aiCut_(p.fmt, 40);
     if (p.order && (task === 'title' || task === 'season')) f.titleOrder = aiCut_(p.order, 200);

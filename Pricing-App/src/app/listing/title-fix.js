@@ -3,15 +3,15 @@
  *          the popup over the family; each child's own
  *          Fix), Listing Errors (a card above its list: per family, and Select all), and the Fix button of a title problem anywhere
  *          (Listing Health's Why column, the Workspace's child view: that one child). Same look and flow as Fix all search terms (kw-fix.js).
- * THE PROBLEMS, all fixed together in ONE new title per child (TT_DETS): Title doesn't follow template (title_template) · Size formatting
- *   inconsistent (size_format) · Dimension order inconsistent (dimension_order) · Title slightly under-optimized and Title too long
- *   (title_length) · Important title keyword missing (title_keyword).
+ * THE PROBLEMS, all fixed together in ONE new title per child (TT_DETS): Title doesn't follow template (title_template — "Size missing"
+ *   among them) · Title slightly under-optimized and Title too long (title_length) · Important title keyword missing (title_keyword).
+ *   (2 Dec 2026) Size order and size format are no problems: a size is kept exactly as written.
  * HOW THE NEW TITLE IS MADE (ttBuild) — no AI, no invented fact:
  *   - the Listing Rules title template of the product, in its order (brand, product, shape, material, size, print, uses, colour…);
  *   - each part from the child's OWN Amazon facts (the ListingMatch cache, a live read, or a read made for this fix): colour, size, material,
  *     shape — the Listing Rules catalogue only where Amazon has none; brand (Amazon's, else the account's), product word and uses from
  *     Listing Rules. Material: when Amazon's material is the template's ("Cotton" in "100% Cotton") the template's words, else Amazon's own;
- *   - the size written the rule's way ("60 x 90 Inch", the size_format example), the bigger number first ("108 x 70" — length × breadth, 30 Nov 2026);
+ *   - the size EXACTLY as the title writes it (its order, "x" / "×", spaces, unit); a title with none: Amazon's size as Amazon writes it;
  *   - the print ("Block Print") only when the rule asks for it (a sibling's title or the child's own bullets say it — lrBlockPrintProof),
  *     the child's title already says it, or Amazon's pattern attribute does — never on an embroidered piece;
  *   - never a season word (they are the Season planner's); within the title_length rule (75 at most, its minimum): the WORDS that go are
@@ -21,8 +21,8 @@
  *     held back, "Only important words left — edit by hand";
  *   - a fact Amazon does not hold is left out and the child is marked "check: material missing"; two sources that disagree (Amazon's colour
  *     vs the catalogue's, the size in the title vs Amazon's) hold the child back — nothing is guessed;
- *   - EVERY Listing Rules rule is run again on the new title (ttJudge — the siblings' new titles counted, so "siblings write their size
- *     differently" is judged on the family as it will be): no title rule may still fail and no other rule may start to fail; plus the send
+ *   - EVERY Listing Rules rule is run again on the new title (ttJudge — the siblings' new titles counted, so a family rule is judged on
+ *     the family as it will be): no title rule may still fail and no other rule may start to fail; plus the send
  *     checks that matter (size numbers kept, colour, brand first, no banned symbol, no word three times, ≤ 200). Else held back with why.
  * PREVIEW (ttPreview, the existing #spModal): per child — SKU, colour · size, current → new title with the changes marked, characters,
  *   which problems it fixes, where each part came from; a tick per child, Select all, search, "Edit new title" (judged again live).
@@ -36,7 +36,7 @@
  *   ttStartOne (a Fix button), ttPreview, ttGo, ttReport. Every name starts with tt / TT.
  * Pricing-App/tests/title-fix-test.js runs it with the rules, the Workspace, Fix all and the send path in a stub page. */
 
-const TT_DETS = ['title_template', 'size_format', 'dimension_order', 'title_length', 'title_keyword'];
+const TT_DETS = ['title_template', 'title_length', 'title_keyword'];
 const TT_SCREEN = 'Titles · Fix all';
 const TT_ROW = 'ttl';                    // fix-all.js's row key of these changes (the change log, the "waiting for Amazon" list)
 const TT_NAME = 'Title problems';
@@ -58,14 +58,14 @@ const ttParentOf = row => row.parent || row.asin || row.sku || '—';
 const ttCase = v => { const s = String(v || '').replace(/\s+/g, ' ').trim(); return s && s === s.toLowerCase() ? s.replace(/\b[a-z]/g, ch => ch.toUpperCase()) : s; };
 // The real words of a text, for comparing (three letters or more).
 const ttWords = v => lrNorm(v).split(/[^a-z0-9%]+/).filter(word => word.length > 2);
-// The numbers of a size, LENGTH × BREADTH = the bigger first for two (30 Nov 2026: "70 x 108" → [108, 70]); null when the text holds no W x H (or is in cm).
+// The numbers of a size in the order written ("70 x 108" → [70, 108] — never turned round); null when the text holds no W x H (or is in cm).
 function ttSizeNums(text) {
   const s = String(text || '');
   if (/\bcm\b|centimet/i.test(s)) return null;
   const m = s.match(/(\d+(?:\.\d+)?)\s*(?:"|”|″|in(?:ch(?:es)?)?\.?)?\s*(?:x|×|X|\*|by)\s*(\d+(?:\.\d+)?)(?:\s*(?:"|”|″|in(?:ch(?:es)?)?\.?)?\s*(?:x|×|X|\*|by)\s*(\d+(?:\.\d+)?))?/);
   if (!m) return null;
   const nums = [+m[1], +m[2]].concat(m[3] ? [+m[3]] : []);
-  return nums.length === 2 ? nums.sort((a, b) => (typeof LR_SO_ON === 'undefined' || LR_SO_ON ? b - a : a - b)) : nums;
+  return nums;
 }
 const ttSameNums = (a, b) => !!a && !!b && a.slice().sort((x, y) => x - y).join('x') === b.slice().sort((x, y) => x - y).join('x');
 // The rules in force for these problems, and the length the title_length rule asks for (75 at most).
@@ -114,7 +114,6 @@ function ttParts(brand, row, ctx, amz) {
   const cat = lrCatOf(fresh) || {};
   const va = (amz && amz.va) || {};
   const title = hTitleText(fresh);
-  const example = (((cfg.issues || []).find(issue => issue.detector === 'size_format') || {}).params || {}).example;
   const tokens = (String(tpl.template || '').match(/\{(\w+)\}/g) || []).map(token => token.slice(1, -1));
   const parts = {}, src = {}, notes = [], clash = [];
   // brand and product: Amazon's brand when Sellora has read it, else the account's; the product word is the template's
@@ -127,13 +126,16 @@ function ttParts(brand, row, ctx, amz) {
   const dash = title.lastIndexOf(' - ');
   const tColor = dash >= 0 && title.length - dash <= 32 ? title.slice(dash + 3).trim() : '';
   if (parts.color && tColor && !ttWords(tColor).some(word => ttWords(parts.color).includes(word))) clash.push(`colour — the title says “${tColor}”, ${src.color === 'Amazon' ? 'Amazon' : 'the catalogue'} says “${parts.color}”`);
-  // size: Amazon's, else the catalogue's — the rule's way, the bigger number first (length × breadth); a different size in the title: held back
+  // size: EXACTLY as the title writes it (2 Dec 2026 — never reordered or reformatted); a title with none: Amazon's (else the catalogue's) as
+  // written there, "Inch" only when it names no unit; a different size in the title than Amazon's: held back
   const aNums = ttSizeNums(ttFact(va, 'size')), cNums = ttSizeNums(cat.size);
   if (aNums && cNums && !ttSameNums(aNums, cNums)) clash.push(`size — Amazon says ${aNums.join(' x ')}, the catalogue says ${cNums.join(' x ')}`);
   const nums = aNums || cNums;
-  parts.size = nums ? lrSizeText(nums.join('x'), example) : ''; src.size = aNums ? 'Amazon' : cNums ? 'catalogue' : '';
   const tSize = hTitleSizes(title, lrIsRound(fresh, title))[0];        // a round product's one-number size is its diameter
-  if (nums && tSize && !ttSameNums([tSize.a, tSize.b].concat(tSize.c != null ? [tSize.c] : []), nums)) clash.push(`size — the title says “${tSize.text}”, ${src.size === 'Amazon' ? 'Amazon' : 'the catalogue'} says ${nums.join(' x ')}`);
+  const srcSize = String((aNums ? ttFact(va, 'size') : cat.size) || '').replace(/\s+/g, ' ').trim();
+  parts.size = tSize ? tSize.text : nums ? (/(inch(?:es)?|in\.?|"|”|″)\s*$/i.test(srcSize) ? srcSize : srcSize + ' Inch') : '';
+  src.size = tSize ? 'the title' : aNums ? 'Amazon' : cNums ? 'catalogue' : '';
+  if (nums && tSize && !ttSameNums([tSize.a, tSize.b].concat(tSize.c != null ? [tSize.c] : []), nums)) clash.push(`size — the title says “${tSize.text}”, ${aNums ? 'Amazon' : 'the catalogue'} says ${nums.join(' x ')}`);
   // shape: Amazon's item shape, else the catalogue sub-category's
   const norm = s => String(s || '').toLowerCase().replace(/rectangular/, 'rectangle');
   const aShape = lrShape(ttFact(va, 'shape')), cShape = lrShape(cat.subcat);
@@ -272,9 +274,6 @@ function ttCheck(brand, row, title, ctx, ctx2) {
   const b = ttJudge(now, ctx2 || ctx);
   const fails = [];
   b.forEach((hit, id) => {
-    // a size written smaller-first in ANOTHER field (bullets, description, search terms, the size attribute — "… — in the bullet 2") is
-    // not this title's problem (30 Nov 2026): the size order rule judges every field, a title check only its title
-    if (hit.detector === 'dimension_order' && / — in the /.test(String(hit.detail || ''))) return;
     if (ttIsDet(hit.detector)) fails.push(`still: ${hit.name} — ${hit.detail}`);
     else if (!a.has(id)) fails.push(`would add: ${hit.name} — ${hit.detail}`);
   });
@@ -770,7 +769,7 @@ function ttDraw() {
   const all = ok.length && ok.every(p => run.sel.has(p.key));
   spModal(`<div class="sq-pop kf-pop tt-pop"><div class="sp-m-h sq-top"><b>Fix all titles — ${ttEsc(run.o.title || '')}</b>`
     + `<p class="sq-sum" data-tt-sum>${ttEsc(ttSumText(run))}</p>`
-    + `<p>Each child keeps its own title, in its own word order — only its real mistakes are corrected (a spelling, a shape the size contradicts, a missing part, the size our way, a repeated word), every other word as it is, within ${ttNf(ttLimits(run.ctx.cfg).max)} characters. Every title rule is checked again on it.</p>`
+    + `<p>Each child keeps its own title, in its own word order — only its real mistakes are corrected (a spelling, a shape the size contradicts, a missing part, a repeated word — the size exactly as written), every other word as it is, within ${ttNf(ttLimits(run.ctx.cfg).max)} characters. Every title rule is checked again on it.</p>`
     + `<div class="kf-tools"><input type="search" data-tt-q placeholder="Search SKU, colour, size…" value="${ttEsc(run.q)}" aria-label="Search the children">`
     + `<label class="kf-all"><input type="checkbox" data-tt-all${all ? ' checked' : ''}> Select all</label></div></div>`
     + `<div class="sp-m-list">${order.map(p => ttRowHtml(run, p)).join('') || '<div class="sp-m-row sq-none">Nothing to fix.</div>'}</div>`

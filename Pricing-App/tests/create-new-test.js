@@ -158,29 +158,29 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     const s = C.cnS();
     Object.assign(s.basics, { colour: 'natural sage', size: '80x120', material: '100% Cotton', design: 'Fern', price: '39.99' });
     let h = html(C);
-    ok('size typed smaller first: "Size order — length × breadth, bigger first: 120x80" with Use 120x80', /Size order — length × breadth, bigger first: <b>120x80<\/b>/.test(h) && /data-cn="sizeuse"/.test(h));
+    ok('size typed "80x120": accepted as typed — no "Size order" suggestion (2 Dec 2026)', !/Size order/.test(h) && !/data-cn="sizeuse"/.test(h));
     const fx = C.cnFacts();
-    ok('our title order from the facts: Brand · Colour · Hand Block Print · Shape · Product · Size Inch (bigger first)', fx.F.order === 'Ridhi Natural Sage Hand Block Print Rectangle Tablecloth 120x80 Inch', fx.F.order);
+    ok('our title order from the facts: Brand · Colour · Hand Block Print · Shape · Product · Size Inch — the size as typed (80x120)', fx.F.order === 'Ridhi Natural Sage Hand Block Print Rectangle Tablecloth 80x120 Inch', fx.F.order);
     AIR.calls.length = 0;
     await C.cnGenerate();
     const q = AIR.calls.find(x => x.task === 'new_listing');
     const d = q ? JSON.parse(q.d) : {};
     ok('ONE AI question, page task new_listing, no SKU', AIR.calls.length === 1 && q && !q.sku && !q.asin);
-    ok('…told our facts (size bigger first, the shape), our order, the limits, the protected words', d.ours.size === '120x80 Inch' && d.ours.shape === 'Rectangle' && d.ours.colour === 'Natural Sage' && d.order === fx.F.order && d.max === 75 && d.kwMax === 249 && d.words.includes('Ridhi'), JSON.stringify(d.ours));
+    ok('…told our facts (the size as typed, the shape), our order, the limits, the protected words', d.ours.size === '80x120 Inch' && d.ours.shape === 'Rectangle' && d.ours.colour === 'Natural Sage' && d.order === fx.F.order && d.max === 75 && d.kwMax === 249 && d.words.includes('Ridhi'), JSON.stringify(d.ours));
     ok('…the competitors (trimmed) as inspiration, the common words, ≤ 8,000 characters', d.competitors.length === 3 && d.competitors[0].t.startsWith('Maison') && d.common.includes('tablecloth') && q.d.length <= 8000, q.d.length);
     ok('…the bullet maximum read from Amazon\'s schema (?lfix=schema bullet_point, read-only)', C.asked.some(x => x.lfix === 'schema' && x.attrs === 'bullet_point') && s.bmax === 5);
     const g = s.gen;
     ok('3 titles, 7 bullets, Item Highlights, a description, search terms', g.titles.length === 3 && g.bullets.length === 7 && g.hl.text && g.desc.text && g.kw.text);
-    ok('title 2 fixed by our rules: Square → Rectangle (the size says so), 80x120 → 120x80 Inch', g.titles[1].text === 'Ridhi Natural Sage Hand Block Print Rectangle Cotton Tablecloth 120x80 Inch'
-      && g.titles[1].fixed.includes('Square → Rectangle') && g.titles[1].fixed.some(f => /80x120 Inch → 120x80 Inch/.test(f)), JSON.stringify(g.titles[1]));
+    ok('title 2 fixed by our rules: Square → Rectangle (the size says so); its size "80x120 Inch" kept as typed', g.titles[1].text === 'Ridhi Natural Sage Hand Block Print Rectangle Cotton Tablecloth 80x120 Inch'
+      && g.titles[1].fixed.includes('Square → Rectangle') && !g.titles[1].fixed.some(f => /120x80/.test(f)), JSON.stringify(g.titles[1]));
     const tj = g.titles.map(t => C.cnJudge('title', t.text));
     ok('…all 3 titles pass every title rule we check (after the fixes)', tj.every(r => r.pass), JSON.stringify(tj.map(r => r.fails)));
-    ok('bullet 2: "80 x 120 inches" → "120 x 80 inches" (Fixed:)', /120 x 80 inches/.test(g.bullets[1].text) && g.bullets[1].fixed.some(f => /80 x 120 inches → 120 x 80 inches/.test(f)), JSON.stringify(g.bullets[1]));
+    ok('bullet 2: "80 x 120 inches" kept exactly as written (never turned round, no Fixed: for it)', /80 x 120 inches/.test(g.bullets[1].text) && !(g.bullets[1].fixed || []).some(f => /120 x 80/.test(f)), JSON.stringify(g.bullets[1]));
     const bj = g.bullets.map(b => C.cnJudge('bullet', b.text));
     ok('COPIED-PHRASE GUARD: bullet 3 copies 12 words of B0COMPAAA1 — flagged with the words', bj[2].fails.some(f => /copies 12 words from B0COMPAAA1: “cotton made from soft cotton that gets softer with every single wash”/.test(f)), JSON.stringify(bj[2].fails));
     ok('…a copied phrase is Important (🟠), never Can wait', C.prLevel ? C.prLevel({ stock: null, live: true, problems: ['copied'] }) === 'imp' : true);
     ok('…the other 6 bullets pass', bj.filter((r, i) => i !== 2).every(r => r.pass), JSON.stringify(bj.map(r => r.fails)));
-    ok('description: 80 x 120 inches turned round, passes', /120 x 80 inches/.test(g.desc.text) && C.cnJudge('desc', g.desc.text).pass, JSON.stringify(C.cnJudge('desc', g.desc.text)));
+    ok('description: "80 x 120 inches" kept as written, passes', /80 x 120 inches/.test(g.desc.text) && C.cnJudge('desc', g.desc.text).pass, JSON.stringify(C.cnJudge('desc', g.desc.text)));
     ok('Item Highlights within 125, passes', g.hl.text.length <= 125 && C.cnJudge('hl', g.hl.text).pass, JSON.stringify(C.cnJudge('hl', g.hl.text)));
     ok('search terms: another brand (etopia) and an out-of-listing season (christmas) out by our word rules; ≤ 249 bytes; pass', !/etopia|christmas/.test(g.kw.text) && C.cnJudge('kw', g.kw.text).pass && C.lrKwCheck(g.kw.text, 249).bytes <= 249, g.kw.text);
     ok('the guard itself: 7 shared words are not "copied", 8 are', C.cnCopied('one two three four five six seven', [{ asin: 'B0X', title: 'one two three four five six seven', bullets: [] }]).length === 0
@@ -206,13 +206,13 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     const L = C.getCL();
     ok('the picked title (option 3), the ticked bullets in their order (the moved one first, the copied one untouched by the guard — the person decides)', L.title === s.gen.titles[2].text
       && L.bullets[0] === s.gen.bullets[4].text && L.bullets.filter(Boolean).length === 5, JSON.stringify(L.bullets.slice(0, 2)));
-    ok('…product type, colour (capitalised), size bigger first, price, description, keywords, Item Highlights (title_differentiation), material', L.pt === 'TABLECLOTH' && L.colour === 'Natural Sage' && L.size === '120x80' && L.price === '39.99'
+    ok('…product type, colour (capitalised), size as typed, price, description, keywords, Item Highlights (title_differentiation), material', L.pt === 'TABLECLOTH' && L.colour === 'Natural Sage' && L.size === '80x120' && L.price === '39.99'
       && L.desc === s.gen.desc.text && L.kw === s.gen.kw.text && L.fields.title_differentiation === s.gen.hl.text && L.fields.material === '100% Cotton', JSON.stringify({ pt: L.pt, colour: L.colour, size: L.size }));
     ok('…a NEW family: theme from our own TABLECLOTH listings (COLOR/SIZE), the parent SKU box to type', L.newFamily === true && L.theme === 'COLOR/SIZE');
     ok('…the required fields read from Amazon\'s schema for TABLECLOTH (read-only)', L.schema && L.schema.pt === 'TABLECLOTH' && L.schema.required.length === SCHEMA_REQ.length);
     const a = C.clAttributes();
     ok('…the attributes Create Listing would send: title, bullets, Item Highlights, colour, size, item_shape from the size, brand from our rules, item type keyword from our TABLECLOTH listings', a.item_type_keyword && a.item_type_keyword[0].value === 'tablecloths' && a.item_name[0].value === L.title && a.bullet_point.length === 5 && a.title_differentiation[0].value === s.gen.hl.text
-      && a.color[0].value === 'Natural Sage' && a.size[0].value === '120x80' && a.item_shape && a.item_shape[0].value === 'Rectangle' && a.brand && a.brand[0].value === 'Ridhi', JSON.stringify(Object.keys(a)));
+      && a.color[0].value === 'Natural Sage' && a.size[0].value === '80x120' && a.item_shape && a.item_shape[0].value === 'Rectangle' && a.brand && a.brand[0].value === 'Ridhi', JSON.stringify(Object.keys(a)));
     const h = html(C);
     ok('…the rest of Create Listing now on screen (readiness, new listing, required fields, content, pre-submit, Create)', /id="clReady"/.test(h) && /clSecNew/.test(h) && /clSecReq/.test(h) && /clSecTitle/.test(h) && /5 · Pre-submit check/.test(h) && /6 · Create/.test(h));
     ok('…"new family" with the parent SKU box and the plain note', /new family<\/span> parent SKU <input data-cl-in="parentSku"/.test(h) && /goes first, as the parent row of the flat file/.test(h));
