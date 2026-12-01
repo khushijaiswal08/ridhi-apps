@@ -70,6 +70,7 @@ async function setup(o) {
       return { ok: true, items: q.asins.split(',').filter(a => COMP[a]).map(a => JSON.parse(JSON.stringify(COMP[a]))), notFound: q.asins.split(',').filter(a => !COMP[a]) };
     }
     if (q.lfix === 'cat') return { ok: true, items: q.asins.split(',').filter(a => COMP[a]).map(a => ({ asin: a, attributes: Object.assign({ item_name: [{ value: COMP[a].title }], brand: [{ value: COMP[a].brand }] }, COMP[a].attributes) })) };
+    if (q.lfix === 'schema' && o.noSchema) throw new Error('schema not readable');
     if (q.lfix === 'schema') {
       const names = String(q.attrs).split(',');
       if (/^zz_sellora_required_/.test(names[0])) return { ok: true, productType: q.pt, attrs: { [names[0]]: { missing: true }, _required: SCHEMA_REQ } };
@@ -269,6 +270,31 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     g = D.cnS().gen; m = D.getCL().msg || '';
     ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; our rules\' titles; not busy', g.by === 'rules' && /AI didn't answer — using our rules/.test(m + ' ' + html(D)) && g.titles[0].text === 'Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch' && !D.cnS().busy && !D.getCL().busy, m);
     await new Promise(r => setTimeout(r, 450));
+  }
+
+  console.log('== 7. (2 Dec 2026) rules-mode text: up to the category maximum, real facts only, the brand\'s full name, no weak search words ==');
+  {
+    const D = await setup({ ai: false, bmax: 7 });
+    D.clClick({ dataset: { cl: 'mode', clV: 'new' } });
+    D.cnS().input = 'B0COMPAAA1 B0COMPCCC3';
+    await D.cnFetch();
+    // the competitors also write weak words (each in both): "design", "enhances", "charm", "decor"
+    D.cnS().comps.forEach(c => { c.bullets = (c.bullets || []).concat(['This design enhances the charm of any decor.']); });
+    Object.assign(D.getCL(), { brand: 'CPC', brandName: 'CPC' });
+    Object.assign(D.cnS().basics, { pt: 'TABLECLOTH', colour: 'Indigo', size: '90x60', material: '100% Cotton', design: 'Fern', print: 'Hand Block Print', pack: '1', care: 'Machine wash cold, tumble dry low' });
+    await D.cnGenerate();
+    const g = D.cnS().gen, bl = g.bullets.map(x => x.text);
+    ok('TABLECLOTH allows 7 bullets: 7 written from our facts (hand block, size, material, design, colour, use, care) — all 7 ticked', D.cnS().bmax === 7 && bl.length === 7 && g.on.filter(Boolean).length === 7, bl.join(' | '));
+    ok('…from real facts only: no "printed in our own studio", no "the material is the one named here and on the label"', !/own studio|named here and on the label/i.test(JSON.stringify(g)), bl.join(' | '));
+    ok('…Material: "made of 100% cotton." · Design: "the Fern pattern in Indigo." · Care: the typed care', bl.includes('Material: made of 100% cotton.') && bl.includes('Design: the Fern pattern in Indigo.') && bl.includes('Care: Machine wash cold, tumble dry low.'), bl.join(' | '));
+    ok('the description\'s brand line: "From Cotton Print Club" (never "From CPC")', /From Cotton Print Club, hand block printed home textiles\./.test(g.desc.text) && !/From CPC\b/.test(g.desc.text), g.desc.text);
+    const kw = g.kw.text;
+    ok('search terms: no "enhances", no "charm", no lone "design" / "decor"', !/\benhances?\b|\bcharm/i.test(kw) && !/(^|\s)(design|decor)(\s|$)/i.test(kw), kw);
+    // the schema not readable: TABLECLOTH still 7
+    const E = await setup({ ai: false, noSchema: true });
+    const m1 = await E.cnBulletMax('TABLECLOTH'), m2 = await E.cnBulletMax('PLACEMAT');
+    ok('…Amazon\'s schema could not be read: TABLECLOTH still allows 7, another type 5', m1 === 7 && m2 === 5, m1 + ' ' + m2);
+    ok('…nothing sent', sends(D) === 0);
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

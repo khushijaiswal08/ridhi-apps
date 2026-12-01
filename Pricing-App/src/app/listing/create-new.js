@@ -24,6 +24,8 @@
 const CN_MAX = 5;                       // competitor ASINs at most
 const CN_COPY_RUN = 8;                  // a run of this many words a competitor also has = copied
 const CN_BULLETS = 7, CN_TITLES = 3, CN_BMAX_DEF = 5, CN_HL_MAX = 125;
+// (2 Dec 2026) the bullet maximum of a product type when Amazon's schema could not be read (it wins when it is read)
+const CN_BMAX_PT = { TABLECLOTH: 7 };
 const CN_HL_ATTR = 'title_differentiation';      // Item Highlights (season-planner.js SP_HL_ATTR)
 const CN_PRINT_DEF = 'Hand Block Print';
 // The competitor attributes shown on the cards (Catalog Items names, the first that holds a value)
@@ -68,13 +70,15 @@ const cnUseOf = prod => (CN_USE.find(([re]) => re.test(prod)) || [null, { says: 
 const CN_KW_DROP = /^(bleach|care|dry|low|machine|wash|washable|washing|iron|ironing|tumble|hand|cold|warm|gentle|cycle|do|not|non|only|100%?|\d+(\.\d+)?%?|inch|inches|in|cm|size|pcs|piece|pieces|pack|of|and|or|for|with|the|a|an|by|to|on|is|are)$/i;
 /** The search words, rules mode: use / occasion / style words first, then what most competitors write; never a care or filler word, never a
  *  word the title already has (Amazon indexes the title), our brand once, no other brand — and within Amazon's byte limit (cnFix → aiKwClean). */
+// (2 Dec 2026) weak words: never in our search terms (enhances, charm); design / decor only inside a phrase ("home decor"), never alone
+const CN_KW_WEAK = /^(enhances?|enhancing|charms?|charming)$/i, CN_KW_ALONE = /^(designs?|decor|décor|decorative)$/i;
 function cnRulesKw(fx, prod, extra, titleText) {
   const inTitle = new Set(String(titleText || '').toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean));
   const brandWords = new Set(String(fx.F.brand || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
   const seen = new Set(), out = [];
   const add = phrase => {
-    const words = String(phrase || '').toLowerCase().split(/[^a-z0-9%&-]+/).filter(Boolean).filter(w => !CN_KW_DROP.test(w) && !inTitle.has(w) && !brandWords.has(w) && !seen.has(w));
-    if (!words.length) return;
+    const words = String(phrase || '').toLowerCase().split(/[^a-z0-9%&-]+/).filter(Boolean).filter(w => !CN_KW_DROP.test(w) && !CN_KW_WEAK.test(w) && !inTitle.has(w) && !brandWords.has(w) && !seen.has(w));
+    if (!words.length || words.every(w => CN_KW_ALONE.test(w))) return;
     words.forEach(w => seen.add(w));
     out.push(words.join(' '));
   };
@@ -96,12 +100,14 @@ function cnRulesDesc(fx, o) {
   const use = cnUseOf(o.prod).says;
   if (use) parts.push(`A ${o.shape ? o.shape.toLowerCase() + ' ' : ''}${o.prod.toLowerCase()} ${use}.`);
   if (o.care) parts.push(`Care: ${o.care.replace(/\.$/, '')}.`);
-  if (fx.F.brand) parts.push(`From ${fx.F.brand}${/block/i.test(o.print || '') ? ', hand block printed home textiles' : ''}.`);
+  if (fx.F.brand) parts.push(`From ${cnBrandFull(fx.F.brand)}${/block/i.test(o.print || '') ? ', hand block printed home textiles' : ''}.`);
   let d = parts.join(' ');
   if (d.length < 200 && o.colour) d += ` Colours may look a little different on screens${/block/i.test(o.print || '') ? ', and hand printing makes every piece its own' : ''}.`;
   if (d.length < 200 && o.size) d += ' Check the measurements of your table or room before you order, so it fits the way you want.';
   return d;
 }
+// (2 Dec 2026) The brand as a sentence names it: CPC → Cotton Print Club (the title and the Brand column keep the brand's own value).
+const cnBrandFull = b => (/^cpc$/i.test(String(b || '').trim()) ? 'Cotton Print Club' : String(b || '').trim());
 // The care instructions we know (the family's own attribute on Amazon, or typed) — never guessed
 const cnCareOf = () => { try { const a = typeof ffAttrPlain === 'function' ? ffAttrPlain() : {}; return cnLine((CL.fields || {}).care_instructions || a.care_instructions || cnS().basics.care || ''); } catch (e) { return ''; } };
 
@@ -364,13 +370,14 @@ const cnCopiedText = list => list.map(x => `copies ${x.n} words from ${x.asin}: 
 /** The product type's bullet maximum from Amazon's schema (?lfix=schema bullet_point maxItems — read-only; kept). Default 5. */
 async function cnBulletMax(pt) {
   const s = cnS();
-  if (!pt || typeof baCall !== 'function') return s.bmax || CN_BMAX_DEF;
+  const def = CN_BMAX_PT[String(pt || '').toUpperCase()] || CN_BMAX_DEF;
+  if (!pt || typeof baCall !== 'function') return s.bmax || def;
   if (s.bmaxPt === pt && s.bmax) return s.bmax;
   try {
     const r = await baCall({ lfix: 'schema', brand: CL.brand, pt, attrs: 'bullet_point' });
     const bp = r && r.attrs && r.attrs.bullet_point;
-    s.bmax = Math.max(1, Math.min(10, Number(bp && bp.maxItems) || CN_BMAX_DEF));
-  } catch (e) { s.bmax = CN_BMAX_DEF; }
+    s.bmax = Math.max(1, Math.min(10, Number(bp && bp.maxItems) || def));
+  } catch (e) { s.bmax = def; }
   s.bmaxPt = pt;
   return s.bmax;
 }
@@ -401,14 +408,20 @@ function cnRulesDraft(fx) {
   const max = typeof ttLimits === 'function' ? (ttLimits(fx.c.cfg) || {}).max || 75 : 75;
   const titles = [...new Set([F.order].concat([at(F.order, prod, mat), design ? at(F.order, print || F.shape || prod, design) : ''].filter(t => t && t.length <= max)))];
   const inches = size.replace(/\s*Inch$/i, ' inches');
+  // (2 Dec 2026) up to the category's maximum (7 for TABLECLOTH), each from a fact we have — never a claim we were not given ("printed in our
+  // own studio"), never filler ("the material is the one named here and on the label")
+  const hand = /block|hand/i.test(print), care = cnCareOf(), pack = cnPackText(b.pack), use = cnUseOf(prod).says;
   const bullets = [
     /block/i.test(print) && `Hand block printed: every ${colour} ${low} is printed by hand with carved wooden blocks, so each piece is a little different from the next.`,
     size && `Size: ${inches}${F.shape ? `, ${F.shape.toLowerCase()}` : ''} — check the measurements of your table or room before you order, so it fits the way you want.`,
-    mat && `Material: made of ${mat.toLowerCase()} — the material is the one named here and on the label.`,
-    design && `Design: the ${design} pattern in ${colour}, printed in our own studio.`,
-    `Colour: ${colour}. Colours may look a little different on screens, and hand printing makes every piece its own.`,
+    mat && `Material: made of ${mat.toLowerCase()}.`,
+    design && `Design: the ${design} pattern in ${colour}${print && !/block/i.test(print) ? `, ${print.toLowerCase()}` : ''}.`,
+    `Colour: ${colour}. Colours may look a little different on screens${hand ? ', and hand printing makes every piece its own' : ''}.`,
+    use && `For your home: a ${F.shape ? F.shape.toLowerCase() + ' ' : ''}${low} ${use}.`,
+    care && `Care: ${care.replace(/\.$/, '')}.`,
+    pack && `In the box: ${pack.charAt(0).toLowerCase() + pack.slice(1)}.`,
   ].filter(Boolean);
-  const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care: cnCareOf() });
+  const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care });
   // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
   const kw = cnRulesKw(fx, prod, [mat, design], titles[0]);
   const hl = [colour, print, F.shape, prod, size].filter(Boolean).join(' ');
@@ -469,7 +482,7 @@ async function cnGenerate() {
   if (!raw) raw = cnRulesDraft(fx);
   const titles = (raw.titles || []).slice(0, CN_TITLES).map(t => Object.assign({ was: t }, cnFix('title', cnLine(t), fx)));
   const bullets = (raw.bullets || []).slice(0, CN_BULLETS).map(t => Object.assign({ was: t }, cnFix('bullet', cnLine(t), fx)));
-  s.gen = { by, why, cost, at: Date.now(), titles, pick: 0, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < Math.min(bmax, CN_BMAX_DEF)),
+  s.gen = { by, why, cost, at: Date.now(), titles, pick: 0, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
     hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx) };
   s.bmax = bmax;
   CN_MEMO.clear();
