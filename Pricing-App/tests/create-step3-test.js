@@ -1,0 +1,162 @@
+/* Create Listing — step 3 "Rows & download" is never empty (1 Dec 2026).
+ * The bug: step 3 drew its rows, then the first redraw of the card (a price typed, Check rows, a template or draft read finishing) called
+ * ffHtml() WITHOUT { wizard: true } — which draws nothing while the 3 steps are on — so #ffBox became empty: only "Amazon asks 7 fields",
+ * "← Back" and "Single SKU, no flat file" were left. This page is a stub where #ffBox really sits inside #clPane and outerHTML replaces it,
+ * as a browser does (the other tests' stub document has no getElementById, so a redraw did nothing there and the bug never showed).
+ * Amazon's REAL TABLECLOTH template structure (tablecloth2-fixture.js), Round sizes, both tabs, 1 colour × 1 size.
+ *   node tests/create-step3-test.js */
+const { load } = require('./listing-rules-test.js');
+const { tablecloth2 } = require('./tablecloth2-fixture.js');
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
+const H = 3600000, IST = ms => new Date(ms + 5.5 * H).toISOString().slice(0, 16).replace('T', ' ');
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const file = (name, b) => ({ name, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const MP = '[marketplace_id=ATVPDKIKX0DER]', LT = '[language_tag=en_US]';
+
+// the box <div id="…"> … its matching </div> inside a page's html
+function boxOf(html, id) {
+  const at = html.indexOf(`<div id="${id}"`);
+  if (at < 0) return null;
+  let depth = 0;
+  const re = /<div\b|<\/div>/g;
+  re.lastIndex = at;
+  let m;
+  while ((m = re.exec(html))) { depth += m[0] === '</div>' ? -1 : 1; if (!depth) return [at, m.index + 6]; }
+  return null;
+}
+async function setup(o) {
+  o = o || {};
+  const now = Date.now(), store = o.store ? JSON.parse(JSON.stringify(o.store)) : {}, local = new Map(), errors = [];
+  const meta = { v: 2, kind: 'full', startedAt: IST(now), finishedAt: IST(now), upTo: IST(now), lastFull: { finishedAt: IST(now), brands: ['SP', 'CPC'], gaveUp: [] }, hash: 'h1',
+    parts: { listings: { SP: ['lmListings_SP_1_0'], CPC: ['lmListings_CPC_1_0'] }, catalog: { SP: ['lmCatalog_SP_1_0'], CPC: ['lmCatalog_CPC_1_0'] } } };
+  const tabs = { lmMeta: meta, lmListings_SP_1_0: { b: 'SP', items: { 'RTC211-6090': { sku: 'RTC211-6090', asin: 'B0OURS0001', b: 'SP', pt: 'TABLECLOTH', t: 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch', bl: ['Hand block printed by artisans.', 'Pure cotton.'], d: 'A rust orange tablecloth.', hl: [], kw: 'block print tablecloth', lvl: 'child', psku: 'RTC211-P', theme: 'COLOR/SIZE', itk: 'tablecloths', va: { color: 'Rust Orange', size: '90x60', material: 'Cotton' }, img: {}, iss: [], readAt: now, rAt: now } } },
+    lmCatalog_SP_1_0: { b: 'SP', items: {} }, lmListings_CPC_1_0: { b: 'CPC', items: {} }, lmCatalog_CPC_1_0: { b: 'CPC', items: {} } };
+  let C;
+  const pane = () => C.el('clPane');
+  const document = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, createElement: () => ({ click() {} }), activeElement: null,
+    getElementById: id => {
+      if (!boxOf(pane().innerHTML, id)) return null;
+      return { scrollTop: 0, set outerHTML(v) { const h = pane().innerHTML, b = boxOf(h, id); pane().innerHTML = h.slice(0, b[0]) + v + h.slice(b[1]); } };
+    } };
+  C = load({ lm: true, ws: true, sp: true, ai: true, pr: true, cl: true, le: true, wizard: true,
+    baCall: async q => { if (q.cache) return { ok: true, name: q.cache, data: JSON.parse(JSON.stringify(tabs[q.cache])) }; if (q.lfix === 'schema') return { ok: true, productType: q.pt, attrs: { _required: ['item_name', 'brand', 'bullet_point', 'color', 'size', 'item_shape', 'country_of_origin'] } }; return {}; },
+    setDoc: async (ref, v) => { store[ref.path] = JSON.parse(JSON.stringify(v)); }, getDoc: async ref => ({ exists: () => !!store[ref.path], data: () => JSON.parse(JSON.stringify(store[ref.path])) }),
+    ctx: { document, fetch: async () => ({ text: async () => '{"ok":false}' }), API: { url: 'https://backend.test/exec', key: 'k' }, sessionStorage: { getItem: () => null, setItem() {} }, ME: { email: 'vee@example.com' },
+      localStorage: { getItem: k => (local.has(k) ? local.get(k) : null), setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) },
+      console: { log() {}, warn() {}, info() {}, error: (...a) => errors.push(a.map(String).join(' ')) } } });
+  C.errors = errors; C.store = store;
+  if (C.setHealthLoaded) C.setHealthLoaded(true);
+  C.HEALTH.SP = { at: new Date(), rows: [{ brand: 'SP', sku: 'RTC211-6090', asin: 'B0OURS0001', parent: 'B0OURSPAR1', title: tabs.lmListings_SP_1_0.items['RTC211-6090'].t, qty: 5, status: 'Active', content: {} }] };
+  C.HEALTH.CPC = { at: new Date(), rows: [] };
+  C.lmStoreUse({ get: async () => null, put: async () => true });
+  await C.lmEnsure(); await C.lmRefresh();
+  let draft = null;
+  C.clStoreUse({ get: async () => draft, put: async x => { draft = JSON.parse(JSON.stringify(x)); }, del: async () => { draft = null; } });
+  local.set('sellora.cl.tab.vee@example.com', o.tab || 'clone');
+  await C.cwOpen();
+  return C;
+}
+const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
+const page = C => C.el('clPane').innerHTML;
+const draw = C => { C.clDraw(); return page(C); };
+const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
+
+(async () => {
+  const T2 = new Uint8Array(tablecloth2());
+
+  console.log('== New listing · TABLECLOTH_2 · CPC Autumn Vine = 043 · 132 / 90 / 60 Round ==');
+  const N = await setup({ tab: 'new' });
+  {
+    await N.ffTemplateUpload(file('TABLECLOTH_2.xlsm', T2));
+    ok('step 1: the real template is read (TABLECLOTH from AttributePTDMAP B1); Next opens step 2', N.getCL().pt === 'TABLECLOTH' && N.cwStepState().s1);
+    await click(N, { cw: 'next' });
+    Object.assign(N.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043', sizes: '132 Round\n90 Round\n60 Round', price: '39.99' });
+    N.cwSync();
+    await N.cnGenerate(); await N.cnUse();
+    await click(N, { cw: 'next' });
+    let h = draw(N);
+    ok('Next → step 3 with the rows table (#ffVt), prices, SKUs, Check rows and Download', N.getCL().step === 3 && /id="ffBox"/.test(h) && /id="ffVt"/.test(h) && /data-ff="check"/.test(h) && /Download flat file \(\.xlsm\)/.test(h), stepBody(h).slice(0, 300));
+    N.ffInput({ dataset: { ffPrice: '90 round' }, value: '44.99' });
+    await wait(500);
+    h = page(N);
+    ok('THE BUG: a price typed → the card redrawn (ffRedraw) — the rows are STILL there (before: an empty bar, only ← Back left)', /id="ffBox"/.test(h) && /id="ffVt"/.test(h) && /data-ff="check"/.test(h), stepBody(h).slice(0, 200));
+    ok('…no error on the console', !N.errors.length, N.errors.join(' | '));
+    const rows = N.ffRows(), kids = rows.filter(r => !r.parent);
+    ok('rows: the parent + 3 (Autumn Vine × 132 / 90 / 60 Round)', rows.length === 4 && rows[0].parent && kids.length === 3);
+    ok('Round sizes: the size reads "132 Inch Round" / "90 Inch Round" / "60 Inch Round" (never "×", never "90x90"); shape Round', kids.map(r => N.ffSizeText(r.size)).join(',') === '132 Inch Round,90 Inch Round,60 Inch Round' && kids.every(r => r.shape === 'Round'),
+      kids.map(r => N.ffSizeText(r.size) + '/' + r.shape).join(', '));
+    ok('…in the table too', /<span>90 Inch Round<\/span><span>Round<\/span>/.test(h));
+    const t90 = N.ffContent(kids.find(r => r.size === '90 Round')).title;
+    ok('…each row\'s title has its own size by the house title rule ("Round Tablecloth 90 Inch"), no "×" / "x"', /Round Tablecloth 90 Inch$/.test(t90) && !/[×x]\s*\d|\d\s*[×x]/i.test(t90), t90);
+
+    // the real template's columns (Amazon's own field codes)
+    const s = N.ffS();
+    Object.assign(s, { prefix: 'CPC', design: '', exempt: true, qty: '5' });
+    const tpl = N.getFF().tpl.TABLECLOTH;
+    const coo = tpl.cols.find(c => /^country_of_origin/.test(c.name)), dg = tpl.cols.find(c => /^supplier_declared_dg_hz_regulation.*#1\.value$/.test(c.name));
+    s.fills[coo.name] = 'India'; s.fills[dg.name] = 'Not Applicable';
+    N.ffChanged(); await wait(10);
+    const m = N.ffMatrix(tpl), at = (rowIx, code) => m[rowIx][tpl.cols.findIndex(c => c.name === code)];
+    const priceCols = tpl.cols.map((c, j) => [c, j]).filter(([c, j]) => m[2][j] === '39.99' || m[2][j] === '44.99').map(([c]) => c.label);
+    ok('the price goes ONLY in "Your Price USD (Sell on Amazon, US)" — not min / max allowed, sale, B2B, Brazil or Mexico (before: 14 columns)', priceCols.length === 1 && priceCols[0] === 'Your Price USD (Sell on Amazon, US)', priceCols.join(' · '));
+    ok('brand "CPC" → the template\'s "CPC COTTON PRINT CLUB"', at(1, `brand${MP}${LT}#1.value`) === 'CPC COTTON PRINT CLUB');
+    ok('GTIN-exempt → Product Id Type "GTIN Exempt" (amzn1.volt.ca.product_id_type)', at(1, 'amzn1.volt.ca.product_id_type') === 'GTIN Exempt' && !at(1, 'amzn1.volt.ca.product_id_value'));
+    ok('Fabric Type #1 and Material #1 "100% Cotton" — #2…#5 empty (not the same value five times)', at(1, `fabric_type${MP}${LT}#1.value`) === '100% Cotton' && !at(1, `fabric_type${MP}${LT}#2.value`) && at(1, `material${MP}${LT}#1.value`) === '100% Cotton' && !at(1, `material${MP}${LT}#2.value`));
+    ok('Item Type Keyword: the template\'s own value "… > Tablecloths (tablecloths)"', /Tablecloths \(tablecloths\)$/.test(at(1, `item_type_keyword${MP}#1.value`) || ''), at(1, `item_type_keyword${MP}#1.value`));
+    ok('Size "132 Inch Round", Item Shape "Round", the variation theme the exact one (SIZE — one colour), not COLOR/ITEM_LENGTH/SIZE', at(1, `size${MP}${LT}#1.value`) === '132 Inch Round' && at(1, `item_shape${MP}${LT}#1.value`) === 'Round' && at(0, 'variation_theme#1.name') === 'SIZE', [at(1, `size${MP}${LT}#1.value`), at(1, `item_shape${MP}${LT}#1.value`), at(0, 'variation_theme#1.name')].join(' | '));
+    const chk = N.ffCheck();
+    ok('Check rows: no error with the real template (before: 54 — brand, price "Delete Offer" lists, Fabric Type #2–5, Product Id, item type)', !chk.errs.length, chk.errs.map(e => e.msg).join(' | '));
+    h = draw(N);
+    ok('…"✓ No errors", Download open; status "Step 3 ✓"', /✓ No errors/.test(h) && /data-ff="dl"[^>]*>Download/.test(h) && !/data-ff="dl"[^>]*disabled/.test(h) && /Step 3 <span class="ff-ok">✓/.test(h));
+  }
+
+  console.log('== Step 3 with something missing says so in plain words (never an empty panel) ==');
+  {
+    const M = await setup({ tab: 'new' });
+    await M.ffTemplateUpload(file('TABLECLOTH_2.xlsm', T2));
+    Object.assign(M.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });
+    M.cwSync(); await M.cnGenerate(); await M.cnUse();
+    Object.assign(M.cwWb(), { sizes: '' }); M.cwSync();
+    M.getCL().step = 3;
+    const h = draw(M);
+    ok('no size: "Add at least one size in Step 2" with a "← Step 2" button — no empty table, no Download', /Add at least one size in Step 2/.test(strip(h)) && /data-cw="go" data-cw-n="2"/.test(h) && !/id="ffVt"/.test(h) && !/data-ff="dl"/.test(h), stepBody(h).slice(0, 200));
+    Object.assign(M.cwWb(), { sizes: '90 Round', colours: '' }); M.cwSync();
+    ok('no colour (a textile): "Add at least one colour in Step 2"', /Add at least one colour in Step 2/.test(strip(draw(M))));
+    M.getFF().tpl = {}; Object.assign(M.cwWb(), { colours: 'Autumn Vine' }); M.cwSync();
+    const h2 = draw(M);
+    ok('no template: "Choose Amazon\'s TABLECLOTH template in Step 1" with "← Step 1"', /Choose Amazon's TABLECLOTH template in Step 1/.test(strip(h2)) && /data-cw="go" data-cw-n="1"/.test(h2), stepBody(h2).slice(0, 200));
+    await click(M, { cw: 'go', cwN: '1' });
+    ok('…the button goes there', M.getCL().step === 1);
+  }
+
+  console.log('== Existing listing · copy RTC211-6090 · 1 colour × 1 size (90 Round) ==');
+  {
+    const T = await setup({});
+    await T.ffTemplateUpload(file('TABLECLOTH_2.xlsm', T2));
+    const E = await setup({ tab: 'clone', store: T.store });
+    E.getCL().step = 2;
+    E.clClone('RTC211-6090');
+    await wait(30);
+    ok('copied: product type TABLECLOTH, its saved template picked by itself (step 1 ✓)', E.getCL().pt === 'TABLECLOTH' && E.cwStepState().s1, E.getCL().msg);
+    Object.assign(E.cwWb(), { colours: 'Autumn Vine', sizes: '90 Round', price: '42' });
+    E.cwSync();
+    await E.clPrepare();
+    E.clAiUseAll();
+    ok('…the text prepared and used (step 2 ✓)', E.cwStepState().s2, E.getCL().title);
+    await click(E, { cw: 'next' });
+    let h = draw(E);
+    ok('Next → step 3: the rows table with ONE row (1 × 1: no parent row)', E.getCL().step === 3 && /id="ffVt"/.test(h) && E.ffRows().length === 1 && !E.ffRows()[0].parent, stepBody(h).slice(0, 300));
+    E.ffInput({ dataset: { ffIn: 'qty' }, value: '3' });
+    await wait(500);
+    h = page(E);
+    ok('…redrawn after typing the quantity: still the rows (the bug again on this tab)', /id="ffVt"/.test(h) && /data-ff="check"/.test(h));
+    const r = E.ffRows()[0], t = E.ffContent(r).title;
+    ok('"90 Round": size "90 Inch Round", shape Round, the title "… Round Tablecloth 90 Inch" (the copied 90x60 / Rectangle gone)', E.ffSizeText(r.size) === '90 Inch Round' && r.shape === 'Round' && /Round Tablecloth 90 Inch$/.test(t) && !/90x60|Rectangle/.test(t), t);
+    ok('…no console error', !E.errors.length, E.errors.join(' | '));
+  }
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('CRASH', e && e.stack || e); process.exit(1); });

@@ -189,7 +189,7 @@ require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new
     h = html(C);
     ok('Check rows: errors in plain words, grouped; the status "Step 3 ✕ N errors"', /Required: Color Map/.test(h) && /— \d+ rows \(/.test(h) && /Step 3 ✕ \d+ errors/.test(strip(h)), strip(h).match(/Step 3.{0,30}/));
     require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new-3.html'), h);
-    ok('…the variation type in plain words ("variation type: Size")', /Parent · variation type: Size</.test(h));
+    ok('…the variation type in plain words ("variation type: Size")', /Parent · variation type: Size</.test(h), (h.match(/Parent · variation type: [^<]*/) || [])[0] + ' · CL.theme ' + C.getCL().theme);
     ok('…no prefix / design typed: "starts or ends with a dash — type the Prefix / Design"; no Block Print rule for this product', /starts or ends with a dash — type the Prefix \/ Design/.test(h) && !/Block Print/.test(strip(h)));
     ok('…nothing sent', sends(C) === 0);
   }

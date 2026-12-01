@@ -5280,6 +5280,7 @@
   .cw-found{margin-top:10px;font-size:12.5px;color:var(--accent-ink)}
   .cw-found b{color:inherit}
   .cw-need,.cw-warn{margin-top:10px;font-size:12.5px;padding:6px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-ink)}
+  .cw-need3{margin:0 0 10px;display:grid;gap:6px}.cw-need3>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .cw-help{font-size:11.5px;margin-top:8px}
   .cw-card{border-top:1px solid var(--line);padding:10px 0 4px}
   .cw-card:first-child{border-top:0;padding-top:0}

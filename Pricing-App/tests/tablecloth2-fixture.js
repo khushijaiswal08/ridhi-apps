@@ -1,0 +1,52 @@
+/* Amazon's REAL TABLECLOTH template, rebuilt from its structure (tests/fixtures/tablecloth-2-structure.json — extracted from the
+ * TABLECLOTH_2.xlsm downloaded from Seller Central on 30 Nov 2026: its 10 sheets, Template rows 3–6 (groups, labels, the 345 field codes,
+ * Amazon's example row), Data Definitions as Amazon writes it, every allowed-value list Sellora reads, AttributePTDMAP B1). No data.
+ * Row 1 carries settings like the real file's (labelRow=4&attributeRow=5&dataRow=7 + base64 settings2/3); macros (vbaProject.bin).
+ *   const { tablecloth2, T2 } = require('./tablecloth2-fixture.js'); tablecloth2() → the .xlsm bytes (Buffer) */
+const path = require('path');
+const { zipOf } = require('./flat-file-test.js');
+const T2 = require(path.join(__dirname, 'fixtures', 'tablecloth-2-structure.json'));
+const col = i => { let s = ''; i++; while (i) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
+const xesc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const SETTINGS1 = 'settings=feedType=256&headerLanguageTag=en_US&primaryMarketplaceId=amzn1.mp.o.ATVPDKIKX0DER&templateIdentifier=0e7d3f55-1c40-4b8e-9a3e-5f2b9c6d7a10&timestamp=2026-11-30T12%3A00%3A44.979Z&labelRow=4&attributeRow=5&dataRow=7';
+const rowXml = (r, cells, attrs) => `<row r="${r}"${attrs || ''}>` + cells.map((v, c) => (v === '' || v == null ? '' : `<c r="${col(c)}${r}" t="inlineStr" s="1"><is><t>${xesc(v)}</t></is></c>`)).join('') + '</row>';
+const sheet = (rowsXml, extra) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+  + `<sheetData>${rowsXml}</sheetData>${extra || ''}</worksheet>`;
+const simple = rows => sheet(rows.map((cells, r) => rowXml(r + 1, cells)).join(''));
+const SETTINGS = [SETTINGS1, 'settings2=' + Buffer.from(JSON.stringify({ version: '2026.1130', productTypes: ['TABLECLOTH'] })).toString('base64'), 'settings3=' + Buffer.from('{"locale":"en_US"}').toString('base64')];
+
+function tablecloth2() {
+  const codes = T2.cols.map(c => c[2]);
+  const tplRows = rowXml(1, SETTINGS, ' ht="0" hidden="1" customHeight="1"')
+    + rowXml(2, ['     Use ENGLISH to fill this template. DO NOT modify or delete the rows above the data.'])
+    + rowXml(3, T2.cols.map(c => c[0])) + rowXml(4, T2.cols.map(c => c[1])) + rowXml(5, codes) + rowXml(6, T2.cols.map(c => c[3]))
+    + Array.from({ length: 10 }, (x, k) => `<row r="${7 + k}" s="3" customFormat="1"/>`).join('');
+  // the lists: one "Dropdown Lists" column per field (values from row 4; rows 1–3 hold no field name), tied to its Template column by a
+  // list validation — as the real file; the dependent ones (INDIRECT) as the real file writes them
+  const lists = Object.entries(T2.valid);
+  const depth = Math.max(...lists.map(([, v]) => v.length));
+  const dl = [['Dropdown Lists'], [], []].concat(Array.from({ length: depth }, (x, r) => lists.map(([, v]) => v[r] || '')));
+  const dv = lists.map(([k, v], j) => { const c = col(codes.indexOf(k)); return `<dataValidation type="list" allowBlank="1" sqref="${c}7:${c}2000"><formula1>'Dropdown Lists'!$${col(j)}$4:$${col(j)}$${v.length + 3}</formula1></dataValidation>`; })
+    .concat(T2.dep.map(k => { const c = col(codes.indexOf(k)); return `<dataValidation type="list" allowBlank="1" sqref="${c}7:${c}2000"><formula1>INDIRECT(SUBSTITUTE($B7," ","_"))</formula1></dataValidation>`; }));
+  const parts = {
+    'Changes to the template': simple([['⚠️ Important! This Product spreadsheet has changed.']]), Instructions: simple([['Using your Inventory File Template']]), Images: simple([['Image Standards']]),
+    'Data Definitions': simple([['How to complete your inventory template'], ['Group Name', 'Field Name', 'Local Label Name', 'Accepted Values', 'Example', 'Required?']].concat(T2.dd.slice(1).map(r => [r[0], r[1], r[2], '', '', r[3]]))),
+    Template: sheet(tplRows, `<dataValidations count="${dv.length}">${dv.join('')}</dataValidations>`),'Browse Data': simple([['Browse Node', 'Browse Path'], ['tablecloths', 'Home & Kitchen > Kitchen & Dining > Kitchen & Table Linens > Tablecloths']]),
+    'Conditions List': simple([['CONDITION_LIST_0'], ['Child']]), 'Valid Values': simple([['Listing Identity']]), 'Dropdown Lists': simple(dl), AttributePTDMAP: simple([['', T2.ptB1]]),
+  };
+  const sheets = T2.sheets;
+  const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+    + '<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/>'
+    + sheets.map((n, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>';
+  const files = [
+    ['[Content_Types].xml', ct],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+      + sheets.map((n, i) => `<sheet name="${xesc(n)}" sheetId="${i + 1}"${T2.hidden.includes(n) ? ' state="hidden"' : ''} r:id="rId${i + 1}"/>`).join('') + '</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((n, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+      + '<Relationship Id="rId91" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/></Relationships>'],
+  ].concat(sheets.map((n, i) => [`xl/worksheets/sheet${i + 1}.xml`, parts[n]]))
+    .concat([['xl/vbaProject.bin', Buffer.from(Array.from({ length: 4096 }, (x, i) => (i * 131 + 7) & 255))]]);
+  return zipOf(files.map(([n, d]) => [n, Buffer.isBuffer(d) ? d : Buffer.from(d, 'utf8')]));
+}
+module.exports = { tablecloth2, T2, SETTINGS };

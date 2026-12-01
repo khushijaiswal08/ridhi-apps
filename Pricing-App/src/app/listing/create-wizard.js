@@ -203,6 +203,39 @@ function cwWriteHtml() {
     + (CL.title && cwTextUsed() ? `<div class="cw-found">✓ In the listing — title: ${cwEsc(CL.title)}. Next for the rows</div>` : '') + '</div>';
 }
 
+/* ----- step 3: rows & download (flat-file.js) — never an empty panel ----- */
+/** What step 3 still needs, in plain words, each with the step that gives it: [{ msg, n }]. */
+function cwStep3Need() {
+  const out = [];
+  if (!CL.pt || !cwTpl()) {
+    const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()];
+    if (!loading) out.push({ msg: CL.pt ? `Choose Amazon's ${CL.pt} template in Step 1` : "Choose Amazon's template in Step 1", n: 1 });
+  }
+  const imp = typeof sfRows === 'function' ? sfRows() : [];
+  if (!imp.length) {
+    const s = typeof ffS === 'function' ? ffS() : { colours: '', sizes: '' };
+    const nc = typeof ffColours === 'function' ? ffColours(s.colours).length : 0, nz = String(s.sizes || '').trim() ? 1 : 0;
+    if (!nz && (cwIsTextile() || !nc)) out.push({ msg: 'Add at least one size in Step 2', n: 2 });
+    if (!nc && cwIsTextile()) out.push({ msg: 'Add at least one colour in Step 2', n: 2 });
+  }
+  if (!String(CL.title || '').trim() && !imp.length) out.push({ msg: 'Put the text in the listing in Step 2 (Prepare, then Use)', n: 2 });
+  return out;
+}
+function cwStep3Html() {
+  const need = cwStep3Need();
+  const needHtml = need.length ? `<div class="cw-need cw-need3" data-cw-need>${need.map(x => `<div><b>${cwEsc(x.msg)}</b> <button type="button" class="ghost im-b" data-cw="go" data-cw-n="${x.n}">← Step ${x.n}</button></div>`).join('')}</div>` : '';
+  if (typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()]) return needHtml + '<div class="muted"><span class="spin"></span> Reading the saved template…</div>';
+  // nothing to make rows from: only what is missing (never the empty table, prices and buttons)
+  if (need.some(x => x.n === 1 || /size|colour/.test(x.msg))) return needHtml;
+  let body = '';
+  try { body = typeof ffHtml === 'function' ? ffHtml({ wizard: true }) : ''; } catch (e) {
+    // shown and logged as it is — the rows could not be drawn; the person can go back and change what step 2 holds
+    console.error('Create Listing step 3 could not be drawn', e);
+    return needHtml + `<div class="cw-need err" data-cw-err><b>Step 3 could not be drawn:</b> ${cwEsc((e && e.message) || e)} <button type="button" class="ghost im-b" data-cw="go" data-cw-n="2">← Step 2</button></div>`;
+  }
+  return needHtml + (body || `<div class="cw-need" data-cw-need><b>No rows yet — check the colours and sizes in Step 2</b> <button type="button" class="ghost im-b" data-cw="go" data-cw-n="2">← Step 2</button></div>`);
+}
+
 /* ----- the screen ----- */
 function cwDraw() {
   const box = typeof $ === 'function' ? $('clPane') : null;
@@ -217,7 +250,7 @@ function cwDraw() {
   let body = '';
   if (n === 1) body = cwStep1Html();
   else if (n === 2) body = (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml() + cwWriteHtml();
-  else body = typeof ffHtml === 'function' ? ffHtml({ wizard: true }) : '';
+  else body = cwStep3Html();
   const nav = `<div class="cw-nav"><button type="button" class="ghost im-b" data-cw="back"${n > 1 ? '' : ' disabled'}>← Back</button>`
     + (n < 3 ? `<button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${n === 1 ? 'Choose a template first' : 'Put the text in the listing first'}">Next →</button>` : '')
     + `<button type="button" class="cw-link" data-cw="single">Single SKU, no flat file</button></div>`;

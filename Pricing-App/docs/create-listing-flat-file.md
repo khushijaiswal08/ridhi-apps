@@ -138,3 +138,27 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
   stays an .xlsm**. Only the Template sheet's data rows are written. The calculation chain loses only cells we replaced.
 - **Listing Action** uses the template's own wording ("Create or Replace (Full Update)").
 - Tests: `tests/flat-file-real-test.js` (that exact structure, 345 columns, 2 colours × 2 sizes downloaded and re-opened).
+
+## Step 3 never empty + the real template's columns (1 Dec 2026)
+
+- **Cause of the empty step 3:** the card's own redraw (`ffRedraw` — a price typed, Check rows, a template or draft read finishing) called
+  `ffHtml()` without `{ wizard: true }`, which draws nothing while the 3 steps are on. So the first redraw replaced the rows with nothing.
+  It now redraws as the wizard's card; anything it cannot draw redraws the whole screen.
+- **Step 3 says what is missing** with a button back: "Choose Amazon's TABLECLOTH template in Step 1", "Add at least one size in Step 2",
+  "Add at least one colour in Step 2", "Put the text in the listing in Step 2". A drawing error is shown in the step and logged, never hidden.
+- **Sizes** in the Size column and the table, our textiles: house style — `60x90` → `90x60 Inch`, `90 Round` → `90 Inch Round` (one number,
+  never `90x90` or `×`), shape Round. Titles follow the one house title rule (`… Round Tablecloth 90 Inch`). The SKU never changes.
+- **Real template columns** (seen in TABLECLOTH_2.xlsm):
+  - the price only in "Your Price USD (Sell on Amazon, US)" — never min / max allowed price, sale price, Amazon Business (B2B), Brazil or Mexico;
+  - columns of another marketplace or the B2B audience are never filled;
+  - one value per attribute: Material / Fabric Type #1 only (#2…#5 empty); Data Definitions' "Required" counts for #1 only;
+  - Fabric Type = the material (our textiles); Product Id Type / Product Id = `amzn1.volt.ca.product_id_type / _value` ("GTIN Exempt"
+    when ticked); the brand as the template lists it (CPC → "CPC COTTON PRINT CLUB", Whimsical Corner → "THE WHIMSICAL CORNER"; a brand
+    it does not list → "this template was downloaded from another account"); list values written as a path ("… > Tablecloths
+    (tablecloths)") matched by the code in brackets; Rectangle ↔ Rectangular;
+  - a number in a price column whose list is only Amazon's "Delete Offer" command is fine;
+  - the variation theme: the family's own when the family exists, else the exact pair (COLOR/SIZE, SIZE, COLOR) — never
+    COLOR/ITEM_LENGTH/SIZE.
+- Tests: `tests/create-step3-test.js` (a stub page where #ffBox really sits in the pane, so a redraw replaces it as a browser does; both tabs,
+  Round sizes, 1 × 1). `tests/tablecloth2-fixture.js` rebuilds Amazon's real template from `tests/fixtures/tablecloth-2-structure.json`
+  (its structure only: sheets, groups / labels / field codes, the example row, Data Definitions, every list — it parses identically).
