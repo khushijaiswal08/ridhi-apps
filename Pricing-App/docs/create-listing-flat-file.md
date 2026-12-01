@@ -256,3 +256,27 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
 - **"Already correct":** a row with an ASIN — Amazon's title is judged by our house style and its bullets counted; "✓ already correct — kept"
   or "⚠ — house style: …"; Amazon's pictures shown.
 - Tests: `tests/create-rules-test.js` (the fixture now carries the real rule book; a second product type, DEHUMIDIFIER, from the same builder).
+
+## Send to Amazon as JSON (1 Dec 2026)
+
+`src/app/listing/listing-feed.js` (`jf…`) + `Pricing-API/ListingFeed.gs` (NOT deployed — Umesh). Step 3, after Check rows: **Check with Amazon**
+→ **Send N rows to Amazon** → "Yes — send" (rows, brand, Partial vs Full); the download stays as the backup.
+- **The JSON** comes from the very cells of the file: each row-5 field code is the attribute's path; the product id pair becomes
+  `merchant_suggested_asin` / `supplier_declared_has_product_identifier_exemption` / `externally_assigned_product_identifier`; the offer
+  gets its currency, the stock its channel, a child its `child_relationship_type: variation`.
+- **The backend converts every value with Amazon's Product Type Definitions schema** (US, LISTING, en_US): an allowed value by its name
+  ("Not Applicable" → not_applicable, "India" → IN, "… (tablecloths)" → tablecloths), Yes / No → true / false (batteries, the GTIN
+  exemption, the safety attestation), numbers as numbers. A value the schema does not allow stops that row — Amazon never gets label text.
+- **Always Amazon's check first** (VALIDATION_PREVIEW); sent only when every row has 0 errors (all or nothing). ≤ 20 rows → the Listings
+  Items API one row at a time; > 20 → one JSON_LISTINGS_FEED (document → upload → createFeed; "Check status" reads the processing report,
+  each issue on its row's SKU). A row with an ASIN on Partial Update → PATCH (only the filled attributes; pictures never emptied); a new SKU
+  or a Full Update chosen on purpose → PUT (a PUT over an existing SKU is refused otherwise). **Parents first.**
+- **The 6-minute limit:** a check stops at ~4.5 minutes and answers `{ resume: n }` — Sellora asks again from row n; a send checks everything
+  again and sends nothing if time runs out. At most 150 rows at once.
+- **Fix and resend:** rows Amazon did not accept → "Fix and resend the N rows" (only those, checked again); "All rows again".
+- **Log:** every check-and-send and feed report is a row of the "Sent" sheet (Script Property `LFEED_LOG_ID`, made the first time); step 3's
+  "Sent listings" reads it (`GET ?lfeed=log`): when, who, brand, product type, rows (Partial / Full), the result, each row.
+- **Test site / localhost:** "Would send N rows (test site)" and the JSON of one row — never a POST.
+- Code.gs: three single lines — `doPost`: `if (p.lfeed === 'send') return json_(lfeedSend_(p));` · `doGet`: `if (p.lfeed === 'status') return
+  json_(lfeedStatus_(p));` · `doGet`: `if (p.lfeed === 'log') return json_(lfeedLogRead_(p));`.
+- Tests: `tests/listing-feed-test.js` (36), `tests/listing-feed-gs-test.js` (36, the .gs in a sandbox).

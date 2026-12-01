@@ -241,6 +241,8 @@ function doGet(e) {
     if (p.lfix === 'content') return json_(lfixContent_(p));
     if (p.lfix === 'cat') { setBrand_(p.brand); var r = limgSp_('/catalog/2022-04-01/items?marketplaceIds=' + marketplaceId_() + '&identifiers=' + String(p.asins || '').split(',').map(function (s) { return s.trim(); }).filter(function (s) { return /^[A-Z0-9]{10}$/.test(s); }).slice(0, 20).join(',') + '&identifiersType=ASIN&pageSize=20&includedData=relationships,attributes', 'get'); return json_(r.code >= 300 ? limgErr_(r, 'Reading catalog') : { ok: true, items: r.body.items || [] }); }
     if (p.lfix === 'comp') return json_(lcreateComp_(p));   // Create Listing B (ListingCreate.gs): competitor ASINs, READ-ONLY, nothing sent
+    if (p.lfeed === 'status') return json_(lfeedStatus_(p));   // Create Listing "Send to Amazon" (ListingFeed.gs): a feed's report, READ-ONLY
+    if (p.lfeed === 'log') return json_(lfeedLogRead_(p));   // Create Listing "Sent listings" (ListingFeed.gs): the send log, READ-ONLY
     if (p.limg === 'history') return json_(limgHistory_(p.sku));
     if (p.limg === 'page') return json_(limgPage_(p));
     if (p.listing === 'audit') { setBrand_(p.brand); return json_(listingAudit_(p.asin)); }
@@ -392,6 +394,7 @@ function doPost(e) {
     if (p.limg === 'patch') return json_(limgPatch_(p));
     if (p.lfix === 'patch') return json_(lfixPatch_(p));
     if (p.lcreate === 'put') return json_(lcreatePut_(p));   // Create Listing (ListingCreate.gs): a NEW SKU, Amazon's check first
+    if (p.lfeed === 'send') return json_(lfeedSend_(p));     // Create Listing step 3 "Send to Amazon" (ListingFeed.gs): JSON, Amazon's check first
     /* The Listing Optimiser's review of one ASIN, judged on the facts Sellora sends from its ListingMatch cache (a read: nothing is
      * written). POST only because a listing's whole text does not fit in an address. */
     if (p.listing === 'review') { setBrand_(p.brand); return json_(listingReview_(p.asin, p.target, p.facts)); }
