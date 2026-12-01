@@ -308,8 +308,8 @@ const patches = (C, apply) => C.calls.filter(c => c.lfix === 'patch' && c.apply 
     C.AI.memo.clear(); AIR.answer.title = () => ({ title: 'Ridhi Cloth Napkins 100% Cotton 18x18 Inch Block Print - Blue' });
     r = await press(C, page(), C.aiBtnHtml('title', 'SP', 'NP-1', { use: 'send', key: 'd' }));
     const raw = C.aiCheck(r.job.c, 'title', 'Ridhi Cloth Napkins 100% Cotton 18x18 Inch Block Print - Blue', { keep: r.job.keep });
-    ok('the short form "18x18 Inch" in a title of 61 characters (below 74) → the house size rule says no', !raw.pass && raw.fails.some(f => /Size/i.test(f)), raw.fails.join(' | '));
-    ok('…so Sellora fixes it itself (30 Nov 2026): the family\'s "18 x 18 Inch", "Fixed: 18x18 Inch → 18 x 18 Inch", then it passes', r.job.text === 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print - Blue'
+    ok('(2 Dec 2026) "18x18 Inch" in a title of 61 characters is no size problem — there is no size format rule', !raw.fails.some(f => /Size/i.test(f)), raw.fails.join(' | '));
+    ok('…and Sellora puts back the LISTING\'S OWN size as its title writes it ("18 x 18 Inch" — the source), "Fixed: 18x18 Inch → 18 x 18 Inch", then it passes', r.job.text === 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print - Blue'
       && /Fixed: 18x18 Inch → 18 x 18 Inch/.test(strip(r.card)) && r.job.chk.pass && enabled(r.card, 'approve'), strip(r.card));
     // edit the AI text in the card to pass → the button is enabled again
     const el = { dataset: { aiEdit: r.id }, value: GOOD('18 x 18', 'Blue'), closest: () => null };

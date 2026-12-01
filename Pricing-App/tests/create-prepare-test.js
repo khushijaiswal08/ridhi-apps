@@ -32,8 +32,9 @@ const SCHEMA_REQ = ['item_name', 'brand', 'item_type_keyword', 'externally_assig
 const AIR = { calls: [], status: 'ready', answer: {} };
 const aiFetch = async url => {
   const q = Object.fromEntries(new URL(String(url)).searchParams.entries());
-  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80 }) };
+  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80, tasks: AIR.tasks !== undefined ? AIR.tasks : ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check', 'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas', 'new_listing'] }) };   // (2 Dec 2026) the backend lists its tasks (not follow_family: this suite is the four questions)
   AIR.calls.push(q);
+  if (AIR.slow) await new Promise(r => setTimeout(r, AIR.slow));   // an AI that does not answer in time
   const res = (AIR.answer[q.task] || (() => ({})))(q);
   return { text: async () => JSON.stringify({ ok: true, task: q.task, result: res, why: 'x', model: 'claude-sonnet-5-5', costUsd: 0.01, monthUsd: 1, limitUsd: 80, style: null }) };
 };
@@ -137,6 +138,9 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     ok('…a size the family already has (60x90 → RTC211-6090) is warned: "already a listing of ours"', sg2.sku === 'RTC211-6090' && sg2.taken && /already a listing of ours/.test(html(C)), JSON.stringify(sg2));
     L.size = '70 Round';
     ok('…a round size: RTC211-70, shape Round', C.clSkuSuggest().sku === 'RTC211-70' && C.clAttributes().item_shape[0].value === 'Round');
+    // (2 Dec 2026) round: our code for the diameter (60 Round → 4R), never the diameter twice
+    L.size = '60 Round';
+    ok('…60 Round: RTC211-4R (our round code); 120 Round: RTC211-120 (never RTC211-120120)', C.clSkuSuggest().sku === 'RTC211-4R' && (L.size = '120 Round', C.clSkuSuggest().sku === 'RTC211-120'), C.clSkuSuggest().sku);
     L.size = '54x54';
   }
 
@@ -228,7 +232,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
   {
     const K = await setup({ cold: true });
     const p = K.clClone('RTC211-6090');
-    ok('the cache not loaded yet: the clone waits for it ("Loading listings…") instead of saying "not found"', p && typeof p.then === 'function' && K.getCL().msg === 'Loading listings…' && /Copying…/.test(html(K)), K.getCL().msg);
+    ok('the cache not loaded yet: the clone waits for it ("Reading RTC211-6090…", 2 Dec 2026: under the SKU box) instead of saying "not found"', p && typeof p.then === 'function' && K.getCL().msg === 'Reading RTC211-6090…' && /Reading RTC211-6090…/.test(html(K)) && /Copying…/.test(html(K)), K.getCL().msg);
     const got = await p;
     ok('…then copies it: TABLECLOTH, parent, theme', got === true && K.getCL().pt === 'TABLECLOTH' && K.getCL().parentSku === 'RTC211-P' && K.getCL().theme === 'COLOR_NAME' && /^Copied from RTC211-6090: product type TABLECLOTH/.test(K.getCL().msg), K.getCL().msg);
     ok('…the "Read every attribute from Amazon" button is there', /data-cl="readall"[^>]*>Read every attribute from Amazon/.test(html(K)));
@@ -263,19 +267,18 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     Object.assign(K.getCL(), { sku: 'RTC210-80120', colour: 'Moss Green', size: '120x80', price: '39.99' });
     await K.clPrepare();
     const L = K.getCL();
-    ok('title "…Tablecloth 120x80 Inch" — the AI\'s 80x120 written bigger-first, under Fixed', L.ai.title.text === 'Ridhi Moss Green Hand Block Print Rectangle Tablecloth 120x80 Inch' && L.ai.title.fixed.includes('80x120 Inch → 120x80 Inch'), L.ai.title.text + ' :: ' + L.ai.title.fixed.join(' · '));
+    ok('title "…Tablecloth 120x80 Inch" — the size AS TYPED (120x80), the AI\'s own 80x120 put back to it (2 Dec 2026: the typed size is the source)', L.ai.title.text === 'Ridhi Moss Green Hand Block Print Rectangle Tablecloth 120x80 Inch' && L.ai.title.fixed.includes('80x120 Inch → 120x80 Inch'), L.ai.title.text + ' :: ' + L.ai.title.fixed.join(' · '));
     ok('search terms keep "120x80" (never 80x120); "seater" alone and the seasons its title does not say (fall, holiday) are gone', /\b120x80\b/.test(L.ai.kw.text) && !/80x120|seater|\bfall\b|holiday/.test(L.ai.kw.text), L.ai.kw.text);
-    ok('bullets / description: "80 x 120 inches" → "120 x 80 inches", under Fixed', /120 x 80 inches/.test(L.ai.bullets.text[1]) && L.ai.bullets.fixed.includes('80 x 120 inches → 120 x 80 inches') && /120 x 80 inches/.test(L.ai.desc.text) && L.ai.desc.fixed.includes('80 x 120 inches → 120 x 80 inches'), L.ai.bullets.fixed.join(' · ') + ' | ' + L.ai.desc.text);
+    ok('bullets / description: the copied "80 x 120 inches" (the same size, the other way round) → the TYPED order "120 x 80 inches", each text\'s own spacing kept, "(as typed)" under Fixed (2 Dec 2026)', /120 x 80 inches/.test(L.ai.bullets.text[1]) && (L.ai.bullets.fixed || []).includes('80 x 120 inches → 120 x 80 inches (as typed)') && /120 x 80 inches/.test(L.ai.desc.text), (L.ai.bullets.fixed || []).join(' · ') + ' | ' + L.ai.desc.text);
     const h = html(K), kc = cardOf(h, 'kw');
     ok('the keyword diff is short: "Kept N · Removed N · Added N", three short lines, the full lists folded under "Show details"', /<b data-ai-kwcount>Kept \d+ · Removed \d+ · Added \d+<\/b>/.test(kc) && (kc.match(/class="ai-kwl"/g) || []).length >= 3
       && /<details class="ai-kwmore"><summary>Show details<\/summary>/.test(kc), strip(kc).slice(0, 300));
     fs.writeFileSync(path.join(require('os').tmpdir(), 'cl-sizeorder.html'), h);
-    // the size box: typed smaller-first → said, with a one-click fix
+    // (2 Dec 2026) the size box: "80x120" typed is accepted as typed — no "Size order" suggestion anywhere
     L.size = '80x120';
     const h2 = html(K);
-    ok('the Size box: "80x120" → "Size order — 80x120 should be 120x80 (length × breadth, bigger first)" with "Use 120x80"', /Size order — 80x120 should be 120x80 \(length × breadth, bigger first\) <button type="button" class="ghost im-b" data-cl="sizeuse" data-cl-v="120x80">Use 120x80<\/button>/.test(h2));
-    K.clClick({ dataset: { cl: 'sizeuse', clV: '120x80' } });
-    ok('…one click: 120x80', L.size === '120x80');
+    ok('the Size box: "80x120" → no "Size order" line, no "Use 120x80"; the readiness list does not ask for it either', !/Size order/.test(h2) && !/data-cl-v="120x80">Use 120x80/.test(h2) && L.size === '80x120');
+    L.size = '120x80';
     // likely typos before Check with Amazon: a suggestion only, one click to take it
     L.colour = 'Nature Spring';
     L.fields.fabric_type = '1005 cotton';
@@ -287,6 +290,41 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     K.clClick({ dataset: { cl: 'typofix', clK: 'colour', clV: 'Natural Spring' } });
     ok('…one click each: 100% Cotton, Natural Spring — and nothing more to say', L.fields.fabric_type === '100% Cotton' && L.colour === 'Natural Spring' && !K.clReady().items.some(i => i.k === 'typo'));
     ok('…nothing sent', K.posts.length === 0);
+  }
+
+  console.log('== (2 Dec 2026) ✨ Prepare listing never stays spinning: a backend that lists no task, an AI that does not answer ==');
+  {
+    // the backend does not list the tasks (an older ListingAI.gs): no AI question at all — our rules, said in plain words
+    AIR.tasks = null;
+    const K = await setup();
+    AIR.calls.length = 0;
+    await K.clClone('RTC211-80120');
+    Object.assign(K.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
+    await K.clPrepare();
+    let L = K.getCL();
+    ok('a backend that lists no tasks: NO AI question; all 4 texts by our rules; "Prepared by our rules (AI comes after the backend update)"; not busy',
+      AIR.calls.length === 0 && ['title', 'bullets', 'desc', 'kw'].every(k => L.ai[k] && L.ai[k].by === 'rules') && /^Prepared by our rules \(AI comes after the backend update\)/.test(L.msg) && !L.busy,
+      L.msg + ' | ' + AIR.calls.map(q => q.task).join());
+    ok('…the button is not left at "✨ Preparing…"', !/Preparing…/.test(html(K)));
+    ok('…Use all works: the four boxes take the rules texts', K.clAiUseAll() === 4 && L.title === L.ai.title.text && L.kw === L.ai.kw.text && L.bullets[0] === L.ai.bullets.text[0]);
+    // the AI is asked but does not answer within the time (25 s; 60 ms here): our rules kept, said, the next questions not waited for
+    AIR.tasks = undefined;
+    const K2 = await setup();
+    K2.AI.timeoutMs = 60;
+    AIR.slow = 400;
+    AIR.calls.length = 0;
+    await K2.clClone('RTC211-80120');
+    Object.assign(K2.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
+    const t0 = Date.now();
+    await K2.clPrepare();
+    const took = Date.now() - t0;
+    L = K2.getCL();
+    AIR.slow = 0;
+    ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; every text by our rules; not busy', /^AI didn't answer — using our rules/.test(L.msg) && ['title', 'bullets', 'desc', 'kw'].every(k => L.ai[k] && L.ai[k].by === 'rules') && !L.busy, L.msg);
+    ok('…asked ONCE, never waited for again (one timeout, not four)', AIR.calls.length === 1 && took < 1000, AIR.calls.length + ' calls, ' + took + ' ms');
+    ok('…Use all works', K2.clAiUseAll() === 4 && L.title === L.ai.title.text);
+    ok('…the 25 s default', K2.AI.timeoutMs === 60 && /25000/.test(fs.readFileSync(path.join(__dirname, '../src/app/listing/listing-ai.js'), 'utf8').match(/AI_TIMEOUT_MS = \d+/)[0]));
+    await new Promise(r => setTimeout(r, 450));                    // the slow answers settle before the next section
   }
 
   console.log('== nothing sent ==');

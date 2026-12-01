@@ -24,16 +24,16 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
-/* Already running (an earlier button 1 is still open)? That one serves the same _site/ folder, so the new build is
- * already there: say so instead of failing. */
+/* Port taken: check-local.ps1 stops an old server of ours first, so this is another program (or one that just started).
+ * Say so and stop — this server never runs hidden or in the background. */
 server.on('error', e => {
   if (e.code === 'EADDRINUSE') {
-    console.log(`The local test ERP is already running on http://localhost:${PORT}/ and now has this build. Just reload the page.`);
-    process.exit(0);
+    console.log(`Port ${PORT} is already in use — the server did not start. Free the port (or press button 1 again), then reload the page.`);
+    process.exit(1);
   }
   throw e;
 });
 server.listen(PORT, () => {
   console.log(`Local test ERP (saving off): http://localhost:${PORT}/`);
-  console.log('Press Ctrl+C here to stop it.');
+  console.log('Press Ctrl+C to stop the server');
 });

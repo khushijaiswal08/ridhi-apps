@@ -87,22 +87,22 @@ function oldFiles() {
     ok('other brands\' names and restricted claims always go (quietly — the IP & Trademark Guard says so on its own page)', r9.after === 'napkin cotton kitchen' && r9.risky === 4, JSON.stringify([r9.after, r9.removed]));
     const t1 = C.lrSuggestWords('Ridhi Tablecloth Rectangle 100% Cotton 60 x 90 Inch Hand Block Print Decorative Table Cover for Dining Kitchen Farmhouse Party Home - Mustard',
       { mode: 'title', facts: { colour: 'Mustard', shape: 'rectangle', material: '100% Cotton', size: '60x90', product: ['Tablecloth'], brands: ['ridhi'] }, fits: t => t.length <= 75 });
-    ok('a title: the template order stays, "Hand Block Print" stays whole, brand, product, shape, material, size and colour stay; fillers and uses go — then the short forms ("90x60 Inch" — the size written bigger-first, 30 Nov 2026 — no " - ") make it fit',
-      t1.after === 'Ridhi Tablecloth Rectangle 100% Cotton 90x60 Inch Hand Block Print Mustard' && t1.fits && !t1.important && t1.short.length === 2, JSON.stringify([t1.after, t1.after.length, t1.short, t1.removed.map(x => x.w + ':' + x.why)]));
+    // (2 Dec 2026) the size is never shortened or turned round ("60 x 90 Inch" stays): with only the important words left it is 78 — held
+    ok('a title: the template order stays, "Hand Block Print" stays whole, brand, product, shape, material, size and colour stay; fillers and uses go — the size kept exactly as written ("60 x 90 Inch"), no size short form: still 78, "Only important words left"',
+      t1.after === 'Ridhi Tablecloth Rectangle 100% Cotton 60 x 90 Inch Hand Block Print - Mustard' && !t1.fits && t1.important && !t1.short.length, JSON.stringify([t1.after, t1.after.length, t1.short, t1.removed.map(x => x.w + ':' + x.why)]));
     ok('the shape is worked out from the size: 118 x 70 = rectangle, 54 x 54 = square; a round one says so', C.lrSwShapeOf('118x70', 'Square') === 'rectangle' && C.lrSwShapeOf('54 x 54 Inch', '') === 'square' && C.lrSwShapeOf('70', 'Round') === 'round' && C.lrSwShapeOf('70x70', 'Round Tablecloth') === 'round');
   }
 
   console.log('== RTC-627-5454 (Harbor Blue, 54 x 54) — Fix all titles and the Season planner ==');
   const rtc = C.ttBuild('SP', rowOf(C, 'RTC-627-5454'), C.hCtx(), { va: REAL['RTC-627-5454'].va, pt: 'TABLECLOTH', src: 'Amazon (read now)' });
-  // OUR TITLE FORMAT (20 Nov 2026): its title IS our format (Brand · Colour · Hand Block Print · Shape · Product · Size · Inch) — only the
-  // size's "×" is not our way, so only that changes; every other word stays, in its own order
-  ok('the suggested title keeps "Hand Block Print", "Square", "Harbor Blue", "Tablecloth", the brand and the size with "Inch"', ['Hand Block Print', 'Square', 'Harbor Blue', 'Tablecloth', 'Ridhi', '54x54 Inch'].every(w => rtc.after.includes(w)), rtc.after);
-  ok('…its own words in its own order, only "54×54 Inch" → "54x54 Inch"; not held',
-    rtc.after === 'Ridhi Harbor Blue Hand Block Print Square Tablecloth 54x54 Inch' && !rtc.why && rtc.fixWhat.join() === 'Size: 54×54 Inch → 54x54 Inch', rtc.after + ' · ' + rtc.after.length + ' · ' + rtc.why + ' · ' + rtc.fixWhat);
+  // OUR TITLE FORMAT (20 Nov 2026): its title IS our format — and (2 Dec 2026) its "54×54 Inch" is accepted as written: nothing to fix
+  ok('the title keeps "Hand Block Print", "Square", "Harbor Blue", "Tablecloth", the brand and its size "54×54 Inch" as written', ['Hand Block Print', 'Square', 'Harbor Blue', 'Tablecloth', 'Ridhi', '54×54 Inch'].every(w => rtc.after.includes(w)), rtc.after);
+  ok('…nothing to change: "54×54" is never turned into "54x54" (no size format rule)',
+    rtc.after === 'Ridhi Harbor Blue Hand Block Print Square Tablecloth 54×54 Inch' && !(rtc.fixWhat || []).some(x => /Size/.test(x)), rtc.after + ' · ' + rtc.after.length + ' · ' + rtc.why + ' · ' + rtc.fixWhat);
   // the whole Fix all titles path: every existing title rule judged again on it — no new error, its title problems gone
   C.TT.read.set('SP|RTC-627-5454', { va: REAL['RTC-627-5454'].va, pt: 'TABLECLOTH', at: Date.now() });
   const rtcPlan = C.ttPlans('SP', C.ttRows('SP').filter(r => r.row.sku === 'RTC-627-5454'), C.hCtx()).get('RTC-627-5454');
-  ok('…and it passes every title check (Fix all titles would send it): the short forms are not errors at 74–75 characters', !!rtcPlan && rtcPlan.ok && rtcPlan.after === rtc.after, rtcPlan && (rtcPlan.why || rtcPlan.after));
+  ok('…and Fix all titles has nothing to send for it (its title has no problem at all)', !rtcPlan || !rtcPlan.ok || rtcPlan.after === rtc.after, rtcPlan && (rtcPlan.why || rtcPlan.after));
   const judged = C.healthOf(Object.assign({}, rowOf(C, 'RTC-627-5454'), { title: rtc.after, content: Object.assign({}, rowOf(C, 'RTC-627-5454').content, { title: rtc.after, titleLen: rtc.after.length }) }), C.hCtx());
   ok('…Listing Health on that title: no title error at all (size format, template, length, keyword)', !judged.found.some(h => ['size_format', 'title_template', 'title_length', 'title_keyword', 'dimension_order', 'variation_naming'].includes(h.detector)), judged.found.map(h => h.name + ': ' + h.detail).join(' | '));
   const strict = 'Ridhi Tablecloth Square 100% Cotton 54x54 Inch Hand Block Print Blue';
@@ -116,12 +116,12 @@ function oldFiles() {
     ok('a title that fits keeps the strict style (no short form)', n70.after === t70 && !n70.short.length, n70.after);
     const p76 = 'Ridhi Cloth Napkin Pieces 100% Cotton 18x18 Inch Block Print Harbor Blue Ivy';      // 76: "Pcs" → 73, "In" → 74
     const sp = C.lrSwShortForms(p76, fit75, 74);
-    ok(`never below 74 (the strict style there): from ${p76.length}, "Pcs" would give 73 — "In" for "Inch" gives 74, "Pieces" kept`, p76.length === 76 && !!sp && sp.text === p76.replace('Inch', 'In') && sp.text.length === 74, JSON.stringify(sp));
+    ok(`never below 74 (the strict style there): from ${p76.length}, "Pcs" would give 73 — and "In" for "Inch" is no short form any more (2 Dec 2026: the size as written) → held`, p76.length === 76 && sp === null, JSON.stringify(sp));
     const none = 'Ridhi Cloth Napkin Pieces 100% Cotton 18x18 Block Print Harbor Blue Ivy Rose';      // 76: only "Pcs" → 73
     ok('…and nothing (the title is held) when every way out is under 74 or over 75', none.length === 76 && C.lrSwShortForms(none, fit75, 74) === null);
     const run = 'Ridhi Table Runner 100% Cotton 14 x 72 Inch Hand Block Print - Blue and Rust';       // 76: "14x72 Inch" → 74
     const sr = C.lrSwShortForms(run, fit75, 74);
-    ok('every word kept, only the written form changes, the mildest first: "14 x 72 Inch" → "14x72 Inch" (the " - " and "and" stay)', !!sr && sr.text === 'Ridhi Table Runner 100% Cotton 14x72 Inch Hand Block Print - Blue and Rust' && sr.forms.join() === 'size without spaces', JSON.stringify(sr));
+    ok('every word kept, only the written form changes, the mildest first — never the size ("14 x 72 Inch" stays): the " - " goes', !!sr && sr.text === 'Ridhi Table Runner 100% Cotton 14 x 72 Inch Hand Block Print Blue and Rust' && sr.forms.join() === 'no " - " before the colour', JSON.stringify(sr));
   }
   // the Season planner's trim (Item Highlights — the season words go in front; the customer's own words make room)
   const item = { brand: 'SP', sku: 'RTC-627-5454', row: rowOf(C, 'RTC-627-5454'), title: REAL['RTC-627-5454'].title, pt: 'TABLECLOTH', active: [{ ev: { id: 'xmas', name: 'Christmas', words: 'Christmas, Xmas' } }] };
@@ -167,8 +167,8 @@ function oldFiles() {
   const good = 'Ridhi Harbor Blue Hand Block Print Square Tablecloth 54×54 Inch Kitchen Dining';
   // OUR TITLE FORMAT: for our own listing the Optimiser shows the one title rule's fix — its own words, its own order — whatever the backend says
   const own = lo(good, cur);
-  ok('…for our own listing: the one title rule\'s fix (its own words and order, "54x54 Inch", the low-value words out), whatever the backend suggested', own.suggested === dropHand.suggested
-    && own.suggested.startsWith('Ridhi Harbor Blue Hand Block Print Square Tablecloth 54x54 Inch') && own.suggested.length <= 75, own.suggested);
+  ok('…for our own listing: the one title rule\'s fix (its own words and order, its size "54×54 Inch" as written, the low-value words out), whatever the backend suggested', own.suggested === dropHand.suggested
+    && own.suggested.startsWith('Ridhi Harbor Blue Hand Block Print Square Tablecloth 54×54 Inch') && own.suggested.length <= 75, own.suggested);
 
   // before / after with the code before this change (printed for the record)
   const old = oldFiles();

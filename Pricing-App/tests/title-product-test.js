@@ -2,9 +2,9 @@
  * title-fix.js ttCheck). The Tissue Box Cover family: adding the size made the titles too long, and the shortening cut "Tissue Box Cover"
  * (a product the word lists did not know) while keeping "100% Cotton," — and the check said "Passes every title rule".
  *   node tests/title-product-test.js
- * Covers: the product's own name from the sub-category; material ("100% Cotton", its comma) goes first, then filler, then the 74–75 short
- * forms, word order kept; RTBX119 → the expected 74-character title; nothing protected (brand, product, colour, size) is ever lost — else
- * "Can't fit: needs a manual title" and no suggestion; the check fails a new title without the product; the rule before (LR_TF_GUARD off)
+ * Covers: the product's own name from the sub-category; (2 Dec 2026) the low-value filler goes first, then a word said twice, then the
+ * material ("100% Cotton", its comma), then the 74–75 short forms — NEVER the shape — word order kept; RTBX119 → the expected 74-character
+ * title; nothing protected (brand, product, shape, colour, size) is ever lost — else "Only important words left — edit by hand" and no suggestion; the check fails a new title without the product; the rule before (LR_TF_GUARD off)
  * reproduces the bug; debugTitleFix() lists the suggestions that dropped a product name. */
 const { SAMPLE, CAT, load } = require('./listing-rules-test.js');
 let pass = 0, fail = 0;
@@ -36,20 +36,21 @@ CAT.SP.RTBXL = { color: 'Green Stripe With Pink Paisley Buta And Golden Mughal J
 // THE REMOVE-ALLOWLIST (22 Nov 2026): the user's cases — any product, known or not
 const CASES = [
   ['SP', 'PNAP', 'NAP-DIN', 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Reusable Dinner Napkins for Kitchen Party - Ivory', { color: 'Ivory', size: '18x18', subcat: 'Napkin Set' },
-    'Ridhi Cloth Napkins 18 x 18 Inch Block Print Reusable Napkins - Ivory'],
+    'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Napkins - Ivory'],   // the low-value words go first; then it fits with its material
   ['SP', 'PNAP', 'NAP-SET', 'Ridhi Cloth Napkins 100% Cotton 20 x 20 Inch Block Print Reusable Dinner Napkins Set - Black', { color: 'Black', size: '20x20', subcat: 'Napkin Set' },
-    'Ridhi Cloth Napkins 20 x 20 Inch Block Print Reusable Napkins Set - Black'],
+    'Ridhi Cloth Napkins 20 x 20 Inch Block Print Napkins Set - Black'],
   ['CPC', 'PTC', 'TC-COVER', 'Cotton Tablecloth Rectangle 90 x 60 Inch Block Print Table Cover - Red', { color: 'Red', size: '90x60', subcat: 'Rectangle Tablecloth' },
-    'Whimsical Corner Tablecloth Rectangle 90x60 In Block Print Table Cover Red'],
+    // (2 Dec 2026) with the brand in front it is 80 even without "Cotton" — the size and the shape never go → held
+    null],
   ['SP', 'PRND', 'RND-110', 'Ridhi Block Print Round Tablecloth Brown Meadow Vine 110 Inch 100% Cotton for Dining Table Party', { color: 'Brown', size: '110', subcat: 'Round Tablecloth' },
-    'Ridhi Block Print Round Tablecloth Brown Meadow Vine 110 Inch'],
+    'Ridhi Block Print Round Tablecloth Brown Meadow Vine 110 Inch 100% Cotton'],
   ['SP', 'PBB', 'BREAD', 'Ridhi Hand Block Print Bread Basket Liner Round 100% Cotton Kitchen Dining Table Decor - Mustard Yellow', { color: 'Mustard Yellow', size: '', subcat: 'Bread Basket Liner' },
-    'Ridhi Hand Block Print Bread Basket Liner Round Kitchen - Mustard Yellow'],
+    'Ridhi Hand Block Print Bread Basket Liner Round - Mustard Yellow'],
   ['SP', 'PUNK', 'TORT', 'Ridhi Hand Block Print Tortilla Warmer Pouch Square 100% Cotton Reusable for Kitchen - Indigo Floral', { color: 'Indigo Floral', size: '', subcat: 'Tortilla Warmer' },
     'Ridhi Hand Block Print Tortilla Warmer Pouch Square - Indigo Floral'],
-  // the shape only as the very last step: without "Round" it fits, with it nothing else may go
+  // (2 Dec 2026) the shape is never dropped: it would fit only without "Round" → held
   ['SP', 'PSH', 'SHAPE', 'Ridhi Hand Block Print Round Bread Basket Liner 100% Cotton - Goldenrod Yellow Floral Vine', { color: 'Goldenrod Yellow Floral Vine', size: '', subcat: 'Bread Basket Liner' },
-    'Ridhi Hand Block Print Bread Basket Liner - Goldenrod Yellow Floral Vine'],
+    null],
 ];
 CASES.forEach(([b, p, sku, title, cat]) => { SAMPLE.push(Object.assign(mk(sku, title, p), { brand: b })); CAT[b][sku] = cat; });
 
@@ -76,22 +77,24 @@ console.log('== the Tissue Box Cover family, now ==');
 {
   const x = fix('RTBX119');
   eq('RTBX119 → "Ridhi Hand Block Print Tissue Box Cover Square Green Stripe 4.5x4.5x5 Inch" (74)', [x.after, x.after.length, x.held], ['Ridhi Hand Block Print Tissue Box Cover Square Green Stripe 4.5x4.5x5 Inch', 74, '']);
-  eq('…the size added, "100% Cotton," taken out first (the comma with it), word order kept', x.fixes, ['Missing size', 'Shortened to 74 characters']);
+  eq('…the size added ("Size missing"), "100% Cotton," taken out first (the comma with it), word order kept', x.fixes, ['Size missing', 'Shortened to 74 characters']);
   TBX.forEach(([sku]) => {
     const y = fix(sku);
-    ok(`${sku}: "Tissue Box Cover", the brand, the colour and the size all in the suggestion, within 75 (${y.after.length})`,
-      !y.held && /^Ridhi /.test(y.after) && /Tissue Box Cover/.test(y.after) && y.after.includes(CAT.SP[sku].color) && /4\.5x4\.5x5(?: Inch|")/.test(y.after) && y.after.length <= 75, y.held || y.after);
+    // (2 Dec 2026) either a suggestion with every important word — "Square" too — within 75, or held: "Only important words left — edit by hand" (never without the shape)
+    ok(`${sku}: "Tissue Box Cover", the brand, the shape, the colour and the size all in the suggestion within 75 — or held, nothing suggested`,
+      y.held ? y.held.startsWith('Only important words left — edit by hand') && y.after === y.before
+        : /^Ridhi /.test(y.after) && /Tissue Box Cover Square/.test(y.after) && y.after.includes(CAT.SP[sku].color) && /4\.5x4\.5x5(?: Inch|")/.test(y.after) && y.after.length <= 75, y.held || y.after);
   });
-  // THE REMOVE-ALLOWLIST: material, then filler (none here), then the 74–75 short forms ("Inch" → '"'), and only then the shape
-  eq('RTBX129: material first, then the 74–75 short form — "Square" stays (the shape goes only last)', fix('RTBX129').after, 'Ridhi Hand Block Print Tissue Box Cover Square Blue Floral Bunch 4.5x4.5x5"');
+  // (2 Dec 2026) no filler, no repeat, the material out → still 79 with the size added; the size and the shape never go → held
+  eq('RTBX129: still 79 with only important words → held "Only important words left — edit by hand (79 characters, over 75)", "Square" never dropped', [fix('RTBX129').held, fix('RTBX129').after], ['Only important words left — edit by hand (79 characters, over 75)', 'Ridhi Hand Block Print Tissue Box Cover Square 100% Cotton, Blue Floral Bunch']);
 }
 
-console.log('== the real colours (Taupe, Goldenrod Yellow, Light Steel Blue): every word kept, the shape too ==');
+console.log('== the real colours (Taupe, Goldenrod Yellow, Light Steel Blue): every word kept, the shape too — or held ==');
 {
   eq('Taupe → "…Tissue Box Cover Square Taupe 4.5x4.5x5 Inch" (67, nothing else taken)', [fix('RTBXT').after, fix('RTBXT').after.length], ['Ridhi Hand Block Print Tissue Box Cover Square Taupe 4.5x4.5x5 Inch', 67]);
-  // 46 + " Goldenrod Yellow" + the size = 78: "100% Cotton," goes, then the 74–75 short form ('"') — it fits, so the shape stays
-  eq('Goldenrod Yellow (78): the 74–75 short form comes before the shape → 74, "Square" kept', [fix('RTBXG').after, fix('RTBXG').after.length], ['Ridhi Hand Block Print Tissue Box Cover Square Goldenrod Yellow 4.5x4.5x5"', 74]);
-  eq('Light Steel Blue: "Light" is part of its colour, never filler → 74, "Square" kept', [fix('RTBXB').after, fix('RTBXB').after.length], ['Ridhi Hand Block Print Tissue Box Cover Square Light Steel Blue 4.5x4.5x5"', 74]);
+  // 46 + " Goldenrod Yellow" + the size = 78: "100% Cotton," goes; the size and the shape never go (2 Dec 2026) → held
+  eq('Goldenrod Yellow (78): only important words left → held, "Square" kept', [fix('RTBXG').held, fix('RTBXG').after], ['Only important words left — edit by hand (78 characters, over 75)', 'Ridhi Hand Block Print Tissue Box Cover Square 100% Cotton, Goldenrod Yellow']);
+  eq('Light Steel Blue: "Light" is part of its colour, never filler → 78, held, "Square" kept', [fix('RTBXB').held, fix('RTBXB').after], ['Only important words left — edit by hand (78 characters, over 75)', 'Ridhi Hand Block Print Tissue Box Cover Square 100% Cotton, Light Steel Blue']);
   ok('…"Box" and "Cover" in all three (before 22 Nov two of them lost "Box Cover")', ['RTBXT', 'RTBXG', 'RTBXB'].every(s => /Tissue Box Cover/.test(fix(s).after) && !R.lrTitleMissing(fix(s).before, fix(s).after, {}).length));
 }
 
@@ -105,12 +108,12 @@ console.log('== filler in whole phrases; the shape is protected ==');
   ok('search terms are not changed by it (phrases and shapes: titles only)', typeof k.after === 'string');
 }
 
-console.log('== can\'t fit: no suggestion ==');
+console.log('== only important words left: no suggestion ==');
 {
   const y = fix('RTBXL');
-  ok('a title that only fits by losing a protected word → "Can\'t fit: needs a manual title", no change suggested', y.held.startsWith("Can't fit: needs a manual title") && y.after === y.before && !y.fixes.length, JSON.stringify(y));
+  ok('a title that only fits by losing a protected word → "Only important words left — edit by hand", no change suggested', y.held.startsWith('Only important words left — edit by hand') && y.after === y.before && !y.fixes.length, JSON.stringify(y));
   const plan = A.ttBuild ? A.ttBuild('SP', row('RTBXL'), ctx, { va: {}, pt: 'HOME' }) : null;
-  if (plan) ok('…Fix all titles shows it as the reason (never sendable)', /Can't fit: needs a manual title/.test(plan.why || ''), plan.why);
+  if (plan) ok('…Fix all titles shows it as the reason (never sendable)', (plan.why || '').startsWith('Only important words left — edit by hand'), plan.why);
 }
 
 console.log('== the check on the NEW title ==');
@@ -133,25 +136,29 @@ console.log('== the rule before 22 Nov (LR_TF_GUARD off) reproduces the bug ==')
   ok('before: every one of the four lost a product word', old.every((o, i) => !/Tissue Box Cover/.test(o.after)), old.map(o => o.after).join(' | '));
 }
 
-console.log('== THE REMOVE-ALLOWLIST: only material, approved filler, the 74–75 short forms and — last — the shape may go ==');
+console.log('== THE REMOVE-ALLOWLIST: only the low-value filler, a word said twice, the material and the 74–75 short forms may go — never the shape ==');
 {
   CASES.forEach(([b, , sku, title, cat, want]) => {
     const y = fix(sku);
+    if (want === null) {               // (2 Dec 2026) only fits by losing its shape (or the size) → held, nothing suggested
+      ok(`${sku}: "${title}" (${title.length}) → held: "Only important words left — edit by hand", nothing suggested, its shape kept`, y.held.startsWith('Only important words left — edit by hand') && y.after === title && !y.fixes.length, JSON.stringify([y.held, y.after]));
+      return;
+    }
     eq(`${sku}: "${title}" (${title.length}) → "${want}" (${want.length})`, [y.held, y.after], ['', want]);
     const miss = R.lrTitleMissing(title, y.after, {});
     const brand = b === 'SP' ? 'Ridhi' : 'Whimsical Corner';
-    ok(`${sku}: every word not on the allowlist still there (word order kept); brand, colour${cat.size ? ', size' : ''} in it; within 75`,
+    ok(`${sku}: every word not on the allowlist still there (word order kept, the shape too); brand, colour${cat.size ? ', size' : ''} in it; within 75`,
       !miss.length && y.after.startsWith(brand) && y.after.includes(cat.color) && (!cat.size || /\d/.test(y.after)) && y.after.length <= 75, JSON.stringify(miss));
   });
-  ok('the shape goes only when nothing else is left (SHAPE: "Round" goes, it fits; BREAD and TORT keep theirs)', !/Round/.test(fix('SHAPE').after) && /Round/.test(fix('BREAD').after) && /Square/.test(fix('TORT').after));
+  ok('the shape NEVER goes (SHAPE keeps "Round" and is held; BREAD and TORT keep theirs and fit)', /Round/.test(fix('SHAPE').after) && fix('SHAPE').held.startsWith('Only important words left — edit by hand') && /Round/.test(fix('BREAD').after) && /Square/.test(fix('TORT').after));
   ok('a product Sellora has never seen keeps every word ("Bread Basket Liner", "Tortilla Warmer Pouch")', /Bread Basket Liner/.test(fix('BREAD').after) && /Tortilla Warmer Pouch/.test(fix('TORT').after));
-  ok('"Napkins Set" stays whole, only "Dinner" goes (NAP-SET); the repeated "Napkins" stays (NAP-DIN)', /Reusable Napkins Set - Black$/.test(fix('NAP-SET').after) && /Reusable Napkins - Ivory$/.test(fix('NAP-DIN').after));
+  ok('"Napkins Set" stays whole — the low-value "Reusable" and "Dinner" go first (NAP-SET, NAP-DIN)', /Block Print Napkins Set - Black$/.test(fix('NAP-SET').after) && /Block Print Napkins - Ivory$/.test(fix('NAP-DIN').after) && !/Reusable|Dinner/.test(fix('NAP-SET').after + fix('NAP-DIN').after));
   ok('the remove-allowlist is one written list (Dining, Kitchen, Party, Wedding, Reusable, Machine Washable, for Home, Decor, Farmhouse…)',
     ['Dining', 'Kitchen', 'Party', 'Wedding', 'Reusable', 'Machine Washable', 'for Home', 'Decor', 'Farmhouse'].every(w => R.LR_TITLE_FILLER.includes(w))
     && !['Light', 'Neutral', 'Napkins', 'Table Cover', 'Set', 'Box', 'Cover', 'Basket'].some(w => R.LR_TITLE_FILLER.includes(w)));
   // still too long with only the allowlist gone → no suggestion
   const x = fix('RTBXL');
-  ok('nothing on the allowlist left and still over 75 → "Can\'t fit: needs a manual title", no suggestion', x.held.startsWith("Can't fit: needs a manual title") && x.after === x.before);
+  ok('nothing on the allowlist left and still over 75 → "Only important words left — edit by hand", no suggestion', x.held.startsWith('Only important words left — edit by hand') && x.after === x.before);
 }
 
 console.log('== THE SAFETY CHECK on every suggestion (Fix, Fix all, Fix all titles, ✨ AI title) ==');
@@ -159,7 +166,8 @@ console.log('== THE SAFETY CHECK on every suggestion (Fix, Fix all, Fix all titl
   const was = row('BREAD');
   const lossy = 'Ridhi Hand Block Print Liner Round Kitchen - Mustard Yellow';
   eq('lrTitleMissing: the words not on the allowlist that a new title lost ("bread", "basket")', R.lrTitleMissing(was.title, lossy, {}), ['bread', 'basket']);
-  eq('…nothing when only allowlist words went (material, filler, shape)', R.lrTitleMissing(was.title, 'Ridhi Hand Block Print Bread Basket Liner - Mustard Yellow', {}), []);
+  eq('…nothing when only allowlist words went (material, filler)', R.lrTitleMissing(was.title, 'Ridhi Hand Block Print Bread Basket Liner Round - Mustard Yellow', {}), []);
+  eq('…but a dropped SHAPE is missing (2 Dec 2026: it is an identity word)', R.lrTitleMissing(was.title, 'Ridhi Hand Block Print Bread Basket Liner - Mustard Yellow', {}), ['round']);
   eq('…"18x18" = "18 x 18", Inch = In = \'"\', "Set of 4" = "4 Pack" (a short form is not a loss)', R.lrTitleMissing('Ridhi Napkins 18x18 Inches Set of 4 - Red', 'Ridhi Napkins 18 x 18" 4 Pack - Red', {}), []);
   const chk = A.ttCheck('SP', was, lossy, ctx);
   ok('ttCheck (Fix all titles, ✨ AI title): a lossy title never "passes" — "Blocked by the safety check — it would lose "bread", "basket""',
@@ -196,7 +204,7 @@ console.log('== window.debugTitleFix() on the same listings ==');
   try { d = globalThis.__D(); } finally { [console.log, console.table] = keep; }
   // 6 of the 7 family titles lost part of "Tissue Box Cover" before (Taupe, short enough, kept it and lost only "Square")
   ok('it lists the 6 RTBX suggestions that dropped "Tissue Box Cover" before, in 1 family', d && JSON.stringify(d.dropped.filter(x => /^RTBX/.test(x.sku)).map(x => x.sku).sort()) === JSON.stringify(['RTBX119', 'RTBX129', 'RTBX14', 'RTBX327', 'RTBXB', 'RTBXG']) && d.families >= 1, d && JSON.stringify(d.dropped.map(x => x.sku)));
-  ok('…each with what it lost and its suggestion now', d.dropped.filter(x => /^RTBX1/.test(x.sku)).every(x => /product name/.test(x.lost) && /Tissue Box Cover/.test(x.now)), JSON.stringify(d.dropped[0]));
+  ok('…each with what it lost and its suggestion now (or now held — never without its shape)', d.dropped.filter(x => /^RTBX1/.test(x.sku)).every(x => /product name/.test(x.lost) && (/Tissue Box Cover Square/.test(x.now) || x.now.startsWith('Only important words left — edit by hand'))), JSON.stringify(d.dropped[0]));
   ok('the RTBX prefix table: before → now for every RTBX listing (8)', d.prefix.length === 8 && d.prefix.find(p => p.sku === 'RTBX119').now === 'Ridhi Hand Block Print Tissue Box Cover Square Green Stripe 4.5x4.5x5 Inch', JSON.stringify(d.prefix));
   ok('changed: every suggestion that changed, before → now', d.changed.length > 0 && d.changed.every(c => c.sku && c.title && c.before !== c.now) && d.changed.some(c => c.sku === 'TBX' || c.sku === 'RTBXG'), JSON.stringify(d.changed.map(c => c.sku)));
   const bl = d.blocked.find(x => x.sku === 'RTBXG');

@@ -73,8 +73,9 @@ function mixedPage(files, extra) {
   return C;
 }
 // OUR TITLE FORMAT (20 Nov 2026, the manager's decision): the only checks it changes — their counts are re-pinned below, nothing else
-const TITLE_FORMAT_DETS = ['title_template', 'size_format'];
-const TITLE_FORMAT_KEYS = ['Title mistake', 'Title doesn\'t follow template', 'Size formatting inconsistent', 'tpl'];
+// (2 Dec 2026) + the retired size rules (size order, siblings' size way) and the Workspace column they lived in ("other")
+const TITLE_FORMAT_DETS = ['title_template', 'size_format', 'dimension_order', 'variation_naming'];
+const TITLE_FORMAT_KEYS = ['Title mistake', 'Title doesn\'t follow template', 'Size formatting inconsistent', 'tpl', 'Size order', 'Dimension order inconsistent', 'Variation naming inconsistent', 'other'];
 /** Every count the screens show: per rule (Listing Health's findings), per level, the Workspace's failing columns, Fix all's rows. */
 function ruleCounts(C) {
   const out = { rules: {}, levels: {}, workspace: {}, fixAllRows: {}, perListing: [], perLevel: [] };
@@ -117,6 +118,12 @@ Object.assign(PINNED.levels, { action: 483, healthy: 225, review: 217, monitor: 
  * square (never), "reversed" ones (90x60) are right now — a "Can wait" (review) level, so listings move from healthy to review. */
 const PINNED_SO = {"rules":{"Secondary images missing":60,"Search terms over the limit":112,"Size order":535,"Title slightly under-optimized":497,"Title mistake":211,"Variation naming inconsistent":138,"Size formatting inconsistent":65,"Important title keyword missing":127,"Amazon shows a different title from yours — yours is not live":78},"levels":null,"workspace":null,"fixAllRows":null};
 
+/* NO SIZE ORDER / SIZE FORMAT RULE (2 Dec 2026, manager): a size is accepted as written — "Size formatting inconsistent", "Size order"
+ * ("Dimension order inconsistent"), "Variation naming inconsistent" and "Missing Inch" (inside Title mistake: 211 → 77) are gone, and the
+ * levels move with them. Written with --print; every OTHER rule keeps its pin above. The 30-Nov switch (setSizeOrder) no longer changes any
+ * title finding, so OFF and ON give these same numbers. */
+const PINNED_2DEC = {"rules":{"Secondary images missing":60,"Search terms over the limit":112,"Title slightly under-optimized":497,"Important title keyword missing":127,"Title mistake":77,"Amazon shows a different title from yours — yours is not live":78},"levels":{"action":341,"healthy":298,"review":282,"monitor":24,"critical":55},"workspace":{"stock":78,"img":60,"kw":112,"title":578,"tpl":77},"fixAllRows":{"Search terms over the limit":112,"Title too long":276,"Important title keyword missing":127,"Secondary images missing":60,"Title slightly under-optimized":221,"Title mistake":77,"Amazon shows a different title from yours — yours is not live":78}};
+
 if (require.main === module) {
   const Coff = mixedPage();
   Coff.setSizeOrder(false);
@@ -131,19 +138,16 @@ if (require.main === module) {
   let pass = 0, fail = 0;
   const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
   const diff = (a, b) => [...new Set(Object.keys(a).concat(Object.keys(b)))].filter(k => (a[k] || 0) !== (b[k] || 0)).map(k => `${k}: ${b[k] || 0} pinned → ${a[k] || 0} now`).join(' · ');
-  console.log('== the counts are the pinned ones (origin/dev, before Fix all titles) — the 30-Nov size order switched off ==');
-  ok(`every rule's count (${Object.keys(PINNED.rules).length} rules)`, !diff(now.rules, PINNED.rules), diff(now.rules, PINNED.rules));
-  ok('Listing Health\'s levels', !diff(now.levels, PINNED.levels), diff(now.levels, PINNED.levels));
-  ok('the Workspace\'s failing check columns', !diff(now.workspace, PINNED.workspace), diff(now.workspace, PINNED.workspace));
-  ok('the Fix all block\'s rows (children per problem row, all families)', !diff(now.fixAllRows, PINNED.fixAllRows), diff(now.fixAllRows, PINNED.fixAllRows));
-  console.log('== the size order rule ON (30 Nov 2026): only it moves ==');
-  ok(`every rule's count with the size order ON (${Object.keys(PINNED_SO.rules).length} rules) — "Size order" ${on.rules['Size order']}`, !diff(on.rules, PINNED_SO.rules), diff(on.rules, PINNED_SO.rules));
-  const moved = Object.keys(on.workspace).filter(k => on.workspace[k] !== now.workspace[k]);
-  ok('…the Workspace columns: only "other" (where the size order lives) moves', moved.every(k => k === 'other'), moved.join());
-  const fx = Object.keys(Object.assign({}, on.fixAllRows, now.fixAllRows)).filter(k => (on.fixAllRows[k] || 0) !== (now.fixAllRows[k] || 0));
-  ok('…the Fix all rows: only "Size order" (was "Dimension order inconsistent") and the titles it now writes bigger-first move', fx.every(k => /^(Size order|Dimension order inconsistent|Title too long|Title slightly under-optimized)$/.test(k)), fx.map(k => `${k} ${now.fixAllRows[k] || 0} → ${on.fixAllRows[k] || 0}`).join(' · '));
-  ok('…the levels: no listing becomes worse than "review" because of it (critical the same, "Can wait")', on.levels.critical === now.levels.critical && (on.levels.action || 0) <= (now.levels.action || 0) + 0, JSON.stringify([now.levels, on.levels]));
-  console.log('  (size order OFF → ON: levels ' + JSON.stringify(now.levels) + ' → ' + JSON.stringify(on.levels) + ' · Fix all rows ' + fx.map(k => `${k} ${now.fixAllRows[k] || 0} → ${on.fixAllRows[k] || 0}`).join(' · ') + ')');
+  console.log('== the counts are the pinned ones — 2 Dec 2026: no size order / size format rule ==');
+  ok(`every rule's count (${Object.keys(PINNED_2DEC.rules).length} rules) — no "Size formatting inconsistent", "Size order", "Variation naming inconsistent"`, !diff(now.rules, PINNED_2DEC.rules) && !['Size formatting inconsistent', 'Size order', 'Dimension order inconsistent', 'Variation naming inconsistent'].some(k => now.rules[k]), diff(now.rules, PINNED_2DEC.rules));
+  ok('Listing Health\'s levels', !diff(now.levels, PINNED_2DEC.levels), diff(now.levels, PINNED_2DEC.levels));
+  ok('the Workspace\'s failing check columns', !diff(now.workspace, PINNED_2DEC.workspace), diff(now.workspace, PINNED_2DEC.workspace));
+  ok('the Fix all block\'s rows (children per problem row, all families)', !diff(now.fixAllRows, PINNED_2DEC.fixAllRows), diff(now.fixAllRows, PINNED_2DEC.fixAllRows));
+  // every rule that is not about sizes keeps the pin from before (origin/dev, 18 Nov 2026)
+  const notSize = o => Object.fromEntries(Object.entries(o).filter(([k]) => !TITLE_FORMAT_KEYS.includes(k)));
+  ok('…every other rule\'s count exactly the earlier pin (pictures, search terms, keyword, under-optimized, not live)', JSON.stringify(notSize(now.rules)) === JSON.stringify(notSize(Object.fromEntries(Object.entries(PINNED.rules).filter(([k]) => now.rules[k] !== undefined)))), JSON.stringify(notSize(now.rules)));
+  console.log('== the 30-Nov switch no longer changes any title finding ==');
+  ok('size order switch ON = OFF (rules, levels, Workspace, Fix all rows)', JSON.stringify([on.rules, on.levels, on.workspace, on.fixAllRows]) === JSON.stringify([now.rules, now.levels, now.workspace, now.fixAllRows]), diff(on.rules, now.rules));
   console.log('== every listing\'s findings = the code of ' + BEFORE + ' (before) ==');
   const DIR = path.join(__dirname, '..', 'src', 'app', 'listing');
   let old = null;
