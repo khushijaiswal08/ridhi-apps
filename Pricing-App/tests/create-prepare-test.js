@@ -229,7 +229,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
   {
     const K = await setup({ cold: true });
     const p = K.clClone('RTC211-6090');
-    ok('the cache not loaded yet: the clone waits for it ("Loading listings…") instead of saying "not found"', p && typeof p.then === 'function' && K.getCL().msg === 'Loading listings…' && /Copying…/.test(html(K)), K.getCL().msg);
+    ok('the cache not loaded yet: the clone waits for it ("Reading RTC211-6090…", 2 Dec 2026: under the SKU box) instead of saying "not found"', p && typeof p.then === 'function' && K.getCL().msg === 'Reading RTC211-6090…' && /Reading RTC211-6090…/.test(html(K)) && /Copying…/.test(html(K)), K.getCL().msg);
     const got = await p;
     ok('…then copies it: TABLECLOTH, parent, theme', got === true && K.getCL().pt === 'TABLECLOTH' && K.getCL().parentSku === 'RTC211-P' && K.getCL().theme === 'COLOR_NAME' && /^Copied from RTC211-6090: product type TABLECLOTH/.test(K.getCL().msg), K.getCL().msg);
     ok('…the "Read every attribute from Amazon" button is there', /data-cl="readall"[^>]*>Read every attribute from Amazon/.test(html(K)));

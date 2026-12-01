@@ -120,32 +120,47 @@ const clResearch = () => (typeof RESEARCH_SAVED !== 'undefined' && Array.isArray
  *  Returns true at once when the cache holds it (step 1), else a promise of true / false. */
 function clClone(srcSku, o) {
   o = o || {};
-  const b = CL.brand;
   const sku = String(srcSku || '').trim();
-  if (!sku) { CL.msg = 'Type the SKU to copy.'; return false; }
-  const m = !o.amazon && typeof lmGet === 'function' ? lmGet(sku, b) : null;
-  if (m) return clCloneTake(sku, m, false);
+  if (!sku) { clSrcSay('Type the SKU to copy.'); return false; }
+  // (2 Dec 2026) the brand not chosen yet ("— choose —"): the SKU is looked up in BOTH brands' listings and the brand set from it
+  const chosen = clBrandChosen();
+  const find = () => (typeof lmGet === 'function' ? lmGet(sku, chosen ? CL.brand : '') : null);
+  const take = m => { if (!chosen && m.brand) CL.brand = m.brand; return clCloneTake(sku, m, false); };
+  const m = !o.amazon ? find() : null;
+  if (m) return take(m);
   return (async () => {
     let got = null;
     if (!o.amazon && typeof lmEnsure === 'function') {
-      CL.busy = 'load'; CL.msg = 'Loading listings…'; clDraw();
+      CL.busy = 'load'; clSrcSay(`Reading ${sku}…`);
       try { await lmEnsure(); } catch (e) { /* the backend's copy next */ }
-      got = typeof lmGet === 'function' ? lmGet(sku, b) : null;
+      got = find();
       if (!got && typeof lmRefresh === 'function') {
         try { await Promise.race([Promise.resolve(lmRefresh()), new Promise(r => setTimeout(r, CL_LOAD_WAIT_MS))]); } catch (e) { /* Amazon next */ }
-        got = typeof lmGet === 'function' ? lmGet(sku, b) : null;
+        got = find();
       }
     }
-    if (got) { CL.busy = ''; clCloneTake(sku, got, false); clDraw(); return true; }
+    if (got) { CL.busy = ''; take(got); clDraw(); return true; }
+    const loading = !o.amazon && !clCacheReady(chosen ? CL.brand : '');
+    // no brand: Amazon cannot be asked (each brand is its own seller account) — say so, never silent
+    if (!chosen) {
+      CL.busy = '';
+      clSrcSay(loading ? `Choose the brand first — our listings are still loading, so ${sku} could not be looked up in them yet.`
+        : `Choose the brand first — ${sku} is not in our listings of either brand (Ridhi / Whimsical Corner or CPC), so Amazon has to be asked for one brand.`);
+      return false;
+    }
     // not in the cache (or the cache could not be read): straight from Amazon — a read, nothing is changed there
-    CL.busy = 'load'; CL.msg = `Reading ${sku} from Amazon (read-only)…`; clDraw();
+    const b = CL.brand;
+    CL.busy = 'load'; clSrcSay(`Reading ${sku} from Amazon (read-only)…`);
     let r = null;
     try { r = typeof baCall === 'function' ? await baCall({ lfix: 'get', brand: b, sku }) : null; } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
     CL.busy = '';
     const brandName = b === 'CPC' ? 'CPC' : 'Ridhi';
     if (!r || !r.ok || !r.attributes || !Object.keys(r.attributes).length) {
-      CL.msg = `${sku} was not found: it is not in the auto refresh data of ${brandName}, and Amazon has no SKU ${sku} for ${brandName} either${r && r.error ? ` (${String(r.error).slice(0, 160)})` : ''} — check the brand and the SKU.`;
-      clDraw();
+      // the real reason: not found (Amazon's 404, or an empty answer), our listings still loading, or Amazon's own error
+      const err = r && r.error ? String(r.error).slice(0, 200) : '';
+      const notFound = !r || r.ok || Number(r.status) === 404 || /\b404\b|NOT_FOUND|not found/i.test(err);
+      clSrcSay(!notFound ? `Could not read ${sku} — Amazon error: ${err || 'no answer'}${loading ? ' (our listings are still loading too)' : ''}. Try again in a minute.`
+        : `${sku} was not found: it is not in the auto refresh data of ${brandName}${loading ? ' (still loading — try again in a minute)' : ''}, and Amazon has no SKU ${sku} for ${brandName} either${err ? ` (${err.slice(0, 160)})` : ''} — check the brand and the SKU.`);
       return false;
     }
     clCloneTake(sku, clFromAmazon(sku, b, r), true);
@@ -153,6 +168,12 @@ function clClone(srcSku, o) {
     return true;
   })();
 }
+// (2 Dec 2026) Has the user chosen the brand? In the steps: the Brand box (not "— choose —"); the one-SKU form always has one.
+const clBrandChosen = () => !(clWizardOn() && typeof cwWb === 'function') || !!cwWb().brandName;
+// Is the listing cache usable (for this brand, or for either)? Without listing-match.js: treated as ready.
+const clCacheReady = b => (typeof lmOk === 'function' ? !!lmOk(b || '') : true);
+// The clone's status in words — shown under the Our SKU box (and as the page's message), then drawn.
+function clSrcSay(t) { CL.msg = t; CL.srcMsg = t; clDraw(); }
 const CL_LOAD_WAIT_MS = 20000;            // how long a clone waits for the backend's copy of the listing cache before asking Amazon
 // Amazon's own read of a listing (?lfix=get) in the shape of a ListingMatch record (lmGet), plus every attribute.
 function clFromAmazon(sku, b, r) {
@@ -167,6 +188,7 @@ function clFromAmazon(sku, b, r) {
 // The clone itself: product type, parent, theme, the variation and content values, the attributes it holds (Amazon's read: all of them).
 function clCloneTake(sku, m, fromAmazon) {
   const va = m.va || {};
+  CL.srcMsg = '';
   let attrs = {};
   if (fromAmazon) Object.keys(m.attrs || {}).forEach(k => { if (!CL_NEVER_COPY.test(k)) attrs[k] = JSON.parse(JSON.stringify(m.attrs[k])); });
   else {

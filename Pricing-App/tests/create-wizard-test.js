@@ -47,13 +47,15 @@ async function setup(o) {
   const meta = { v: 2, kind: 'full', startedAt: IST(now), finishedAt: IST(now), upTo: IST(now), lastFull: { finishedAt: IST(now), brands: ['SP', 'CPC'], gaveUp: [] }, hash: 'h1',
     parts: { listings: { SP: ['lmListings_SP_1_0'], CPC: ['lmListings_CPC_1_0'] }, catalog: { SP: ['lmCatalog_SP_1_0'], CPC: ['lmCatalog_CPC_1_0'] } } };
   const tabs = { lmMeta: meta, lmListings_SP_1_0: { b: 'SP', items: { 'RTC211-6090': { sku: 'RTC211-6090', asin: 'B0OURS0001', b: 'SP', pt: 'TABLECLOTH', t: 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch', bl: ['One.'], d: 'D', hl: [], kw: 'k', lvl: 'child', psku: 'RTC211-P', theme: 'COLOR/SIZE', itk: 'tablecloths', va: { color: 'Rust Orange', size: '90x60', material: 'Cotton' }, img: {}, iss: [], readAt: now, rAt: now } } },
-    lmCatalog_SP_1_0: { b: 'SP', items: {} }, lmListings_CPC_1_0: { b: 'CPC', items: {} }, lmCatalog_CPC_1_0: { b: 'CPC', items: {} } };
+    lmCatalog_SP_1_0: { b: 'SP', items: {} }, lmListings_CPC_1_0: { b: 'CPC', items: o.cpc || {} }, lmCatalog_CPC_1_0: { b: 'CPC', items: {} } };
   let C;
   const baCall = async q => {
     C.asked.push(q);
+    if (q.cache && o.noCache) throw new Error('the backend could not be reached');
     if (q.cache) { const d = tabs[q.cache]; if (!d) throw new Error('nothing cached'); return { ok: true, name: q.cache, data: JSON.parse(JSON.stringify(d)) }; }
     if (q.lfix === 'comp') return { ok: true, items: q.asins.split(',').filter(a => COMP[a]).map(a => JSON.parse(JSON.stringify(COMP[a]))), notFound: [] };
     if (q.lfix === 'schema') return { ok: true, productType: q.pt, attrs: { bullet_point: { name: 'bullet_point', fields: [{ field: 'value' }], maxItems: 5 } } };
+    if (q.lfix === 'get' && o.get) return o.get(q);
     return {};
   };
   C = load({ lm: true, ws: true, sp: true, ai: true, pr: true, cl: true, le: true, wizard: true, baCall, post: b => { posts.push(b); return { ok: true }; },
@@ -66,7 +68,7 @@ async function setup(o) {
   C.HEALTH.SP = { at: new Date(), rows: [{ brand: 'SP', sku: 'RTC211-6090', asin: 'B0OURS0001', parent: 'B0OURSPAR1', title: tabs.lmListings_SP_1_0.items['RTC211-6090'].t, qty: 5, status: 'Active', content: {} }] };
   C.HEALTH.CPC = { at: new Date(), rows: [] };
   C.lmStoreUse({ get: async () => null, put: async () => true });
-  await C.lmEnsure(); await C.lmRefresh();
+  await C.lmEnsure(); try { await C.lmRefresh(); } catch (e) { /* o.noCache */ }
   C.clStoreUse({ get: async () => (draft ? JSON.parse(JSON.stringify(draft)) : null), put: async x => { draft = JSON.parse(JSON.stringify(x)); }, del: async () => { draft = null; } });
   if (o.store) Object.assign(store, o.store);
   if (o.tab) local.set('sellora.cl.tab.vee@example.com', o.tab);
@@ -240,6 +242,51 @@ require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new
     // phone + labels: no old jargon in the steps
     const h = html(C);
     ok('plain words: no "B2 · What they write", "theme SIZE", "Can wait" anywhere in the steps', !/B\d · |theme SIZE|Can wait/.test(strip(h)));
+  }
+
+  console.log('== (2 Dec 2026) "Copy from this SKU" with Brand "— choose —": never silent ==');
+  {
+    const now = Date.now();
+    const CPC1 = { 'CPC-01': { sku: 'CPC-01', asin: 'B0CPC00001', b: 'CPC', pt: 'TABLECLOTH', t: 'CPC Indigo Hand Block Print Rectangle Tablecloth 90x60 Inch', bl: ['One.'], d: 'D', hl: [], kw: 'k', lvl: 'child', psku: 'CPC-P', theme: 'COLOR/SIZE', itk: 'tablecloths', va: { color: 'Indigo', size: '90x60', material: 'Cotton' }, img: {}, iss: [], readAt: now, rAt: now } };
+    const go = async (C, sku) => { const L = C.getCL(); L.step = 2; L.src = sku; const p = C.clClone(sku); const during = html(C); await p; await new Promise(r => setTimeout(r, 20)); return during; };
+    // 1 a CPC SKU, brand not chosen: found in CPC's listings, the brand set to CPC
+    let C = await setup({ tab: 'clone', cpc: CPC1 });
+    ok('the Brand box is "— choose —"', !C.cwWb().brandName);
+    await go(C, 'CPC-01');
+    let L = C.getCL();
+    ok('CPC-01 with no brand chosen: found in CPC\'s listings (both brands searched) → copied; Brand set to CPC', L.cloned === 'CPC-01' && L.brand === 'CPC' && L.wb.brandName === 'CPC' && /selected>CPC<\/option>/.test(html(C)), L.msg + ' · ' + L.brand + ' · ' + L.wb.brandName);
+    ok('…Amazon not asked (it was in our listings)', !C.asked.some(q => q.lfix === 'get'));
+    // 2 a SKU in neither brand, no brand chosen: "Choose the brand first", Amazon not asked
+    C = await setup({ tab: 'clone' });
+    const during = await go(C, 'ZZ-404');
+    L = C.getCL();
+    ok('while it looks: "Reading ZZ-404…" under the Our SKU box', /data-cw-srcmsg[^>]*>Reading ZZ-404…/.test(during), during.match(/cw-msg[^<]*/g));
+    ok('a SKU in neither brand, no brand chosen: "Choose the brand first" — said under the SKU box, not busy, Amazon not asked', /^Choose the brand first — ZZ-404 is not in our listings of either brand/.test(L.msg) && /data-cw-srcmsg[^>]*>Choose the brand first/.test(html(C)) && !L.busy && !C.asked.some(q => q.lfix === 'get'), L.msg);
+    ok('…said once (not again at the top of the page)', (html(C).match(/Choose the brand first/g) || []).length === 1);
+    // 3 the listings could not be loaded, no brand: "Choose the brand first — our listings are still loading"
+    C = await setup({ tab: 'clone', noCache: true });
+    await go(C, 'RTC211-6090');
+    L = C.getCL();
+    ok('our listings not loaded and no brand: "Choose the brand first — our listings are still loading…"', /^Choose the brand first — our listings are still loading/.test(L.msg) && !L.busy, L.msg);
+    // 4 brand chosen, Amazon says 404: "was not found" — check the brand and the SKU
+    C = await setup({ tab: 'clone', get: q => ({ ok: false, status: 404, error: 'Reading listing ' + q.sku + ' — Amazon answered 404: NOT_FOUND: not found' }) });
+    Object.assign(C.cwWb(), { brandName: 'Ridhi' }); C.cwSync();
+    await go(C, 'ZZ-404');
+    L = C.getCL();
+    ok('brand Ridhi, not in our listings, Amazon 404: "ZZ-404 was not found … check the brand and the SKU"', /^ZZ-404 was not found: it is not in the auto refresh data of Ridhi, and Amazon has no SKU ZZ-404 for Ridhi either/.test(L.msg) && C.asked.some(q => q.lfix === 'get' && q.brand === 'SP') && !L.busy, L.msg);
+    // 5 brand chosen, Amazon's own error: said as an Amazon error, not "not found"
+    C = await setup({ tab: 'clone', get: q => ({ ok: false, status: 500, error: 'Reading listing ' + q.sku + ' — Amazon answered 500: InternalFailure: try later' }) });
+    Object.assign(C.cwWb(), { brandName: 'CPC' }); C.cwSync();
+    await go(C, 'ZZ-500');
+    L = C.getCL();
+    ok('brand CPC, Amazon answers 500: "Could not read ZZ-500 — Amazon error: … 500 …" (not "not found")', /^Could not read ZZ-500 — Amazon error: .*500: InternalFailure/.test(L.msg) && !/not found/.test(L.msg) && C.asked.some(q => q.lfix === 'get' && q.brand === 'CPC') && !L.busy, L.msg);
+    // 6 brand chosen, the backend could not be reached at all
+    C = await setup({ tab: 'clone', get: () => { throw new Error('Failed to fetch'); } });
+    Object.assign(C.cwWb(), { brandName: 'Ridhi' }); C.cwSync();
+    await go(C, 'ZZ-NET');
+    L = C.getCL();
+    ok('the read itself failed: "Could not read ZZ-NET — Amazon error: Failed to fetch"', /^Could not read ZZ-NET — Amazon error: Failed to fetch/.test(L.msg) && !L.busy, L.msg);
+    ok('nothing sent', sends(C) === 0);
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

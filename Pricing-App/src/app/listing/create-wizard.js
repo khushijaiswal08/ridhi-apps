@@ -230,6 +230,7 @@ function cwSkuHtml() {
   return `<div class="cw-card"><div class="cw-h">Our SKU <small class="muted">the listing to copy — its product type, parent and attributes</small></div>`
     + `<div class="cw-row"><input data-cl-in="src" value="${cwEsc(v)}" placeholder="e.g. RTC211-6090" style="max-width:240px"><button type="button" class="${v ? 'sp-main' : 'ghost im-b'}" data-cl="clone" style="width:auto;padding:5px 14px"${CL.busy === 'load' ? ' disabled' : ''}>${CL.busy === 'load' ? 'Copying…' : 'Copy from this SKU'}</button>`
     + (v ? `<button type="button" class="ghost im-b" data-cl="readall"${CL.busy ? ' disabled' : ''}>${CL.busy === 'read' ? 'Reading…' : 'Read every attribute from Amazon'}</button>` : '') + '</div>'
+    + (CL.srcMsg ? `<div class="cw-msg" data-cw-srcmsg role="status">${cwEsc(CL.srcMsg)}</div>` : '')
     + (CL.cloned ? `<div class="cw-found">✓ Copied ${cwEsc(CL.cloned)} — product type <b>${cwEsc(CL.pt || '—')}</b>${CL.parentSku ? ` · parent ${cwEsc(CL.parentSku)}` : ''}${CL.theme ? ` · variation type: ${cwEsc(cwTheme(CL.theme))}` : ''}</div>` : '') + '</div>';
 }
 const cwTheme = t => { const k = String(t || '').toLowerCase().replace(/[^a-z]/g, ''); return /size/.test(k) && /colo/.test(k) ? 'Size & colour' : /colo/.test(k) ? 'Colour' : /size/.test(k) ? 'Size' : t; };
@@ -313,7 +314,7 @@ function cwDraw() {
     + (n < 3 ? `<span class="cw-next-wrap" title="${cwEsc(why.map(w => w.msg).join(' · '))}"><button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${cwEsc(why.length ? 'Next needs: ' + why.map(w => w.msg).join(' · ') : 'Next step')}">Next →</button></span>` : '')
     + `<button type="button" class="cw-link" data-cw="single" title="One colour and one size: the same steps, checks and Send to Amazon">${CL.oneSku ? 'Several colours / sizes' : 'Just one SKU?'}</button></div>`;
   box.innerHTML = `<div class="cl-wrap cw-root sp-root">${head}${pend}${tabs}${cwStepperHtml(st)}${cwStatusHtml(st)}`
-    + (CL.msg ? `<div class="cw-msg muted">${cwEsc(CL.msg)}</div>` : '') + (typeof FF !== 'undefined' && FF.msg && n === 1 ? `<div class="cw-msg muted" data-ff-msg>${cwEsc(FF.msg)}</div>` : '')
+    + (CL.msg && !(n === 2 && CL.msg === CL.srcMsg) ? `<div class="cw-msg muted">${cwEsc(CL.msg)}</div>` : '') + (typeof FF !== 'undefined' && FF.msg && n === 1 ? `<div class="cw-msg muted" data-ff-msg>${cwEsc(FF.msg)}</div>` : '')
     + `<div class="card cl-card cw-body" id="cwStep${n}">${how}${body}</div>${nav}${cwWhyHtml(why)}</div>`;
   if (n === 3 && typeof ffAfterDraw === 'function') ffAfterDraw();
 }
