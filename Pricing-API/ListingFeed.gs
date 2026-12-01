@@ -1,10 +1,14 @@
 /* Pricing-API / ListingFeed.gs — Create Listing "Send to Amazon" (1 Dec 2026): the flat-file rows sent as JSON, never as a spreadsheet.
  *
  * A NEW FILE THAT CHANGES NOTHING ELSE. Three single lines in Code.gs:
- *     doPost, beside the lcreate=put line:   if (p.lfeed === 'send') return json_(lfeedSend_(p));
+ *     doPost, beside the lcreate=put line:   if (p.lfeed === 'send') return json_(lfeedSend_(p, who));
  *     doGet,  beside the lfix=comp line:     if (p.lfeed === 'status') return json_(lfeedStatus_(p));
  *     doGet,  under it:                      if (p.lfeed === 'log') return json_(lfeedLogRead_(p));
  *
+ *   SIGNED IN, ALWAYS: it sends to Amazon, so it runs only for a person the backend itself confirmed — `who` is doPost's writerOf_(p.idToken)
+ *   (the person's Firebase ID token, checked with Google, rights on record), passed as the second argument. No confirmed person → "Sign in
+ *   again — the backend could not confirm who you are (…)" and nothing is checked or sent, even before REQUIRE_SIGNIN is switched on.
+ *   The person in the log is that confirmed e-mail — never the `by` the browser sent.
  *   POST {lfeed:'send', brand, productType, rows: [{ sku, op: 'patch' | 'put', requirements, replace, attributes: { name: [ {…} ] } }],
  *         apply, by}
  *     1 EVERY VALUE IS CONVERTED WITH AMAZON'S PRODUCT TYPE DEFINITIONS SCHEMA (the same schema read as ?lfix=schema): the words the
@@ -108,7 +112,9 @@ function lfeedNum_(type, s, at, problems) {
 function lfeedPath_(seller, sku, mk) {
   return '/listings/2021-08-01/items/' + seller + '/' + encodeURIComponent(sku) + '?marketplaceIds=' + mk + '&includedData=issues';
 }
-function lfeedSend_(p) {
+function lfeedSend_(p, who) {
+  if (!who || !who.email) return { ok: false, error: 'Sign in again — the backend could not confirm who you are (' + ((who && who.why) || 'no signed-in person') + ').' };
+  p.by = who.email;                                          // the confirmed person, not what the browser said
   setBrand_(p.brand);
   var pt = String(p.productType || '').trim().toUpperCase();
   var rows = Array.isArray(p.rows) ? p.rows : [];

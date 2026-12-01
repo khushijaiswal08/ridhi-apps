@@ -75,6 +75,9 @@ function world(o) {
     },
   };
   const api = new Function(...Object.keys(ctx), src + '\n;return { lfeedSend_, lfeedStatus_, lfeedConvert_, lfeedLogRead_ };')(...Object.values(ctx));
+  // doPost passes the person the backend confirmed (writerOf_): a signed-in one unless a test says otherwise
+  const send = api.lfeedSend_;
+  api.lfeedSend_ = (p, who) => send(p, who === undefined ? { email: 'vee@example.com' } : who);
   return Object.assign(api, { calls, uploads, logs, sleeps, props, sheet });
 }
 const E = v => ({ marketplace_id: MK, value: v });
@@ -89,7 +92,7 @@ const ROW = (sku, extra) => Object.assign({ sku, op: 'put', requirements: 'LISTI
   supplier_declared_has_product_identifier_exemption: [E('Yes')] } }, extra || {});
 
 console.log('== the code lines and the file ==');
-ok('Code.gs: exactly three single lines (doPost send, doGet status, doGet log)', /\n {4}if \(p\.lfeed === 'send'\) return json_\(lfeedSend_\(p\)\);/.test(code) && /\n {4}if \(p\.lfeed === 'status'\) return json_\(lfeedStatus_\(p\)\);/.test(code) && /\n {4}if \(p\.lfeed === 'log'\) return json_\(lfeedLogRead_\(p\)\);/.test(code) && (code.match(/p\.lfeed ===/g) || []).length === 3);
+ok('Code.gs: exactly three single lines (doPost send — with the signed-in person, doGet status, doGet log)', /\n {4}if \(p\.lfeed === 'send'\) return json_\(lfeedSend_\(p, who\)\);/.test(code) && /\n {4}if \(p\.lfeed === 'status'\) return json_\(lfeedStatus_\(p\)\);/.test(code) && /\n {4}if \(p\.lfeed === 'log'\) return json_\(lfeedLogRead_\(p\)\);/.test(code) && (code.match(/p\.lfeed ===/g) || []).length === 3);
 ok('ListingFeed.gs is CRLF like the other .gs files', !/(^|[^\r])\n/.test(src));
 
 console.log('== 1. every value converted with Amazon\'s schema — never the label text ==');
@@ -171,6 +174,19 @@ console.log('== the feed\'s report ==');
   const s2 = P.lfeedStatus_({ brand: 'CPC', feedId: '987654' });
   ok('…IN_PROGRESS: not done, no report read yet', s2.ok && !s2.done && s2.status === 'IN_PROGRESS' && !P.calls.some(c => /documents\/rep-1/.test(c.p || '')));
   ok('…a feed id that is not one: refused', /Give the feed id/.test(W.lfeedStatus_({ brand: 'CPC', feedId: '../x' }).error));
+}
+
+console.log('== only a signed-in person sends; the log names the person the backend confirmed ==');
+{
+  const W = world();
+  const r = W.lfeedSend_({ brand: 'CPC', productType: 'TABLECLOTH', rows: [ROW('CPC043-12R')], apply: true, by: 'vee@example.com' }, { email: '', why: 'token expired' });
+  ok('no confirmed person (doPost\'s writerOf_ gave none): "Sign in again — the backend could not confirm who you are (token expired)." — nothing read, checked or sent', !r.ok && r.error === 'Sign in again — the backend could not confirm who you are (token expired).' && !W.calls.length && !W.sheet.length);
+  const r0 = W.lfeedSend_({ brand: 'CPC', productType: 'TABLECLOTH', rows: [ROW('CPC043-12R')], apply: true }, null);
+  ok('…no `who` at all (a bare Code.gs line without it): refused the same way', !r0.ok && /^Sign in again — the backend could not confirm who you are \(no signed-in person\)\.$/.test(r0.error) && !W.calls.length);
+  const M = world();
+  M.lfeedSend_({ brand: 'CPC', productType: 'TABLECLOTH', rows: [ROW('CPC043-12R')], apply: true, by: 'someone-else@example.com' }, { email: 'vee@ridhihome.test' });
+  ok('the browser\'s `by` is never trusted: the log and the send record carry the confirmed e-mail', M.sheet[1][1] === 'vee@ridhihome.test' && M.logs[0].by === 'vee@ridhihome.test');
+  ok('Code.gs passes the confirmed person: if (p.lfeed === \'send\') return json_(lfeedSend_(p, who)); — after `var who = writerOf_(p.idToken)`', /\n {4}if \(p\.lfeed === 'send'\) return json_\(lfeedSend_\(p, who\)\);/.test(code) && code.indexOf('var who = writerOf_(p.idToken);') < code.indexOf("if (p.lfeed === 'send')"));
 }
 
 console.log('== parents first; the 6-minute limit; the log ==');
