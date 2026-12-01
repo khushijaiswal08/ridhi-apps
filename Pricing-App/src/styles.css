@@ -5303,6 +5303,32 @@
   .cl-card .cw-link{margin:0}
   .cw-ff .cn-step:first-child{border-top:0;padding-top:0}
   @media (max-width:640px){.cw-steps{flex-direction:column;align-items:stretch}.cw-step{width:100%}.cw-basics{grid-template-columns:minmax(0,1fr)}}
+  /* Create Listing — Import from stock file (stock-import.js, 1 Dec 2026): families of the Need Listing rows; an imported row in step 3 */
+  .sf-file{display:inline-flex;align-items:center;cursor:pointer}
+  .sf-sum{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:0}
+  .sf-filt{align-items:center;font-size:12.5px;margin:8px 0}
+  .sf-filt select{width:auto;max-width:220px}
+  .sf-fams{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;max-height:420px;overflow:auto;padding:2px}
+  .sf-fam{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font-size:12.5px;min-width:0}
+  .sf-fam.is-on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .sf-fam input{margin-top:2px;flex:none}
+  .sf-fam-b{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .sf-fam-b small{font-size:11.5px;line-height:1.45}
+  .sf-upd{color:var(--accent-ink);font-weight:600}
+  .sf-flags{margin:2px 0 0;padding-left:16px;font-size:11.5px}
+  .sf-asin{display:flex;gap:6px;align-items:center;min-width:0}
+  .sf-asin select{width:auto;font-size:11.5px;padding:1px 4px}
+  .sf-now{display:grid;gap:3px;font-size:12px;padding:6px 10px;margin:6px 0;border-radius:8px;background:color-mix(in srgb,var(--accent) 7%,transparent)}
+  .sf-act{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12px;margin:6px 0}
+  .sf-act label{display:inline-flex;gap:5px;align-items:center}
+  .sf-act .err{flex-basis:100%}
+  .sf-picks{display:grid;gap:6px;margin:6px 0 10px}
+  .sf-pick{font-size:12px;padding:6px 0;border-top:1px dashed var(--line)}
+  .sf-seg{display:inline-flex;gap:4px;margin-left:8px}
+  .sf-seg button{width:auto;min-height:0;padding:2px 10px;font-size:11.5px}
+  .sf-ov{display:grid;gap:2px;margin-top:4px}.sf-ov p{margin:0 0 4px}.sf-ov small{color:var(--muted)}
+  .sf-old{margin-top:3px}
+  @media (max-width:640px){.sf-fams{grid-template-columns:minmax(0,1fr)}}
   /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
   .ff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;font-size:12.5px}
   .ff-grid textarea{width:100%;font-size:12.5px}

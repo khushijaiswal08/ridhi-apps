@@ -162,3 +162,39 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
 - Tests: `tests/create-step3-test.js` (a stub page where #ffBox really sits in the pane, so a redraw replaces it as a browser does; both tabs,
   Round sizes, 1 × 1). `tests/tablecloth2-fixture.js` rebuilds Amazon's real template from `tests/fixtures/tablecloth-2-structure.json`
   (its structure only: sheets, groups / labels / field codes, the example row, Data Definitions, every list — it parses identically).
+
+## Import from stock file (1 Dec 2026)
+
+`src/app/listing/stock-import.js` (names `sf…`). Step 2, both tabs: **Import from stock file**.
+
+- **The file:** the manager's Stock Required .xlsx (sheet `replenishment-YYYY-MM-DD`; columns SKU, Brand, ASIN, Parent ASIN, Color, Size,
+  Sub-Category, Status, …). Columns are found by their heading. Only **Status = "Need Listing"** rows are offered (the 30 Nov file: 4,462
+  rows, 76 Need Listing — CPC 52, Ridhi 24 — in 20 families).
+- **Families** = Brand + Color + Sub-Category ("CPC · Autumn Vine · Round Tablecloth · 6 sizes"), sizes bigger first; filter by brand and
+  sub-category; tick one or more. One brand and one product type (one template) per file — a mixed pick is refused in plain words.
+- **Use** fills our basics (brand, colours, sizes, product name from the sub-category) and makes step 3's rows from the file's rows:
+  the file's **exact SKUs** (the SKU generator never runs for them; the SKU box is read-only), each with its ASIN and Parent ASIN. No parent
+  row is made: the parent SKU is Amazon's (the listing cache — this SKU's, else a sibling's with the same Parent ASIN), else typed under
+  "SKUs". The variation theme is the family's on Amazon (this SKU's, the parent's or a sibling's), never guessed from what varies.
+- **Sizes** in house style (60x90 → "90x60 Inch", "90 Round" → "90 Inch Round"); the SKU never changes.
+- **Template by sub-category:** the product type our listings of that sub-category have in the cache (the picked SKUs, else the file's
+  other rows of the same sub-category), else Tablecloth → TABLECLOTH, else a saved template whose name has the sub-category's word. Its saved
+  template is chosen; none saved → "No saved TABLE_NAPKIN template yet — upload Amazon's TABLE_NAPKIN template in Step 1".
+- **Flags, never fixed:** a size that does not fit the sub-category ("RTC-612-72140: 72x140 is not a square size (it looks Rectangular), but
+  the file says "Square Tablecloth" — check the size or the sub-category" — a warning), a SKU twice in the file (an error; download
+  blocked), no colour / no size, a brand we do not sell under.
+- **A row with an ASIN is an UPDATE.** Listing Action **"Edit (Partial Update)"** (the template's words): only filled columns change. Filled:
+  SKU, product type, the action, Product Id Type "ASIN" + the ASIN, the text the person chose (or Amazon has none of), attributes the cache
+  shows empty (colour, size, shape, material), a price / quantity typed, the parent link when Amazon has another, values typed in "fill all".
+  Everything else is left empty so Amazon keeps it. With no cache record for the SKU, our values are written. Only SKU / product type / action
+  are "required" for a Partial Update.
+- **Full Update per row** (the row's select, or the radios in the open row) only on purpose: Check rows warns "Full Update on B0…: it REPLACES
+  the whole listing on Amazon …", the row says so in red, and Amazon's own title, bullets, description, search terms, Item Highlights and
+  pictures (main + other image URLs from the cache) are written back where ours is not chosen.
+- **What Amazon has now** (open a row): status, price, bullets, pictures, description; per text field **Keep Amazon's / Use the new** —
+  Amazon's title is kept until the person picks the new one, seeing old and new side by side.
+- **Check rows:** "No price — Amazon has none for this SKU: type one" (a price Amazon has is kept), "No title — Amazon has none …", the file's
+  flags, the parent SKU not known (a warning).
+- A row with **no ASIN** is a new listing (Create or Replace (Full Update)) with its file SKU.
+- Tests: `tests/stock-import-test.js` (a stock file of that structure: Need Listing families, a 72x140 under Square, a SKU twice, no colour,
+  a napkin, no ASIN, Listed siblings; one SKU in the cache with title / bullets / attributes / pictures / price).

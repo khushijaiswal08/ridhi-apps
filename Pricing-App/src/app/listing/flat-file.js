@@ -33,7 +33,8 @@ let FF = { tpl: {}, bytes: {}, loading: {}, msg: '', index: [], pendingTpl: null
 const ffEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 const ffLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const ffTest = () => typeof sqIsTest === 'function' && sqIsTest();
-const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, price: {}, qty: '', exempt: false, fills: {}, over: {}, savedAt: 0 });
+// imp: the rows imported from the stock file (stock-import.js — their own SKUs, ASINs); impParent: a parent SKU typed per Parent ASIN
+const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, price: {}, qty: '', exempt: false, fills: {}, over: {}, imp: null, impParent: {}, savedAt: 0 });
 // The bulk state, the SAME object every time (missing keys filled in place — a held reference never goes stale).
 const ffS = () => { if (!CL.ff) CL.ff = ffBlank(); const b = ffBlank(); Object.keys(b).forEach(k => { if (CL.ff[k] == null) CL.ff[k] = b[k]; }); return CL.ff; };
 const ffPt = () => String(CL.pt || '').toUpperCase();
@@ -397,7 +398,7 @@ const ffKey = (colour, size) => String(colour).toLowerCase() + '|' + String(size
 /** The rows: the parent first, then every colour × size. → [{ key, parent, sku, colour, code, size, shape, price, qty, upc, n, over }] */
 function ffRows() {
   const s = ffS();
-  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.price, s.qty, s.exempt, s.over, CL.price, CL.title, CL.colour, CL.size, CL.parentSku, CL.pt]);
+  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.price, s.qty, s.exempt, s.over, CL.price, CL.title, CL.colour, CL.size, CL.parentSku, CL.pt, s.imp && s.imp.at, s.impParent]);
   if (FF.memo.k === k && FF.memo.rows) return FF.memo.rows;
   // a product without colours (or without sizes) still has its rows: the list that is missing counts as one blank value
   const textile = ffTextile();
@@ -407,7 +408,20 @@ function ffRows() {
   const long = (((CL.title || '').match(/\b(rectangle|rectangular|oblong|oval)\b/i) || [])[1] || '');
   const longW = long ? long[0].toUpperCase() + long.slice(1).toLowerCase() : '';
   const rows = [];
-  if (colours.length && sizes.length) {
+  const imp = typeof sfRows === 'function' ? sfRows() : [];
+  if (imp.length) {
+    // the stock file's rows: its EXACT SKUs (the generator never runs for them), its ASIN / Parent ASIN; no parent row is made (a family
+    // that exists keeps its parent). A row with an ASIN is an update: Partial Update unless the person picks Full Update for it.
+    imp.forEach((i, n) => {
+      const key = `imp|${i.sku}|${i.line}`, o = s.over[key] || {};
+      const z = i.size, typed = o.price != null && o.price !== '' ? o.price : s.price[String(z).toLowerCase()];
+      const action = o.action === 'full' || (!i.asin && o.action !== 'partial') ? 'full' : 'partial';
+      // the price: the one typed; else, for a row Amazon already prices, nothing (its price stays) — else our basics' price
+      const amzPrice = typeof sfNow === 'function' && action === 'partial' ? sfNow({ sku: i.sku }).price : null;
+      rows.push({ key, parent: false, imp: i, asin: i.asin, pasin: i.pasin, line: i.line, sku: i.sku, colour: i.colour, code: '', size: z, shape: textile ? ffShapeOf(z, /\boval\b/i.test(i.sub) ? 'Oval' : longW) : '',
+        price: typed != null && typed !== '' ? typed : amzPrice ? '' : CL.price || '', amzPrice, qty: o.qty != null && o.qty !== '' ? o.qty : s.qty, upc: '', n: n + 1, over: o, action });
+    });
+  } else if (colours.length && sizes.length) {
     const pSku = ffSku(s.parentPattern, { prefix: s.prefix, design: s.design });
     const po = s.over.parent || {};
     // one listing alone has no parent (a family needs two or more)
@@ -424,7 +438,8 @@ function ffRows() {
   // duplicates: within the file, and against every SKU of ours
   const ours = ffOurSkus(), seen = new Map();
   rows.forEach(r => seen.set(r.sku, (seen.get(r.sku) || 0) + 1));
-  rows.forEach(r => { r.dup = seen.get(r.sku) > 1; r.taken = !!r.sku && ffTaken(r.sku, ours); });
+  // (an imported row's SKU IS ours on purpose — it is the listing being updated: never "taken")
+  rows.forEach(r => { r.dup = seen.get(r.sku) > 1; r.taken = !r.imp && !!r.sku && ffTaken(r.sku, ours); });
   FF.memo = { k, rows };
   return rows;
 }
@@ -549,7 +564,7 @@ const ffPick = (col, wants) => {
   // Amazon's real lists: "Home & Kitchen > … > Tablecloths (tablecloths)" — the value in brackets is the code
   for (const w of want) { const hit = list.find(v => { const m = String(v).match(/\(([^()]+)\)\s*$/); return m && norm(m[1]) === norm(w); }); if (hit) return hit; }
   // a word Amazon spells another way (our Rectangle is its Rectangular)
-  for (const w of want) { const alt = FF_SAME[norm(w)]; const hit = alt && list.find(v => alt.includes(norm(v))); if (hit) return hit; }
+  for (const w of want) for (const a of FF_SAME[norm(w)] || []) { const hit = list.find(v => norm(v) === a); if (hit) return hit; }      // in our order
   return want[0] != null ? String(want[0]) : '';
 };
 const FF_SAME = { rectangle: ['rectangular', 'oblong'], rectangular: ['rectangle', 'oblong'], oblong: ['rectangular', 'rectangle'] };
@@ -596,6 +611,9 @@ function ffCells(row, tpl, plain, parentSku) {
   const pc = row.parent ? ffContent(row) : null;
   const t = c || pc;
   const brand = CL.brandName || (() => { try { return typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, (typeof LR !== 'undefined' && LR) || LR_DEFAULT) : ''; } catch (e) { return ''; } })();
+  // an imported row (stock-import.js): its own parent (Amazon's, by its Parent ASIN), what Amazon has now, Partial or Full Update
+  const pSku = row.imp && typeof sfParentSku === 'function' ? sfParentSku(row) : parentSku;
+  const now = row.imp && typeof sfNow === 'function' ? sfNow(row) : null;
   const out = [];
   tpl.cols.forEach(col => {
     const cc = ffConcept(col.name);
@@ -606,10 +624,10 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'pt') v = ffPick(col, [tpl.pt, ffPt(), ffPt().toLowerCase()]);
     else if (cc.k === 'brand') v = ffBrandPick(col, brand);
     else if (cc.k === 'title') v = t.title;
-    else if (cc.k === 'parentage') v = row.parent ? ffPick(col, ['Parent', 'parent']) : parentSku ? ffPick(col, ['Child', 'child']) : '';
-    else if (cc.k === 'parentSku') v = row.parent ? '' : parentSku;
-    else if (cc.k === 'relType') v = row.parent || !parentSku ? '' : ffPick(col, ['Variation', 'variation']);
-    else if (cc.k === 'theme') v = row.parent || parentSku ? ffTheme(col) : '';
+    else if (cc.k === 'parentage') v = row.parent ? ffPick(col, ['Parent', 'parent']) : pSku ? ffPick(col, ['Child', 'child']) : '';
+    else if (cc.k === 'parentSku') v = row.parent ? '' : pSku;
+    else if (cc.k === 'relType') v = row.parent || !pSku ? '' : ffPick(col, ['Variation', 'variation']);
+    else if (cc.k === 'theme') v = row.parent || pSku ? (row.imp && typeof sfThemeOf === 'function' && sfThemeOf(row) ? ffPick(col, [sfThemeOf(row)]) : ffTheme(col)) : '';
     else if (cc.k === 'colour') v = row.colour;
     else if (cc.k === 'size') v = row.parent ? '' : ffSizeText(row.size);
     else if (cc.k === 'shape') v = row.parent ? '' : ffPick(col, [row.shape]);
@@ -630,9 +648,37 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'action') v = col.valid ? (col.valid.find(x => /^(update|full[_ ]?update)$/i.test(x)) || col.valid.find(x => /full update|create or replace/i.test(x)) || ffPick(col, ['Update', 'full_update', 'update'])) : '';
     else if (cc.k === 'condition') v = row.parent ? '' : ffPick(col, ['New', 'new_new']);
     else if (!row.parent) v = s.fills[col.name] != null && s.fills[col.name] !== '' ? s.fills[col.name] : plain[cc.base] || '';
+    if (row.imp && !(own != null && own !== '')) v = ffImpCell(row, cc, col, v, now, pSku, t);
     out.push(v == null ? '' : String(v));
   });
   return out;
+}
+/** An imported row's cell (stock-import.js). A row Amazon has (an ASIN): PARTIAL UPDATE — only what we mean to change is written, an empty
+ *  cell leaves Amazon's value as it is: the SKU, product type, Listing Action, the ASIN as its product id, the text the person chose to replace
+ *  (or Amazon has none of), attributes Amazon has no value for (the listing cache), a price / quantity typed, the parent link when Amazon has
+ *  another. FULL UPDATE (picked on purpose, warned): everything — Amazon's own text and pictures written back where ours is not chosen, so
+ *  nothing is wiped by an empty cell. A row with no ASIN: a new listing as any other. */
+function ffImpCell(row, cc, col, v, now, pSku, t) {
+  const part = typeof sfPartial === 'function' && sfPartial(row), known = !!(now && now.known), va = (now && now.va) || {};
+  const keep = f => typeof sfWrite === 'function' && !sfWrite(row, f);
+  if (cc.k === 'action') return col.valid ? (part ? col.valid.find(x => /partial/i.test(x)) || ffPick(col, ['PartialUpdate', 'partial_update']) : v) : part ? 'PartialUpdate' : v;
+  if (cc.k === 'upcType') return row.asin ? ffPick(col, ['ASIN']) : v;
+  if (cc.k === 'upc') return row.asin || v;
+  if (cc.k === 'title') return keep('title') ? (part ? '' : now.title) : t.title;
+  if (cc.k === 'bullet') return keep('bullets') ? (part ? '' : now.bullets[cc.n - 1] || '') : v;
+  if (cc.k === 'desc' || cc.k === 'kw' || cc.k === 'hl') return keep(cc.k) ? (part ? '' : now[cc.k]) : v;
+  if (cc.k === 'img') return part || !now ? '' : now.imgs[cc.n] || '';
+  if (!part || !row.asin) return v;
+  // partial: an attribute only when Amazon has none (known from the cache); with nothing cached, our values are written
+  if (cc.k === 'colour') return known && va.color ? '' : v;
+  if (cc.k === 'size') return known && va.size ? '' : v;
+  if (cc.k === 'shape') return known && va.item_shape ? '' : v;
+  if (cc.k === 'material' || cc.k === 'fabric') return known && (va.material || va.fabric_type) ? '' : v;
+  if (/^(parentage|parentSku|relType|theme)$/.test(cc.k)) return known && now.psku && now.psku === pSku ? '' : v;
+  if (/^(sku|pt|price|qty)$/.test(cc.k)) return v;
+  // the rest (brand, item type, condition, the template's other columns): only what the person typed for the file (fill all / a cell)
+  const s = ffS();
+  return s.fills[col.name] != null && s.fills[col.name] !== '' ? s.fills[col.name] : known ? '' : v;
 }
 // The required columns the family gives no value for (a column of the table: fill all / per row).
 function ffExtraCols(tpl) {
@@ -652,7 +698,9 @@ function ffCheck() {
   const E = (r, col, msg) => errs.push({ key: r.key, sku: r.sku, col, msg });
   const W = (r, col, msg) => warns.push({ key: r.key, sku: r.sku, col, msg });
   if (!rows.length) return { errs: [{ key: '', sku: '', col: '', msg: 'No rows yet — type the colours and sizes.' }], warns, rows: 0, at: Date.now() };
-  if (!CL.title) errs.push({ key: '', sku: '', col: 'title', msg: 'No title chosen yet — fill the content above first.' });
+  const hasImp = rows.some(r => r.imp);
+  // imported rows: a title is needed only where Amazon has none (said per row below)
+  if (!CL.title && !hasImp) errs.push({ key: '', sku: '', col: 'title', msg: 'No title chosen yet — fill the content above first.' });
   const plain = ffAttrPlain(), parentSku = rows[0] && rows[0].parent ? rows[0].sku : '';
   rows.forEach(r => {
     if (!r.sku) E(r, 'SKU', 'No SKU — check the SKU pattern');
@@ -660,11 +708,13 @@ function ffCheck() {
     else if (typeof CL_SKU_RE !== 'undefined' && !CL_SKU_RE.test(r.sku)) E(r, 'SKU', `"${r.sku}": letters, numbers, . _ - / only, at most 40`);
     if (r.dup) E(r, 'SKU', `${r.sku} is in the file more than once`);
     if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
+    if (r.imp) ffImpCheck(r, E, W);
     if (!r.parent) {
-      if (!(Number(r.price) > 0)) E(r, 'Price', 'No price');
+      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : 'No price');
       if (!ffS().exempt && r.upc && !/^\d{12,14}$/.test(String(r.upc).replace(/\s/g, ''))) E(r, 'UPC', `"${r.upc}" is not a 12–14 digit UPC / EAN`);
     }
     const c = ffContent(r);
+    if (r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title')) return;          // Amazon's title is kept: not ours to judge here
     if ((c.title || '').length > FF_TITLE_MAX) E(r, 'Title', `${c.title.length} characters — Amazon's limit is ${FF_TITLE_MAX}`);
     (c.left || []).forEach(x => W(r, 'Text', x));
   });
@@ -673,7 +723,7 @@ function ffCheck() {
     let cx = null;
     // each row is a NEW listing (its own colour and size): judged with no old title, so the safety check does not ask it to keep the chosen one's
     try { cx = clCtx(); cx = Object.assign({}, cx, { now: Object.assign({}, cx.now, { title: '' }) }); } catch (e) { cx = null; }
-    if (cx) rows.filter(r => !r.parent).forEach(r => { try { aiCheck(cx, 'title', ffContent(r).title).fails.filter(f => ffTextile() || !/block print|hand block|title keyword missing/i.test(f)).forEach(f => W(r, 'Title', 'House style: ' + f)); } catch (e) { /* not judged */ } });
+    if (cx) rows.filter(r => !r.parent && String(ffContent(r).title || '').trim() && !(r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title'))).forEach(r => { try { aiCheck(cx, 'title', ffContent(r).title).fails.filter(f => ffTextile() || !/block print|hand block|title keyword missing/i.test(f)).forEach(f => W(r, 'Title', 'House style: ' + f)); } catch (e) { /* not judged */ } });
   }
   if (!tpl) errs.push({ key: '', sku: '', col: '', msg: `Upload Amazon's template for ${ffPt() || 'this product type'} first.` });
   else {
@@ -684,6 +734,8 @@ function ffCheck() {
         const label = col.label || col.name;
         if (!v) {
           if (col.req !== 'required' || (r.parent && !FF_CORE_PARENT.includes(cc.k))) return;
+          // a Partial Update changes only what is filled: Amazon keeps the rest, so nothing else is "required" (the ASIN is its product id)
+          if (r.imp && typeof sfPartial === 'function' && sfPartial(r) && !/^(sku|pt|action)$/.test(cc.k)) return;
           // the id type follows the UPC: said once, there (the newer templates ask the type and make the id itself "conditional")
           if (cc.k === 'upcType') { if (!r.parent && !ffS().exempt && !r.upc && !tpl.cols.some(c => ffConcept(c.name).k === 'upc' && c.req === 'required')) E(r, 'UPC', `Required: ${label} — add the UPC, or tick GTIN-exempt`); return; }
           if (cc.k === 'upc') { if (!ffS().exempt && !r.parent) E(r, col.name, `Required: ${label} — add the UPC, or tick GTIN-exempt`); return; }
@@ -706,6 +758,15 @@ function ffCheck() {
 // A value the list does not hold but the column takes: Amazon's price columns list only their command ("Delete Offer (Sell on Amazon)")
 // beside the number they really take; a list of nothing but commands never forbids a value.
 const ffFreeOk = (col, cc, v) => (/^(price|qty)$/.test(cc.k) && /^\d+(\.\d+)?$/.test(String(v))) || (col.valid.length && col.valid.every(x => /^delete\b/i.test(x)));
+/** An imported row's own checks (stock-import.js): the file's flags (never fixed silently), Full Update on a listing Amazon has, a title
+ *  nobody has, a parent SKU not known. */
+function ffImpCheck(r, E, W) {
+  (typeof sfFlags === 'function' ? sfFlags(r) : []).forEach(x => { if (x.sev === 'err' && !/times \(rows/.test(x.msg)) E(r, 'File', x.msg); else if (x.sev === 'warn') W(r, 'Size', x.msg); });
+  if (r.asin && r.action === 'full') W(r, 'Listing Action', `Full Update on ${r.asin}: it REPLACES the whole listing on Amazon — anything this file leaves empty (attributes not in the cache) is wiped. Use Partial Update unless you mean it.`);
+  const now = typeof sfNow === 'function' ? sfNow(r) : null;
+  if (now && typeof sfWrite === 'function' && sfWrite(r, 'title') && !String(ffContent(r).title || '').trim()) E(r, 'Title', now.title ? 'No new title written — keep Amazon\'s, or prepare the text in Step 2' : 'No title — Amazon has none for this SKU and none is written yet: prepare the text in Step 2');
+  if (r.pasin && typeof sfParentSku === 'function' && !sfParentSku(r)) W(r, 'Parent', `Parent ASIN ${r.pasin}: its parent SKU is not in our listing cache — type it under "SKUs" to link the row, else ${r.action === 'full' ? 'the row is listed without its family' : 'Amazon keeps the parent it has'}`);
+}
 const ffCheckFresh = () => !!(FF.checked && FF.checked.k === FF.memo.k + '|' + ((FF.tpl[ffPt()] && FF.tpl[ffPt()].meta) ? FF.tpl[ffPt()].meta.at : ''));
 
 /* ============================================================================================
@@ -845,10 +906,11 @@ const ffHelp = t => `<div class="cn-help muted">${t}</div>`;
 const ffDate = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 function ffCellsTable(rows, extra) {
   return `<div class="ff-vt" id="ffVt" style="height:${Math.min(FF_VIEW_H, (rows.length + 1) * FF_ROW_H + 2)}px" tabindex="-1">`
-    + `<div class="ff-tr ff-th" style="${ffGrid(extra)}" role="row"><span>SKU</span><span>Colour</span><span>Size</span><span>Shape</span><span>Price</span><span>Qty</span><span>UPC</span>${extra.map(c => `<span title="${ffEsc(c.name)}">${ffEsc(c.label || c.name)}</span>`).join('')}<span>Check</span></div>`
+    + `<div class="ff-tr ff-th" style="${ffGrid(extra)}" role="row"><span>SKU</span><span>Colour</span><span>Size</span><span>Shape</span><span>Price</span><span>Qty</span><span>${ffImpOn() ? 'ASIN · Listing Action' : 'UPC'}</span>${extra.map(c => `<span title="${ffEsc(c.name)}">${ffEsc(c.label || c.name)}</span>`).join('')}<span>Check</span></div>`
     + `<div class="ff-tb" id="ffTb" style="height:${rows.length * FF_ROW_H}px">${ffPaintHtml(rows, extra, 0)}</div></div>`;
 }
-const ffGrid = extra => `grid-template-columns:minmax(130px,1.4fr) minmax(100px,1fr) 80px 80px 74px 56px 120px${extra.map(() => ' 120px').join('')} 70px`;
+const ffImpOn = () => typeof sfRows === 'function' && sfRows().length > 0;
+const ffGrid = extra => `grid-template-columns:minmax(130px,1.4fr) minmax(100px,1fr) ${ffImpOn() ? '110px' : '80px'} 80px 74px 56px ${ffImpOn() ? '200px' : '120px'}${extra.map(() => ' 120px').join('')} 70px`;
 // The rows in view only (+ a few each side): the table stays fast with hundreds of rows.
 function ffPaintHtml(rows, extra, top) {
   const from = Math.max(0, Math.floor(top / FF_ROW_H) - FF_PAD_ROWS), to = Math.min(rows.length, Math.ceil((top + FF_VIEW_H) / FF_ROW_H) + FF_PAD_ROWS);
@@ -858,15 +920,38 @@ function ffPaintHtml(rows, extra, top) {
   let h = '';
   for (let i = from; i < to; i++) {
     const r = rows[i], st = by.get(r.key);
-    const inp = (f, v, w, ph) => `<input data-ff-cell="${ffEsc(r.key)}" data-ff-f="${f}" value="${ffEsc(v)}" placeholder="${ffEsc(ph || '')}" aria-label="${f} of ${ffEsc(r.sku)}">`;
+    const inp = (f, v, w, ph) => `<input data-ff-cell="${ffEsc(r.key)}" data-ff-f="${f}" value="${ffEsc(v)}" placeholder="${ffEsc(ph || '')}" aria-label="${f} of ${ffEsc(r.sku)}"${f === 'sku' && r.imp ? ' readonly title="The stock file\'s SKU — never changed"' : ''}>`;
+    // an imported row: its ASIN (UPDATE) and Listing Action — Partial Update unless picked; Full Update says what it does
+    const impCell = () => `<span class="sf-asin">${r.asin ? `<b class="ui-mono">${ffEsc(r.asin)}</b> <select data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" aria-label="Listing Action of ${ffEsc(r.sku)}"><option value="partial"${r.action === 'partial' ? ' selected' : ''}>Partial update</option><option value="full"${r.action === 'full' ? ' selected' : ''}>Full update ⚠</option></select>` : '<span class="muted">no ASIN · new listing</span>'}</span>`;
     h += `<div class="ff-tr${r.parent ? ' is-parent' : ''}${FF.sel === r.key ? ' is-sel' : ''}" role="row" tabindex="0" data-ff-row="${ffEsc(r.key)}" data-ff-ix="${i}" style="top:${i * FF_ROW_H}px;${ffGrid(extra)}">`
       + `<span class="${r.dup || r.taken ? 'ff-bad' : ''}" title="${r.dup ? 'In the file more than once' : r.taken ? 'Already a listing of ours' : ''}">${inp('sku', r.sku, 0)}</span>`
       + (r.parent ? `<span class="muted">Parent · variation type: ${ffEsc(ffThemeWord(ffTheme((FF.tpl[ffPt()] || { cols: [] }).cols.find(c => ffConcept(c.name).k === 'theme'))))}</span><span></span><span></span><span></span><span></span><span></span>`
-        : `<span title="${ffEsc(r.colour)}">${ffEsc(r.colour)}</span><span>${ffEsc(ffSizeText(r.size))}</span><span>${ffEsc(r.shape)}</span><span>${inp('price', r.price, 0, '0.00')}</span><span>${inp('qty', r.qty, 0)}</span><span>${s.exempt ? '<span class="muted">exempt</span>' : inp('upc', r.upc, 0, '12 digits')}</span>`)
+        : `<span title="${ffEsc(r.colour)}">${ffEsc(r.colour)}</span><span>${ffEsc(ffSizeText(r.size))}</span><span>${ffEsc(r.shape)}</span><span>${inp('price', r.price, 0, r.amzPrice ? 'now ' + r.amzPrice : '0.00')}</span><span>${inp('qty', r.qty, 0)}</span><span>${r.imp ? impCell() : s.exempt ? '<span class="muted">exempt</span>' : inp('upc', r.upc, 0, '12 digits')}</span>`)
       + extra.map(c => (r.parent ? '<span></span>' : `<span>${c.valid ? `<select data-ff-cell="${ffEsc(r.key)}" data-ff-f="cell:${ffEsc(c.name)}"><option value="">${ffEsc(s.fills[c.name] || '—')}</option>${c.valid.slice(0, 300).map(v => `<option${((r.over.cells || {})[c.name]) === v ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : inp('cell:' + c.name, (r.over.cells || {})[c.name] || '', 0, s.fills[c.name] || '')}</span>`)).join('')
       + `<span>${st ? `${st.e ? `<b class="err">✕ ${st.e}</b> ` : ''}${st.w ? `<span class="ff-warn">⚠ ${st.w}</span>` : ''}` : FF.checked && ffCheckFresh() ? '<span class="ff-ok">✓</span>' : ''}</span></div>`;
   }
   return h;
+}
+/** An imported row in the editor: the stock file's facts, what Amazon has now (the listing cache), per text field "Keep Amazon's" / "Use the
+ *  new" (Amazon's title is kept until the person picks the new one, seeing both), and the Listing Action. */
+function ffImpEditorHtml(r, c) {
+  const now = typeof sfNow === 'function' ? sfNow(r) : { known: false, bullets: [], imgs: [] };
+  const fl = typeof sfFlags === 'function' ? sfFlags(r) : [];
+  const facts = `<div class="sf-now"><div><b>Stock file</b> row ${r.line} · ${ffEsc(r.imp.sub || '')} · ${ffEsc(r.imp.size || '')}${r.asin ? ` · ASIN <span class="ui-mono">${ffEsc(r.asin)}</span>` : ''}${r.pasin ? ` · parent <span class="ui-mono">${ffEsc(r.pasin)}</span>` : ''}</div>`
+    + (r.asin ? `<div><b>On Amazon now</b> ${now.known ? `${ffEsc(now.status || 'status unknown')} · ${now.price ? '$' + now.price : 'no price'} · ${now.bullets.length} bullet${now.bullets.length === 1 ? '' : 's'} · ${now.imgs.filter(Boolean).length} picture${now.imgs.filter(Boolean).length === 1 ? '' : 's'}${now.desc ? ' · description' : ' · no description'}` : 'not in our listing cache — everything typed here is written'}</div>` : '')
+    + fl.filter(x => x.sev !== 'info').map(x => `<div class="${x.sev === 'err' ? 'err' : 'ff-warn'}">${x.sev === 'err' ? '✕' : '⚠'} ${ffEsc(x.msg)}</div>`).join('') + '</div>';
+  const act = r.asin ? `<div class="sf-act"><b>Listing Action</b> <label><input type="radio" name="sfAct" data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" value="partial"${r.action === 'partial' ? ' checked' : ''}> Partial update — only the filled columns change (recommended)</label>`
+    + `<label><input type="radio" name="sfAct" data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" value="full"${r.action === 'full' ? ' checked' : ''}> Full update</label>`
+    + (r.action === 'full' ? '<div class="err">⚠ Full update REPLACES the whole listing: attributes this file leaves empty are wiped on Amazon. Amazon\'s own pictures and kept text are written back, but attributes Sellora has not read are not.</div>' : '') + '</div>' : '';
+  const pick = f => {
+    const write = typeof sfWrite === 'function' && sfWrite(r, f);
+    const has = f === 'bullets' ? now.bullets.length > 0 : !!String(now[f] || '').trim();
+    if (!r.asin || !has) return `<div class="sf-pick"><b>${SF_TEXT_NAME[f]}</b> <span class="muted">${r.asin ? 'Amazon has none — the new one is written' : 'new listing'}</span></div>`;
+    const old = f === 'bullets' ? now.bullets.join(' · ') : now[f];
+    return `<div class="sf-pick${write ? ' is-new' : ''}"><b>${SF_TEXT_NAME[f]}</b> <span class="sf-seg"><button type="button" class="${write ? 'ghost im-b' : 'sp-main'}" data-ff="use" data-ff-f="${f}" data-ff-v="keep">Keep Amazon's</button><button type="button" class="${write ? 'sp-main' : 'ghost im-b'}" data-ff="use" data-ff-f="${f}" data-ff-v="new">Use the new</button></span>`
+      + (f === 'title' ? `<div class="sf-ov"><small>Amazon now</small><p>${ffEsc(old)}</p><small>New</small><p>${ffEsc(c.title || '— none written yet (Step 2) —')}</p></div>` : `<div class="muted sf-old">Amazon now: ${ffEsc(String(old).slice(0, 160))}${String(old).length > 160 ? '…' : ''}</div>`) + '</div>';
+  };
+  return facts + act + (r.asin ? `<div class="sf-picks">${SF_TEXT.map(pick).join('')}</div>` : '');
 }
 // The open row: its text (an override per field) and its problems.
 function ffEditorHtml(rows) {
@@ -878,6 +963,7 @@ function ffEditorHtml(rows) {
   return `<div class="ff-ed" id="ffEd"><div class="ff-ed-h"><b>${ffEsc(r.sku)}</b> <span class="muted">${r.parent ? 'the parent row' : ffEsc(r.colour + ' · ' + ffSizeText(r.size) + ' · ' + r.shape)}</span>`
     + `<span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="ghost im-b" data-ff="reset"${r.over && Object.keys(r.over).length ? '' : ' disabled'}>Back to the chosen content</button><button type="button" class="ghost im-b" data-ff="close">Close</button></span></div>`
     + (probs.length ? `<ul class="ff-probs">${probs.join('')}</ul>` : '')
+    + (r.imp ? ffImpEditorHtml(r, c) : '')
     + (c.fixed && c.fixed.length ? `<p class="ai-clean ai-fixed">Fixed for this row: ${c.fixed.map(ffEsc).join(' · ')}</p>` : '')
     + `<label>Title <span class="muted">${c.title.length} characters</span>${ta('title', c.title, 2)}</label>`
     + (r.parent ? '' : `<label>Bullet points <span class="muted">one per line</span>${ta('bullets', c.bullets.join('\n'), 5)}</label><label>Description${ta('desc', c.desc, 3)}</label><label>Search terms${ta('kw', c.kw, 2)}</label><label>Item Highlights${ta('hl', c.hl, 1)}</label>`)
@@ -910,9 +996,15 @@ function ffHtml(o) {
   const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>${ffHelp('Tokens: {PREFIX} {DESIGN} {L} {B} (length × breadth, bigger first) {SIZE} {COLOR_CODE} {COLOR} {N}. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
     + `<div class="cn-row"><label>Prefix ${inp('prefix', s.prefix, 'RTC', 70)}</label><label>Design ${inp('design', s.design, '305', 70)}</label><label>Child SKU ${inp('pattern', s.pattern, FF_PATTERN, 210)}</label><label>Parent SKU ${inp('parentPattern', s.parentPattern, FF_PARENT_PATTERN, 170)}</label></div>`
     + (prev ? `<div class="muted" style="font-size:11.5px;margin-top:4px">Preview: ${ffEsc(prev)}${rows.length > 3 ? ' …' : ''}${dups ? ` · <b class="err">${dups} SKU${dups === 1 ? '' : 's'} already used — fix the pattern (e.g. add {COLOR_CODE}) or the design codes</b>` : ''}</div>` : '') + '</div>';
+  const impRows = rows.filter(r => r.imp);
+  const unknownPar = [...new Set(impRows.filter(r => r.pasin && typeof sfParentSku === 'function' && !sfNow(r).psku && !((s.impParent || {})[r.pasin]) && !sfParentSku(r)).map(r => r.pasin))];
+  const typedPar = Object.keys(s.impParent || {}).filter(k => impRows.some(r => r.pasin === k));
+  const step3imp = impRows.length ? `<div class="cn-step"><div class="cn-sh">SKUs <span class="muted" style="font-weight:400">from the stock file — exactly as written there; the SKU generator is off for these rows</span></div>`
+    + `<div class="muted" style="font-size:12px">${impRows.length} row${impRows.length === 1 ? '' : 's'} · ${impRows.filter(r => r.asin).length} already on Amazon (Partial Update — only the filled columns change) · ${impRows.filter(r => !r.asin).length} new · parent: ${[...new Set(impRows.map(r => (typeof sfParentSku === 'function' && sfParentSku(r)) || (r.pasin ? r.pasin + ' (SKU unknown)' : '—')))].map(ffEsc).join(', ')}</div>`
+    + unknownPar.concat(typedPar.filter(k => !unknownPar.includes(k))).map(pa => `<div class="cn-row"><label>Parent SKU of <span class="ui-mono">${ffEsc(pa)}</span> <input data-ff-par="${ffEsc(pa)}" value="${ffEsc((s.impParent || {})[pa] || '')}" placeholder="not in our listing cache" style="width:180px"></label></div>`).join('') + '</div>' : '';
   const fillAll = extra.length ? `<div class="cn-row ff-fills"><span class="muted">Required by the template, not in the family — fill all:</span>${extra.map(c => `<label>${ffEsc(c.label || c.name)} ${c.valid ? `<select data-ff-fill="${ffEsc(c.name)}"><option value="">—</option>${c.valid.slice(0, 300).map(v => `<option${s.fills[c.name] === v ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : `<input data-ff-fill="${ffEsc(c.name)}" value="${ffEsc(s.fills[c.name] || '')}" style="width:120px">`}</label>`).join('')}</div>` : '';
   const chk = FF.checked && ffCheckFresh() ? FF.checked : null;
-  const step4 = rows.length ? `<div class="cn-step"><div class="cn-sh">4 · Rows <span class="muted" style="font-weight:400">${rows.length} (1 parent + ${nKids})</span></div>${ffHelp('Each row gets the chosen title, bullets, description, keywords and Item Highlights with its own colour, size and shape. Click a row (or Enter) to change its text; ↑ ↓ move between rows.')}`
+  const step4 = rows.length ? `<div class="cn-step"><div class="cn-sh">4 · Rows <span class="muted" style="font-weight:400">${rows.length}${rows.some(r => r.parent) ? ` (1 parent + ${nKids})` : ''}</span></div>${ffHelp('Each row gets the chosen title, bullets, description, keywords and Item Highlights with its own colour, size and shape. Click a row (or Enter) to change its text; ↑ ↓ move between rows.')}`
     + fillAll + ffCellsTable(rows, extra) + ffEditorHtml(rows) + '</div>' : '';
   const errs = chk ? chk.errs : [], warns = chk ? chk.warns : [];
   // the problems grouped (one line per problem, how many rows, a button to the first one)
@@ -930,7 +1022,7 @@ function ffHtml(o) {
     + (chk ? `<span class="${errs.length ? 'err' : 'ff-ok'}" data-ff-sum>${errs.length ? `✕ ${errs.length} error${errs.length === 1 ? '' : 's'}` : '✓ No errors'}${warns.length ? ` · ⚠ ${warns.length} warning${warns.length === 1 ? '' : 's'}` : ''} in ${chk.rows} rows</span>` : FF.checked ? '<span class="muted">Changed since the last check — check again</span>' : '') + '</div>'
     + (list ? `<ul class="ff-list">${list}${errs.length + warns.length > 40 ? `<li class="muted">… and ${errs.length + warns.length - 40} more</li>` : ''}</ul>` : '') + '</div>';
   const saved = s.savedAt ? `<span class="muted" style="font-size:11.5px">Draft saved ${new Date(s.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${ffTest() ? ' (this browser — test site)' : FF.draftAt ? ' — yours, on any computer' : ''}</span>` : '';
-  if (o.wizard) return `<div id="ffBox" class="cw-ff">${FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : ''}${step2w}${step3.replace('3 · SKUs', 'SKUs')}${step4.replace('4 · Rows', 'Rows')}${step5.replace('5 · Check and download', 'Check and download')}</div>`;
+  if (o.wizard) return `<div id="ffBox" class="cw-ff">${FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : ''}${step2w}${step3imp || step3.replace('3 · SKUs', 'SKUs')}${step4.replace('4 · Rows', 'Rows')}${step5.replace('5 · Check and download', 'Check and download')}</div>`;
   return `<div id="ffBox"><div class="card cl-card" style="padding:10px 14px;margin-bottom:10px" id="clSecBulk"><div style="font-weight:600;font-size:13px;margin-bottom:6px;display:flex;gap:8px;align-items:center">Bulk variations — flat file <span class="muted" style="font-weight:400;font-size:11.5px">every colour × size in one file for Seller Central</span><span style="margin-left:auto">${saved}</span></div>`
     + (FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : '') + step1 + step2 + step3 + step4 + step5 + '</div></div>';
 }
@@ -971,9 +1063,11 @@ function ffInput(el) {
   if (d.ffIn !== undefined) { s[d.ffIn] = el.type === 'checkbox' ? el.checked : el.value; return ffChanged(el.type === 'checkbox'); }
   if (d.ffPrice !== undefined) { s.price[d.ffPrice] = el.value; return ffChanged(); }
   if (d.ffFill !== undefined) { s.fills[d.ffFill] = el.value; return ffChanged(el.tagName === 'SELECT'); }
+  if (d.ffPar !== undefined) { s.impParent = s.impParent || {}; s.impParent[d.ffPar] = el.value.trim(); return ffChanged(); }
   if (d.ffCell !== undefined) {
     const o = s.over[d.ffCell] || (s.over[d.ffCell] = {});
     if (/^cell:/.test(d.ffF)) { o.cells = o.cells || {}; o.cells[d.ffF.slice(5)] = el.value; } else o[d.ffF] = el.value;
+    if (d.ffF === 'action') return ffChanged(true);                              // Partial / Full: the row and its warning again
     FF.memo.k = ''; ffDraftSoon(); return null;                                   // the row's own cell: no redraw while typing
   }
   if (d.ffOver !== undefined && FF.sel) {
@@ -991,6 +1085,7 @@ function ffClick(el) {
   if (act === 'close') { FF.sel = ''; return ffRedraw(); }
   if (act === 'reset') { delete ffS().over[FF.sel]; FF.memo.k = ''; ffDraftSoon(); return ffRedraw(); }
   if (act === 'go') { ffSelect(el.dataset.ffK); return null; }
+  if (act === 'use' && FF.sel) { const o = ffS().over[FF.sel] || (ffS().over[FF.sel] = {}); o.use = Object.assign({}, o.use, { [el.dataset.ffF]: el.dataset.ffV }); FF.memo.k = ''; FF.cmemo.clear(); ffDraftSoon(); return ffRedraw(); }
   return null;
 }
 function ffSelect(key) {
@@ -1009,12 +1104,12 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     const row = e.target && e.target.closest ? e.target.closest('[data-ff-row]') : null;
     if (row && !(e.target.closest('input,select,textarea,button'))) ffSelect(row.dataset.ffRow);
   });
-  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && (t.dataset.ffIn !== undefined || t.dataset.ffPrice !== undefined || t.dataset.ffFill !== undefined || t.dataset.ffCell !== undefined || t.dataset.ffOver !== undefined) && t.type !== 'checkbox' && t.tagName !== 'SELECT') ffInput(t); });
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && (t.dataset.ffIn !== undefined || t.dataset.ffPrice !== undefined || t.dataset.ffFill !== undefined || t.dataset.ffCell !== undefined || t.dataset.ffOver !== undefined || t.dataset.ffPar !== undefined) && t.type !== 'checkbox' && t.type !== 'radio' && t.tagName !== 'SELECT') ffInput(t); });
   document.addEventListener('change', e => {
     const t = e.target;
     if (!t || !t.dataset) return;
     if (t.dataset.ffFile !== undefined && t.files && t.files[0]) { ffTemplateUpload(t.files[0]); t.value = ''; return; }
-    if (t.type === 'checkbox' || t.tagName === 'SELECT') ffInput(t);
+    if (t.type === 'checkbox' || t.type === 'radio' || t.tagName === 'SELECT') ffInput(t);
   });
   document.addEventListener('scroll', e => { if (e.target && e.target.id === 'ffVt') { FF.scroll = e.target.scrollTop; if (!ffPaint.raf) ffPaint.raf = requestAnimationFrame(() => { ffPaint.raf = 0; ffPaint(); }); } }, true);
   document.addEventListener('keydown', e => {

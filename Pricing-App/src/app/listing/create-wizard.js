@@ -69,7 +69,7 @@ function cwPtChange(pt) {
   Object.assign(CL, { colour: '', size: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '', ai: {}, amz: null, schema: null, theme: '', kwNote: null });
   CL.fields = {};
   if (CL.cn) { CL.cn.gen = null; CL.cn.used = false; Object.assign(CL.cn.basics, { colour: '', size: '', material: '', design: '', print: '', product: '', pack: '' }); }
-  if (CL.ff) Object.assign(CL.ff, { colours: '', sizes: '', price: {}, fills: {}, over: {} });
+  if (CL.ff) Object.assign(CL.ff, { colours: '', sizes: '', price: {}, fills: {}, over: {}, imp: null, impParent: {} });
   if (typeof FF !== 'undefined') { FF.memo.k = ''; FF.cmemo.clear(); FF.checked = null; FF.sel = ''; }
   if (typeof CN_MEMO !== 'undefined') CN_MEMO.clear();
   CL.msg = `Product type is now ${pt} — the old colour, size, material and text were cleared.`;
@@ -95,7 +95,8 @@ function cwStepState() {
   const tpl = cwTpl();
   const s1 = !!tpl;
   // the text is in only once it was USED (Use selected / Use it / Use all) — the copied SKU's own title is not the new listing's
-  const s2 = s1 && !!String(CL.title || '').trim() && cwTextUsed();
+  // …or the rows came from the stock file (their listings exist: a row with no title on Amazon and none written is an error in step 3)
+  const s2 = s1 && ((!!String(CL.title || '').trim() && cwTextUsed()) || (typeof sfRows === 'function' && sfRows().length > 0));
   const chk = typeof FF !== 'undefined' && FF.checked && typeof ffCheckFresh === 'function' && ffCheckFresh() ? FF.checked : null;
   return { s1, s2, chk };
 }
@@ -249,7 +250,7 @@ function cwDraw() {
   const tabs = `<div class="seg sp-switch" id="cwSwitch" role="group" aria-label="What to create">${CW_TABS.map(([v, t, s]) => `<button type="button" class="segbtn${CL.mode === v ? ' on' : ''}" data-cw="tab" data-cw-v="${v}" aria-pressed="${CL.mode === v}">${t}<small>${s}</small></button>`).join('')}</div>`;
   let body = '';
   if (n === 1) body = cwStep1Html();
-  else if (n === 2) body = (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml() + cwWriteHtml();
+  else if (n === 2) body = (typeof sfHtml === 'function' ? sfHtml() : '') + (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml() + cwWriteHtml();
   else body = cwStep3Html();
   const nav = `<div class="cw-nav"><button type="button" class="ghost im-b" data-cw="back"${n > 1 ? '' : ' disabled'}>← Back</button>`
     + (n < 3 ? `<button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${n === 1 ? 'Choose a template first' : 'Put the text in the listing first'}">Next →</button>` : '')
