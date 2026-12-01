@@ -442,14 +442,17 @@ function clSkuSuggest() {
   let old = (String(CL.srcSize || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
   if (!old.length && typeof hTitleSizes === 'function') { const t = hTitleSizes(CL.srcTitle || '')[0]; if (t) old = t.one ? [t.a] : t.c == null ? [t.a, t.b] : [t.a, t.b, t.c]; }
   if (F && F.nums && F.nums.length && old.length) {
-    const forms = old.length === 1 ? [String(old[0])] : [old.join(''), old.slice().reverse().join(''), old.slice().sort((x, y) => x - y).join(''), old.slice().sort((x, y) => y - x).join('')];
+    const oldRound = old.length === 1 || (old.length === 2 && old[0] === old[1] && /round|dia/i.test(String(CL.srcSize || '') + ' ' + String(CL.srcTitle || '')));
+    const forms = (oldRound && typeof ffRoundCode === 'function' ? [ffRoundCode(old[0])] : []).concat(old.length === 1 ? [String(old[0])] : [old.join(''), old.slice().reverse().join(''), old.slice().sort((x, y) => x - y).join(''), old.slice().sort((x, y) => y - x).join('')]);
     for (const f of [...new Set(forms)]) {
       const m = src.match(new RegExp(`(^|[^0-9])(${f})(?![0-9])`));
       if (!m) continue;
       // the new size in the same order the old one was written in the SKU (smaller first when it was)
       const smallFirst = old.length === 1 || f === old.slice().sort((x, y) => x - y).join('');
       const n = F.round ? [F.nums[0]] : F.nums.slice().sort((x, y) => (smallFirst ? x - y : y - x));
-      const sku = src.slice(0, m.index + m[1].length) + n.join('') + src.slice(m.index + m[0].length);
+      // (2 Dec 2026) a round size: our code for it (60 → 4R …), the diameter never twice
+      const code = F.round && typeof ffRoundCode === 'function' ? ffRoundCode(F.nums[0]) : n.join('');
+      const sku = src.slice(0, m.index + m[1].length) + code + src.slice(m.index + m[0].length);
       if (sku !== src) return { sku, why: `the family's pattern: ${src} is ${CL.srcSize}`, taken: clTaken(sku) };
     }
   }

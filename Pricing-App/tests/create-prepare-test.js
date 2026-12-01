@@ -138,6 +138,9 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     ok('…a size the family already has (60x90 → RTC211-6090) is warned: "already a listing of ours"', sg2.sku === 'RTC211-6090' && sg2.taken && /already a listing of ours/.test(html(C)), JSON.stringify(sg2));
     L.size = '70 Round';
     ok('…a round size: RTC211-70, shape Round', C.clSkuSuggest().sku === 'RTC211-70' && C.clAttributes().item_shape[0].value === 'Round');
+    // (2 Dec 2026) round: our code for the diameter (60 Round → 4R), never the diameter twice
+    L.size = '60 Round';
+    ok('…60 Round: RTC211-4R (our round code); 120 Round: RTC211-120 (never RTC211-120120)', C.clSkuSuggest().sku === 'RTC211-4R' && (L.size = '120 Round', C.clSkuSuggest().sku === 'RTC211-120'), C.clSkuSuggest().sku);
     L.size = '54x54';
   }
 

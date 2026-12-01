@@ -166,6 +166,19 @@ if (require.main === module) (async () => {
     ok('each colour its own design code ("Indigo = 301"): no duplicates in the file', rows.filter(r => r.dup).length === 0 && rows.find(r => r.colour === 'Indigo' && r.size === '90x60').sku === 'RTC301-9060');
     ok('…but "Natural Sage = 211" makes RTC211-12080 — already a listing of ours (Ridhi): red', rows.find(r => r.sku === 'RTC211-12080').taken === true && rows.filter(r => r.taken).length === 1);
     ok('…CPC SKUs count too (both brands)', C.ffRows && (() => { s.pattern = 'CPC9-{L}{B}'; C.getFF().memo.k = ''; const x = C.ffRows().some(r => r.sku === 'CPC9-9060' && r.taken); s.pattern = '{PREFIX}{DESIGN}-{L}{B}'; C.getFF().memo.k = ''; return x; })());
+    // (2 Dec 2026) round sizes: our stock file's codes, the diameter never repeated (never CPC305-120120)
+    const rs = z => C.ffSku('{PREFIX}{DESIGN}-{L}{B}', { prefix: 'CPC', design: '305', size: z });
+    ok('round sizes in SKUs, our style: 60 Round → CPC305-4R · 90 → 6R · 110 → 8R · 132 → 12R · 72 → 72 · 120 → 120 (never 120120)',
+      rs('60 Round') === 'CPC305-4R' && rs('90 Inch Round') === 'CPC305-6R' && rs('110 Round') === 'CPC305-8R' && rs('132" Round') === 'CPC305-12R' && rs('72 Round') === 'CPC305-72' && rs('120 Round') === 'CPC305-120',
+      ['60 Round', '90 Inch Round', '110 Round', '132" Round', '72 Round', '120 Round'].map(rs).join());
+    ok('…"120x120 Round" and {SIZE}: one code too (CPC305-120, CPC-4R-IND); a diameter not listed: its number (70 Round → 70); rectangles unchanged',
+      rs('120x120 Round') === 'CPC305-120' && C.ffSku('{PREFIX}-{SIZE}-{COLOR_CODE}', { prefix: 'CPC', size: '60 Round', colour: 'Indigo' }) === 'CPC-4R-IND' && rs('70 Round') === 'CPC305-70' && rs('120x80') === 'CPC305-12080' && rs('54x54') === 'CPC305-5454' && rs('10.5 oz') === 'CPC305-105');
+    ok('…the "Round sizes" box in the SKUs step, our codes as its placeholder', /data-ff-in="round" value="" placeholder="60=4R, 90=6R, 110=8R, 132=12R, 72=72, 120=120"/.test(C.ffHtml()));
+    C.ffInput({ dataset: { ffIn: 'round' }, value: '60=4R, 70=5R, 120=10R', type: 'text' });
+    ok('…edited ("70=5R, 120=10R"): 70 Round → CPC305-5R, 120 Round → CPC305-10R; the rows follow', rs('70 Round') === 'CPC305-5R' && rs('120 Round') === 'CPC305-10R' && (C.getFF().memo.k = '', C.ffRows().find(r => r.size === '70 Round').sku.endsWith('-5R')), rs('70 Round'));
+    C.ffInput({ dataset: { ffIn: 'round' }, value: '', type: 'text' });
+    C.getFF().memo.k = '';
+    rows = C.ffRows();
     ok('{COLOR_CODE}, {SIZE}, {N} tokens', C.ffSku('{PREFIX}-{COLOR_CODE}-{SIZE}-{N}', { prefix: 'RT', colour: 'Natural Sage', size: '80x120', n: 7 }) === 'RT-NS-12080-07' && C.ffSku('{COLOR_CODE}', { colour: 'Indigo' }) === 'IND');
     s.colours = COLOURS.map((c, i) => `${c} = ${400 + i}`).join('\n');
     C.getFF().memo.k = '';

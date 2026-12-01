@@ -475,11 +475,42 @@ function ffLB(size) {
   if (n.length >= 2) { const p = typeof lrDimPair === 'function' ? lrDimPair(n[0], n[1]) : [Math.max(n[0], n[1]), Math.min(n[0], n[1])]; return p; }
   return ['', ''];
 }
+/* (2 Dec 2026) ROUND SIZES IN SKUs — our stock file's own codes: the diameter is never repeated (never CPC305-120120). 60 Round → 4R,
+ * 90 → 6R, 110 → 8R, 132 → 12R, 72 → 72, 120 → 120; a diameter not in the list: its number. Editable in the SKUs step ("Round sizes"),
+ * kept with the draft and remembered in this browser. */
+const FF_ROUND_DEF = '60=4R, 90=6R, 110=8R, 132=12R, 72=72, 120=120';
+const FF_ROUND_KEY = 'sellora.ff.round';
+function ffRoundMap(text) {
+  const m = new Map();
+  String(text || '').split(/[,;\n]+/).forEach(p => {
+    const x = p.match(/^\s*(\d+(?:\.\d+)?)\s*(?:inch(?:es)?|in|"|round)?\s*(?:=|→|->|:)\s*([A-Za-z0-9]+)\s*$/i);
+    if (x) m.set(String(Number(x[1])), x[2].toUpperCase());
+  });
+  return m;
+}
+// The Round pattern in use: the draft's, else this browser's, else ours.
+function ffRoundText() {
+  const s = typeof FF !== 'undefined' && CL && CL.ff ? CL.ff : null;
+  if (s && String(s.round || '').trim()) return s.round;
+  try { const v = typeof localStorage !== 'undefined' ? localStorage.getItem(FF_ROUND_KEY) : ''; if (v && v.trim()) return v; } catch (e) { /* none kept */ }
+  return FF_ROUND_DEF;
+}
+// One diameter's SKU code: from the Round pattern, else the number (dots dropped, as every SKU number).
+const ffRoundCode = d => { const n = String(Number(d)); return ffRoundMap(ffRoundText()).get(n) || n.replace('.', ''); };
+// A round size's SKU code, '' when the size is not round: "120 Round", "120 Inch Round", "Ø 90", "120x120 Round", a lone "60" (no other unit).
+function ffRoundCodeOf(size) {
+  const z = String(size || ''), n = ffNums(z);
+  if (!n.length || n.length > 2 || (n.length === 2 && n[0] !== n[1])) return '';
+  const said = /\b(?:round|dia(?:meter)?)\b|Ø/i.test(z);
+  const bare = n.length === 1 && !/[a-z]{2,}/i.test(z.replace(/\b(?:inch(?:es)?|in)\b/ig, ''));
+  return said || bare ? ffRoundCode(n[0]) : '';
+}
 const ffColourCode = c => { const w = String(c || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean); return w.length > 1 ? w.map(x => x[0]).join('') : (w[0] || '').slice(0, 3); };
 /** One SKU from the pattern. o: { prefix, design, colour, code, size, n } */
 function ffSku(pattern, o) {
-  const [L, B] = ffLB(o.size || '');
-  const num = v => (v === '' || v == null ? '' : String(v).replace(/\.0+$/, '').replace('.', ''));
+  const rc = ffRoundCodeOf(o.size || '');                 // a round size: its one code (4R, 6R, 120 …), never the diameter twice
+  const [L, B] = rc ? [rc, ''] : ffLB(o.size || '');
+  const num = v => (v === '' || v == null ? '' : rc && v === rc ? rc : String(v).replace(/\.0+$/, '').replace('.', ''));
   return String(pattern || '').replace(/\{(PREFIX|DESIGN|L|B|SIZE|COLOR_CODE|COLOUR_CODE|COLOR|COLOUR|N)\}/gi, (m, k) => {
     k = k.toUpperCase();
     if (k === 'PREFIX') return o.prefix || '';
@@ -504,7 +535,7 @@ const ffKey = (colour, size) => String(colour).toLowerCase() + '|' + String(size
 /** The rows: the parent first, then every colour × size. → [{ key, parent, sku, colour, code, size, shape, price, qty, upc, n, over }] */
 function ffRows() {
   const s = ffS();
-  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.price, s.qty, s.exempt, s.over, s.fills, s.bySize, s.fulfil, CL.price, CL.title, CL.colour, CL.size, CL.parentSku, CL.pt, s.imp && s.imp.at, s.impParent]);
+  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.round, s.price, s.qty, s.exempt, s.over, s.fills, s.bySize, s.fulfil, CL.price, CL.title, CL.colour, CL.size, CL.parentSku, CL.pt, s.imp && s.imp.at, s.impParent]);
   if (FF.memo.k === k && FF.memo.rows) return FF.memo.rows;
   // a product without colours (or without sizes) still has its rows: the list that is missing counts as one blank value
   const textile = ffTextile();
@@ -1643,6 +1674,7 @@ function ffHtml(o) {
   const prev = rows.slice(0, 3).map(r => r.sku).filter(Boolean).join(' · ');
   const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>${ffHelp('Tokens: {PREFIX} {DESIGN} {L} {B} (SKU only: length × breadth, bigger first) {SIZE} {COLOR_CODE} {COLOR} {N}. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
     + `<div class="cn-row"><label>Prefix ${inp('prefix', s.prefix, 'RTC', 70)}</label><label>Design ${inp('design', s.design, '305', 70)}</label><label>Child SKU ${inp('pattern', s.pattern, FF_PATTERN, 210)}</label><label>Parent SKU ${inp('parentPattern', s.parentPattern, FF_PARENT_PATTERN, 170)}</label></div>`
+    + `<div class="cn-row" data-ff-roundrow><label title="Round sizes in SKUs: diameter = code (our stock file's style). A diameter not listed: its number.">Round sizes ${inp('round', s.round || '', ffRoundText(), 300)}</label></div>`
     + (prev ? `<div class="muted" style="font-size:11.5px;margin-top:4px">Preview: ${ffEsc(prev)}${rows.length > 3 ? ' …' : ''}${dups ? ` · <b class="err">${dups} SKU${dups === 1 ? '' : 's'} already used — fix the pattern (e.g. add {COLOR_CODE}) or the design codes</b>` : ''}</div>` : '') + '</div>';
   const impRows = rows.filter(r => r.imp);
   const unknownPar = [...new Set(impRows.filter(r => r.pasin && typeof sfParentSku === 'function' && !sfNow(r).psku && !((s.impParent || {})[r.pasin]) && !sfParentSku(r)).map(r => r.pasin))];
@@ -1716,6 +1748,7 @@ function ffPaint() {
 function ffChanged(redraw) { FF.memo.k = ''; ffDraftSoon(); clearTimeout(ffChanged.t); ffChanged.t = setTimeout(ffRedraw, redraw ? 0 : 400); }
 function ffInput(el) {
   const s = ffS(), d = el.dataset;
+  if (d.ffIn === 'round') { try { if (typeof localStorage !== 'undefined') { if (el.value.trim()) localStorage.setItem(FF_ROUND_KEY, el.value); else localStorage.removeItem(FF_ROUND_KEY); } } catch (e) { /* this draft only */ } }
   if (d.ffIn !== undefined) { s[d.ffIn] = el.type === 'checkbox' ? el.checked : el.value; return ffChanged(el.type === 'checkbox'); }
   if (d.ffPrice !== undefined) { s.price[d.ffPrice] = el.value; return ffChanged(); }
   if (d.ffFill !== undefined) { s.fills[d.ffFill] = el.value; return ffChanged(el.tagName === 'SELECT'); }
