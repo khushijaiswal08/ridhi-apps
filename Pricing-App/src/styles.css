@@ -5530,6 +5530,9 @@
   .ff-need{font-size:11.5px;white-space:nowrap;color:var(--warn-ink)}.ff-need.is-done{color:var(--accent-ink)}
   .ff-need-line{font-size:12px;margin:4px 0 6px;color:var(--warn-ink)}.ff-need-line.is-done{color:var(--accent-ink)}
   .ff-defs label{font-size:12px}.ff-defs select{width:auto;max-width:200px}
+  .ff-asked{font-size:12px;margin:2px 0 8px}.ff-asked summary{cursor:pointer;color:var(--accent-ink)}.ff-asked ul{margin:4px 0 0 16px;padding:0;columns:2;column-gap:24px}.ff-asked li{break-inside:avoid;margin:1px 0}
+  .sf-pics{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.sf-pics img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+  @media (max-width:640px){.ff-asked ul{columns:1}}
   @media (max-width:640px){.sf-fams{grid-template-columns:minmax(0,1fr)}}
   /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
   .ff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;font-size:12.5px}

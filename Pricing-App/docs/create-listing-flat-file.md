@@ -229,3 +229,30 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
   Amazon's only other hand-printed value is Batik), Safety Attestation **Yes**; Fabric Type from our basics. Each is written only when the
   template has the column, only as a value EXACTLY in its list, only in #1; a value typed wins; a Partial Update of a listing Amazon has
   never gets them.
+
+## Every field by the template's OWN rules, for any product type (1 Dec 2026)
+
+- **The rule book is in the file.** Amazon's newer templates name one Excel formula per field code: `form_rgPTList0<code>` (the column does
+  NOT apply to this row when it is true), `nreq_rowPTList0<code>` (not required in this row when true) and `CONDITION_LIST_n` (the values they
+  count in, the "Conditions List" sheet). The real TABLECLOTH template: 204 rules, 28 lists. `ffEval` reads them per row (AND OR NOT IF
+  COUNTIF LEN, `Template!$XX1` cells, text, numbers, = <> < > <= >=); anything else is not guessed (Sellora's own rule decides that column).
+- **When a column is asked:** Required — unless its rule says it does not apply (a parent has no product id). Conditionally Required — when
+  its rule is **triggered** by a value of the row: "Are batteries included?" Yes → Battery Cell Composition; a lithium cell → the lithium
+  fields; Dangerous Goods GHS → GHS Class + Safety Data Sheet URL, Transportation → Hazmat; FBA / FBM → package dimensions and weight (+ FBM:
+  Quantity, Shipping Template US); a Prop 65 / FCC / pesticide group only once one of it is filled. A rule about the family alone (it marks
+  Manufacturer, Model Number, Part Number on every child) leaves Sellora's own list in charge; Amazon's check has the last word. First value
+  only (#1, at every level); never Brazil / Mexico / Amazon Business.
+- **Fill order:** typed (for the row, then for the file) → step 2 (our basics; for any non-textile "Batteries?" and "Dangerous goods?") → the
+  stock file row → our SKU's own value on Amazon, when the template's list has it → our default → "fill this" in red. Never invented: the
+  package's numbers stay empty until typed; their units default to Inches / Pounds.
+- **Fulfilment** (step 3): FBA / FBM; not chosen → "Fulfilment: choose FBA or FBM" and a one-click "Apply default: FBA (most of our CPC
+  listings)" from Listing Health's channels (never put in by itself).
+- **Exact values:** a value not in the list → "… the closest allowed value is "India"" with a one-click "Use "India"" — never changed by
+  itself. The parent row gets the Required columns the template asks of a parent (its text, Country of Origin, DG).
+- **Per row:** "Required 10/10 · Conditionally required 17/17 ✓" (TABLECLOTH, FBA); the open row folds out "What Amazon asks of this row" —
+  every asked column, its value and where it came from (step 2, the stock file, Amazon, our default …), a missing one in red.
+- **Listing Rules** on new text: 5+ bullets, a description of 200+ characters (warnings), search terms ≤ 250 bytes (error). A new listing
+  without a main picture: "Main image needed" in red + Image Manager (not blocking).
+- **"Already correct":** a row with an ASIN — Amazon's title is judged by our house style and its bullets counted; "✓ already correct — kept"
+  or "⚠ — house style: …"; Amazon's pictures shown.
+- Tests: `tests/create-rules-test.js` (the fixture now carries the real rule book; a second product type, DEHUMIDIFIER, from the same builder).

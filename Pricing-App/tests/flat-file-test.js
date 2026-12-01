@@ -206,7 +206,7 @@ if (require.main === module) (async () => {
     s.fills.color_map = 'blue'; s.fills.country_of_origin = 'India'; s.exempt = true; s.qty = '10';
     C.getFF().memo.k = '';
     chk = C.ffCheck();
-    ok('a value not exactly in the template\'s list: "blue" → error "did you mean "Blue"?"', chk.errs.length === 120 && /"blue" is not one of the template's values for Color Map — did you mean "Blue"\?/.test(chk.errs[0].msg), JSON.stringify(chk.errs.slice(0, 2)));
+    ok('a value not exactly in the template\'s list: "blue" → error "… the closest allowed value is "Blue"" with a one-click fix (never changed by itself)', chk.errs.length === 120 && /"blue" is not one of the template's values for Color Map — the closest allowed value is "Blue"/.test(chk.errs[0].msg) && chk.errs[0].fix && chk.errs[0].fix.v === 'Blue', JSON.stringify(chk.errs.slice(0, 2)));
     s.fills.color_map = 'Blue';
     s.over[C.ffRows()[5].key] = { cells: { item_shape: 'Rectangular' } };
     C.getFF().memo.k = '';

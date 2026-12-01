@@ -127,7 +127,7 @@ const rowRaw = (xml, r) => (xml.match(new RegExp(`<row r="${r}"[^>]*?(?:/>|>[\\s
     ok('Amazon\'s example row 6 (ABC123 / Adidas Blue Sneakers) is not ours: data from row 7; the .txt header blanks it', t.dataStart === 7 && t.head.length === 6 && t.head[5].length === 0 && t.head[4][0] === 'contribution_sku#1.value');
     ok('codes with [marketplace_id=…] map to their meaning; Color Map (standardized values) is NOT the colour', C.ffConcept(`parentage_level${MP}#1.value`).k === 'parentage' && C.ffConcept(`purchasable_offer${MP}[audience=ALL]#1.our_price#1.schedule#1.value_with_tax`).k === 'price'
       && C.ffConcept(`color${MP}${LT}#1.value`).k === 'colour' && C.ffConcept(`color${MP}${LT}#1.standardized_values#1`).k === '' && C.ffConcept('fulfillment_availability#1.quantity').k === 'qty'
-      && C.ffConcept('fulfillment_availability#1.fulfillment_channel_code').k === '' && C.ffConcept(`bullet_point${MP}${LT}#3.value`).n === 3 && C.ffConcept('::record_action').k === 'action');
+      && C.ffConcept('fulfillment_availability#1.fulfillment_channel_code').k === 'channel' && C.ffConcept(`bullet_point${MP}${LT}#3.value`).n === 3 && C.ffConcept('::record_action').k === 'action');
   }
   console.log('== the product type when the file does not name it there ==');
   {

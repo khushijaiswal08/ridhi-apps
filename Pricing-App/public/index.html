@@ -5560,6 +5560,9 @@
   .ff-need{font-size:11.5px;white-space:nowrap;color:var(--warn-ink)}.ff-need.is-done{color:var(--accent-ink)}
   .ff-need-line{font-size:12px;margin:4px 0 6px;color:var(--warn-ink)}.ff-need-line.is-done{color:var(--accent-ink)}
   .ff-defs label{font-size:12px}.ff-defs select{width:auto;max-width:200px}
+  .ff-asked{font-size:12px;margin:2px 0 8px}.ff-asked summary{cursor:pointer;color:var(--accent-ink)}.ff-asked ul{margin:4px 0 0 16px;padding:0;columns:2;column-gap:24px}.ff-asked li{break-inside:avoid;margin:1px 0}
+  .sf-pics{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.sf-pics img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+  @media (max-width:640px){.ff-asked ul{columns:1}}
   @media (max-width:640px){.sf-fams{grid-template-columns:minmax(0,1fr)}}
   /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
   .ff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;font-size:12.5px}
@@ -44437,7 +44440,7 @@ const ffEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '
 const ffLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const ffTest = () => typeof sqIsTest === 'function' && sqIsTest();
 // imp: the rows imported from the stock file (stock-import.js — their own SKUs, ASINs); impParent: a parent SKU typed per Parent ASIN
-const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, price: {}, qty: '', exempt: false, fills: {}, over: {}, imp: null, impParent: {}, savedAt: 0 });
+const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, price: {}, qty: '', exempt: false, fulfil: '', fills: {}, over: {}, imp: null, impParent: {}, savedAt: 0 });
 // The bulk state, the SAME object every time (missing keys filled in place — a held reference never goes stale).
 const ffS = () => { if (!CL.ff) CL.ff = ffBlank(); const b = ffBlank(); Object.keys(b).forEach(k => { if (CL.ff[k] == null) CL.ff[k] = b[k]; }); return CL.ff; };
 const ffPt = () => String(CL.pt || '').toUpperCase();
@@ -44655,7 +44658,21 @@ async function ffParseTemplate(bytes, name) {
   const ptList = ptCol && ptCol.valid && ptCol.valid.length === 1 ? ptCol.valid[0] : '';
   const ptName = ffPtOfName(name);
   const src = [[ptB1, 'AttributePTDMAP B1'], [set && set.pt, 'the settings in row 1'], [ptList, 'its product type column'], [ptName, 'the file name']].find(([v]) => v && /^[A-Za-z][A-Za-z0-9_]{2,}$/.test(v)) || ['', ''];
+  // the template's OWN rules (Amazon's newer templates name them, one per field code, for Excel's red / grey cells):
+  //   form_rgPTList0<code>  — the column does NOT apply to this row when the formula is true (Parent SKU when there is no parentage,
+  //                           battery cell composition unless "Are batteries included?" is Yes, GHS class unless Dangerous Goods is GHS …)
+  //   nreq_rowPTList0<code> — not required in this row when true (Prop 65 / FCC / pesticides: only once one of the group is filled)
+  // and the CONDITION_LIST_n they count in ("Conditions List" sheet). Kept as text; ffEval reads them per row.
+  const rules = {}, clists = {};
+  const ruleKey = c => String(c).replace(/[[\]=#]/g, '');
+  const byKey = new Map(cols.map(c => [ruleKey(c.name), c.i]));
+  Object.keys(book.names).forEach(n => {
+    const m = n.match(/^(form_rg|nreq_row)PTList0(.+)$/);
+    if (m && byKey.has(m[2])) { const i = byKey.get(m[2]); (rules[i] = rules[i] || {})[m[1] === 'form_rg' ? 'na' : 'nreq'] = book.names[n]; }
+    else if (/^CONDITION_LIST_\d+$/.test(n)) { const g = rangeVals(n); if (g.list) clists[n] = g.list; }
+  });
   return { ok: true, sheet: sh.name, path: sh.path, attrRow: attrR, labelRow: labelR, dataStart, settings: !!set, cols, head, version: String(rowAt(1)[0] || '').slice(0, 160),
+    rules: Object.keys(rules).length ? rules : null, clists,
     pt: src[0] ? String(src[0]).toUpperCase() : '', ptFrom: src[1], nReq: cols.filter(c => c.req === 'required').length, nValid: cols.filter(c => c.valid).length,
     xlsm: !!files['xl/vbaProject.bin'] || /macroEnabled/.test(ffText(files['[Content_Types].xml'])) };
 }
@@ -44959,6 +44976,7 @@ function ffConcept1(nm, base, sub, idx, b0) {
   // the price: "Your Price" only — never the minimum / maximum allowed price, the sale price, the list price or another offer's
   if (base === 'standard_price' || (base === 'purchasable_offer' && /(^|\.)our_price(#\d+)?\./.test(nm) && /value_with_tax|\.value$/.test(nm))) return { k: 'price', sub };
   if (base === 'quantity' || (base === 'fulfillment_availability' && sub === 'quantity')) return { k: 'qty', sub };
+  if (base === 'fulfillment_availability' && sub === 'fulfillment_channel_code') return { k: 'channel', sub };
   if (/^(external_product_id|externally_assigned_product_identifier|amazon_product_id)$/.test(base) && (!sub || sub === 'value')) return { k: 'upc', sub };
   if (base === 'external_product_id_type' || (base === 'externally_assigned_product_identifier' && sub === 'type')) return { k: 'upcType', sub };
   if (b0 === 'bullet_point') return { k: 'bullet', n: idx, sub };
@@ -45036,6 +45054,7 @@ function ffCells(row, tpl, plain, parentSku) {
     const own = (row.over && row.over.cells && row.over.cells[col.name]);
     let v = '';
     if (own != null && own !== '') v = own;
+    else if (s.fills[col.name] != null && s.fills[col.name] !== '' && cc.k !== 'sku' && (!row.parent || ffParentFills(tpl, col, cc))) v = s.fills[col.name];   // typed for the whole file wins (a parent: where Amazon asks it)
     else if (cc.k === 'sku') v = row.sku;
     else if (cc.k === 'pt') v = ffPick(col, [tpl.pt, ffPt(), ffPt().toLowerCase()]);
     else if (cc.k === 'brand') v = ffBrandPick(col, brand);
@@ -45048,14 +45067,15 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'size') v = row.parent ? '' : ffSizeText(row.size);
     else if (cc.k === 'shape') v = row.parent ? '' : ffPick(col, [row.shape]);
     else if (cc.k === 'material') v = row.parent ? '' : ffWordsPick(col, ffMaterial(plain, col));
-    else if (cc.k === 'fabric') v = row.parent || !ffTextile() ? '' : ffMaterial(plain, col);
+    else if (cc.k === 'fabric') v = !ffTextile() || (row.parent && !ffParentFills(tpl, col, cc)) ? '' : ffMaterial(plain, col);
+    else if (cc.k === 'channel') v = row.parent ? '' : ffChannelVal(col);
     else if (cc.k === 'price') v = row.parent ? '' : row.price;
-    else if (cc.k === 'qty') v = row.parent ? '' : row.qty;
+    else if (cc.k === 'qty') v = row.parent || ffFulfil() === 'FBA' ? '' : row.qty;                  // FBA: Amazon counts the stock
     else if (cc.k === 'upc') v = row.parent || s.exempt ? '' : row.upc;
     // no UPC (GTIN-exempt): the newer templates say so in the id type ("GTIN Exempt"); the older ones leave both empty
     else if (cc.k === 'upcType') v = row.parent ? '' : s.exempt ? (col.valid ? col.valid.find(x => /exempt/i.test(x)) || '' : '') : !row.upc ? '' : ffPick(col, [String(row.upc).replace(/\D/g, '').length === 13 ? 'EAN' : 'UPC']);
-    else if (cc.k === 'bullet') v = row.parent ? '' : (t.bullets[cc.n - 1] || '');
-    else if (cc.k === 'desc') v = row.parent ? '' : t.desc;
+    else if (cc.k === 'bullet') v = row.parent && !ffParentFills(tpl, col, cc) ? '' : (t.bullets[cc.n - 1] || '');   // a parent: the family's text where Amazon asks it
+    else if (cc.k === 'desc') v = row.parent && !ffParentFills(tpl, col, cc) ? '' : t.desc;
     else if (cc.k === 'kw') v = row.parent ? '' : t.kw;
     else if (cc.k === 'hl') v = row.parent ? '' : t.hl;
     else if (cc.k === 'itk') v = ffPick(col, [(CL.fields || {}).item_type_keyword || plain.item_type_keyword || '']);
@@ -45065,7 +45085,9 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'condition') v = row.parent ? '' : ffPick(col, ['New', 'new_new']);
     // the template's other columns: a value typed for the file (fill all / a cell), else the family's — its first column only (#1), in the
     // template's own spelling (Dangerous Goods "not_applicable" → "Not Applicable")
-    else if (!row.parent) v = s.fills[col.name] != null && s.fills[col.name] !== '' ? s.fills[col.name] : ffDefaultOf(col) || ((cc.first || 1) > 1 || !plain[cc.base] ? '' : ffPick(col, [plain[cc.base]]));
+    // the template's other columns, in this order: typed for the file → our basics (batteries / Dangerous goods, step 2) → our SKU's own
+    // value on Amazon when the template's list has it → our default → nothing (step 3 says "fill this"). A parent: its Required ones only.
+    else if (!row.parent || ffParentFills(tpl, col, cc)) v = ffOtherVal(col, cc, plain);
     if (row.imp && !(own != null && own !== '')) v = ffImpCell(row, cc, col, v, now, pSku, t);
     out.push(v == null ? '' : String(v));
   });
@@ -45111,6 +45133,10 @@ const FF_DEF = [
   { re: /^compliance_printing_method$/, want: () => ffPrintWant(), tex: true },
   { re: /^gpsr_safety_attestation$/, want: () => ['Yes'], tex: true },
   { re: /^country_of_origin$/, want: () => ['India'], tex: false },
+  // the units of our measurements (never the numbers — those are facts the person types): inches, pounds
+  { full: /^item_package_dimensions#1\.(length|width|height)\.unit$/, want: () => ['Inches'], tex: false },
+  { full: /^item_package_weight#1\.unit$/, want: () => ['Pounds'], tex: false },
+  { full: /^item_length_width#1\.(length|width)\.unit$|^item_(length|width)#1\.unit$/, want: () => ['Inches'], tex: true },
 ];
 // Our block printing is printed by hand: Amazon's closest value is "Other Hand Printed" (its only hand-printed one is Batik, another technique)
 function ffPrintWant() {
@@ -45123,7 +45149,9 @@ const ffBaseOf = name => ffBare(name).toLowerCase().split(/[#.]/)[0];
 function ffDefaultOf(col) {
   const cc = ffConcept(col.name);
   if ((cc.first || 1) > 1 || cc.k) return '';
-  const rule = FF_DEF.find(d => d.re.test(ffBaseOf(col.name)));
+  const bare = ffBare(col.name).toLowerCase();
+  // a value column: "country_of_origin" (older templates) or "country_of_origin[…]#1.value" (newer ones)
+  const rule = FF_DEF.find(d => (d.re ? d.re.test(ffBaseOf(col.name)) && (!/[#.]/.test(bare) || /#1\.value$/.test(bare)) : d.full.test(bare)));
   if (!rule || (rule.tex && !ffTextile())) return '';
   const want = rule.want();
   if (!col.valid) return want[0] || '';
@@ -45131,13 +45159,109 @@ function ffDefaultOf(col) {
   return '';                                                     // not in its list: never invented
 }
 const ffDefaultCols = tpl => (tpl ? tpl.cols.filter(c => ffDefaultOf(c)) : []);
+/* ----- the template's own formulas, read per row ----- */
+/** Evaluate one of the template's rule formulas (Excel) for a row. get(colIndex) → the row's cell; lists: CONDITION_LIST_n → values.
+ *  Understands what Amazon's templates use: AND OR NOT IF COUNTIF LEN TRUE FALSE, Template!$XX1 cells, "text", numbers, = <> < > <= >=.
+ *  Anything else throws (the caller then keeps Sellora's own rule for that column). Text compares without case, as Excel does. */
+function ffEval(src, get, lists) {
+  const t = [], re = /\s*(?:("(?:[^"]|"")*")|(\d+(?:\.\d+)?)|(<>|<=|>=|=|<|>)|([(),])|((?:'[^']+'|[A-Za-z_][A-Za-z0-9_]*)!\$?[A-Z]+\$?\d+)|([A-Za-z_][A-Za-z0-9_.]*))/y;
+  let m, at = 0;
+  const str = String(src || '').trim();
+  while (at < str.length) {
+    re.lastIndex = at; m = re.exec(str);
+    if (!m || m.index !== at && !/^\s+$/.test(str.slice(at, m.index))) throw new Error('cannot read: ' + str.slice(at, at + 20));
+    at = re.lastIndex;
+    if (m[1]) t.push({ s: m[1].slice(1, -1).replace(/""/g, '"') }); else if (m[2]) t.push({ n: Number(m[2]) }); else if (m[3]) t.push({ op: m[3] });
+    else if (m[4]) t.push({ p: m[4] }); else if (m[5]) t.push({ ref: ffColIx(m[5].split('!')[1].replace(/\$/g, '').replace(/\d+$/, '')) }); else if (m[6]) t.push({ id: m[6] });
+    if (/^\s*$/.test(str.slice(at))) break;
+  }
+  let k = 0;
+  const peek = () => t[k], take = () => t[k++];
+  const want = p => { const x = take(); if (!x || x.p !== p) throw new Error('expected ' + p); };
+  const val = x => (x && typeof x === 'object' && 'list' in x ? x : x);
+  const truthy = v => (typeof v === 'boolean' ? v : typeof v === 'number' ? v !== 0 : !!v);
+  const eq = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a === b : String(a).toLowerCase() === String(b).toLowerCase());
+  function primary() {
+    const x = take();
+    if (!x) throw new Error('end');
+    if ('s' in x) return x.s;
+    if ('n' in x) return x.n;
+    if ('ref' in x) { const v = get(x.ref); return v == null ? '' : String(v); }
+    if (x.p === '(') { const v = cmp(); want(')'); return v; }
+    if (x.id) {
+      const id = x.id.toUpperCase();
+      if (id === 'TRUE') return true;
+      if (id === 'FALSE') return false;
+      if (peek() && peek().p === '(') {
+        take();
+        const args = [];
+        if (!(peek() && peek().p === ')')) { args.push(cmp()); while (peek() && peek().p === ',') { take(); args.push(cmp()); } }
+        want(')');
+        if (id === 'AND') return args.every(truthy);
+        if (id === 'OR') return args.some(truthy);
+        if (id === 'NOT') return !truthy(args[0]);
+        if (id === 'IF') return truthy(args[0]) ? args[1] : args.length > 2 ? args[2] : false;
+        if (id === 'LEN') return String(args[0] == null ? '' : args[0]).length;
+        if (id === 'COUNTIF') { const l = args[0] && args[0].list; if (!l) throw new Error('COUNTIF without a list'); return l.filter(v => eq(v, args[1])).length; }
+        throw new Error('function ' + id);
+      }
+      if (lists && lists[x.id]) return { list: lists[x.id] };
+      throw new Error('name ' + x.id);
+    }
+    throw new Error('token');
+  }
+  function cmp() {
+    const a = val(primary());
+    const o = peek();
+    if (o && o.op) {
+      take();
+      const b = val(primary());
+      if (o.op === '=') return eq(a, b);
+      if (o.op === '<>') return !eq(a, b);
+      const na = Number(a), nb = Number(b);
+      return o.op === '<' ? na < nb : o.op === '>' ? na > nb : o.op === '<=' ? na <= nb : na >= nb;
+    }
+    return a;
+  }
+  const out = cmp();
+  if (k < t.length) throw new Error('left over');
+  return truthy(out);
+}
+// The template's columns that only say where a row sits in its family (SKU, product type, action, parentage, parent SKU, theme)
+const ffStructCols = tpl => tpl._struct || (tpl._struct = new Set(tpl.cols.filter(c => /^(sku|pt|action|parentage|parentSku|theme)$/.test(ffConcept(c.name).k)).map(c => c.i)));
+/** The template's rule for a column in this row → { na (it does not apply), triggered (its rule looks at another field of this row and
+ *  that field is filled: batteries, Dangerous Goods, lithium type, fulfilment, product id type, a Prop 65 / FCC group …) } or null (no rule,
+ *  or one Sellora cannot read — its own list decides). */
+function ffRuleOf(tpl, col, x) {
+  const r = tpl && tpl.rules && tpl.rules[col.i];
+  if (!r || !x || !x.vals) return null;
+  const get = i => x.vals[i];
+  const struct = ffStructCols(tpl);
+  const refs = [...new Set(((String(r.na || '') + ' ' + String(r.nreq || '')).match(/!\$?[A-Z]+\$?\d+/g) || []).map(m => ffColIx(m.slice(1).replace(/\$/g, '').replace(/\d+$/, ''))))];
+  try {
+    const na = !!((r.na && ffEval(r.na, get, tpl.clists)) || (r.nreq && ffEval(r.nreq, get, tpl.clists)));
+    return { na, triggered: refs.some(i => !struct.has(i) && String(get(i) == null ? '' : get(i)).trim() !== '') };
+  } catch (e) { return null; }
+}
 /** Is a template column asked of this row? 'req' (Required), 'cond' (Conditionally Required and its condition holds for this row) or ''.
  *  x: { pSku, textile, exempt }. Conditions Sellora knows: the family link (parent SKU / theme / parentage), the product id (no exemption,
  *  no ASIN), colour / size (our textiles, or the row has one), shape and material (our textiles), the condition (an offer: a price), no
  *  batteries and the weave (our textiles). Any other "Conditionally Required" column (lithium cells, pesticides, FCC …) is not asked of us. */
 function ffNeed(row, col, cc, x) {
-  if ((cc.first || 1) > 1) return '';
+  if ((ffBare(col.name).match(/#(\d+)/g) || []).some(m => Number(m.slice(1)) > 1)) return '';      // the first value only (#1), at every level
+  if (cc.other) return '';                                                                          // Brazil / Mexico / Amazon Business: never ours
   if (row.imp && typeof sfPartial === 'function' && sfPartial(row)) return col.req === 'required' && /^(sku|pt|action)$/.test(cc.k) ? 'req' : '';
+  // the template's own rule first (it knows when its column applies: parentage, product id, batteries, Dangerous Goods, lithium …)
+  // Required: unless the template's rule says it does not apply to this row (a parent has no product id …).
+  // Conditionally Required: when its rule is TRIGGERED by a value of this row (batteries included = Yes → the battery's details; Dangerous
+  // Goods = GHS → GHS class + Safety Data Sheet; FBA → package dimensions …). A rule about the family only (Parent / Child) marks Manufacturer,
+  // Model, Part Number … on every child — Sellora's own list below decides those, and Amazon's check (VALIDATION_PREVIEW) has the last word.
+  if ((col.req === 'required' || col.req === 'conditional') && x && x.tpl) {
+    const r = ffRuleOf(x.tpl, col, x);
+    if (r && r.na) return '';
+    if (r && col.req === 'required') return 'req';
+    if (r && r.triggered) return 'cond';
+  }
   if (col.req === 'required') return row.parent && !FF_CORE_PARENT.includes(cc.k) ? '' : 'req';
   if (col.req !== 'conditional') return '';
   const fam = row.parent || !!x.pSku;
@@ -45149,6 +45273,8 @@ function ffNeed(row, col, cc, x) {
   if (cc.k === 'size') return x.textile || row.size ? 'cond' : '';
   if (cc.k === 'shape' || cc.k === 'material') return x.textile ? 'cond' : '';
   if (cc.k === 'condition') return Number(row.price) > 0 || row.amzPrice ? 'cond' : '';
+  if (cc.k === 'channel') return 'cond';                                                     // FBA or FBM: every new listing says
+  if (cc.k === 'qty') return ffFulfil() === 'FBM' ? 'cond' : '';
   if (!cc.k && x.textile && /^(batteries_required|batteries_included|compliance_weave_type)$/.test(ffBaseOf(col.name))) return 'cond';
   return '';
 }
@@ -45165,22 +45291,92 @@ function ffNeedCount(row, tpl, cells, x) {
   });
   return out;
 }
-const ffNeedX = (row, parentSku) => ({ pSku: row.imp && typeof sfParentSku === 'function' ? sfParentSku(row) : row.parent ? '' : parentSku, textile: ffTextile(), exempt: !!ffS().exempt });
+const ffNeedX = (row, parentSku, tpl, cells) => ({ pSku: row.imp && typeof sfParentSku === 'function' ? sfParentSku(row) : row.parent ? '' : parentSku, textile: ffTextile(), exempt: !!ffS().exempt,
+  tpl: tpl || null, vals: tpl && cells ? tpl.cols.reduce((a, c, j) => { a[c.i] = cells[j]; return a; }, {}) : null });
 // The row's count, in a table cell or in words
 function ffNeedOf(row, rows) {
   const tpl = FF.tpl[ffPt()];
   if (!tpl) return null;
   const parentSku = rows && rows[0] && rows[0].parent ? rows[0].sku : '';
-  return ffNeedCount(row, tpl, ffCells(row, tpl, ffAttrPlain(), parentSku), ffNeedX(row, parentSku));
+  const cells = ffCells(row, tpl, ffAttrPlain(), parentSku);
+  return ffNeedCount(row, tpl, cells, ffNeedX(row, parentSku, tpl, cells));
 }
 const ffNeedDone = n => n.req[0] === n.req[1] && n.cond[0] === n.cond[1];
 const ffNeedWords = n => (n.partial ? 'Partial update — only the filled columns change; Amazon keeps the rest'
   : `Required ${n.req[0]}/${n.req[1]} · Conditionally required ${n.cond[0]}/${n.cond[1]}${ffNeedDone(n) ? ' ✓' : ''}`);
+// A parent row gets a value only where Amazon asks it of a parent: the template's own rules (a Required column), else its core columns
+const ffParentFills = (tpl, col, cc) => col.req === 'required' && (tpl && tpl.rules ? true : FF_CORE_PARENT.includes(cc.k));
+// FBA / FBM: typed in step 3; else nothing (our listings' own way is offered as a one-click default)
+const ffFulfil = () => (ffS().fulfil === 'FBA' || ffS().fulfil === 'FBM' ? ffS().fulfil : '');
+/** How most listings of this brand are fulfilled (Listing Health's channel: AFN = FBA, MFN = FBM) — offered, never put in by itself. */
+function ffFulfilOurs() {
+  const rows = (typeof HEALTH !== 'undefined' && HEALTH[CL.brand] && HEALTH[CL.brand].rows) || [];
+  const n = { FBA: 0, FBM: 0 };
+  rows.forEach(r => { const c = String(r.channel || '').toUpperCase(); if (/AFN|AMAZON/.test(c)) n.FBA++; else if (/MFN|MERCHANT|DEFAULT/.test(c)) n.FBM++; });
+  const all = n.FBA + n.FBM;
+  return all >= 3 && Math.max(n.FBA, n.FBM) / all >= 0.8 ? (n.FBA >= n.FBM ? 'FBA' : 'FBM') : '';
+}
+const ffChannelVal = col => { const f = ffFulfil(); if (!f) return ''; const l = col.valid || []; const hit = f === 'FBA' ? l.find(v => /amazon \(na\)|^amazon_na$/i.test(v)) : l.find(v => /merchant|^default$/i.test(v)); return hit || (f === 'FBA' ? 'AMAZON_NA' : 'DEFAULT'); };
+// Step 2's answers for any product that is not one of our textiles: batteries and Dangerous goods (ours: No / Not Applicable by default)
+function ffBasicOf(col) {
+  if (ffTextile() || typeof cwWb !== 'function' || !CL.wb) return '';
+  const b = ffBaseOf(col.name), wb = cwWb();
+  if (/^batteries_(required|included)$/.test(b) && wb.batt) return ffPick(col, [wb.batt]);
+  if (b === 'supplier_declared_dg_hz_regulation' && wb.dg) return ffPick(col, [wb.dg]);
+  return '';
+}
+function ffOtherVal(col, cc, plain) {
+  const basic = ffBasicOf(col);
+  if (basic) return basic;
+  const own = (cc.first || 1) > 1 ? '' : plain[cc.base];
+  const ownV = own ? ffPick(col, [own]) : '';
+  if (ownV && (!col.valid || col.valid.includes(ownV))) return ownV;        // our SKU's value, as the template writes it
+  return ffDefaultOf(col) || ownV || '';                                     // else our default; else ours as it is (Check rows says so)
+}
+/** The closest allowed value (never put in by itself — offered): same letters, then a value that starts with / holds it, then 1–2 letters off. */
+function ffClosest(list, v) {
+  const n = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const w = n(v);
+  if (!w || !list || !list.length) return '';
+  const same = list.find(x => n(x) === w);
+  if (same) return same;
+  const part = list.filter(x => n(x).startsWith(w) || w.startsWith(n(x)) || n(x).includes(w));
+  if (part.length === 1) return part[0];
+  const d = (a, b) => { const m = a.length, k = b.length; if (Math.abs(m - k) > 2) return 9; let p = Array.from({ length: k + 1 }, (x, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= k; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[k]; };
+  const best = list.map(x => [x, d(n(x), w)]).sort((a, b) => a[1] - b[1])[0];
+  return best && best[1] <= 2 ? best[0] : '';
+}
+/** Where a row's value comes from (the open row's list): typed on the row / for the file, step 2, the stock file, Amazon, our default. */
+function ffSrcOf(row, col, cc, v) {
+  if (!String(v || '').trim()) return '';
+  const s = ffS();
+  if (row.over && row.over.cells && row.over.cells[col.name]) return 'typed on this row';
+  if (s.fills[col.name]) return 'typed for the file';
+  if (/^(sku)$/.test(cc.k)) return row.imp ? 'stock file' : 'SKU pattern';
+  if (/^(pt|action|parentage|parentSku|relType|theme|upcType)$/.test(cc.k)) return row.imp && cc.k === 'upcType' ? 'stock file (ASIN)' : 'Sellora';
+  if (/^(colour|size|shape)$/.test(cc.k)) return row.imp ? 'stock file' : 'step 2';
+  if (/^(title|bullet|desc|kw|hl)$/.test(cc.k)) return row.imp && typeof sfWrite === 'function' && !sfWrite(row, cc.k === 'bullet' ? 'bullets' : cc.k) ? 'Amazon (kept)' : 'the text (step 2)';
+  if (/^(brand|material|fabric)$/.test(cc.k)) return 'step 2';
+  if (/^(price|qty|channel|upc)$/.test(cc.k)) return 'step 3';
+  if (ffBasicOf(col)) return 'step 2';
+  if (ffDefaultOf(col) === v) return 'our default';
+  return 'our SKU (Amazon)';
+}
+// A one-click value Sellora may offer for a missing column (never put in by itself): fulfilment as most of our listings
+function ffSafeOf(col, cc) {
+  if (cc.k === 'channel') { const f = ffFulfilOurs(); return f ? { v: f, how: `${f} — most of our ${CL.brandName || CL.brand} listings`, fulfil: true } : null; }
+  return null;
+}
 // The required columns the family gives no value for (a column of the table: fill all / per row).
 function ffExtraCols(tpl) {
   if (!tpl) return [];
   const plain = ffAttrPlain();
-  return tpl.cols.filter(c => c.req === 'required' && !ffConcept(c.name).k && !plain[ffConcept(c.name).base] && !ffDefaultOf(c));
+  const asked = new Set();
+  try {
+    const rows = ffRows(), kid = rows.find(r => !r.parent && !(r.imp && typeof sfPartial === 'function' && sfPartial(r)));
+    if (kid) { const ps = rows[0] && rows[0].parent ? rows[0].sku : ''; const cells = ffCells(kid, tpl, plain, ps), x = ffNeedX(kid, ps, tpl, cells); tpl.cols.forEach((c, j) => { const cc = ffConcept(c.name); if (!cc.k && !cells[j] && ffNeed(kid, c, cc, x)) asked.add(c.name); }); }
+  } catch (e) { /* the table without them */ }
+  return tpl.cols.filter(c => (c.req === 'required' && !ffConcept(c.name).k && !plain[ffConcept(c.name).base] && !ffDefaultOf(c) && !ffBasicOf(c)) || asked.has(c.name));
 }
 
 /* ============================================================================================
@@ -45210,6 +45406,16 @@ function ffCheck() {
       if (!ffS().exempt && r.upc && !/^\d{12,14}$/.test(String(r.upc).replace(/\s/g, ''))) E(r, 'UPC', `"${r.upc}" is not a 12–14 digit UPC / EAN`);
     }
     const c = ffContent(r);
+    // Listing Rules (a new listing's text): 5+ bullet points, a description of 200+ characters, search terms within Amazon's 250 bytes
+    if (!r.parent && !(r.imp && typeof sfPartial === 'function' && sfPartial(r) && !sfWrite(r, 'bullets'))) {
+      const nb = (c.bullets || []).filter(Boolean).length;
+      if (nb && nb < 5) W(r, 'Bullets', `Listing Rules: ${nb} bullet point${nb === 1 ? '' : 's'} — 5 or more`);
+    }
+    if (!r.parent && !(r.imp && typeof sfPartial === 'function' && sfPartial(r) && !sfWrite(r, 'desc')) && c.desc && c.desc.length < 200) W(r, 'Description', `Listing Rules: description ${c.desc.length} characters — 200 or more`);
+    const kb = c.kw ? (typeof lrKwBytes === 'function' ? lrKwBytes(c.kw) : new TextEncoder().encode(c.kw).length) : 0;
+    if (!r.parent && kb > 250 && !(r.imp && typeof sfPartial === 'function' && sfPartial(r) && !sfWrite(r, 'kw'))) E(r, 'Search terms', `Search terms ${kb} bytes — Amazon's limit is 250`);
+    // a new listing with no main picture: said in red (Amazon keeps it hidden until one is added in the Image Manager) — not blocking
+    if (!r.parent && !r.asin && tpl && tpl.cols.some(cl => ffConcept(cl.name).k === 'img' && ffConcept(cl.name).n === 0)) W(r, 'Image', 'Main image needed — add it in the Image Manager once the listing exists (Amazon hides a listing without one)');
     if (r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title')) return;          // Amazon's title is kept: not ours to judge here
     if ((c.title || '').length > FF_TITLE_MAX) E(r, 'Title', `${c.title.length} characters — Amazon's limit is ${FF_TITLE_MAX}`);
     (c.left || []).forEach(x => W(r, 'Text', x));
@@ -45224,7 +45430,7 @@ function ffCheck() {
   if (!tpl) errs.push({ key: '', sku: '', col: '', msg: `Upload Amazon's template for ${ffPt() || 'this product type'} first.` });
   else {
     rows.forEach(r => {
-      const cells = ffCells(r, tpl, plain, parentSku), x = ffNeedX(r, parentSku);
+      const cells = ffCells(r, tpl, plain, parentSku), x = ffNeedX(r, parentSku, tpl, cells);
       tpl.cols.forEach((col, j) => {
         const v = cells[j], cc = ffConcept(col.name);
         const label = col.label || col.name;
@@ -45232,18 +45438,18 @@ function ffCheck() {
           // asked of this row? Required, or Conditionally Required with its condition met (a Partial Update: only SKU / product type / action)
           const need = ffNeed(r, col, cc, x);
           if (!need) return;
-          if (need === 'cond') { if (cc.k !== 'upc') E(r, col.name, `Conditionally required: ${label}`); return; }
+          if (need === 'cond') { if (cc.k === 'channel') E(r, col.name, 'Fulfilment: choose FBA or FBM (step 3, Prices and stock)'); else if (cc.k !== 'upc') E(r, col.name, `Conditionally required: ${label}`); return; }
           // the id type follows the UPC: said once, there (the newer templates ask the type and make the id itself "conditional")
-          if (cc.k === 'upcType') { if (!r.parent && !ffS().exempt && !r.upc && !tpl.cols.some(c => ffConcept(c.name).k === 'upc' && c.req === 'required')) E(r, 'UPC', `Required: ${label} — add the UPC, or tick GTIN-exempt`); return; }
+          if (cc.k === 'upcType') { if (!r.parent && !ffS().exempt && !r.upc && !tpl.cols.some(c => ffConcept(c.name).k === 'upc' && c.req === 'required')) E(r, 'UPC', `UPC or GTIN exemption needed (${label}) — type the UPC, or tick No UPC (GTIN-exempt)`); return; }
           if (cc.k === 'upc') { if (!ffS().exempt && !r.parent) E(r, col.name, `Required: ${label} — add the UPC, or tick GTIN-exempt`); return; }
           E(r, col.name, `Required: ${label}`);
           return;
         }
         if (col.valid && !col.valid.includes(v) && !ffFreeOk(col, cc, v)) {
-          const near = col.valid.find(x => x.toLowerCase() === v.toLowerCase());
+          const near = ffClosest(col.valid, v);
           const why = cc.k === 'brand' ? ` (it lists ${col.valid.join(', ')}) — this template was downloaded from another account; download it from ${v}'s Seller Central`
-            : near ? ` — did you mean "${near}"?` : col.valid.length <= 8 ? ` (${col.valid.join(', ')})` : '';
-          E(r, col.name, `"${v}" is not one of the template's values for ${label}${why}`);
+            : near ? ` — the closest allowed value is "${near}"` : col.valid.length <= 8 ? ` (${col.valid.join(', ')})` : '';
+          errs.push({ key: r.key, sku: r.sku, col: col.name, msg: `"${v}" is not one of the template's values for ${label}${why}`, fix: near && cc.k !== 'brand' ? { c: col.name, v: near } : null });
         }
       });
     });
@@ -45441,15 +45647,23 @@ function ffImpEditorHtml(r, c) {
   const act = r.asin ? `<div class="sf-act"><b>Listing Action</b> <label><input type="radio" name="sfAct" data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" value="partial"${r.action === 'partial' ? ' checked' : ''}> Partial update — only the filled columns change (recommended)</label>`
     + `<label><input type="radio" name="sfAct" data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" value="full"${r.action === 'full' ? ' checked' : ''}> Full update</label>`
     + (r.action === 'full' ? '<div class="err">⚠ Full update REPLACES the whole listing: attributes this file leaves empty are wiped on Amazon. Amazon\'s own pictures and kept text are written back, but attributes Sellora has not read are not.</div>' : '') + '</div>' : '';
+  // Amazon's own text judged by the same house-style rules: "already correct" is said, and it stays (never rewritten for nothing)
+  const judge = f => {
+    if (f === 'bullets') { const nb = now.bullets.length; return nb >= 5 ? { ok: true, why: `${nb} bullet points on Amazon — already enough` } : { ok: false, why: `only ${nb} bullet point${nb === 1 ? '' : 's'} on Amazon (5 or more)` }; }
+    if (f !== 'title' || !now.title || typeof aiCheck !== 'function' || typeof clCtx !== 'function') return null;
+    try { let cx = clCtx(); cx = Object.assign({}, cx, { now: Object.assign({}, cx.now, { title: '' }) }); const fails = aiCheck(cx, 'title', now.title).fails || []; return fails.length ? { ok: false, why: 'house style: ' + fails.slice(0, 3).join('; ') } : { ok: true, why: 'Amazon\'s title already passes our house style' }; } catch (e) { return null; }
+  };
   const pick = f => {
     const write = typeof sfWrite === 'function' && sfWrite(r, f);
+    const jd = r.asin ? judge(f) : null;
     const has = f === 'bullets' ? now.bullets.length > 0 : !!String(now[f] || '').trim();
     if (!r.asin || !has) return `<div class="sf-pick"><b>${SF_TEXT_NAME[f]}</b> <span class="muted">${r.asin ? 'Amazon has none — the new one is written' : 'new listing'}</span></div>`;
     const old = f === 'bullets' ? now.bullets.join(' · ') : now[f];
-    return `<div class="sf-pick${write ? ' is-new' : ''}"><b>${SF_TEXT_NAME[f]}</b> <span class="sf-seg"><button type="button" class="${write ? 'ghost im-b' : 'sp-main'}" data-ff="use" data-ff-f="${f}" data-ff-v="keep">Keep Amazon's</button><button type="button" class="${write ? 'sp-main' : 'ghost im-b'}" data-ff="use" data-ff-f="${f}" data-ff-v="new">Use the new</button></span>`
+    return `<div class="sf-pick${write ? ' is-new' : ''}"><b>${SF_TEXT_NAME[f]}</b>${jd ? ` <span class="${jd.ok ? 'ff-ok' : 'ff-warn'}" data-sf-judge>${jd.ok ? '✓ already correct' : '⚠'} — ${ffEsc(jd.why)}${jd.ok && !write ? ' — kept' : ''}</span>` : ''} <span class="sf-seg"><button type="button" class="${write ? 'ghost im-b' : 'sp-main'}" data-ff="use" data-ff-f="${f}" data-ff-v="keep">Keep Amazon's</button><button type="button" class="${write ? 'sp-main' : 'ghost im-b'}" data-ff="use" data-ff-f="${f}" data-ff-v="new">Use the new</button></span>`
       + (f === 'title' ? `<div class="sf-ov"><small>Amazon now</small><p>${ffEsc(old)}</p><small>New</small><p>${ffEsc(c.title || '— none written yet (Step 2) —')}</p></div>` : `<div class="muted sf-old">Amazon now: ${ffEsc(String(old).slice(0, 160))}${String(old).length > 160 ? '…' : ''}</div>`) + '</div>';
   };
-  return facts + act + (r.asin ? `<div class="sf-picks">${SF_TEXT.map(pick).join('')}</div>` : '');
+  const pics = r.asin && now.imgs.filter(Boolean).length ? `<div class="sf-pics" data-sf-pics>${now.imgs.map((u, k) => (u ? `<img src="${ffEsc(u)}" alt="${k ? 'picture ' + k : 'main picture'}" loading="lazy" referrerpolicy="no-referrer">` : '')).join('')}</div>` : (r.asin && now.known ? '<div class="err" style="font-size:12px">No picture on Amazon — add them in the Image Manager</div>' : '');
+  return facts + pics + act + (r.asin ? `<div class="sf-picks">${SF_TEXT.map(pick).join('')}</div>` : '');
 }
 // "10/10 · 7/7 ✓" for a row (the words in its title); a Partial Update: "Partial"
 function ffNeedCell(r, rows) {
@@ -45460,6 +45674,29 @@ function ffNeedCell(r, rows) {
   const miss = n.req[2].concat(n.cond[2]);
   return `<span class="ff-need${ffNeedDone(n) ? ' is-done' : ''}" title="${ffEsc(ffNeedWords(n) + (miss.length ? ' — missing: ' + miss.join(', ') : ''))}">${n.req[0]}/${n.req[1]} · ${n.cond[0]}/${n.cond[1]}${ffNeedDone(n) ? ' ✓' : ''}</span>`;
 }
+/** The open row: "Required 10/10 · Conditionally required 9/9 ✓" (or what is missing) and, folded, every column Amazon asks of it —
+ *  its value and where it came from (step 2, the stock file, Amazon, our default …), a missing one in red with "Apply default" where safe. */
+function ffNeedPanelHtml(r, rows) {
+  const tpl = FF.tpl[ffPt()];
+  if (!tpl) return '';
+  let n = null, list = [];
+  try {
+    const ps = rows && rows[0] && rows[0].parent ? rows[0].sku : '';
+    const cells = ffCells(r, tpl, ffAttrPlain(), ps), x = ffNeedX(r, ps, tpl, cells);
+    n = ffNeedCount(r, tpl, cells, x);
+    list = tpl.cols.map((c, j) => { const cc = ffConcept(c.name), need = ffNeed(r, c, cc, x); return need ? { c, cc, need, v: cells[j] } : null; }).filter(Boolean);
+  } catch (e) { return ''; }
+  const miss = n.req[2].map(l => 'Required: ' + l).concat(n.cond[2].map(l => 'Conditionally required: ' + l));
+  const line = `<div class="ff-need-line${ffNeedDone(n) ? ' is-done' : ''}" data-ff-need>${ffEsc(ffNeedWords(n))}${miss.length ? ` — missing: ${ffEsc(miss.join(', '))}` : ''}</div>`;
+  if (n.partial || !list.length) return line;
+  const item = o => {
+    const has = String(o.v || '').trim() || (o.cc.k === 'upc' && o.need === 'cond');
+    const safe = has ? null : ffSafeOf(o.c, o.cc);
+    return `<li class="${has ? '' : 'err'}"><b>${ffEsc(o.c.label || o.c.name)}</b> <small class="muted">${o.need === 'req' ? 'required' : 'conditionally required'}</small> — ${has ? `${ffEsc(String(o.v).slice(0, 90))}${String(o.v).length > 90 ? '…' : ''} <small class="muted">· ${ffEsc(ffSrcOf(r, o.c, o.cc, o.v))}</small>` : '<span class="cw-fill">fill this</span>'}`
+      + (safe ? ` <button type="button" class="ghost im-b" data-ff="${safe.fulfil ? 'fulfil' : 'applydef'}" data-ff-c="${ffEsc(o.c.name)}" data-ff-v="${ffEsc(safe.v)}">Apply default: ${ffEsc(safe.how)}</button>` : '') + '</li>';
+  };
+  return line + `<details class="ff-asked"${miss.length ? ' open' : ''}><summary>What Amazon asks of this row (${list.length})</summary><ul>${list.map(item).join('')}</ul></details>`;
+}
 // The open row: its text (an override per field) and its problems.
 function ffEditorHtml(rows) {
   const r = rows.find(x => x.key === FF.sel);
@@ -45469,7 +45706,7 @@ function ffEditorHtml(rows) {
   const ta = (f, v, rowsN) => `<textarea data-ff-over="${f}" rows="${rowsN}" style="width:100%">${ffEsc(v)}</textarea>`;
   return `<div class="ff-ed" id="ffEd"><div class="ff-ed-h"><b>${ffEsc(r.sku)}</b> <span class="muted">${r.parent ? 'the parent row' : ffEsc(r.colour + ' · ' + ffSizeText(r.size) + ' · ' + r.shape)}</span>`
     + `<span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="ghost im-b" data-ff="reset"${r.over && Object.keys(r.over).length ? '' : ' disabled'}>Back to the chosen content</button><button type="button" class="ghost im-b" data-ff="close">Close</button></span></div>`
-    + (() => { let n = null; try { n = ffNeedOf(r, rows); } catch (e) { n = null; } if (!n) return ''; const miss = n.req[2].map(l => 'Required: ' + l).concat(n.cond[2].map(l => 'Conditionally required: ' + l)); return `<div class="ff-need-line${ffNeedDone(n) ? ' is-done' : ''}" data-ff-need>${ffEsc(ffNeedWords(n))}${miss.length ? ` — missing: ${ffEsc(miss.join(', '))}` : ''}</div>`; })()
+    + ffNeedPanelHtml(r, rows)
     + (probs.length ? `<ul class="ff-probs">${probs.join('')}</ul>` : '')
     + (r.imp ? ffImpEditorHtml(r, c) : '')
     + (c.fixed && c.fixed.length ? `<p class="ai-clean ai-fixed">Fixed for this row: ${c.fixed.map(ffEsc).join(' · ')}</p>` : '')
@@ -45495,7 +45732,8 @@ function ffHtml(o) {
   const listed = (l, w) => l.length ? `${l.length} ${w}${l.length === 1 ? '' : 's'}: ${ffEsc(l.slice(0, 8).join(', '))}${l.length > 8 ? ' …' : ''}` : `no ${w}s yet`;
   const step2w = `<div class="cn-step"><div class="cn-sh">Prices and stock</div>${ffHelp(`${listed(ffColours(s.colours).map(c => c.colour), 'colour')} · ${listed(sizes.map(ffSizeText), 'size')} — change them in step 2.`)}`
     + `<div><div class="ff-prices">${sizes.map(z => `<label><span>${ffEsc(ffSizeText(z))}</span><input data-ff-price="${ffEsc(z.toLowerCase())}" value="${ffEsc(s.price[z.toLowerCase()] || '')}" placeholder="${ffEsc(CL.price || '0.00')}" style="width:70px"></label>`).join('') || '<span class="muted">sizes first (step 2)</span>'}</div>`
-    + `<div class="cn-row"><label>Quantity ${inp('qty', s.qty, '0', 60)}</label><label class="ff-chk"><input type="checkbox" data-ff-in="exempt"${s.exempt ? ' checked' : ''}> No UPC (GTIN-exempt)</label></div></div></div>`;
+    + `<div class="cn-row"><label>Fulfilment <select data-ff-in="fulfil"><option value="">— choose —</option><option value="FBA"${ffFulfil() === 'FBA' ? ' selected' : ''}>FBA — Amazon ships</option><option value="FBM"${ffFulfil() === 'FBM' ? ' selected' : ''}>FBM — we ship</option></select></label>${ffFulfil() ? '' : (ffFulfilOurs() ? ` <button type="button" class="ghost im-b" data-ff="fulfil" data-ff-v="${ffFulfilOurs()}">Apply default: ${ffFulfilOurs()} (most of our ${ffEsc(CL.brandName || CL.brand)} listings)</button>` : ' <span class="cw-fill">fill this</span>')}`
+    + `${ffFulfil() === 'FBM' ? `<label>Quantity ${inp('qty', s.qty, '0', 60)}</label>` : ''}<label class="ff-chk"><input type="checkbox" data-ff-in="exempt"${s.exempt ? ' checked' : ''}> No UPC (GTIN-exempt)</label></div></div></div>`;
   const step2 = `<div class="cn-step"><div class="cn-sh">2 · Colours × sizes</div>${ffHelp('One colour per line ("Natural Sage = 305" gives it its own design code for {DESIGN}); one size per line — written length × breadth, bigger first (80x120 becomes 120x80).')}`
     + `<div class="ff-grid"><label>Colours<textarea data-ff-in="colours" rows="4" placeholder="Natural Sage = 305&#10;Indigo = 306">${ffEsc(s.colours)}</textarea></label><label>Sizes<textarea data-ff-in="sizes" rows="4" placeholder="120x80&#10;90x60&#10;70 Round">${ffEsc(s.sizes)}</textarea></label>`
     + `<div><label>Price per size (US $)</label><div class="ff-prices">${sizes.map(z => `<label><span>${ffEsc(z)}</span><input data-ff-price="${ffEsc(z.toLowerCase())}" value="${ffEsc(s.price[z.toLowerCase()] || '')}" placeholder="${ffEsc(CL.price || '0.00')}" style="width:70px"></label>`).join('') || '<span class="muted">sizes first</span>'}</div>`
@@ -45521,7 +45759,7 @@ function ffHtml(o) {
   const group = (list, cls, mark) => {
     const g = new Map();
     list.forEach(e => { const k = e.msg.replace(/\b\d+ characters\b/, 'N characters'); const x = g.get(k) || { msg: e.msg, n: 0, first: e, skus: [] }; x.n++; if (x.skus.length < 3) x.skus.push(e.sku); g.set(k, x); });
-    return [...g.values()].map(x => `<li><button type="button" class="ff-go" data-ff="go" data-ff-k="${ffEsc(x.first.key)}">${ffEsc(x.first.sku || 'File')}</button> <span class="${cls}">${mark} ${ffEsc(x.n > 1 ? x.msg.replace(/^House style: \d+ characters, (under|over) (\d+)$/, 'House style: title $1 $2 characters') : x.msg)}</span>${x.n > 1 ? ` <span class="muted">— ${x.n} rows (${ffEsc(x.skus.join(', '))}${x.n > 3 ? ', …' : ''})</span>` : ''}</li>`);
+    return [...g.values()].map(x => `<li><button type="button" class="ff-go" data-ff="go" data-ff-k="${ffEsc(x.first.key)}">${ffEsc(x.first.sku || 'File')}</button> <span class="${/^Main image needed/.test(x.msg) ? 'err' : cls}">${mark} ${ffEsc(x.n > 1 ? x.msg.replace(/^House style: \d+ characters, (under|over) (\d+)$/, 'House style: title $1 $2 characters') : x.msg)}</span>${x.n > 1 ? ` <span class="muted">— ${x.n} rows (${ffEsc(x.skus.join(', '))}${x.n > 3 ? ', …' : ''})</span>` : ''}${x.first.fix ? ` <button type="button" class="ghost im-b" data-ff="usev" data-ff-c="${ffEsc(x.first.fix.c)}" data-ff-v="${ffEsc(x.first.fix.v)}">Use "${ffEsc(x.first.fix.v)}"</button>` : ''}${/^Main image needed/.test(x.msg) ? ' <button type="button" class="ghost im-b" data-ff="img">Image Manager</button>' : ''}</li>`);
   };
   const list = chk ? group(errs, 'err', '✕').slice(0, 30).concat(group(warns, 'ff-warn', '⚠').slice(0, 15)).join('') : '';
   const can = chk && !errs.length;
@@ -45598,6 +45836,9 @@ function ffClick(el) {
   if (act === 'close') { FF.sel = ''; return ffRedraw(); }
   if (act === 'reset') { delete ffS().over[FF.sel]; FF.memo.k = ''; ffDraftSoon(); return ffRedraw(); }
   if (act === 'go') { ffSelect(el.dataset.ffK); return null; }
+  if (act === 'usev' || act === 'applydef') { ffS().fills[el.dataset.ffC] = el.dataset.ffV; return ffChanged(true); }
+  if (act === 'fulfil') { ffS().fulfil = el.dataset.ffV; return ffChanged(true); }
+  if (act === 'img') { if (typeof showTab === 'function') showTab('img'); return null; }
   if (act === 'use' && FF.sel) { const o = ffS().over[FF.sel] || (ffS().over[FF.sel] = {}); o.use = Object.assign({}, o.use, { [el.dataset.ffF]: el.dataset.ffV }); FF.memo.k = ''; FF.cmemo.clear(); ffDraftSoon(); return ffRedraw(); }
   return null;
 }
@@ -45976,7 +46217,8 @@ let CW = { pending: null, details: false };
 const cwEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 const cwLines = s => String(s || '').split(/\n|;/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
 const cwWb = () => { if (!CL.wb) CL.wb = cwWbBlank(); const b = cwWbBlank(); Object.keys(b).forEach(k => { if (CL.wb[k] == null) CL.wb[k] = b[k]; }); return CL.wb; };
-const cwWbBlank = () => ({ brandName: '', product: '', material: '', colours: '', sizes: '', pack: '', price: '', print: '', design: '' });
+// batt / dg: asked of a product that is not one of our textiles (ours: No / Not Applicable by default)
+const cwWbBlank = () => ({ brandName: '', product: '', material: '', colours: '', sizes: '', pack: '', price: '', print: '', design: '', batt: '', dg: '' });
 const cwTplKey = () => 'sellora.cl.tab.' + String((typeof ME !== 'undefined' && ME && ME.email) || 'me').toLowerCase();
 const cwStep = () => Math.min(3, Math.max(1, Number(CL.step) || 1));
 const cwTpl = () => (typeof FF !== 'undefined' && CL.pt ? FF.tpl[String(CL.pt).toUpperCase()] : null) || null;
@@ -46016,7 +46258,7 @@ function cwPtChange(pt) {
   CL.pt = pt;
   if (!had) return true;
   const wb = cwWb();
-  Object.assign(wb, { material: '', colours: '', sizes: '', pack: '', print: '', design: '', product: '' });
+  Object.assign(wb, { material: '', colours: '', sizes: '', pack: '', print: '', design: '', product: '', batt: '', dg: '' });
   Object.assign(CL, { colour: '', size: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '', ai: {}, amz: null, schema: null, theme: '', kwNote: null });
   CL.fields = {};
   if (CL.cn) { CL.cn.gen = null; CL.cn.used = false; Object.assign(CL.cn.basics, { colour: '', size: '', material: '', design: '', print: '', product: '', pack: '' }); }
@@ -46106,8 +46348,15 @@ function cwBasicsHtml() {
     + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) })
     + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
     + box('price', 'Price (US $)', '0.00')
-    + (textile ? box('print', 'Print words', 'Hand Block Print', { opt: true }) + box('design', 'Pattern / design name', 'e.g. Marigold', { opt: true }) : '')
+    + (textile ? box('print', 'Print words', 'Hand Block Print', { opt: true }) + box('design', 'Pattern / design name', 'e.g. Marigold', { opt: true })
+      : cwPick('batt', 'Batteries?', [['No', 'No batteries'], ['Yes', 'Yes — needs, or comes with, batteries']], 'Yes asks the battery details in step 3')
+        + cwPick('dg', 'Dangerous goods?', [['Not Applicable', 'No — not dangerous goods'], ['GHS', 'Yes — GHS (chemical labels)'], ['Transportation', 'Yes — transport rules'], ['Storage', 'Yes — storage rules'], ['Waste', 'Yes — waste rules'], ['Other', 'Yes — other'], ['Unknown', 'Not sure']], 'Yes asks the safety details in step 3'))
     + `</div>${textile ? '' : `<div class="cw-help muted">${cwEsc(CL.pt || 'This product')} is not one of our textiles: no "Hand Block Print", no shape, no "Inch" — sizes stay in their own unit (oz, ml, lb).</div>`}</div>`;
+}
+// A question with set answers (step 2: batteries, Dangerous goods), "fill this" until answered
+function cwPick(k, label, opts, help) {
+  const v = cwWb()[k];
+  return `<label class="cw-f"><span>${label}</span><select data-cw-in="${k}"><option value="">— choose —</option>${opts.map(([val, t]) => `<option value="${cwEsc(val)}"${v === val ? ' selected' : ''}>${cwEsc(t)}</option>`).join('')}</select>${v ? '' : '<span class="cw-fill">fill this</span>'}<small class="muted">${cwEsc(help)}</small></label>`;
 }
 function cwCompHtml() {
   const s = typeof cnS === 'function' ? cnS() : null;

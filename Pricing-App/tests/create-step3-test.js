@@ -93,8 +93,11 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
 
     // the real template's columns (Amazon's own field codes)
     const s = N.ffS();
-    Object.assign(s, { prefix: 'CPC', design: '', exempt: true, qty: '5' });
+    Object.assign(s, { prefix: 'CPC', design: '', exempt: true, qty: '5', fulfil: 'FBA' });
     const tpl = N.getFF().tpl.TABLECLOTH;
+    // FBA: the template's own rules then ask the package's dimensions and weight (facts the person types; the units are our default)
+    const pk = re => tpl.cols.find(c => re.test(c.name)).name;
+    Object.assign(s.fills, { [pk(/^item_package_dimensions.*length\.value$/)]: '18', [pk(/^item_package_dimensions.*width\.value$/)]: '12', [pk(/^item_package_dimensions.*height\.value$/)]: '2', [pk(/^item_package_weight.*#1\.value$/)]: '1.6' });
     const coo = tpl.cols.find(c => /^country_of_origin/.test(c.name)), dg = tpl.cols.find(c => /^supplier_declared_dg_hz_regulation.*#1\.value$/.test(c.name));
     // (Country of Origin and Dangerous Goods are NOT typed: our defaults fill them)
     N.ffChanged(); await wait(10);
@@ -118,23 +121,28 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
     const col = re => tpl.cols.find(c => re.test(c.name));
     const defs = Object.fromEntries(N.ffDefaultCols(tpl).map(c => [c.label, N.ffDefaultOf(c)]));
     ok('our defaults, each EXACTLY a value of the template\'s list: Country of Origin India · batteries required / included No · Dangerous Goods Not Applicable · Safety Attestation Yes · Is Handmade Yes · Printing method "Other Hand Printed" (the closest to hand block — Amazon\'s only other hand-printed value is Batik) · Weave Woven',
-      JSON.stringify(defs) === JSON.stringify({ 'Country of Origin': 'India', 'Are batteries required?': 'No', 'Are batteries included?': 'No', 'Dangerous Goods Regulations': 'Not Applicable', 'Safety Attestation': 'Yes', 'Compliance - Is Handmade': 'Yes', 'Compliance - Printing method': 'Other Hand Printed', 'Compliance Weave Type': 'Woven' })
+      Object.entries({ 'Country of Origin': 'India', 'Are batteries required?': 'No', 'Are batteries included?': 'No', 'Dangerous Goods Regulations': 'Not Applicable', 'Safety Attestation': 'Yes', 'Compliance - Is Handmade': 'Yes', 'Compliance - Printing method': 'Other Hand Printed', 'Compliance Weave Type': 'Woven', 'Package Length Unit': 'Inches', 'Package Weight Unit': 'Pounds' }).every(([k, v]) => defs[k] === v)
+      && Object.keys(defs).every(k => /^(Country of Origin|Are batteries (required|included)\?|Dangerous Goods Regulations|Safety Attestation|Compliance - Is Handmade|Compliance - Printing method|Compliance Weave Type|Package (Length|Width|Height|Weight) Unit|Item (Length|Width) Unit|Width Unit)$/.test(k))
       && N.ffDefaultCols(tpl).every(c => c.valid.includes(N.ffDefaultOf(c))), JSON.stringify(defs));
     ok('…written in the file (first column only): India, No, No, Not Applicable (#1, never #2–#5), Yes, Yes, Other Hand Printed, Woven; Fabric Type from our basics', at(1, `country_of_origin${MP}#1.value`) === 'India' && at(1, `batteries_required${MP}#1.value`) === 'No' && at(1, `batteries_included${MP}#1.value`) === 'No'
       && at(1, `supplier_declared_dg_hz_regulation${MP}#1.value`) === 'Not Applicable' && !at(1, `supplier_declared_dg_hz_regulation${MP}#2.value`) && at(1, `gpsr_safety_attestation${MP}#1.value`) === 'Yes' && at(1, `compliance_is_handmade${MP}#1.value`) === 'Yes'
       && at(1, `compliance_printing_method${MP}#1.value`) === 'Other Hand Printed' && at(1, `compliance_weave_type${MP}#1.value`) === 'Woven' && at(1, `fabric_type${MP}${LT}#1.value`) === '100% Cotton');
-    ok('…the parent row gets none of them (only its own columns)', !at(0, `country_of_origin${MP}#1.value`) && !at(0, `batteries_required${MP}#1.value`));
+    ok('…the parent row gets only what the template\'s rules ask of a parent (Country of Origin, Dangerous Goods — Required), never batteries or the weave', at(0, `country_of_origin${MP}#1.value`) === 'India' && at(0, `supplier_declared_dg_hz_regulation${MP}#1.value`) === 'Not Applicable' && !at(0, `batteries_required${MP}#1.value`) && !at(0, `compliance_weave_type${MP}#1.value`));
     ok('…shown in step 3 as "Our defaults (our textiles) — change any that is not true", each a list with its value chosen', /data-ff-defs><span class="muted">Our defaults \(our textiles\) — change any that is not true:/.test(h) && new RegExp(`data-ff-fill="${coo.name.replace(/[[\]]/g, '\\$&')}"><option>United States`).test(h) && /<option selected>India<\/option>/.test(h) && /<option selected>Other Hand Printed<\/option>/.test(h));
     const kid = N.ffRows().find(r => r.size === '90 Round');
-    ok('per row: "Required 10/10 · Conditionally required 10/10 ✓" (SKU, Product Type, Item Name, Brand, Product Id Type, Description, Bullet, Fabric Type, Country, DG · Parent SKU, theme, colour, size, shape, material, condition, 2 × batteries, weave)', N.ffNeedWords(N.ffNeedOf(kid, N.ffRows())) === 'Required 10/10 · Conditionally required 10/10 ✓', N.ffNeedWords(N.ffNeedOf(kid, N.ffRows())));
-    ok('…in the table ("10/10 · 10/10 ✓", the words in its title) and for the parent ("4/4 · 1/1 ✓")', /title="Required 10\/10 · Conditionally required 10\/10 ✓">10\/10 · 10\/10 ✓/.test(h) && /title="Required 4\/4 · Conditionally required 1\/1 ✓">4\/4 · 1\/1 ✓/.test(h));
+    const kn = N.ffNeedOf(kid, N.ffRows()), kw = N.ffNeedWords(kn);
+    ok('per row: "Required 10/10 · Conditionally required 17/17 ✓" — the 10 Required, and the Conditionally Required this row triggers (family, colour, size, shape, material, condition, batteries, weave, FBA → fulfilment + package dimensions / weight and their units)', kw === 'Required 10/10 · Conditionally required 17/17 ✓', kw);
+    ok('…in the table ("10/10 · 17/17 ✓", the words in its title); the parent "9/9 · 1/1 ✓" (the template asks a parent its text, Country, DG)', /title="Required 10\/10 · Conditionally required 17\/17 ✓">10\/10 · 17\/17 ✓/.test(h) && /title="Required 9\/9 · Conditionally required 1\/1 ✓">9\/9 · 1\/1 ✓/.test(h), (h.match(/class="ff-need[^"]*" title="[^"]*"/g) || []).join(' '));
     ok('…a lithium / pesticide / FCC column ("Conditionally Required" only when its condition holds) is not asked of a tablecloth', !N.ffNeed(kid, col(/^number_of_lithium_ion_cells/), N.ffConcept(col(/^number_of_lithium_ion_cells/).name), { textile: true, pSku: 'P' }) && !N.ffNeed(kid, col(/^pesticide_marking.*registration_status/), N.ffConcept(col(/^pesticide_marking.*registration_status/).name), { textile: true, pSku: 'P' }));
     N.cwWb().material = ''; N.cwSync(); N.getCL().fields.material = ''; N.ffChanged(); await wait(10);
     const n2 = N.ffNeedOf(N.ffRows().find(r => r.size === '90 Round'), N.ffRows()), chk2 = N.ffCheck();
-    ok('no material typed → "Conditionally required 9/10" (Material missing) and "Required 9/10" (Fabric Type missing); Check rows: "Conditionally required: Material", "Required: Fabric Type"', n2.cond[0] === 9 && n2.cond[2].join() === 'Material' && n2.req[2].join() === 'Fabric Type'
+    ok('no material typed → "Conditionally required 16/17" (Material missing) and "Required 9/10" (Fabric Type missing); Check rows: "Conditionally required: Material", "Required: Fabric Type"', n2.cond[0] === 16 && n2.cond[2].join() === 'Material' && n2.req[2].join() === 'Fabric Type'
       && chk2.errs.some(e => e.msg === 'Conditionally required: Material') && chk2.errs.some(e => e.msg === 'Required: Fabric Type'), JSON.stringify(n2) + ' ' + [...new Set(chk2.errs.map(e => e.msg))].join(' | '));
     N.ffSelect(N.ffRows().find(r => r.size === '90 Round').key);
-    ok('…the open row says it in words: "Required 9/10 · Conditionally required 9/10 — missing: Required: Fabric Type, Conditionally required: Material"', /data-ff-need>Required 9\/10 · Conditionally required 9\/10 — missing: Required: Fabric Type, Conditionally required: Material/.test(draw(N)));
+    const h9 = draw(N);
+    ok('…the open row says it in words: "Required 9/10 · Conditionally required 16/17 — missing: Required: Fabric Type, Conditionally required: Material"', /data-ff-need>Required 9\/10 · Conditionally required 16\/17 — missing: Required: Fabric Type, Conditionally required: Material/.test(h9));
+    ok('…and lists what Amazon asks of the row, value by value with where it came from (Material in red "fill this"; Country of Origin India · our default; Color · step 2)', /<details class="ff-asked" open><summary>What Amazon asks of this row \(\d+\)<\/summary>/.test(h9) && /<li class="err"><b>Material<\/b> <small class="muted">conditionally required<\/small> — <span class="cw-fill">fill this<\/span>/.test(h9)
+      && /<b>Country of Origin<\/b> <small class="muted">required<\/small> — India <small class="muted">· our default<\/small>/.test(h9) && /<b>Color<\/b> <small class="muted">conditionally required<\/small> — Autumn Vine <small class="muted">· step 2<\/small>/.test(h9), (h9.match(/What Amazon asks of this row \(\d+\)/) || [])[0]);
     N.cwWb().material = '100% Cotton'; N.cwSync(); N.getCL().fields.material = '100% Cotton';
     s.fills[coo.name] = 'United States'; N.ffChanged(); await wait(10);
     ok('a default changed ("United States") is the one written', N.ffMatrix(tpl)[1][tpl.cols.indexOf(coo)] === 'United States');
