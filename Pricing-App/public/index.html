@@ -5601,6 +5601,7 @@
   .fy-fix{margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px}.fy-fix-h{font-size:12.5px;margin-bottom:4px}.fy-fix-h button{min-height:0;width:auto;padding:2px 10px}
   .fy-fix-i{margin:6px 0}.fy-fix-i label{display:flex;gap:6px;align-items:center;font-size:12px}.fy-fix-i input{width:auto;min-height:0}
   .fy-seats input{width:100%;min-height:0;padding:2px 6px;font-size:12px}.fy-seats .cn-row button{min-height:0;width:auto;padding:2px 10px}
+  .fy-wrong{font-size:12px;margin:6px 0}.fy-wrong>div{margin:3px 0}.fy-wrong button,[data-fy-wrong-row] button{min-height:0;width:auto;padding:1px 9px;font-size:11.5px;margin-left:4px}
   .cw-why{margin:-4px 0 12px}.cw-why ul{margin:4px 0 0 16px;padding:0}.cw-why li{margin:3px 0}.cw-why button{width:auto;min-height:0;padding:2px 10px;font-size:11.5px;margin-left:6px}.cw-next-wrap{display:inline-flex}
   .cw-howto{font-size:12px;margin:0 0 10px}.cw-howto summary{cursor:pointer;color:var(--accent-ink)}.cw-howto ol{margin:4px 0 0 18px;padding:0}.cw-howto li{margin:2px 0}
   @media (max-width:640px){.sf-fams{grid-template-columns:minmax(0,1fr)}}
@@ -45787,7 +45788,7 @@ function ffCheck() {
     if (cx) rows.filter(r => !r.parent && String(ffContent(r).title || '').trim() && !(r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title'))).forEach(r => { try { aiCheck(cx, 'title', ffContent(r).title).fails.filter(f => ffTextile() || !/block print|hand block|title keyword missing/i.test(f)).forEach(f => W(r, 'Title', 'House style: ' + f)); } catch (e) { /* not judged */ } });
   }
   // the family's format (family-format.js): another heading / order, a missing heading, another child's colour or size — warnings
-  if (typeof fyRowCheck === 'function') rows.forEach(r => { const f = fyRowCheck(r, rows); if (f) { f.msgs.forEach(m => W(r, 'Family', 'Family format: ' + m)); f.leaks.forEach(m => W(r, 'Family', "Another child's fact: " + m)); } });
+  if (typeof fyRowCheck === 'function') rows.forEach(r => { const f = fyRowCheck(r, rows); if (f) { f.msgs.forEach(m => W(r, 'Family', 'Family format: ' + m)); f.leaks.forEach(m => W(r, 'Family', "Another child's fact: " + m)); (f.wrong || []).forEach(m => W(r, 'Family', 'Wrong product: ' + m)); } });
   if (!tpl) errs.push({ key: '', sku: '', col: '', msg: `Upload Amazon's template for ${ffPt() || 'this product type'} first.` });
   else {
     rows.forEach(r => {
@@ -46851,6 +46852,11 @@ if (typeof document !== 'undefined' && document.addEventListener) {
  *     by the team's seating table (FY_SEATS_DEF, editable in the card, shared at history/fyseats); no rule → "Check seating line".
  *   • "Fix the whole family": every child's sizes written bigger first (lrSizeBigFirst), old vs new, nothing sent; the ticked ones go
  *     through the one send path (Amazon checks first, the person approves).
+ *   • WRONG PRODUCT: before a child is used as the model, its title / bullets / description / search terms are read for another product
+ *     type's words (pillow, cushion, zipper, pillow insert in a tablecloth family; tablecloth, napkin in a pillow family — a group's own
+ *     companions never count). The default model is the majority group's child without any; each one is flagged on the family card and
+ *     in the new child ("Bullet 3 talks about pillow covers — wrong product"), with "Replace this sentence" (our rules' sentence for this
+ *     product); step 3 says it per row and in Check rows (a warning).
  * Every name starts with fy / FY. */
 
 const FY_READ_MAX = 8;                 // siblings read from Amazon when the listing cache has none of them (read-only)
@@ -46958,14 +46964,17 @@ function fyAfterClone() {
 function fySkeleton(kids, pick) {
   const rows = kids.map(m => { const f = fyFactsOf(m), bl = fyBl(m.bl); return { m, f, bl, heads: bl.map(b => (fyHead(b) || { raw: '' }).raw), title: fyGeneral(m.t, f), desc: fyGeneral(m.d, f) }; }).filter(r => r.bl.length || r.m.t);
   if (!rows.length) return null;
+  // before a child is used as the model: its sentences about ANOTHER product type (pillow covers in a tablecloth family …)
+  rows.forEach(r => { r.wrong = fyWrongOf({ title: r.m.t, bullets: r.bl, desc: r.m.d, kw: r.m.kw }, CL.pt || r.m.pt); });
   const groups = new Map();
   rows.forEach(r => { const k = r.heads.join('\u0001') + '#' + r.bl.length; const g = groups.get(k) || { heads: r.heads, n: r.bl.length, rows: [] }; g.rows.push(r); groups.set(k, g); });
   const gl = [...groups.values()].sort((a, b) => b.rows.length - a.rows.length || b.heads.filter(Boolean).length - a.heads.filter(Boolean).length || b.n - a.n);
   let model = pick ? rows.find(r => r.m.sku === pick) : null;
   const picked = !!model;
   if (!model) {
-    const g0 = gl[0];
-    model = g0.rows.find(r => r.m.sku === CL.src) || g0.rows.slice().sort((a, b) => (b.m.amz ? 0 : 1) - (a.m.amz ? 0 : 1) || String(b.m.d || '').length - String(a.m.d || '').length)[0];
+    // the default model: the majority group — a child of it with no other product's words first, then the copied SKU, then the fullest text
+    const g0 = gl[0], clean = g0.rows.filter(r => !r.wrong.length), pool = clean.length ? clean : g0.rows;
+    model = pool.find(r => r.m.sku === CL.src) || pool.slice().sort((a, b) => (b.m.amz ? 0 : 1) - (a.m.amz ? 0 : 1) || String(b.m.d || '').length - String(a.m.d || '').length)[0];
   }
   const group = gl.find(g => g.rows.includes(model));
   const same = k => rows.filter(r => r[k] === model[k]).length;
@@ -47113,6 +47122,11 @@ async function fyPrepare() {
     if (r.fixed.length) s.fixed = [...new Set((s.fixed || []).concat(r.fixed))];
     if (r.left.length) s.left = [...new Set((s.left || []).concat(r.left))];
   });
+  // a sentence about another product type (the model had it): flagged on its field — "Replace this sentence" is in the family card
+  fyWrongOf({ title: CL.ai.title && CL.ai.title.text, bullets: CL.ai.bullets && CL.ai.bullets.text, desc: CL.ai.desc && CL.ai.desc.text, kw: CL.ai.kw && CL.ai.kw.text }).forEach(w => {
+    const s = CL.ai[w.f];
+    if (s && !s.err) s.left = [...new Set((s.left || []).concat([w.msg]))];
+  });
   // another child's colour or size left in the text: flagged on its field (said with its checks)
   const me = { colour: CL.colour, size: CL.size };
   const others = fyOthers(me, []);
@@ -47203,7 +47217,8 @@ function fyRowCheck(r, rows) {
     });
   }
   const leaks = fyLeaks(c, { colour: r.colour, size: r.size }, fyOthers({ colour: r.colour, size: r.size }, fyRowFacts(rows)));
-  return { ok: !msgs.length && !leaks.length, msgs, leaks };
+  const wrong = fyWrongOf(c);                                   // a sentence about another product type
+  return { ok: !msgs.length && !leaks.length && !wrong.length, msgs, leaks, wrong: wrong.map(w => w.msg), wrongAt: wrong };
 }
 /** Step 3's line: "All 4 rows follow the same format ✓" / "⚠ 1 of 4 rows differs from the family's format". */
 function fyRowsLine(rows) {
@@ -47219,7 +47234,7 @@ function fyRowsLine(rows) {
 function fyTagHtml(r, rows) {
   const x = fyRowCheck(r, rows);
   if (!x) return '';
-  return x.ok ? '<span class="fy-tag is-ok" title="Family format ✓">⧉✓</span>' : `<span class="fy-tag is-bad" title="${fyEsc('⚠ differs: ' + x.msgs.concat(x.leaks).join(' · '))}">⧉⚠</span>`;
+  return x.ok ? '<span class="fy-tag is-ok" title="Family format ✓">⧉✓</span>' : `<span class="fy-tag is-bad" title="${fyEsc('⚠ ' + x.msgs.concat(x.leaks, x.wrong || []).join(' · '))}">⧉⚠</span>`;
 }
 /** The open row: "Family format ✓" / "⚠ differs: …", the heading question, "Compare with siblings". */
 function fyRowHtml(r, rows) {
@@ -47228,8 +47243,10 @@ function fyRowHtml(r, rows) {
   const a = FF.fyAsk && FF.fyAsk.key === r.key ? FF.fyAsk : null;
   const ask = a ? `<div class="fy-ask" data-fy-ask>Bullet ${a.i + 1}: you wrote the heading <b>${fyEsc(a.to)}</b> — the family's is <b>${fyEsc(a.from)}</b>. Apply this heading to all rows? `
     + `<button type="button" class="sp-main" data-fy="all" style="width:auto;padding:3px 12px">Yes — every row</button> <button type="button" class="ghost im-b" data-fy="one">No — only this row</button></div>` : '';
-  const line = x.ok ? '<div class="fy-line ff-ok" data-fy-line>Family format ✓</div>' : `<div class="fy-line ff-warn" data-fy-line>⚠ differs: ${fyEsc(x.msgs.concat(x.leaks).join(' · '))}</div>`;
-  return line + ask + fyCompareHtml(r, rows);
+  const diff = x.msgs.concat(x.leaks);
+  const line = x.ok ? '<div class="fy-line ff-ok" data-fy-line>Family format ✓</div>' : diff.length ? `<div class="fy-line ff-warn" data-fy-line>⚠ differs: ${fyEsc(diff.join(' · '))}</div>` : '';
+  const wrong = (x.wrongAt || []).map(w => `<div class="fy-line ff-warn" data-fy-wrong-row>⚠ ${fyEsc(w.msg)} <small class="muted">"${fyEsc(w.sentence.slice(0, 110))}"</small> ${fyReplBtn(w)}</div>`).join('');
+  return line + wrong + ask + fyCompareHtml(r, rows);
 }
 /** A row's bullet heading changed (typed in the open row): ask "Apply this heading to all rows?" — once per heading. */
 function fyHeadEdit(key, after) {
@@ -47330,9 +47347,15 @@ function fyCardHtml() {
   const flags = sk.flags.map(f => `<div class="ff-warn" data-fy-flag>⚠ ${fyEsc(f)}</div>`).join('')
     + (sk.flags.length ? `<div class="cn-row"><button type="button" class="ghost im-b" data-fy="fixprep">Fix the whole family — prepare it (nothing is sent)</button></div>` : '') + fyFixHtml();
   const note = CL.fy && CL.fy.note ? `<div class="ff-warn" data-fy-note>${fyEsc(CL.fy.note)}</div>` : '';
+  // another product type's words: in the family's children (the model first), and in the new child — each with "Replace this sentence"
+  const kidsWrong = [md].concat(sk.rows.filter(r => r !== md)).filter(r => r.wrong.length);
+  const fam = kidsWrong.length ? `<div class="fy-wrong" data-fy-wrong><b>Wrong product in the family</b>${kidsWrong.map(r => r.wrong.map(w => `<div class="ff-warn">⚠ ${fyEsc(w.msg)} <small class="muted">— ${fyEsc(r.m.sku)}${r === md ? ' (the model)' : ''}: "${fyEsc(w.sentence.length > 110 ? w.sentence.slice(0, 110) + '…' : w.sentence)}"</small></div>`).join('')).join('')}`
+    + (md.wrong.length ? '' : `<small class="muted">the model ${fyEsc(md.m.sku)} has none — the new child is written from it</small>`) + '</div>' : '';
+  const mine = CL.colour || CL.size || (CL.ai && Object.keys(CL.ai).length) ? fyWrongOf(fyNewText()) : [];
+  const newWrong = mine.length ? `<div class="fy-wrong" data-fy-wrong-new><b>In the new child</b>${mine.map(w => `<div class="ff-warn">⚠ ${fyEsc(w.msg)} <small class="muted">"${fyEsc(w.sentence.length > 110 ? w.sentence.slice(0, 110) + '…' : w.sentence)}" → "${fyEsc(fyRulesSentence(w.f === 'bullets' ? (fyHead(fyBl(fyNewText().bullets)[w.i]) || {}).key : ''))}"</small> ${fyReplBtn(w)}</div>`).join('')}</div>` : '';
   const cmp = sk.rows.length ? `<details class="fy-cmpbox" data-fy-cmp><summary>Compare with siblings</summary>${fyCompareTable(fyStep2Cols(sk))}</details>` : '';
   return `<div class="cw-card fy-card" data-fy-card>${head}${sw}`
-    + busy + sum + srcOdd + opts + skel + heads + flags + note + (fySeatPt() ? fySeatsHtml() : '') + cmp + '</div>';
+    + busy + sum + srcOdd + opts + skel + heads + fam + newWrong + flags + note + (fySeatPt() ? fySeatsHtml() : '') + cmp + '</div>';
 }
 // step 2's compare: the new child's prepared (or chosen) text next to the model and one more sibling
 function fyStep2Cols(sk) {
@@ -47486,6 +47509,116 @@ function fyFixHtml() {
     + `<div class="cn-row"><button type="button" class="${n ? 'sp-main' : 'ghost im-b'}" data-fy="fixsend" style="width:auto;padding:4px 14px"${n ? '' : ' disabled'}>Apply to the ${n} ticked — Amazon checks first</button><button type="button" class="ghost im-b" data-fy="fixclose">Close</button></div></div>`;
 }
 
+/* ----- WRONG PRODUCT: a sentence about ANOTHER product type (pillow covers inside a tablecloth family, a tablecloth inside a pillow family) ----- */
+// [phrase, the product it names, its group] — a group's own companions are never wrong (a tablecloth may name napkins or a runner;
+// a quilt may name a pillow sham); "drape" and "dress up" are table words, not other products, so they are not listed
+const FY_WRONG = [
+  ['tablecloth', 'tablecloths', 'table'], ['table cloth', 'tablecloths', 'table'], ['table cover', 'tablecloths', 'table'], ['napkin', 'napkins', 'table'], ['serviette', 'napkins', 'table'],
+  ['placemat', 'placemats', 'table'], ['place mat', 'placemats', 'table'], ['table runner', 'table runners', 'table'], ['coaster', 'coasters', 'table'],
+  ['tea towel', 'kitchen towels', 'table'], ['kitchen towel', 'kitchen towels', 'table'], ['dish towel', 'kitchen towels', 'table'], ['apron', 'aprons', 'table'],
+  ['throw pillow cover', 'pillow covers', 'bed'], ['pillow cover', 'pillow covers', 'bed'], ['cushion cover', 'pillow covers', 'bed'], ['pillowcase', 'pillow covers', 'bed'], ['pillow case', 'pillow covers', 'bed'],
+  ['pillow sham', 'pillow covers', 'bed'], ['pillow insert', 'pillow covers', 'bed'], ['cushion', 'pillow covers', 'bed'], ['pillow', 'pillow covers', 'bed'], ['zipper', 'pillow covers', 'bed'],
+  ['zip closure', 'pillow covers', 'bed'], ['hidden zip', 'pillow covers', 'bed'], ['concealed zip', 'pillow covers', 'bed'], ['duvet cover', 'duvet covers', 'bed'], ['duvet', 'duvet covers', 'bed'],
+  ['comforter', 'duvet covers', 'bed'], ['quilt', 'quilts', 'bed'], ['bedspread', 'quilts', 'bed'], ['coverlet', 'quilts', 'bed'], ['curtain', 'curtains', 'bed'],
+  ['tote bag', 'bags', 'bag'], ['tote', 'bags', 'bag'], ['kaftan', 'kaftans', 'wear'], ['caftan', 'kaftans', 'wear'],
+].map(([w, product, group]) => ({ w, product, group, re: new RegExp(`(^|[^\\p{L}])(${w.split(' ').join('[\\s-]+')}(?:s|es)?)(?![\\p{L}])`, 'iu') }));
+/** The group of a product type: table linen, bedding / home, bags, clothes — '' for anything else (never judged). */
+function fyGroupOf(pt) {
+  const p = String(pt || '').toUpperCase();
+  if (/TABLE|NAPKIN|PLACE|RUNNER|COASTER|TOWEL|APRON/.test(p)) return 'table';
+  if (/PILLOW|CUSHION|QUILT|DUVET|BED|CURTAIN|SHAM|COMFORTER/.test(p)) return 'bed';
+  if (/BAG|TOTE|HANDBAG|POUCH/.test(p)) return 'bag';
+  if (/DRESS|KAFTAN|CAFTAN|APPAREL|SHIRT/.test(p)) return 'wear';
+  return '';
+}
+// the sentences of a text (each keeps its own end: . ! ? ;)
+const fySentences = s => String(s || '').match(/[^.!?;]+(?:[.!?;]+|$)/g) || [];
+/** Another product type's word in a text: { word, product, sentence } or null. */
+function fyWrongIn(text, group) {
+  if (!group || !text) return null;
+  for (const e of FY_WRONG) {
+    if (e.group === group) continue;
+    const m = String(text).match(e.re);
+    if (m) return { word: m[2], product: e.product, sentence: (fySentences(text).find(x => e.re.test(x)) || String(text)).trim() };
+  }
+  return null;
+}
+/** Every field of a text that talks about another product: [{ f (title | bullets | desc | kw), i, where, product, word, sentence, msg }]. */
+function fyWrongOf(c, pt) {
+  const group = fyGroupOf(pt || CL.pt);
+  if (!group || !c) return [];
+  const out = [];
+  const add = (f, i, where, t) => { const w = fyWrongIn(t, group); if (w) out.push(Object.assign({ f, i, where, msg: `${where} talks about ${w.product} — wrong product` }, w)); };
+  add('title', -1, 'The title', c.title);
+  fyBl(c.bullets).forEach((b, i) => add('bullets', i, `Bullet ${i + 1}`, b));
+  add('desc', -1, 'The description', c.desc);
+  add('kw', -1, 'The search terms', c.kw);
+  return out;
+}
+// our product's word and its own use (create-new.js CN_USE), the new child's size as the family writes it
+function fyProductWord() { const p = (CL.wb && CL.wb.product) || (typeof cnProductOf === 'function' ? cnProductOf(CL.pt) : '') || String(CL.pt || '').toLowerCase().replace(/_/g, ' '); return String(p || '').trim(); }
+/** Our rules' sentence for this product, in place of a wrong one: an "Includes" line → "1 Tablecloth 90x60 Inch."; else what the product is for
+ *  ("A tablecloth for the dining table, …") — never a fact we do not have. */
+function fyRulesSentence(headKey) {
+  const prod = fyProductWord() || 'product';
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const F = typeof clF === 'function' ? clF() : null;
+  const size = (F && F.fmt) || CL.size || '';
+  if (/include|in the box|package|set|pack/i.test(headKey || '')) return `1 ${cap(prod)}${size ? ' ' + size : ''}.`;
+  const says = typeof cnUseOf === 'function' ? cnUseOf(prod).says : '';
+  return says ? `${/^[aeiou]/i.test(prod) ? 'An' : 'A'} ${prod.toLowerCase()} ${says}.` : `${cap(prod)}${size ? ', ' + size : ''}.`;
+}
+/** A text with its wrong-product sentence(s) replaced by our rules' sentence (the bullet's heading kept); search terms: the words removed. */
+function fyFixWrong(text, f) {
+  const group = fyGroupOf(CL.pt);
+  const s = String(text || '');
+  if (!group || !fyWrongIn(s, group)) return s;
+  if (f === 'kw') {
+    let k = s;
+    FY_WRONG.filter(e => e.group !== group).forEach(e => { k = k.replace(new RegExp(e.re.source, 'giu'), '$1'); });
+    return k.replace(/\s{2,}/g, ' ').trim();
+  }
+  const h = f === 'bullets' ? fyHead(s) : null;
+  const body = h ? h.body : s;
+  let done = false;
+  const parts = fySentences(body).map(x => {
+    if (!fyWrongIn(x, group)) return x;
+    if (done) return '';                                   // a second wrong sentence in the same text: out
+    done = true;
+    return (/^\s/.test(x) ? ' ' : '') + fyRulesSentence(h ? h.key : '');
+  });
+  const nb = parts.join('').replace(/\s{2,}/g, ' ').trim();
+  return h ? `${h.raw} ${nb}` : nb;
+}
+/** "Replace this sentence" (the new child): its prepared text and the text in its boxes — every step-3 row is written from these. */
+function fyReplace(f, i) {
+  const fix = v => (f === 'bullets' ? (Array.isArray(v) ? v.map((b, k) => (k === i || i < 0 ? fyFixWrong(b, f) : b)) : v) : fyFixWrong(v, f));
+  const key = f === 'desc' ? 'desc' : f;
+  let n = 0;
+  if (CL.ai && CL.ai[f] && !CL.ai[f].err) { const was = JSON.stringify(CL.ai[f].text); CL.ai[f].text = fix(CL.ai[f].text); if (JSON.stringify(CL.ai[f].text) !== was) n++; if (CL.ai[f].left) CL.ai[f].left = CL.ai[f].left.filter(x => !/— wrong product$/.test(x)); }
+  if (f === 'bullets') {
+    // the boxes: the i-th FILLED bullet
+    let k = -1;
+    const was = JSON.stringify(CL.bullets || []);
+    CL.bullets = (CL.bullets || []).map(b => { if (!String(b || '').trim()) return b; k++; return k === i || i < 0 ? fyFixWrong(b, f) : b; });
+    if (JSON.stringify(CL.bullets) !== was) n++;
+  } else if (CL[key] != null) { const was = CL[key]; CL[key] = fyFixWrong(CL[key], f); if (CL[key] !== was) n++; }
+  // step 3: a row's own text too
+  if (typeof FF !== 'undefined' && typeof ffS === 'function') {
+    Object.values(ffS().over || {}).forEach(o => { if (!o) return; if (f === 'bullets' && Array.isArray(o.bullets)) o.bullets = fix(o.bullets); else if (f !== 'bullets' && o[key] != null) o[key] = fyFixWrong(o[key], f); });
+    FF.memo.k = ''; FF.cmemo.clear(); FF.checked = null;
+  }
+  CL.msg = n ? `Replaced: ${f === 'bullets' ? `bullet ${i + 1}` : f === 'desc' ? 'the description' : f === 'kw' ? 'the search terms' : 'the title'} now talks about ${fyProductWord().toLowerCase() || 'this product'} only (our rules' sentence).` : CL.msg;
+  if (typeof clDraftSoon === 'function') clDraftSoon();
+  return n;
+}
+// the new child's text as it stands: the prepared suggestions, else the boxes
+function fyNewText() {
+  const pick = (f, v) => (CL.ai && CL.ai[f] && !CL.ai[f].err && CL.ai[f].text != null && !CL.ai[f].used ? CL.ai[f].text : v);
+  return { title: pick('title', CL.title), bullets: pick('bullets', CL.bullets), desc: pick('desc', CL.desc), kw: pick('kw', CL.kw) };
+}
+const fyReplBtn = w => `<button type="button" class="ghost im-b" data-fy="repl" data-fy-f="${w.f}" data-fy-i="${w.i}">Replace this sentence</button>`;
+
 /* ----- clicks ----- */
 function fyClick(el) {
   const act = el.dataset.fy;
@@ -47493,6 +47626,8 @@ function fyClick(el) {
   if (act === 'all') return fyAnswer(true);
   if (act === 'one') return fyAnswer(false);
   const draw = () => (typeof clDraw === 'function' ? clDraw() : null);
+  // a sentence about another product → our rules' sentence for this one (the new child; every row follows)
+  if (act === 'repl') { fyReplace(el.dataset.fyF, Number(el.dataset.fyI)); return draw(); }
   // house style across the family: prepared (old vs new), ticked, then the one send path
   if (act === 'fixprep') { FY.fix = { at: Date.now(), items: fyFamFix() }; return draw(); }
   if (act === 'fixall') { if (FY.fix) FY.fix.items.forEach(x => { x.tick = true; }); return draw(); }

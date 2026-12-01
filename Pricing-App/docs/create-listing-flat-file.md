@@ -371,5 +371,11 @@ when different) change.
 - **Fix the whole family:** under the house-style flag ("The family writes 80x120 Inch (2 of 7 children) …") a button prepares every
   child's fixed text (title, bullets, description, search terms — sizes bigger first), old vs new, nothing sent; the ticked ones go
   through the one send path (Amazon checks first, then you approve).
-- Tests: `tests/family-format-test.js` (73); `listing-ai-newlisting-test.js` sets the follow_family blocks aside when it compares
+- **Wrong product:** before a child is used as the model, its title / bullets / description / search terms are read for another product
+  type's words — pillow, cushion, zipper, pillow insert, duvet, curtain … in a table-linen family; tablecloth, napkin, placemat … in a pillow /
+  bedding family (a family's own companions never count: a tablecloth may name napkins or a runner). The default model is the majority
+  group's child without any. Flagged on the family card ("Bullet 3 talks about pillow covers — wrong product", each child, its sentence)
+  and in the new child, with "Replace this sentence": our rules' sentence for this product (an Includes line → "1 Tablecloth 90x60 Inch.";
+  else what the product is for — nothing invented), heading kept. Step 3: per row, in the open row (Replace there too) and in Check rows (a warning).
+- Tests: `tests/family-format-test.js` (88); `listing-ai-newlisting-test.js` sets the follow_family blocks aside when it compares
   ListingAI.gs with its baseline.
