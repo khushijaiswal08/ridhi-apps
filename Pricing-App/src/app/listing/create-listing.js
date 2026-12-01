@@ -192,6 +192,8 @@ function clCloneTake(sku, m, fromAmazon) {
     CL.msg = `Copied ${sku}: product type ${m.pt || '—'}${m.psku ? ', parent ' + m.psku : ''}. Type the new colour(s), size(s) and price below.`;
     if (typeof cwAutoTpl === 'function') cwAutoTpl();
   }
+  // the family's format: learnt again for this copy (siblings the cache lacks are read from Amazon) — family-format.js
+  if (typeof fyAfterClone === 'function') fyAfterClone();
   clDraftSoon();
   return true;
 }
@@ -577,7 +579,8 @@ function clFix(field, text, c, F) {
 }
 async function clAiWrite(o) {
   o = o || {};
-  const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
+  // o.rules: our rules only, no AI question (Follow the family's own text — family-format.js)
+  const ai = !o.rules && typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
   if ((!ai && !o.prep) || !CL.src) return null;
   CL.busy = o.prep ? 'prep' : 'ai';
   clDraw();
@@ -645,6 +648,7 @@ function clAiUse(field, quiet) {
 /** Use all: every suggestion into its box. */
 function clAiUseAll() {
   const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length;
+  if (typeof fyUseHl === 'function') fyUseHl();                  // a family's Item Highlights too (family-format.js)
   CL.msg = n ? `${n} suggestion${n === 1 ? '' : 's'} put in the boxes — the checks below follow them.` : CL.msg;
   clDraftSoon();
   clDraw();
@@ -661,10 +665,13 @@ async function clPrepare() {
   clDraw();
   if (!CL.sku) { const sg = clSkuSuggest(); if (sg) { CL.sku = sg.sku; CL.skuSug = sg; } }
   if (!CL.schema && CL.pt) { await clSchemaRead(); CL.busy = 'prep'; }
-  await clAiWrite({ prep: true });
+  // a family with children: written in the family's format, from its model sibling (family-format.js)
+  const fam = typeof fyActive === 'function' && fyActive();
+  if (fam) await fyPrepare(); else await clAiWrite({ prep: true });
   CL.prepared = Date.now();
   const n = Object.values(CL.ai).filter(s => s && !s.err).length;
-  CL.msg = `Prepared: ${n} of 4 texts suggested${Object.values(CL.ai).some(s => s && s.by === 'rules') ? ' (from the clone, fixed by our rules — the AI is not set up)' : ''}. Use each one, or Use all.`;
+  CL.msg = fam && CL.fy ? `Prepared in the family's format (model ${CL.fy.model}${CL.fy.by === 'ai' && !CL.fy.note ? ', ✨ AI' : ', our rules'}): ${n} of 4 texts — the same headings and order; only the colour, size and shape are this child's. Use each one, or Use all.`
+    : `Prepared: ${n} of 4 texts suggested${Object.values(CL.ai).some(s => s && s.by === 'rules') ? ' (from the clone, fixed by our rules — the AI is not set up)' : ''}. Use each one, or Use all.`;
   CL.busy = '';
   clDraftSoon();
   clDraw();

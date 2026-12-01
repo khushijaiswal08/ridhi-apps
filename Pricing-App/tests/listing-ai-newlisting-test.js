@@ -46,11 +46,16 @@ let base = '';
 try { base = cp.execSync('git show 1aeb341e:Pricing-API/ListingAI.gs', { cwd: path.join(__dirname, '..', '..'), maxBuffer: 1e8 }).toString('utf8'); } catch (e) { base = ''; }
 if (base) {
   const B = new Function(base + '\n;return { AI_SYSTEM, AI_TASKS, aiPageFacts_ };')();
+  // (2 Dec 2026: the follow_family task — Create Listing "Follow the family" — is added in its own blocks, set aside here; tested in
+  //  family-format-test.js. The status answer lists the tasks.)
   const outside = t => t.slice(0, t.indexOf('NEW LISTING FROM COMPETITORS')) + t.slice(t.indexOf('READ-ONLY ANSWERS'));
   ok('every other part of the prompt (titles fix, search terms &win= / &now=, every other task) is word for word as in 1aeb341e', outside(B.AI_SYSTEM) === outside(G.AI_SYSTEM));
-  ok('the task list and every answer shape unchanged', JSON.stringify(B.AI_TASKS) === JSON.stringify(G.AI_TASKS));
+  const others = T => JSON.stringify(Object.fromEntries(Object.entries(T).filter(([k]) => k !== 'follow_family')));
+  ok('the task list and every answer shape unchanged (follow_family added)', others(B.AI_TASKS) === others(G.AI_TASKS) && !!G.AI_TASKS.follow_family);
   // the file outside the new_listing prompt and its facts branch: the same lines
-  const strip = t => t.replace(/'NEW LISTING FROM COMPETITORS[\s\S]*?'READ-ONLY ANSWERS/, '').replace(/  if \(task === 'new_listing'\) \{\r?\n    var o = d\.ours[\s\S]*?competitors: comps \} \};\r?\n  \}/, '');
+  const strip = t => t.replace(/'NEW LISTING FROM COMPETITORS[\s\S]*?'READ-ONLY ANSWERS/, '').replace(/  if \(task === 'new_listing'\) \{\r?\n    var o = d\.ours[\s\S]*?competitors: comps \} \};\r?\n  \}/, '')
+    .replace(/ \*   follow_family {2,}[^\n]*\n \* {30,}[^\n]*\n/, '').replace(/\/\/ Create Listing "Follow the family"[^\n]*\nAI_TASKS\.follow_family = [^\n]*\n/, '')
+    .replace(/  if \(task === 'follow_family'\) \{\r?\n[\s\S]*?\r?\n  \}\r?\n/g, '').replace(', tasks: Object.keys(AI_TASKS) }', ' }');
   ok('the rest of the file is line for line the same (only the new_listing prompt and its facts changed)', strip(base) === strip(gs));
   for (const t of ['fix_first', 'title_template', 'bsr_why', 'category_suggest']) {
     const d = { items: [{ sku: 'A', level: 'imp', problems: ['p'] }], pt: 'TABLECLOTH', weekA: {}, weekB: {}, options: [{ id: '123', path: 'x' }] };

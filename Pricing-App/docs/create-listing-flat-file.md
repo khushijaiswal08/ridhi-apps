@@ -337,3 +337,32 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
   the package ×4 per size) → after "Use" on the three suggestions and the package per size: Check rows 0 errors, 0 red cells; the downloaded
   .xlsm 0 red cells. Tests: `tests/create-red-test.js` (59) on `tests/tablecloth2-fixture.js` (now with the real file's conditional
   formatting, red style and named formulas).
+
+## Follow the family — one format for every child (2 Dec 2026)
+
+`src/app/listing/family-format.js` (fy*). A new child is written in its family's format: the same bullet headings (exact text, capitals,
+punctuation, emoji), their order, the same sentences and description paragraphs — only its own colour, size, shape (and pattern / pack
+when different) change.
+
+- **Learn (Existing listing):** the copied SKU's siblings — the listing cache (parent SKU), Listing Health's parent ASIN, and up to 8 read
+  from Amazon (`?lfix=get`, read-only) when the cache lacks them. The **majority** form per field ("6 of 7 children use these headings",
+  title / description counts); siblings that disagree are shown side by side — "Use RTC308-12080 as the model". The skeleton in plain words
+  with the changing parts marked: `Bullet 1  SIZE: {size} {shape} — fits …`. A copied SKU that writes differently is said; the model is the
+  majority's (or the one picked). House style the family breaks (a size smaller-first) is kept and flagged ("fix the whole family?").
+- **Write (✨ Prepare):** from the model sibling's text — its colour / size / shape swapped for the new child's by the same rules as every
+  row (aiTitleAutoFix / aiTextSwap), the headings put back exactly; another child's colour or size left anywhere is flagged on that field.
+  "Change family format" (tick) = the old free Prepare.
+- **AI:** when the backend's status lists `follow_family` (ListingAI.gs — Umesh), ✨ asks it with the headings, the model's text, this
+  child's facts and the model's (was); an answer with another heading / order, or the model's colour / size left in, is **rejected** →
+  our rules' text (said). Until it is deployed: the usual four AI questions; bullets with other headings → the family's (our rules).
+  Item Highlights: the model's, swapped, put in by Use all when the box is empty.
+- **New listing tab:** the first child's chosen text (Use) is the format; every colour × size row is written from it. Changing a row's
+  bullet heading asks "Apply this heading to all rows?" — Yes: every row; No: only this row, flagged as different.
+- **Step 3:** "All 4 rows follow the same format ✓" / "⚠ 1 of 4 rows differs …"; per row ⧉✓ / ⧉⚠ in its Check cell; the open row
+  "Family format ✓" or "⚠ differs: bullet 3 heading 'Includes:' vs family 'INCLUDES:'", and "Compare with siblings" (the row next to the
+  model and one more sibling, headings aligned, facts marked). Check rows warns (never blocks): another heading / order / count, a
+  missing heading, another child's colour or size in the row.
+- Not changed by the swap: sentences whose meaning depends on the size but name no size ("fits six to eight people") stay as the model
+  writes them — read them for a much smaller or bigger size.
+- Tests: `tests/family-format-test.js` (53); `listing-ai-newlisting-test.js` sets the follow_family blocks aside when it compares
+  ListingAI.gs with its baseline.

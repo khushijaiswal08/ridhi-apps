@@ -302,7 +302,8 @@ function cwDraw() {
   const tabs = `<div class="seg sp-switch" id="cwSwitch" role="group" aria-label="What to create">${CW_TABS.map(([v, t, s]) => `<button type="button" class="segbtn${CL.mode === v ? ' on' : ''}" data-cw="tab" data-cw-v="${v}" aria-pressed="${CL.mode === v}">${t}<small>${s}</small></button>`).join('')}</div>`;
   let body = '';
   if (n === 1) body = cwStep1Html();
-  else if (n === 2) body = (typeof sfHtml === 'function' ? sfHtml() : '') + (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml() + cwWriteHtml();
+  else if (n === 2) body = (typeof sfHtml === 'function' ? sfHtml() : '') + (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml()
+    + (CL.mode !== 'new' && typeof fyCardHtml === 'function' ? fyCardHtml() : '') + cwWriteHtml();       // Follow the family (family-format.js)
   else body = cwStep3Html();
   const how = CW_HOW[n] ? `<details class="cw-howto" data-cw-howto><summary>How it works — step ${n}</summary><ol>${CW_HOW[n].map(l => `<li>${cwEsc(l)}</li>`).join('')}</ol></details>` : '';
   // why Next is disabled — under it in words, each with its button; the same words when Next is hovered (a disabled button shows no title in

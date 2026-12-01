@@ -33,7 +33,8 @@
 
 const AI_TASKS = ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check',
   'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas',
-  'new_listing'];                              // Create Listing B · New — from competitors (create-new.js, 30 Nov 2026)             // PART 2: the page tasks
+  'new_listing',                               // Create Listing B · New — from competitors (create-new.js, 30 Nov 2026)             // PART 2: the page tasks
+  'follow_family'];                            // Create Listing: a new child in its family's format (family-format.js, 2 Dec 2026)
 const AI_STYLED = ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'title_template'];   // follow an approved house style
 const AI_LIMIT_DEF = 80;
 const AI_SCREEN = { lc: 'Listing Errors', send: 'AI suggestion', tt: 'Titles · Fix all', kf: 'Search terms · Fix all', ipg: 'IP & Trademark Guard' };
@@ -51,13 +52,15 @@ const AI_WAIT_API_MS = 120000;                  // how long the status check wai
 // true only when the backend said it has the key; until then (and when it is not set up) every ✨ button is hidden.
 const aiOn = () => AI.ready === true;
 function aiSessionGet() { try { const v = JSON.parse(sessionStorage.getItem(AI_SESSION_KEY) || 'null'); return v && typeof v.ready === 'boolean' ? v : null; } catch (e) { return null; } }
-function aiSessionSet(ready) { try { sessionStorage.setItem(AI_SESSION_KEY, JSON.stringify({ ready, at: Date.now() })); } catch (e) { /* private window: asked again next load */ } }
+function aiSessionSet(ready) { try { sessionStorage.setItem(AI_SESSION_KEY, JSON.stringify({ ready, at: Date.now(), tasks: AI.tasks || null })); } catch (e) { /* private window: asked again next load */ } }
+// Does the backend have this task? Its status answer lists its tasks (ListingAI.gs from 2 Dec 2026); an older backend lists none.
+const aiHas = task => Array.isArray(AI.tasks) && AI.tasks.includes(task);
 /** The one status check: GET ?ai=ask&task=status → { ok, ready, monthUsd, limitUsd }. A backend without the route, a failed call or
  *  ready: false → hidden. Asked once per page load (the session's answer is used when there is one). Returns the promise of AI.ready. */
 function aiStatusCheck() {
   if (AI.status) return AI.status;
   const kept = aiSessionGet();
-  if (kept) { AI.ready = kept.ready; if (AI.ready) aiStyleOkLoad(); AI.status = Promise.resolve(AI.ready); return AI.status; }
+  if (kept) { AI.ready = kept.ready; AI.tasks = Array.isArray(kept.tasks) ? kept.tasks : null; if (AI.ready) aiStyleOkLoad(); AI.status = Promise.resolve(AI.ready); return AI.status; }
   if (typeof API === 'undefined') { AI.ready = false; AI.status = Promise.resolve(false); return AI.status; }   // a page with no backend at all
   AI.status = (async () => {
     const t0 = Date.now();
@@ -66,6 +69,7 @@ function aiStatusCheck() {
     let reply = null;
     try { reply = await aiGet({ ai: 'ask', task: 'status' }); } catch (e) { reply = null; }
     AI.ready = !!(reply && reply.ok && reply.ready === true);
+    AI.tasks = reply && Array.isArray(reply.tasks) ? reply.tasks.map(String) : null;
     if (reply && reply.monthUsd != null) AI.month = Number(reply.monthUsd) || 0;
     if (reply && reply.limitUsd != null) AI.limit = Number(reply.limitUsd) || AI_LIMIT_DEF;
     if (reply) aiSessionSet(AI.ready);                 // a failed call is not kept: the next page load asks again

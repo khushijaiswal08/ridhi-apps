@@ -27,6 +27,8 @@
  *   ip_rewrite                        Claude Haiku (AI_MODEL_FAST, default claude-haiku-5-5) — only the sentence with &word=, in &field=
  *   error_explain                     Haiku — Amazon's issue &code= in simple English, and the fix in Sellora's screens
  *   image_check                       Sonnet — the MAIN picture only: white background? text or watermark? does the product fill ~85%?
+ *   follow_family                     Sonnet — Create Listing (2 Dec 2026): a NEW child written in its family's format from a model
+ *                                     sibling's text (&d=): only the facts change; the bullet headings and their order exactly kept.
  * Every task answers ONLY as JSON (structured outputs), parsed safely.
  * PART 2 (20 Nov 2026) — read-only answers from the facts the page sends in &d= (JSON numbers, ids and rule names — never listing text):
  *   fix_first                         Haiku — the best 10 of the top 20 Critical / Important listings for today, one line each
@@ -120,6 +122,8 @@ AI_TASKS.bundle_ideas = { fast: true, effort: 'low', page: true, schema: aiObj_(
 // a description and search terms in one answer; the competitors' text (&d=) is inspiration only. Sellora checks and fixes every option.
 AI_TASKS.new_listing = { fast: false, effort: 'medium', page: true, style: true, schema: aiObj_({ titles: { type: 'array', items: AI_STR }, bullets: { type: 'array', items: AI_STR },
   highlights: AI_STR, description: AI_STR, kw: AI_STR, why: AI_STR }) };
+// Create Listing "Follow the family" (2 Dec 2026): a new child in its family's format — the model sibling's text with only this child's facts
+AI_TASKS.follow_family = { fast: false, effort: 'medium', page: true, schema: aiObj_({ title: AI_STR, bullets: { type: 'array', items: AI_STR }, description: AI_STR, kw: AI_STR, highlights: AI_STR, why: AI_STR }) };
 // the writing tasks that follow an approved house style guide
 ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite'].forEach(function (t) { AI_TASKS[t].style = true; });
 var AI_LEARN = {
@@ -234,6 +238,16 @@ var AI_SYSTEM = [
 '   important words (for our textiles only), the product words, the true words of FACTS.common and FACTS.win, at most FACTS.kwMax',
 '   bytes, no season word.',
 '',
+'FOLLOW THE FAMILY (task follow_family, 2 Dec 2026): a NEW child of one of our families, written in the family\'s own format.',
+'   FACTS.model is the text of one child of the family (the model); FACTS.heads are its bullet headings in order ("" = a bullet',
+'   with no heading); FACTS.ours are the new child\'s facts (colour, size, shape, product, pattern, pack); FACTS.was are the model\'s',
+'   own colour, size and shape. Write the new child\'s title, bullets, description, search terms (kw) and Item Highlights (highlights)',
+'   by changing ONLY the facts: the model\'s colour → FACTS.ours.colour, its size → FACTS.ours.size written exactly so, its shape →',
+'   FACTS.ours.shape, its pattern or pack only when FACTS.ours gives another one. Everything else stays word for word: the same number',
+'   of bullets, each starting with exactly its heading from FACTS.heads in the same order (the same capitals, punctuation and emoji),',
+'   the same sentences, the same description paragraphs and line breaks. Never add, remove, rename or reorder a heading; never write',
+'   a FACTS.was value; never invent a fact. The title at most FACTS.max characters, the search terms at most FACTS.kwMax bytes.',
+'',
 'READ-ONLY ANSWERS (only from FACTS — when a fact is missing, say which one is missing; never guess a number or a cause):',
 'FIX FIRST (task fix_first): from FACTS.items pick the best 10 to fix today (Critical before Important, then the most sales or stock)',
 '   and write ONE simple line each, under 120 characters, naming the problem and why it costs sales, e.g. "Hidden from search and has',
@@ -268,7 +282,7 @@ function aiAsk_(p) {
     if (task === 'style_notes' || task === 'style_guide') def = null;          // the learning's own steps: never from the page
     if (!def && task !== 'status' && task !== 'style_get' && task !== 'learn_style') return { ok: false, reason: 'Unknown AI task "' + task.slice(0, 30) + '"' };
     // the one cheap status call (no Claude call): is the key set, and this month's spend
-    if (task === 'status') { var st = aiMonth_(); return { ok: true, ready: !!prop_('CLAUDE_API_KEY'), monthUsd: aiRound_(st.usd), limitUsd: st.limit }; }
+    if (task === 'status') { var st = aiMonth_(); return { ok: true, ready: !!prop_('CLAUDE_API_KEY'), monthUsd: aiRound_(st.usd), limitUsd: st.limit, tasks: Object.keys(AI_TASKS) }; }
     if (task === 'style_get') return aiStyleGet_();
     if (task === 'learn_style') return aiLearnStart_(String(p.by || '').slice(0, 80));
     var brand = String(p.brand || '').toUpperCase() === 'CPC' ? 'CPC' : 'SP';
@@ -620,6 +634,18 @@ function aiPageFacts_(task, brand, p) {
       words: (d.words || []).slice(0, 20).map(function (w) { return aiCut_(w, 40); }), avoid: (d.avoid || []).slice(0, 30).map(function (w) { return aiCut_(w, 40); }),
       common: (d.common || []).slice(0, 30).map(function (w) { return aiCut_(w, 30); }), win: (d.win || []).slice(0, 25).map(function (w) { return aiCut_(w, 40); }), competitors: comps } };
   }
+  if (task === 'follow_family') {
+    var fm = d.model || {}, fo = d.ours || {}, fw = d.was || {};
+    var keep = function (v, n) { return String(v == null ? '' : v).replace(/[ \t]+/g, ' ').trim().slice(0, n); };      // the description's line breaks kept
+    var fbl = (fm.bullets || []).slice(0, 10).map(function (x) { return aiCut_(x, 450); }).filter(Boolean);
+    if (!fm.title || !fbl.length) return { ok: false, reason: 'No model text from the family' };
+    if (!fo.colour && !fo.size) return { ok: false, reason: 'Type the new colour or size first' };
+    return { ok: true, pt: '', facts: { brand: label, heads: (d.heads || []).slice(0, 10).map(function (h) { return aiCut_(h, 40); }),
+      model: { title: aiCut_(fm.title, 220), bullets: fbl, description: keep(fm.description, 1800), kw: aiCut_(fm.kw, 300), highlights: aiCut_(fm.highlights, 300) },
+      ours: { colour: aiCut_(fo.colour, 60), size: aiCut_(fo.size, 40), shape: aiCut_(fo.shape, 30), product: aiCut_(fo.product, 60), pattern: aiCut_(fo.pattern, 60), pack: aiCut_(fo.pack, 40) },
+      was: { colour: aiCut_(fw.colour, 60), size: aiCut_(fw.size, 40), shape: aiCut_(fw.shape, 30) },
+      max: Math.min(200, Math.max(60, Number(d.max) || 200)), kwMax: Math.min(500, Math.max(50, Number(d.kwMax) || 249)) } };
+  }
   return { ok: false, reason: 'Unknown AI task' };
 }
 
@@ -656,6 +682,13 @@ function aiShapePage_(task, j, facts) {
     if (!titles.length || !bl.length) return { ok: false, reason: 'The AI gave no titles or no bullets' };
     return { ok: true, result: { titles: titles, bullets: bl, highlights: line(j.highlights, 600), description: String(j.description || '').replace(/\s+$/, '').slice(0, 2200).trim(),
       kw: line(j.kw, 600).replace(/[,;]+/g, ' ').replace(/\s+/g, ' ') } };
+  }
+  if (task === 'follow_family') {
+    var fb = (j.bullets || []).map(function (x) { return line(x, 600); }).filter(Boolean), hs = f.heads || [];
+    if (!line(j.title, 200) || !fb.length) return { ok: false, reason: 'The AI gave no title or no bullets' };
+    if (fb.length !== hs.length || hs.some(function (h, i) { return h && fb[i].indexOf(h) !== 0; })) return { ok: false, reason: 'The AI changed the family\'s headings' };
+    return { ok: true, result: { title: line(j.title, 200), bullets: fb, description: String(j.description || '').replace(/\s+$/, '').slice(0, 2200).trim(),
+      kw: line(j.kw, 600).replace(/[,;]+/g, ' ').replace(/\s+/g, ' '), highlights: line(j.highlights, 600) } };
   }
   return { ok: false, reason: 'Unknown AI task' };
 }
