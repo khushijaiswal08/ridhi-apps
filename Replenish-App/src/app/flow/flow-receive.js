@@ -176,13 +176,14 @@ async function flowStandUse(no, key, toKey, qty, note) {
   if (!(q > 0) || q > most + 1e-9) return `Type how much — at most ${flowQtyTxt(most, x.unit)} (what stands, and what the line still needs).`;
   if (x.unit === 'pcs' && q !== Math.round(q)) return 'Pieces are whole.';
   const now = new Date().toISOString(), date = dToday(), metres = flowR2(x.unit === 'pcs' ? (o.left ? o.metres * q / o.left : 0) : q);
-  let cno = flowChallanNo(date, false);
+  let cno = await flowServerNo(flowChallanNo(date, false));
   const ch = { no: cno, date, orderNo: y.r.orderNo, orders: [y.r.orderNo], vendor: { code: x.code, name: x.printer }, at: now, by: ME.email || '',
     standing: { from: no, key, sku: x.sku }, note: `From cloth standing with ${x.printer} (${no}, ${x.orderNo} · ${x.sku})${note ? ' — ' + note : ''}`,
     lines: [{ key: y.s.key, sku: obUC(y.r.sku), item: flowChItem(y.r), print: flowPrintWhat(y.r, y.s.plan), extras: [], fabric: (y.s.plan.fabric && y.s.plan.fabric.name) || x.fabric, pcs: x.unit === 'pcs' ? q : +y.r.qty || 0, metres }] };
   for (let k = 0, taken = []; ; k++) {
     let er = ''; try { er = await flowClaim('pt_flowChallans/' + cno, ch); } catch (e) { return 'Could not save: ' + (e.message || e); }
     if (!er) break;
+    if (k === 0) await flowChSeenFresh();   // the number was taken: read the numbers the server holds (18 Nov)
     if (k >= 15) return 'Could not get a free challan number — press Refresh and try again.';
     taken.push(cno); cno = flowChallanNo(date, false, taken); ch.no = cno;
   }
@@ -541,6 +542,41 @@ async function flowDateDecide(no, id, ok, why) {
   FLOW.ch = Object.assign({}, FLOW.ch, { [no]: Object.assign({}, FLOW.ch[no], { receipts: Object.assign({}, FLOW.ch[no].receipts, { [id]: nr }) }) });
   return '';
 }
+/** Due receive through the R-one backend: one call, one transaction. Returns '' or the plain reason. */
+async function flowDueRecvByBackend(base, rows, per, extra, o) {
+  const receipts = [...per.entries()].map(([no, items]) => ({ no, items }));
+  let record;
+  if (extra.length) {
+    const x0 = extra[0].x;
+    record = { test: extra.every(e => e.x.test), orders: [...new Set(extra.map(e => e.x.orderNo))], vendor: { code: x0.code, name: x0.printer }, deduct: o.deduct,
+      lines: extra.map(({ x, q }) => Object.assign({}, x.l, { orderNo: x.orderNo, extras: [], pcs: x.unit === 'pcs' ? q : (x.mPerPc ? Math.round(q / x.mPerPc) : 0), metres: flowR2(x.unit === 'pcs' ? q * x.mPerPc : q) })),
+      items: Object.fromEntries(extra.map(({ x, q }) => [x.l.key, q])) };
+  }
+  const requestId = 'due_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const r = await fetch(base + '/erp/action/due-receive', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ idToken, requestId, typedDate: o.typed, note: o.note, receipts, ...(record ? { record } : {}) }) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+  // show it at once on this page; the next refresh reads the saved challans anyway
+  const chNew = Object.assign({}, FLOW.ch), by = ME.email || '', closed = new Set(out.closed || []);
+  per.forEach((items, no) => {
+    const c = FLOW.ch[no]; if (!c) return;
+    const rc = Object.assign({ date: o.date, items, note: o.note, at: o.now, by, via: 'printed fabric in' }, o.dateAsk ? { dateAsk: o.dateAsk } : {});
+    chNew[no] = Object.assign({}, c, { receipts: Object.assign({}, c.receipts, { ['r_srv_' + requestId]: rc }) }, closed.has(no) ? { closed: { at: o.now, by, why: 'all received' } } : {});
+  });
+  if (out.record && record) chNew[out.record] = { no: out.record, date: o.date, orderNo: record.orders.join(', '), orders: record.orders, vendor: record.vendor, at: o.now, by,
+    recordOnly: true, noChallan: true, deduct: o.deduct, lines: record.lines, note: 'Printed goods received with no RFD challan — the cloth went without one' + (o.note ? ' · ' + o.note : ''),
+    receipts: { r0: Object.assign({ date: o.date, at: o.now, by, items: record.items, note: o.note, via: 'printed fabric in' }, o.dateAsk ? { dateAsk: o.dateAsk } : {}) },
+    closed: { at: o.now, by, why: 'received with no RFD challan — record' } };
+  FLOW.ch = chNew;
+  flowDueRecvSave.said = `Received from ${rows[0].printer}${per.size ? ` on ${[...per.keys()].join(', ')}` : ''}${out.record ? `${per.size ? '; ' : ' — '}no RFD challan for some of it, recorded on ${out.record}` : ''} (via the backend).`;
+  return '';
+}
 async function flowDueRecvSave(key, got, o) {
   const rows = flowDueOf(key); if (!rows.length) return 'Nothing is owed by that printer any more — press Refresh.';
   const typed = (o && o.date) || dToday(), note = (o && o.note) || '', deduct = !(o && o.deduct === false), now = new Date().toISOString();
@@ -567,6 +603,10 @@ async function flowDueRecvSave(key, got, o) {
   if (bad.length) return bad.join(' · ');
   if (!per.size && !extra.length) return 'Type what came back for at least one line.';
   for (const no of per.keys()) { const g = await flowGuard('ch_' + no); if (g) return g; }
+  /* THE NEW BACKEND (1 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js).
+   * On: every receipt and the no-challan record go in ONE server transaction, each challan read fresh — all or nothing. */
+  const backend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  if (backend) return flowDueRecvByBackend(backend, rows, per, extra, { typed, note, deduct, date, now, dateAsk });
   const patch = {}, made = [], chNew = Object.assign({}, FLOW.ch);
   per.forEach((items, no) => {
     const c = FLOW.ch[no], recv = flowChRecv(c), id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -581,7 +621,7 @@ async function flowDueRecvSave(key, got, o) {
   if (extra.length) {
     const x0 = extra[0].x, test = extra.every(e => e.x.test), orders = [...new Set(extra.map(e => e.x.orderNo))];
     const lines = extra.map(({ x, q }) => Object.assign({}, x.l, { orderNo: x.orderNo, extras: [], pcs: x.unit === 'pcs' ? q : (x.mPerPc ? Math.round(q / x.mPerPc) : 0), metres: flowR2(x.unit === 'pcs' ? q * x.mPerPc : q) }));
-    let no = flowChallanNo(date, test);
+    let no = await flowServerNo(flowChallanNo(date, test));
     const ch = { no, date, orderNo: orders.join(', '), orders, vendor: { code: x0.code, name: x0.printer }, at: now, by: ME.email || '',
       recordOnly: true, noChallan: true, deduct, note: 'Printed goods received with no RFD challan — the cloth went without one' + (note ? ' · ' + note : ''),
       lines, receipts: { r0: Object.assign({ date, at: now, by: ME.email || '', items: Object.fromEntries(extra.map(({ x, q }) => [x.l.key, q])), note, via: 'printed fabric in' }, dateAsk ? { dateAsk } : {}) },
@@ -589,6 +629,7 @@ async function flowDueRecvSave(key, got, o) {
     for (let k = 0, taken = []; ; k++) {
       let er = ''; try { er = await flowClaim('pt_flowChallans/' + no, ch); } catch (e) { return 'Could not save: ' + (e.message || e); }
       if (!er) break;
+      if (k === 0) await flowChSeenFresh();   // the number was taken: read the numbers the server holds (18 Nov)
       if (k >= 15) return 'Could not get a free challan number — press Refresh and try again.';
       taken.push(no); no = flowChallanNo(date, test, taken); ch.no = no;
     }

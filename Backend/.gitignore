@@ -1,0 +1,7 @@
+node_modules/
+/lib/
+.env
+firebase-debug.log
+.parity/
+test/.tmp/
+.erp-pages/

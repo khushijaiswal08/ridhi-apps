@@ -287,10 +287,11 @@ const pxPrevPlan = p => {
  * A cache that is missing or lacks the position stores nothing, and the page shows "—", never 0. */
 // wk / day: asin → key → [orders, ad units]; acct: brand → day → unique orders; miss: ad windows Amazon did not
 // deliver; cov: the first date each figure exists for; run: when this was last read.
-let PXN = { wk: {}, day: {}, acct: {}, miss: [], cov: { oWk: '', oDay: '', ad: '' }, run: 0 };
+let PXN = { wk: {}, day: {}, acct: {}, miss: [], cov: { oWk: '', oDay: '', ad: '' }, oAt: '', run: 0 };
 // Read the second worker's caches (and the main daily cache) into PXN, all at the same time.
 async function pxExtra() {
   const brands = adBrands(), wk = {}, day = {}, acct = {}, miss = [];
+  let oAt = '';                                // when the second worker read the order items (v2_dailyAsin's stamp)
   // --- helpers ---
   const put = (store, a, key, i, v) => {
     if (v == null) return;
@@ -322,13 +323,15 @@ async function pxExtra() {
   };
   // --- load data: the five caches at once ---
   await Promise.all([
+    // [2]: the units of the SAME snapshot as the order items (v[0]) — see "one snapshot" at pxCards.
     read('v2_weekly', d => {
       cov.oWk = minKey(d.rows || {});
-      each(d.rows || {}, (a, k, v) => put(wk, a, k, 0, v[2]));
+      each(d.rows || {}, (a, k, v) => { put(wk, a, k, 0, v[2]); put(wk, a, k, 2, v[0]); });
     }),
     read('v2_dailyAsin', d => {
       cov.oDay = d.from || minKey(d.d || {});
-      each(d.d || {}, (a, k, v) => put(day, a, k, 0, v[2]));
+      oAt = d.at || '';
+      each(d.d || {}, (a, k, v) => { put(day, a, k, 0, v[2]); put(day, a, k, 2, v[0]); });
     }),
     read('v2_adsAsin', d => {
       const at = String(d.at || '').slice(0, 10);
@@ -345,7 +348,7 @@ async function pxExtra() {
       Object.entries((d.d || {})[b] || {}).forEach(([k, v]) => { if (v && v[2] != null) o[k] = v[2]; });
     })),
   ]);
-  PXN = { wk, day, acct, miss, cov, run: Date.now() };
+  PXN = { wk, day, acct, miss, cov, oAt, run: Date.now() };
 }
 /* The account's UNIQUE orders over a plan — never ASIN orders added up (an order holding two sizes is
  * one order). Only for whole brands: a searched list has no unique count to give, so "—". */
@@ -440,7 +443,7 @@ function pxAdEndView() {
 function pxSumAsin(a, p) {
   const k = a + '|' + p.id;
   if (PX_MEMO.has(k)) return PX_MEMO.get(k);
-  const o = { u: 0, rev: 0, spend: null, adSales: null, o: null, adO: null, adU: null, cl: null, se: null,
+  const o = { u: 0, rev: 0, spend: null, adSales: null, o: null, oU: null, adO: null, adU: null, cl: null, se: null,
     has: false, revA: 0, uA: 0, adTo: '' };
   if (p.src !== 'none') {
     // --- add the days or weeks up ---
@@ -467,6 +470,7 @@ function pxSumAsin(a, p) {
       if (c.clicks != null) o.cl = (o.cl || 0) + c.clicks;
       const x = xs[key];
       if (x && x[0] != null) o.o = (o.o || 0) + x[0];
+      if (x && x[2] != null) o.oU = (o.oU || 0) + x[2];   // the order items' own units (the same snapshot)
       if (x && x[1] != null) o.adU = (o.adU || 0) + x[1];
     });
     // --- blank what cannot be a whole figure ---
@@ -480,7 +484,7 @@ function pxSumAsin(a, p) {
     }
     // Dates before the new figures begin: no part-totals (see `cov` in pxExtra).
     const oStart = p.src === 'day' ? PXN.cov.oDay : PXN.cov.oWk;
-    if (!oStart || p.lo < oStart) o.o = null;
+    if (!oStart || p.lo < oStart) o.o = o.oU = null;
     if (!PXN.cov.ad || p.lo < PXN.cov.ad) {
       o.adU = null;
       o.adGap = true;
@@ -519,7 +523,7 @@ function pxDerive(o) {
 // The totals of a list of ASINs over a plan, with the ratios, and (withPrev) the change in sales against the
 // same number of days before.
 function pxStats(asins, p, withPrev) {
-  const o = { u: 0, rev: 0, spend: null, adSales: null, o: null, adO: null, adU: null, cl: null, se: null,
+  const o = { u: 0, rev: 0, spend: null, adSales: null, o: null, oU: null, adO: null, adU: null, cl: null, se: null,
     has: false, revA: 0, uA: 0, adTo: '' };
   let seGap = false, adGap = false;
   // --- add the ASINs up ---
@@ -540,6 +544,7 @@ function pxStats(asins, p, withPrev) {
     if (s.spend != null) o.spend = (o.spend || 0) + s.spend;
     if (s.adSales != null) o.adSales = (o.adSales || 0) + s.adSales;
     PX_ADD.forEach(k => { if (k !== 'se' && s[k] != null) o[k] = (o[k] || 0) + s[k]; });
+    if (s.oU != null) o.oU = (o.oU || 0) + s.oU;
   });
   if (seGap) o.se = null;                      // one brand's weekly report missing: no part-total
   if (adGap) o.adU = null;                     // one brand's ad report missing, or dates before ~93 days
@@ -616,9 +621,11 @@ function pxAmzOver(o, asins, p) {
         o.uA += a2.s[1] - own2.u;
       }
     }
-    // Order items: Seller Central's over the published days, the products' own order items over the days after them.
-    const rest = amz.cut < p.hi ? pxStats(asins, pxPlan(sdShift(amz.cut, 1), p.hi)).o : 0;
-    o.o = amz.s[2] + (rest || 0);
+    // Order items: Seller Central's over the published days, the products' own order items over the days after them — and
+    // the units of the same counts (oU: Seller Central's units, then the order snapshot's own), so the two always pair up.
+    const restS = amz.cut < p.hi ? pxStats(asins, pxPlan(sdShift(amz.cut, 1), p.hi)) : null;
+    o.o = amz.s[2] + ((restS && restS.o) || 0);
+    o.oU = !restS ? amz.s[1] : restS.oU != null ? amz.s[1] + restS.oU : null;
     // Sessions (and page views): Seller Central's daily Sessions - Total, only when every day is published.
     if (amz.cut === p.hi) {
       o.se = amz.s[3];
@@ -735,6 +742,16 @@ function pxTypeSums(lo, hi) {
   }
   return out;
 }
+/* SP SALES OVER 7, 14 AND 30 DAYS AFTER THE CLICK (30 Nov audit: all three read $156,313 / 3,484). Sellora copies nothing: the
+ * backend asks Amazon for sales7d, sales14d and sales30d in three columns (AmazonMatch.gs) and this card reads three slots.
+ * But a later window can only hold as much or more, and on a real account 30 days reads several % above 7 — three equal
+ * totals with sales in them mean the stored report holds ONE window. Then the other two are "not available", never the copy.
+ * sp: [impressions, clicks, cost, sales7d, orders7d, sales14d, orders14d, sales30d, orders30d, …] added up. */
+function pxSpWindows(sp) {
+  const one = sp[3] > 0 && sp[5] === sp[3] && sp[7] === sp[3] && sp[6] === sp[4] && sp[8] === sp[4];
+  return one ? '7-day, as the console · 14-day and 30-day <span class="px-na" title="The stored campaign report has the same figure in its 7-, 14- and 30-day columns: it holds one window only, so the other two are not shown.">not available</span>'
+    : `7-day, as the console · 14-day ${pxMoney(sp[5])} / ${pxN(sp[6])} · 30-day ${pxMoney(sp[7])} / ${pxN(sp[8])}`;
+}
 function pxTypeCard(ctx) {
   const p = ctx.span;
   if (!p || p.src === 'none' || typeof T_MATCH === 'undefined' || !T_MATCH.ads) return '';
@@ -768,7 +785,7 @@ function pxTypeCard(ctx) {
       + `<td><b>${pxMoney(s$)}</b></td><td>${pxN(o)}</td><td>${pxPct(pctOf(o, cl))}</td>`
       + `<td>${pxPct(pctOf(sp$, s$))}</td><td>${s$ && sp$ ? pxX(s$ / sp$) : '—'}</td></tr>`;
   };
-  const spNote = `7-day, as the console · 14-day ${pxMoney(sp[5])} / ${pxN(sp[6])} · 30-day ${pxMoney(sp[7])} / ${pxN(sp[8])}`;
+  const spNote = pxSpWindows(sp);
   const vNote = a => `from clicks ${pxMoney(a[7])} / ${pxN(a[8])} · from views ${pxMoney(views(a, 5, 7))} / ${pxN(views(a, 6, 8))}`
     + (a[5] - a[3] >= 0.5 ? ` · views of CPC campaigns not counted: ${pxMoney(a[5] - a[3])}` : '');
   const allNote = allSales != null
@@ -1006,9 +1023,14 @@ function pxEntities() {
 
 /* ---------- filters, columns, sort ---------- */
 // The quick-filter chips: key → [label, test on a row's totals].
+/* "SP ACoS 55%+" IS ONE RULE (30 Nov audit: the quick filter counted 9, the Recommendation 5): SP ACoS of 55% or more on at
+ * least $50 of SP ad spend. The filter had no spend floor, so a product with $4 of spend at 60% counted there and not in the
+ * Recommendation. Both read pxAcosHigh now; both leave out discontinued and inactive products, and each says its dates. */
+const PX_ACOS_HI = { acos: 55, spend: 50 };
+const pxAcosHigh = o => !!o && o.spend >= PX_ACOS_HI.spend && o.acos != null && o.acos >= PX_ACOS_HI.acos;
 const PX_FILTERS = {
   all:  ['All', () => true],
-  cut:  ['SP ACoS 55%+', o => o.acos != null && o.acos >= 55],
+  cut:  ['SP ACoS 55%+', pxAcosHigh],
   tac:  ['SP TACoS 30%+', o => o.tacos != null && o.tacos >= 30],
   org:  ['Organic 70%+', o => o.op != null && o.op >= 70],
   fall: ['Falling 30%+', o => o.vp != null && o.vp <= -30],
@@ -1358,8 +1380,11 @@ function pxWhyRow(e, ctx) {
 function pxAllLabel(ctx) {
   const real = ctx.found.filter(e => !e.old && !e.solo && !e.disc).length, solo = ctx.found.filter(e => e.solo).length;
   const old = ctx.found.filter(e => e.old).reduce((n, e) => n + e.asins.length, 0);
-  const disc = ctx.found.filter(e => e.disc).length;
-  const extra = [solo ? `${solo.toLocaleString('en-US')} stand-alone` : '', disc ? `${disc.toLocaleString('en-US')} discontinued` : '',
+  // Discontinued: ASINs and families, as the brand cards count them (a row is a family at parent level, an ASIN at child level).
+  const dRows = ctx.found.filter(e => e.disc);
+  const disc = dRows.reduce((n, e) => n + e.asins.length, 0);
+  const dFam = PX.level === 'child' ? new Set(dRows.map(e => e.brand + '|' + (e.parent || e.key))).size : dRows.length;
+  const extra = [solo ? `${solo.toLocaleString('en-US')} stand-alone` : '', disc ? `discontinued: ${pxDiscTxt(disc, dFam)}` : '',
     old ? `${old.toLocaleString('en-US')} inactive or deleted` : '']
     .filter(Boolean).join(' · ');
   return `All ${real.toLocaleString('en-US')} ${PX.level === 'child' ? 'child ASINs' : 'parents'}`
@@ -1550,6 +1575,19 @@ function pxQuickRev(asins, p) {
   });
   return has && rev ? rev : null;
 }
+/* ORDER ITEMS AND UNITS FROM ONE SNAPSHOT (30 Nov audit: Today read 784 order items and 571 units — impossible, an order item
+ * is at least one unit). The two came from two reads of the Orders workbooks taken at different times: units (and sales) from
+ * the main nightly's per-day cache (dailyAsin), order items from the second worker's (v2_dailyAsin), which runs after the main
+ * nightly's heavy phases — hours later on a day still running, so it had seen more of today's orders. Both skip cancelled and
+ * MCF lines the same way, so a finished day agrees. Now the units shown beside the order items are that same snapshot's own
+ * (o.oU), whenever the two reads differ, and the line says so. { u (the units to show), tip }. */
+function pxOrderPair(o) {
+  if (!o.has) return { u: '—', tip: '' };
+  if (o.o == null || o.oU == null || Math.round(o.oU) === Math.round(o.u)) return { u: pxN(o.u), tip: '' };
+  const at = s => (s ? ` (read ${String(s).replace(/^\d{4}-/, '')})` : '');
+  return { u: pxN(o.oU), tip: `Order items and units from the same read of the Orders workbooks${at(PXN.oAt)}. The sales figure, and the units in the strip and the table, come from the nightly's earlier read${at(WDAY.at)}: `
+    + `${pxN(o.u)} units then. The day is still running, so the two reads differ until it is over.` };
+}
 // The five period cards for the ASINs in view; the card matching the date chip is pressed. As in PPC & Organic ·
 // New: the period and its dates, the sales, then three lines — nothing else, each card in its own colour (px-c0…4).
 function pxCards(asins) {
@@ -1565,12 +1603,13 @@ function pxCards(asins) {
     const adsLater = o.spend == null && o.adO == null && (live || (o.adTo && lo > o.adTo));
     const later = live ? 'with tonight’s run' : `ad report reaches ${pxEsc(pxDM(o.adTo))} — ${pxEsc(pxDM(lo))} comes with tonight’s run`;
     const big = o.has ? pxMoney(o.rev) : '—';
+    const pu = pxOrderPair(o);
     return `<button class="px-pcard px-c${i}" data-pxcard="${k}" aria-pressed="${on}">`
-      + `<span class="px-pc-h"><b>${PX_DATES[k][0]}</b><small>${pxFmtRange(lo, hi)}</small></span>`
+      + `<span class="px-pc-h"><b>${PX_DATES[k][0]}</b><small>${pxFmtRange(lo, hi)}${k === 'today' ? ', US Pacific' : ''}</small></span>`
       + `<span class="px-pc-big">${big}</span>`
       + (live && !o.has
         ? '<span class="px-pc-wait">No orders in yet — Amazon’s day runs on Pacific time, so it fills in through the day.</span>'
-        : line('Order items / Units', pxN(o.o) + ' / ' + (o.has ? pxN(o.u) : '—'))
+        : `<span class="px-pc-l"${pu.tip ? ` title="${pxEsc(pu.tip)}"` : ''}><small>Order items / Units</small><b>${pxN(o.o)} / ${pu.u}</b></span>`
           + (adsLater
             ? `<span class="px-pc-l px-pc-soon"><small>SP ad orders, SP ACoS · TACoS</small><b>${later}</b></span>`
             : line('SP ad orders / SP ad units', pxN(o.adO) + ' / ' + pxN(o.adU))
@@ -1600,7 +1639,7 @@ function pxQuickU(a, p) {
 function pxBrandCounts(span) {
   const allowed = adBrands(), K = pxClassify();
   const c = {}, mk = () => ({ par: new Set(), kid: 0, parSold: new Set(), kidSold: 0, lhPar: 0, lhKid: 0, lhAct: 0,
-    solo: 0, soloSold: 0, old: 0, oldSold: 0, disc: 0 });
+    solo: 0, soloSold: 0, old: 0, oldSold: 0, disc: 0, discFam: new Set() });
   ['ALL'].concat(allowed).forEach(b => { c[b] = mk(); });
   Object.keys(K.kinds).forEach(a => {
     const b = K.brand[a], k = K.kinds[a], sold = pxQuickU(a, span) > 0;
@@ -1610,6 +1649,7 @@ function pxBrandCounts(span) {
         if (sold) x.oldSold++;
       } else if (k === 'disc') {
         x.disc++;
+        x.discFam.add(b + '|' + (K.parOf[a] || a));
       } else if (k === 'solo') {
         x.solo++;
         if (sold) x.soloSold++;
@@ -1655,9 +1695,13 @@ function pxBrandCounts(span) {
   Object.values(c).forEach(x => {
     x.par = x.par.size;
     x.parSold = x.parSold.size;
+    x.discFam = x.discFam.size;
   });
   return c;
 }
+/* DISCONTINUED IN ONE UNIT (30 Nov audit: the brand card said 6, the table 2 — the card counted ASINs, the table its rows,
+ * which at parent level are families). Both now say the ASINs AND the families they make up, the same way. */
+const pxDiscTxt = (asins, fams) => `${asins.toLocaleString('en-US')} ASIN${asins === 1 ? '' : 's'} in ${fams.toLocaleString('en-US')} famil${fams === 1 ? 'y' : 'ies'}`;
 // The row of brand cards; clicking one picks that brand. The dates' label says what "sold" covers.
 function pxBrandCards(span, dates) {
   const allowed = adBrands(), c = pxBrandCounts(span);
@@ -1678,7 +1722,7 @@ function pxBrandCards(span, dates) {
         + `<small>In Listing Health</small><b>${x.lhPar.toLocaleString('en-US')} parents · ${x.lhKid.toLocaleString('en-US')} children (${x.lhAct.toLocaleString('en-US')} active)</b></span>`
       + (x.solo ? `<span class="px-bc-l" title="ASINs Amazon lists with no parent (no sizes) that are in Listing Health or sold / were advertised in the last 30 days. Each has its own row; they are not counted as parents.">`
         + `<small>Stand-alone listings</small><b>${x.solo.toLocaleString('en-US')} · ${x.soloSold.toLocaleString('en-US')} sold</b></span>` : '')
-      + (x.disc ? `<span class="px-bc-l px-bc-old" title="Products the team has discontinued (PX_DISC in ads/ppc-new.js): shown last in the table, never counted as parents; their sales stay in the totals."><small>Discontinued</small><b>${x.disc.toLocaleString('en-US')} ASINs</b></span>` : '')
+      + (x.disc ? `<span class="px-bc-l px-bc-old" title="Products the team has discontinued (PX_DISC in ads/ppc-new.js): shown last in the table, never counted as parents; their sales stay in the totals."><small>Discontinued</small><b>${pxDiscTxt(x.disc, x.discFam)}</b></span>` : '')
       + (x.old ? `<span class="px-bc-l px-bc-old" title="ASINs with stored figures that are in no family: stand-alone listings with no sales or ads in 30 days and not in Listing Health, or ASINs Amazon no longer knows. Their sales are in every total; they are not counted as parents or children.">`
         + `<small>Inactive or deleted listings</small><b>${x.old.toLocaleString('en-US')} ASINs · ${x.oldSold.toLocaleString('en-US')} sold</b></span>` : '')
       + '</span></span></button>';
@@ -2126,7 +2170,7 @@ function pxRecs(ctx) {
   e => { const st = stock(e); return [prod(e), `<b class="ui-neg">${st.out}</b>`, pxN(st.sold), pxN(st.u30)]; },
   { v: oos.reduce((s, e) => s + stock(e).out, 0), l: 'sizes at 0', kind: 'count' });
   // 3. ACoS too high
-  const hiAcos = live.filter(e => { const o = S.get(e); return o.spend >= 50 && o.acos != null && o.acos >= 55; })
+  const hiAcos = live.filter(e => pxAcosHigh(S.get(e)))
     .sort((a, b) => (S.get(b).spend - S.get(b).adSales * 0.35) - (S.get(a).spend - S.get(a).adSales * 0.35));
   add({ id: 'acos', sev: 'high', cat: 'Ads', title: `${hiAcos.length} product${hiAcos.length === 1 ? '' : 's'} spending too much per sale (SP ACoS 55%+)`,
     act: 'Lower bids on these products’ campaigns, or pause the keywords that spend without selling (Search Term Analysis).',
@@ -2281,7 +2325,7 @@ function pxRender(focusSel) {
     + PX_SETS.map(([k, l]) => `<button data-pxset="${k}" aria-pressed="${setNow === k}">${l}</button>`).join('') + '</div>';
   const cmpI = pxCmp(ctx);
   const chips = '<span class="px-lbl">Quick filters</span>' + pxI('filters', 'Quick filters and Show', `<p>Each chip keeps only the rows that pass one test, judged on <b>${pxEsc(cmpI.d)}</b>; the small number is how many pass.</p><ul>`
-    + '<li><b>ACoS 55%+</b> — ad spend is 55% or more of ad sales: ads that cost more than they should.</li>'
+    + `<li><b>ACoS 55%+</b> — SP ad spend is ${PX_ACOS_HI.acos}% or more of SP ad sales, on at least $${PX_ACOS_HI.spend} of spend: the same rule as the Recommendation's “spending too much per sale”.</li>`
     + '<li><b>TACoS 30%+</b> — ad spend is 30% or more of ALL sales.</li>'
     + '<li><b>Organic 70%+</b> — 70% or more of sales came without an ad click.</li>'
     + `<li><b>Falling 30%+</b> — sales at least 30% below ${cmpI.p ? '<b>' + pxEsc(cmpI.p) + '</b> (the same ' + cmpI.days + ' just before)' : 'the days just before (none to compare with now: ' + cmpI.why + ')'}.</li>`
@@ -2291,7 +2335,7 @@ function pxRender(focusSel) {
     (k === 'all'
       // "All": the parents, as on the brand cards and the All row, with the stand-alone listings beside them.
       ? `<button class="px-chipf" data-pxchip="all" aria-pressed="${PX.chip === 'all'}" title="Parents (Amazon families), plus stand-alone listings">All <b>${ctx.found.filter(e => !e.old && !e.solo && !e.disc).length}</b>${ctx.found.some(e => e.solo) ? ` <small>+${ctx.found.filter(e => e.solo).length}</small>` : ''}</button>`
-      : `<button class="px-chipf" data-pxchip="${k}" aria-pressed="${PX.chip === k}">${v[0]} <b>${ctx.found.filter(e => !e.old && !e.disc && v[1](e.st)).length}</b></button>`)).join('') + sets;
+      : `<button class="px-chipf" data-pxchip="${k}" aria-pressed="${PX.chip === k}"${k === 'cut' ? ` title="${pxEsc(`SP ACoS ${PX_ACOS_HI.acos}%+ on $${PX_ACOS_HI.spend}+ of SP ad spend, ${cmpI.d} — the Recommendation's rule; it says its own dates`)}"` : ''}>${v[0]} <b>${ctx.found.filter(e => !e.old && !e.disc && v[1](e.st)).length}</b></button>`)).join('') + sets;
 
   // --- the period cards and the totals strip ---
   // Each tile: the figure, which way it moved against the period before (green when that is good), and the sum
@@ -2397,15 +2441,11 @@ function pxRender(focusSel) {
     ['sessions', nAt.sessions]].filter(x => isAt(x[1]));
   const newest = parts.map(x => String(x[1]).slice(0, 10)).sort().pop() || '';
   const behind = parts.filter(x => String(x[1]).slice(0, 10) < newest);
+  // 30 Nov 2026: where the sales and ad figures end is the "Data as of" bar's (ads/ads-numbers.js), the same on every Ads page,
+  // over the page; this pill keeps only what the bar does not say — the busy message, and sessions from an older night.
+  const sessBehind = behind.some(x => x[0] === 'sessions');
   const fresh = PX.msg ? `<span class="px-fresh px-busy">${pxEsc(PX.msg)}</span>`
-    // The original pill — "Up to date · nightly run …" — with each part's time on hover; a part from an older night
-    // turns it amber and is named, so a run whose ad phase never finished still shows.
-    : parts.length ? (() => {
-      const last = parts.map(x => String(x[1])).sort().pop();
-      const each = parts.map(([l, s]) => l + ' ' + pxDM(String(s).slice(0, 10)) + ' ' + String(s).slice(11, 16)).join(' · ');
-      return `<span class="px-fresh${behind.length ? ' px-stale' : ''}" title="When last night’s run wrote each part (IST): ${pxEsc(each)}">`
-        + `${behind.length ? pxEsc(behind.map(x => x[0]).join(' and ')) + ' behind' : 'Up to date'} · nightly run ${pxEsc(pxDM(last.slice(0, 10)) + ' ' + last.slice(11, 16))}</span>`;
-    })()
+    : sessBehind ? `<span class="px-fresh px-stale" title="When last night’s run wrote each part (IST): ${pxEsc(parts.map(([l, s]) => l + ' ' + pxDM(String(s).slice(0, 10)) + ' ' + String(s).slice(11, 16)).join(' · '))}">sessions behind</span>`
     : '';
 
   // "Why did it move?" lives in the page: under its row when the row is on screen, else at the top of the table.
@@ -2447,12 +2487,14 @@ function pxRender(focusSel) {
 
   // --- draw ---
   pane.innerHTML = `<div class="px-main">
+    <div id="pxAsOf" class="ads-asofs"></div>
     <div class="px-ph"><div class="px-tb">${fresh}</div><span class="px-note">Click a product’s name for <b>Why did it move?</b> · press <kbd>/</kbd> to search · <button class="px-link" data-px="old" title="The retired PPC &amp; Organic screen, kept for the change-over">old view</button></span></div>
     <div class="px-card px-toolbar"><div class="px-tb">${viewSeg}<span class="px-vsep"></span>${brandSeg}${lvl}${search}${showBtn}<button class="px-btn" data-px="csv">Download</button></div>
       <div class="px-row2">${chips}</div>${PX.pop === 'show' ? pxShowPop() : ''}</div>
     ${bcards}${empty ? '' : pcap}${pxCards(allAsins)}${strip}${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
     <div class="px-card px-flush">${hbar}${warn}${hint}${table}</div>
     ${endSec}</div>`;
+  adsAsOfPaint('pxAsOf', PX.brand === 'ALL' ? adBrands() : [PX.brand], PX.brand);   // the "Data as of" bar (ads/ads-numbers.js)
 
   // --- restore the search text, the scroll position and the focus ---
   const q = $('pxQ');

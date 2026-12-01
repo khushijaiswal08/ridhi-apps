@@ -195,8 +195,11 @@ const ADSX = (() => {
     const [y, q] = k.split('-Q').map(Number);
     return new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10);
   }
-  // Has period k finished? Its last day is before today in PT — the rule wWeekDone applies to weeks.
-  const isDone = k => periodEnd(k) < sdToday();
+  // Has period k finished? Its last day is before today in PT — the rule wWeekDone applies to weeks — AND every one of its
+  // days has sales figures (30 Nov audit: with sales only to 23 Nov, the week of 23–29 Nov read ▼63% as "complete").
+  // SALES_END: the last day with sales for every brand in view (tSalesEnd), worked out at each draw.
+  let SALES_END = '';
+  const isDone = k => periodEnd(k) < sdToday() && (!SALES_END || periodEnd(k) <= SALES_END);
   // The x-axis name of a period: "Oct 25" for a day or a week (its Sunday), "Oct '26" or "Q3 '26" otherwise.
   const shortName = k => {
     if (T_GRAN !== 'day' && T_GRAN !== 'week') return tPeriodLabel(k);
@@ -340,7 +343,11 @@ const ADSX = (() => {
     }).join('');
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
-    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b> · the coloured change is the last complete ${T_GRAN} against the one before</span>`
+    // The change's two periods, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
+    const pk = pts => (pts.length > 1 ? ` (${esc(tPeriodLabel(pts[pts.length - 1]))} against ${esc(tPeriodLabel(pts[pts.length - 2]))})` : '');
+    const behind = SALES_END && SALES_END < sdShift(sdToday(), -1) ? SALES_END : '';
+    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b> · the coloured change is the last complete ${T_GRAN} against the one before${pk(finished)}`
+      + `${behind ? ` — a ${T_GRAN} is complete only when every one of its days has sales data` : ''}</span>`
       + `<span>${when ? when.innerHTML : ''}</span></div><div class="adx-boxes">${boxes}</div>`;
     if (!FX.counted) {
       FX.counted = true;
@@ -646,9 +653,17 @@ const ADSX = (() => {
   const PLOT = { money: 'tChartMoney', pct: 'tChartPct', bars: 'tBarsPlot' };
   // ONE WINDOW FOR THE PAGE (18 Nov 2026): until a chart's own period or stretch is picked by hand (own), it opens on the
   // page's opening stretch — the weeks the ad figures cover (placement.js, tSpanAuto) — so the charts and the boxes agree.
+  // 30 Nov audit (the cards and the bar chart told two stories): the charts follow the page's OWN stretch and period — the one
+  // on screen, also once it is picked by hand — not only the stretch the page opened on; a chart set by hand keeps its own.
   function chFollow() {
-    if (typeof T_SPAN_AUTO === 'undefined' || !T_SPAN_AUTO) return;
-    Object.values(CH).forEach(st => { if (!st.own && st.g === 'week' && typeof st.n === 'number') st.n = Math.max(2, T_SPAN_AUTO.n); });
+    let r;
+    try { r = tRange(); } catch (e) { return; }
+    Object.values(CH).forEach(st => {
+      if (st.own) return;
+      st.g = T_GRAN;
+      if (r.from) Object.assign(st, { n: 'custom', from: r.from, to: r.to });
+      else st.n = Math.max(2, Number(r.n) || 26);
+    });
   }
   const GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Qtr']];
   // Run fn with the page's period swapped for g, so every helper that reads T_GRAN (period keys, labels, "finished") reads
@@ -721,7 +736,8 @@ const ADSX = (() => {
   // The bar chart's "Overall", which is its legend too: the four figures over its own stretch (the ad ones over the periods
   // that have ad figures), each with its colour and the axis it is read on.
   function overallHtml(a) {
-    return '<span class="adx-ovl">Overall</span>'
+    const span = a.keys.length ? withGran(a.g, () => tRangeText({ from: a.keys[0], to: tKeyEnd(a.keys[a.keys.length - 1]) })) : '';
+    return `<span class="adx-ovl" title="${esc(span ? 'The same days as the boxes above whenever the chart shows the page\'s stretch: ' + span : '')}">Overall${span ? ` <small>${esc(span)}</small>` : ''}</span>`
       + [['sales', 'bsales', 'Sales', 1], ['spend', 'spend', 'Ad spend', 1], ['acos', 'acos', 'ACoS', 0], ['tacos', 'tacos', 'TACOS', 0]].map(([k, c, t, sq]) => {
         const r = rowOf(k), v = r.ad ? (a.covered.length ? r.get(a.adTot) : null) : r.get(a.total), off = !!a.off[c];
         return `<button type="button" class="adx-lg${off ? ' off' : ''}" data-ch="bars" data-s="${c}" aria-pressed="${!off}" title="${sq ? 'Bars, read on the left ($) axis' : 'A line, read on the right (%) axis'} · click to show or hide">`
@@ -1312,6 +1328,7 @@ const ADSX = (() => {
 
   function draw(a) {
     LAST = a;
+    try { SALES_END = tSalesEnd(brandsInView()); } catch (e) { SALES_END = ''; }
     try {
       fxSetup();
       wireUi();

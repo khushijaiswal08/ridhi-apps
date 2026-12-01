@@ -56,6 +56,17 @@ const PW_META = {
   other: { t: 'Not split', m: 'No sessions report for these weeks' },
 };
 
+// How each cause's dollars are worked out — on hover over its figure (30 Nov audit: "sessions −12% but traffic only −$3").
+const PW_HOW = {
+  traffic: 'The sales the change in ORGANIC sessions (sessions − ad clicks) accounts for, size by size, at each size\'s own units per session and price. '
+    + 'It is not the % change in sessions × sales: sessions on sizes that sold nothing either way move no sales, and the part of the sessions that came and went with ad clicks is under Ad spend — so sessions can fall 12% while organic traffic moves only a few dollars, or even rises.',
+  ads: 'The sales the change in AD CLICKS accounts for: the traffic part of each size\'s change, times ad clicks\' share of its change in sessions.',
+  conv: 'The sales the change in units per session accounts for, size by size, less the part that matches the Buy Box.',
+  bb: 'The part of a fall in conversion that matches the fall in the share of page views that had the Buy Box.',
+  stock: 'The whole fall of sizes at 0 in Amazon stock now that stopped selling (an estimate: stock is known for today, not per day).',
+  price: 'The sales the change in average price (sales ÷ units) accounts for, size by size.',
+};
+
 /* ---------- which weeks ---------- */
 // Open the panel on a product (a parent, or one size), comparing the weeks pwPeriod picks. Opened from inside the panel
 // (a size of the product on show), it keeps the weeks being compared and remembers where it came from, for "back".
@@ -194,10 +205,14 @@ function pwSplit(p, c, oos) {
     cv -= z.bb;
   }
   // --- Ad spend: the part of the change in sessions that the change in ad clicks accounts for ---
+  // Sessions = ad clicks + organic sessions, so the traffic part splits by each one's share of the change in sessions:
+  // dcl ÷ dse to Ad spend, the rest — the change in organic sessions — to Traffic. 30 Nov audit ("sessions −12%, traffic only
+  // −$3"): the share was held between 0 and 1 and only taken when clicks moved the same way as sessions, so when ad clicks
+  // fell by MORE than sessions, the whole fall went to Ad spend and the organic sessions that rose meanwhile showed as ~$0.
+  // Now each part keeps its own sign (organic up while ads fell reads + under Traffic), and the two still add up to the part.
   const dse = c.se - p.se, dcl = c.cl - p.cl;
-  if (t !== 0 && dse !== 0 && Math.sign(dcl) === Math.sign(dse)) {
-    const share = Math.max(0, Math.min(1, dcl / dse));
-    z.ads = t * share;
+  if (t !== 0 && dse !== 0 && dcl !== 0) {
+    z.ads = t * (dcl / dse);
     t -= z.ads;
   }
   z.traffic = t;
@@ -374,7 +389,7 @@ function pwDrawer(ctx) {
     const tag = { main: fell ? 'Main cause' : 'Main driver', adds: 'Adds to it', minor: 'Small part', helped: fell ? 'Held it up' : 'Held it back',
       none: 'Not a factor', nodata: 'No data yet' }[st];
     return `<div class="pw-c pw-st-${st} pw-k-${k}"><div class="pw-c-h"><span class="pw-ic">${PW_IC[k]}</span><span><b>${PW_META[k].t}</b><small>${PW_META[k].m}</small></span><span class="pw-tag">${tag}</span></div>`
-      + `<div class="pw-c-v"><b>${Math.abs(v) < 0.5 ? '$0' : (v < 0 ? '−' : '+') + pxMoney(Math.abs(v))}</b>${dS && Math.abs(v) >= 0.5 ? `<small>${Math.round(Math.abs(s) * 100)}% of the ${fell ? 'fall' : 'rise'}</small>` : ''}</div>`
+      + `<div class="pw-c-v"${PW_HOW[k] ? ` title="${pxEsc(PW_HOW[k])}"` : ''}><b>${Math.abs(v) < 0.5 ? '$0' : (v < 0 ? '−' : '+') + pxMoney(Math.abs(v))}</b>${dS && Math.abs(v) >= 0.5 ? `<small>${Math.round(Math.abs(s) * 100)}% of the ${fell ? 'fall' : 'rise'}</small>` : ''}</div>`
       + `<div class="pw-c-bar"><i style="--w:${Math.min(100, Math.abs(s) * 100).toFixed(1)}%"></i></div>`
       + `<div class="pw-c-e">${EV[k].map(x => `<span>${x}</span>`).join('')}</div>`
       + `<div class="pw-c-sp">${pxSpark(SP[k], 'pw-sp-' + k, 132, 30)}<small>8 weeks</small></div></div>`;

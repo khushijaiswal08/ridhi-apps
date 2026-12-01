@@ -360,6 +360,7 @@ function plxBar(P) {
   let M = null;
   try { M = staModel('ALL'); } catch (e) { M = null; }
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
+  adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
   staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k,
     seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
   if (M) staPfBar('plcPf', 'plc', M, P.brands);

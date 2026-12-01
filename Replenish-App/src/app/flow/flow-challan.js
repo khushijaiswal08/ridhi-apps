@@ -29,12 +29,29 @@ function flowDirAsked(r) {
   return /tablecloth/i.test(what) && /piping|ruffle/i.test(what);
 }
 const flowDirAuto = dirs => (dirs || []).find(d => /^vert/i.test(d)) || (dirs || [])[0] || '';
+/* A LINE KEEPS THE UNIT IT WAS GIVEN TO THE PRINTER IN (Ravi, 26 Nov: "ye order mere portal me dikha rha h ki printer se pcs me aayega jabki ye running me
+ * aayega" — AMZ-17102026-02-SEA lampshades, 500 pcs = 175 m of printed Cambric, all 175 m received, shown as "175 pcs of 500, 325 pcs still to come"). The
+ * print order was made as running cloth; later the master's "Cutting required" on those SKUs went back to No, and every screen worked the unit out again
+ * from the master — so metres already sent and received were read as pieces. The print order's own item says what the printer was given
+ * (print.kind: 'fabric' = running cloth, 'sku' = cut pieces); a line that is on one keeps that, whatever the master says today. '' when it is on none. */
+function flowPrintKept(r) {
+  try {
+    if (typeof FLOW === 'undefined' || !FLOW || !FLOW.po || !r) return '';
+    const k = flowKey(r.orderNo, r.sku), no = flowPoIndex()[k], it = no && FLOW.po[no] && FLOW.po[no].items && FLOW.po[no].items[k];
+    const kind = it && it.print && it.print.kind;
+    return kind === 'sku' || kind === 'fabric' ? kind : '';
+  } catch (e) { return ''; }
+}
 function flowPrintWhat(r, plan) {
   const m = cutSkuOf(r.sku) || {};
   /* EMBROIDERY IS DONE ON THE RUNNING CLOTH (Ravi, 21 Oct): a line on Printing + Embroidery is printed as fabric, whatever the
    * master says about cutting — the pieces are cut out after the embroidery. */
   const emb = !!plan && flowRouteOf(plan) === 'emb';
-  if (m.cuttingRequired === false && !emb)
+  /* WHO DECIDES: the unit the line's own print order was made in (flowPrintKept); for a line on no print order yet, the master row, as before
+   * (Ravi, 10 Oct: the master row beats the print rule) - Cutting required = No -> cut pieces. */
+  const kept = flowPrintKept(r);
+  const asPcs = kept ? kept === 'sku' : m.cuttingRequired === false;
+  if (asPcs && !emb)
     return { kind: 'sku', code: obUC(r.sku), mode: 'Cut pieces', label: 'printed on the SKU itself (no cutting)', unit: 'pcs' };
   const fab = String((plan && plan.fabric && plan.fabric.name) || m.fabric || '').trim();
   const colour = String(m.color || r.color || '').trim(), cc = ordColCodeOf(r.sku);
@@ -63,7 +80,7 @@ function flowPrintWhat(r, plan) {
 /* rem (4 Nov): the share of the line still to make — pieces already cut / issued / passed need no ruffle cloth again (Ravi: "224 pcs
  * pahle hi cut ho chuke … only pending fabric hi print par jana chahiye"). 1 when not given. */
 function flowPrintExtras(r, plan, rem) {
-  if (!plan || !flowPrinted(flowRouteOf(plan))) return [];
+  if (!plan || !flowPrinted(flowRouteOf(plan)) || plan.ruffleNoPrint) return [];   // a ruffle left unprinted goes to no printer
   const rf = rem == null ? 1 : Math.max(0, Math.min(1, +rem || 0));
   const m = cutSkuOf(r.sku) || {}, colour = String(m.color || r.color || '').trim(), cc = ordColCodeOf(r.sku);
   return (plan.extra || []).filter(x => x.unit === 'm' && /^Ruffle — /.test(String(x.what || '')) && +x.qty > 0).map(x => {
@@ -142,11 +159,38 @@ const flowPrintTxt = w => w.kind === 'sku' ? `<b>${esc(w.code)}</b> · ${esc(w.l
 
 const flowChItem = r => [r.articleSubtype || r.articleType, r.color, r.size].filter(Boolean).join(' · ');
 /** The next number for a month: RFD-YYYYMM-001, after every challan already saved that month. */
+/* THE NUMBERS THE SERVER HOLDS (Ravi, 18 Nov: "Could not get a free challan number"). A number was picked from this page's copy of the
+ * challans, and a page left open while others made challans (311 in November by then) was further behind than the 15 retries could
+ * walk. On the first number found taken, the challan numbers are read from the server (keys only) and counted from there. */
+let FLOW_CH_SEEN = [];
+async function flowChSeenFresh() {
+  try {
+    const q = await ptAuthQuery();
+    const r = await fetch(`${PT_URL}/pt_flowChallans.json${q ? q + '&' : '?'}shallow=true`);
+    if (r.ok) FLOW_CH_SEEN = Object.keys((await r.json()) || {});
+  } catch (e) { /* the retries still walk on from this page's copy */ }
+}
 function flowChallanNo(date, test, taken) {
   /* A test order's challans count on their own (TRFD-…), so testing never uses up a real number. */
   const pre = (test ? 'TRFD-' : 'RFD-') + String(date || dToday()).slice(0, 7).replace('-', '') + '-';
-  const used = Object.keys(FLOW.ch || {}).concat(taken || []).filter(k => k.startsWith(pre)).map(k => +k.slice(-3) || 0);
+  const used = Object.keys(FLOW.ch || {}).concat(taken || [], FLOW_CH_SEEN).filter(k => k.startsWith(pre)).map(k => +k.slice(-3) || 0);
   return pre + String((used.length ? Math.max(...used) : 0) + 1).padStart(3, '0');
+}
+/* THE NEW BACKEND, ONE SCREEN AT A TIME (30 Nov). Off unless THIS browser is switched on, so nobody else sees a change:
+ *   localStorage.setItem('erpBackend', 'http://127.0.0.1:8080')   on · the address of the R-one backend
+ *   localStorage.removeItem('erpBackend')                         off · the page saves the old way again
+ * On: "Make the challan" is ONE call; the server takes the number, writes the challan, marks the lines and sets the
+ * printers in one save (all or nothing), and a repeat after a timeout writes nothing twice. */
+function flowBackendUrl() {
+  try { return String(localStorage.getItem('erpBackend') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+}
+async function flowChallanByBackend(base, body) {
+  const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+  if (!idToken) throw new Error('Sign in again.');
+  const r = await fetch(base + '/erp/action/rfd-challan', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ idToken }, body)) });
+  const out = await r.json();
+  if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+  return out;
 }
 const flowIsPrinter = v => String((v && v.category) || '').trim().toLowerCase() === 'printer';
 /** The vendor master's vendors, printers first (the Demand window lets any vendor take the cloth). */
@@ -212,7 +256,7 @@ async function flowRecordEarlier(key, o) {
   if (!(pcs >= 1) || pcs > (pcsWise ? e.qty : e.pcs)) return `Type the pieces made from that cloth — at most ${nf(pcsWise ? e.qty : e.pcs)}.`;
   const pr = (p.printer && p.printer.code) ? p.printer : null; if (!pr) return 'This line has no printer planned — pick it with "edit plan" first.';
   const metres = flowR2(+o.metres > 0 ? +o.metres : pcs * per), qty = pcsWise ? pcs : metres, now = new Date().toISOString(), date = o.date || dToday();
-  let no = flowChallanNo(dToday(), !!x.r.__t);
+  let no = await flowServerNo(flowChallanNo(dToday(), !!x.r.__t));
   const ch = { no, date, orderNo: x.r.orderNo, orders: [x.r.orderNo], vendor: { code: pr.code, name: pr.name }, at: now, by: ME.email || '',
     recordOnly: true, deduct: !!o.deduct, note: `Given earlier without a challan — record only. ${nf(pcs)} pcs made already${o.note ? ' · ' + o.note : ''}`,
     lines: [{ key, sku: obUC(x.r.sku), item: flowChItem(x.r), print: flowPrintWhat(x.r, p), extras: [], fabric: (p.fabric && p.fabric.name) || '', pcs, metres }],
@@ -221,6 +265,7 @@ async function flowRecordEarlier(key, o) {
   for (let k = 0, taken = []; ; k++) {
     let er = ''; try { er = await flowClaim('pt_flowChallans/' + no, ch); } catch (err) { return 'Could not save: ' + (err.message || err); }
     if (!er) break;
+    if (k === 0) await flowChSeenFresh();   // the number was taken: read the numbers the server holds (18 Nov)
     if (k >= 15) return 'Could not get a free challan number — press Refresh and try again.';
     taken.push(no); no = flowChallanNo(dToday(), !!x.r.__t, taken); ch.no = no;
   }
@@ -453,6 +498,28 @@ function flowChallanDialog(rows, pcode, rufRows, pre, after) {
           ? { key: x.s.key, ruffleOnly: true, sku: obUC(x.r.sku), item: flowChItem(x.r), print: null, extras: flowPrintExtras(x.r, x.s.plan, flowPoRemOf(x.r, x.s)), fabric: (flowRuffleOwed(x) || {}).fabric || '', pcs: 0, metres: flowR2(m) }
           : { key: x.s.key, sku: obUC(x.r.sku), item: flowChItem(x.r), print: flowPrintWhat(x.r, x.s.plan), extras: flowPrintExtras(x.r, x.s.plan, flowPoRemOf(x.r, x.s)), fabric: (x.s.plan && x.s.plan.fabric && x.s.plan.fabric.name) || '', pcs: x.s.fabUnit === 'pcs' ? (pc != null ? pc : flowFabOwed(x.r, x.s).left) : (preOf(x) ? preOf(x).pcs : flowToPrint(x.r, x.s.plan).pcs), metres: flowR2(m),
           /* the ruffle cloth goes once, on the first challan for the line — never when it has a printer of its own */ ...(x.s.fabSent > 0 || flowRufflePrinter(x.s.plan) ? { extras: [] } : {}) }) };
+      const backend = flowBackendUrl();
+      if (backend) {
+        /* NEW BACKEND: one call does the number, the challan, the line marks and the printers together */
+        const setP0 = picked.filter(y => !y.ruf && !flowPlanPrinter(y.x.s)).map(y => y.x.s.key);
+        const requestId = 'rfd-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        let out;
+        try {
+          out = await flowChallanByBackend(backend, { requestId, test: isTest, date, orderNo, orders, vendor: ch.vendor, note: ch.note, lines: ch.lines, setPrinter: setP0 });
+        } catch (e) { return 'Could not save (new backend): ' + (e.message || e); }
+        const bno = out.no; ch.no = bno;
+        const mark = l => ({ at: now, by: ME.email || '', what: l.fabric, metres: l.metres, note: `Challan ${bno} to ${vname}`, challan: bno, vendor: vname });
+        FLOW.ch = Object.assign({}, FLOW.ch, { [bno]: ch });
+        if (setP0.length) { FLOW.ppc = Object.assign({}, FLOW.ppc); setP0.forEach(k => { FLOW.ppc[k] = Object.assign({}, FLOW.ppc[k], { printer: { code: v.code, name: vname, why: 'set by challan ' + bno } }); }); }
+        const dem0 = Object.assign({}, FLOW.dem);
+        ch.lines.filter(l => !l.ruffleOnly).forEach(l => { dem0[l.key] = Object.assign({}, dem0[l.key] || {}, { fabricReady: mark(l) }); });
+        FLOW.dem = dem0;
+        renderFlow();
+        const err0 = flowChallanPrint(bno);
+        if (err0) { $('flMsg').className = 'err'; $('flMsg').textContent = `Challan ${bno} saved. ${err0}`; }
+        if (typeof after === 'function') setTimeout(after, 0);
+        return '';
+      }
       const unplanned = picked.filter(y => !y.ruf && !flowPlanPrinter(y.x.s)).map(y => y.x.s.key);
       const wrote = await flowChallanWrite(ch, v, { isTest, unplanned });
       if (wrote) return wrote;
@@ -503,10 +570,11 @@ async function flowChallanWrite(ch, v, how) {
   if (how.fromCut) ch.fromCut = how.fromCut;
   const tooMuch = flowClothOver(ch.lines || []);
   if (tooMuch) return wpRefuse(tooMuch);
-  let no = flowChallanNo(ch.date, how.isTest); ch.no = no;
+  let no = await flowServerNo(flowChallanNo(ch.date, how.isTest)); ch.no = no;   // the number comes from the server counter (27 Nov), the same format; the local number if the server does not answer
   for (let k = 0, taken = []; ; k++) {
     let er = ''; try { er = await flowClaim('pt_flowChallans/' + no, ch); } catch (e) { return 'Could not save: ' + (e.message || e); }
     if (!er) break;
+    if (k === 0) await flowChSeenFresh();   // the number was taken: read the numbers the server holds (18 Nov)
     if (k >= 15) return 'Could not get a free challan number — press Refresh and try again.';
     taken.push(no); no = flowChallanNo(ch.date, how.isTest, taken); ch.no = no;
   }

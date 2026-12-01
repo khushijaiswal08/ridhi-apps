@@ -468,6 +468,7 @@ function renderNg() {
   const X = ngBuild(M);
   const f = ngFilters();
   staTgtWarn('ngTgtWarn', f.brand === 'ALL' ? M.brands : [f.brand], '"above break-even" and Winner are off, Mixed patterns are not judged on profit');
+  adsAsOfPaint('ngAsOf', f.brand === 'ALL' ? M.brands : [f.brand], f.brand);   // the "Data as of" bar (ads/ads-numbers.js)
   ngBar(M, X, f);
   ngDataLine(M, f.brand === 'ALL' ? M.brands : [f.brand]);
   // Protected only narrows first (a flag, not a class); the four classes then add up to All.

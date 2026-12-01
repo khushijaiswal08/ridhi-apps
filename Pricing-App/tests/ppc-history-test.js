@@ -63,7 +63,9 @@ function setup(opts) {
   // opts.stText: search-terms.js from another commit (ngram-test: By word before the shared pattern index); opts.ngram: also
   // load ads/ngram.js, where src/app/ORDER puts it (right after search-terms.js).
   // opts.ngText: ngram.js from another commit (ngram-test: the negate plan before the per-campaign evidence check).
-  const src = (opts.stText || L('search-terms.js')) + (opts.ngram ? '\n' + (opts.ngText || L('ngram.js')) : '') + (opts.plc ? '\n' + L('placement.js') : '') + '\n' + L('placement-decide.js') + '\n' + L('ppc-history.js')
+  // ads/ads-numbers.js first (30 Nov: the shared figures moved there, before the Ads pages in src/app/ORDER) — except under an
+  // older search-terms.js (opts.stText), which still declares them itself; the "Data as of" bar is then a no-op.
+  const src = (opts.stText ? opts.stText + '\nfunction adsAsOfPaint() {}' : L('ads-numbers.js') + '\n' + L('search-terms.js')) + (opts.ngram ? '\n' + (opts.ngText || L('ngram.js')) : '') + (opts.plc ? '\n' + L('placement.js') : '') + '\n' + L('placement-decide.js') + '\n' + L('ppc-history.js')
     + '\n;return { ' + names.concat(opts.names || []).join(', ') + ', ST_RL, PPCH, setJust: v => { STA_JUST = v; } };';
   const C = new Function(...Object.keys(ctx), src)(...Object.values(ctx));
   C.ST_RL.where = opts.where || 'local';
@@ -335,7 +337,8 @@ if (require.main === module) (async () => {
     $('panePpch').classList.remove('hide');
     await C.ensurePpch();
     ok('rules not deployed: read from this browser, in range only', C.PPCH.where === 'local' && C.PPCH.items.map(x => x.id).join(',') === 'p1,p2');
-    ok('the data line says where it is kept, and this device', /Kept in this browser only/.test($('ppchMsg').innerHTML) && /This device: Windows · Chrome 131/.test(strip($('ppchMsg').innerHTML))
+    // 30 Nov: a device is named by its id; the browser it runs now beside it.
+    ok('the data line says where it is kept, and this device', /Kept in this browser only/.test($('ppchMsg').innerHTML) && /This device: Device [a-z0-9]{6} \(id …[a-z0-9]{6} · now Windows · Chrome 131\)/.test(strip($('ppchMsg').innerHTML))
       && /Name it/.test($('ppchMsg').innerHTML) && /Sellora records the login and device for every change made here\./.test($('ppchMsg').innerHTML) && /last 90 days · 2 changes/.test(strip($('ppchMsg').innerHTML)), strip($('ppchMsg').innerHTML));
     const t = $('ppchTable').innerHTML;
     ok('By change: one row per change, with its chevron, status chip, person and device', (t.match(/class="ppch-row/g) || []).length === 2 && /class="sta-caret"/.test(t)

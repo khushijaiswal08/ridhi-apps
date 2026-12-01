@@ -970,11 +970,15 @@ $('odTable').addEventListener('click', async e => {
 });
 
 /** Which view the Order Console is showing. */
-const ordView = () => (($('odView') || {}).value || 'shopsku');
+const ordView = () => (($('odView') || {}).value || 'book');
 
 function renderOrd() {
+  if ($('odTable') && $('odTable').style) $('odTable').style.width = '';   // the board report sets its own width (orders/board-report.js)
   /* SHIPPING TO ACCEPT ONLY (core/auth.js, ME.shpAccOnly): the Order Console is the SHP board, and nothing else. */
   if (ME.shpAccOnly && $('odView') && $('odView').value !== 'shpboard') $('odView').value = 'shpboard';
+  /* THE BOARDS ALONE (Ravi, 19 Nov: "LAXMI ONLY SHP BOARD KE ORDER HI DEKH PA RHI H AMZ KE NAHI"): the four boards — SHP, AMZ, B2B, SPY —
+   * and nothing else of the Order Console. */
+  if (ME.shpBoardOnly && $('odView') && !(typeof shpbIsBoard === 'function' && shpbIsBoard($('odView').value))) $('odView').value = 'shpboard';
   /* The brands that appear on the book, so the filter never offers one with nothing behind it. */
   if ($('odBrand')) ptFillSelect('odBrand', [...new Set((PTG.ob || []).map(r => ordBrandOf(r && r.sku)).filter(Boolean))]
     .sort().map(b => [b, b]), 'All brands');
@@ -988,7 +992,7 @@ function renderOrd() {
   let v = ordView();
   /* A Shopify-only account can never be shown the order book, whatever the picker says — the option
    * is removed above, and this is the second lock, because a stale value would otherwise open it. */
-  if (SHOP_ONLY() && (v === 'book' || v === 'bookdone')) { v = 'shopsku'; if ($('odView')) $('odView').value = v; }
+  if (SHOP_ONLY() && (v === 'book' || v === 'bookdone')) { v = 'shpboard'; if ($('odView')) $('odView').value = v; }
   const isBook = v === 'book' || v === 'bookdone';
   if ($('odDone') && v !== 'shopsku' && v !== 'shoporder') $('odDone').classList.add('hide');
   const ow = $('odOrd'); if (ow) ow.style.display = isBook ? '' : 'none';
@@ -1022,28 +1026,53 @@ function renderOrd() {
   /* PENDING HERE, FINISHED IN THEIR OWN VIEW (Ravi, 2026-09-24): a line that is Complete or handed over is
    * not work, so it is not on the pending book and it counts in no "to make". */
   const doneView = v === 'bookdone';
-  const all = ordLines().filter(r => (doneView ? !r.open : r.open));
+  /* THE BOOK FROM THE SERVER (orders/order-console.js, switch odServer = 1): the same table, from the server's answer. A changed
+   * filter, tile, sort or "show more" asks again; until it answers the screen says it is reading. */
+  const srvOn = typeof ordSrvMode === 'function' && ordSrvMode() === '1';
+  if (srvOn) {
+    if (ORD_SRV.key !== JSON.stringify(ordSrvQuery())) {
+      if (!ORD_SRV.busy) ordSrvLoad().then(() => renderOrd());
+      $('odMsg').className = 'muted'; $('odMsg').textContent = 'Reading the order book from the server…'; return;
+    }
+    if (!ORD_SRV.data) { $('odMsg').className = 'err'; $('odMsg').textContent = 'The server did not answer: ' + ORD_SRV.err
+      + ' — switch it off with localStorage.removeItem(\'odServer\') to read the order book the old way.'; ptEmpty('odTable', 'Nothing to show.'); return; }
+  }
+  const SRV = srvOn ? ORD_SRV.data : null;
+  const all = SRV ? SRV.rows : ordLines().filter(r => (doneView ? !r.open : r.open));
   if (!all.length) { $('odMsg').className = 'muted'; $('odMsg').textContent = ''; $('odKpis').innerHTML = '';
     ptEmpty('odTable', doneView ? 'Nothing is complete or handed over yet.' : 'Nothing is pending — every order line is complete.'); return; }
 
   const f = ordFilters();
-  ptFill('odOrd', ordApply(all, f, 'ord').map(r => r.orderNo), 'All orders');
-  ptFill('odArt', ordApply(all, f, 'art').map(r => r.articleType), 'All articles');
-  ptFill('odSub', ordApply(all, f, 'sub').map(r => r.articleSubtype), 'All subtypes');
-  ptFill('odCol', ordApply(all, f, 'col').map(r => r.color), 'All colors');
-  ptFill('odSz', ordApply(all, f, 'sz').map(r => r.size), 'All sizes');
+  if (SRV) {   // the server already filtered, picked the tile and sorted; it also sends the dropdowns
+    ptFill('odOrd', SRV.options.ord, 'All orders'); ptFill('odArt', SRV.options.art, 'All articles'); ptFill('odSub', SRV.options.sub, 'All subtypes');
+    ptFill('odCol', SRV.options.col, 'All colors'); ptFill('odSz', SRV.options.sz, 'All sizes');
+    if ($('odBrand')) ptFillSelect('odBrand', SRV.options.brands.map(b => [b, b]), 'All brands');
+  } else {
+    ptFill('odOrd', ordApply(all, f, 'ord').map(r => r.orderNo), 'All orders');
+    ptFill('odArt', ordApply(all, f, 'art').map(r => r.articleType), 'All articles');
+    ptFill('odSub', ordApply(all, f, 'sub').map(r => r.articleSubtype), 'All subtypes');
+    ptFill('odCol', ordApply(all, f, 'col').map(r => r.color), 'All colors');
+    ptFill('odSz', ordApply(all, f, 'sz').map(r => r.size), 'All sizes');
+  }
 
   /* The tiles count what the dropdowns let through; the tile somebody picked then narrows the table. */
-  const shown = ordApply(all, f);
-  const rows = ordNewest(ordKpiApply(shown));
+  const shown = SRV ? SRV.rows : ordApply(all, f);
+  const rows = SRV ? SRV.rows : ordNewest(ordKpiApply(shown));
   ORD.rows = rows;
 
-  const s = fn => shown.reduce((a, r) => a + fn(r), 0);
-  const orphan = ordOrphans();
+  /* The server sends the tiles' sums; s() reads them off one "total" line, the way ordKpiCards asks for them. */
+  const srvTot = SRV ? Object.assign({ orderNo: '', sku: '' }, { qty: SRV.tiles.ordered }, SRV.tiles) : null;
+  const s = SRV ? (fn => {
+    // a tile's own figure (ORD_KPI_FIELDS) is the server's sum for that tile; the plain sums read the total line
+    const key = Object.keys(ORD_KPI_FIELDS).find(k => ORD_KPI_FIELDS[k].of === fn);
+    if (key) return Number(SRV.tiles[key]) || 0;
+    try { return Number(fn(srvTot)) || 0; } catch (e) { return 0; }
+  }) : (fn => shown.reduce((a, r) => a + fn(r), 0));
+  const orphan = SRV ? (SRV.orphans || { base: 0, cut: 0, press: 0 }) : ordOrphans();
   const orphanTotal = orphan.base + orphan.cut + orphan.press;
   $('odKpis').innerHTML = ordSrcChips() + ordKpiCards(doneView ? 'Order Console — complete & handed over' : 'Order Console — pending', [
-    [nf(new Set(shown.map(r => r.orderNo)).size), 'Orders', 'doc', 'blue', 'read live' + (ORD.at ? ' · ' + esc(ORD.at) : '')],
-    [nf(shown.length), 'Lines', 'list', 'blue', 'one order, one SKU'],
+    [nf(SRV ? SRV.tiles.orders : new Set(shown.map(r => r.orderNo)).size), 'Orders', 'doc', 'blue', (SRV ? 'from the server' : 'read live') + (ORD.at ? ' · ' + esc(ORD.at) : '')],
+    [nf(SRV ? SRV.tiles.lines : shown.length), 'Lines', 'list', 'blue', 'one order, one SKU'],
     [nf(s(r => r.qty)), 'Ordered', 'box', 'blue', 'pieces asked for'],
   ], s);
 
@@ -1098,7 +1127,7 @@ function renderOrd() {
         ? `<div><span class="pill pill-out" title="${esc('Asked by ' + String(odrPendingOf(r.orderNo, r.sku).by || '').split('@')[0] + ': ' + (odrPendingOf(r.orderNo, r.sku).why || ''))}">delete asked</span></div>`
         : (o => (o && o.status === 'kept'
           ? `<div class="muted" style="font-size:10.5px" title="${esc(o.note || '')}">sales kept it: ${esc(String(o.note || '').slice(0, 40))}</div>` : ''))(
-          (ODR.rows || []).find(x => x && x.id === odrId(r.orderNo, r.sku))));
+          SRV ? (r.cols || {}).odrRow : (ODR.rows || []).find(x => x && x.id === odrId(r.orderNo, r.sku))));
     const cutCell = !r.cutReq ? '<span class="muted">n/a</span>'
       : `${nf(r.cut)}<div class="muted" style="font-size:11px">${r.cutPct.toFixed(0)}%${r.cutDone ? ' ✓' : ''}</div>`;
     return '<tr>'
@@ -1198,14 +1227,16 @@ function renderOrd() {
    * textContent afterwards would wipe the markup, which is exactly what I did first. */
   /* ONE LINE AND A BUTTON. A paragraph of red naming three orders and "and 54 more" is a wall
    * nobody reads — and the answer to it is a window, not a sentence. */
-  const unseen = ordQtyUnseenAll();
+  const unseen = SRV ? new Array(SRV.tiles.qtyChanged || 0).fill(null) : ordQtyUnseenAll();
   $('odMsg').className = orphanTotal ? 'err' : 'muted';
   $('odMsg').innerHTML = (unseen.length
     ? '<button data-ordqtyopen style="padding:3px 10px;font-size:12px;margin-right:8px">'
       + nf(unseen.length) + ' quantity change' + (unseen.length > 1 ? 's' : '') + ' to approve</button>' : '')
     + (ORD.adjErr ? esc('The quantity changes could not be read (' + ORD.adjErr + '). · ') : '')
-    + esc(`${nf(rows.length)} of ${nf(all.length)} line(s)`
-      + (rows.length > ORD_CAP ? ` · showing the newest ${nf(ORD_CAP)}` : '')
+    + esc(`${nf(SRV ? SRV.total : rows.length)} of ${nf(SRV ? SRV.tiles.lines : all.length)} line(s)`
+      + ((SRV ? SRV.total : rows.length) > ORD_CAP ? ` · showing the newest ${nf(ORD_CAP)}` : '')
+      + (SRV ? ' · from the server (release ' + SRV.release + ')' : '')
+      + (typeof ORD_SRV !== 'undefined' && ORD_SRV.cmp ? ' · ' + ORD_SRV.cmp : '')
       + ordKpiNote()
       /* The number is news — those pieces are made and belong to nobody — so it stays. What it
        * means, and where it is split, is in the tooltip. */
@@ -1215,7 +1246,21 @@ function renderOrd() {
       + `(Job Work Register ${nf(orphan.base)}, cutting ${nf(orphan.cut)}, press ${nf(orphan.press)}) — `
       + 'those pieces were made, they just cannot be attributed to an order.'
     : '';
-  ordMoreBtn(rows.length);
+  ordMoreBtn(SRV ? SRV.total : rows.length);
+  /* COMPARE (switch odServer = compare): the page drew its own book; ask the server the same question and say if they agree. */
+  if (typeof ordSrvMode === 'function' && ordSrvMode() === 'compare' && !ORD_SRV.busy) {
+    const key = JSON.stringify(ordSrvQuery());
+    if (ORD_SRV.key !== key) ordSrvLoad().then(() => {
+      if (!ORD_SRV.data) ORD_SRV.cmp = 'server compare: no answer (' + ORD_SRV.err + ')';
+      else {
+        // every line the page has (for the count), against the server's lines (all it sent, up to the lines shown)
+        const d = ordSrvCompare(rows, ORD_SRV.data);
+        ORD_SRV.cmp = d.length ? `server compare: ${d.length} difference(s) — see the console` : 'server compare: the same';
+        if (d.length && typeof console !== 'undefined') console.warn('[order console vs server]', d.slice(0, 50));
+      }
+      renderOrd();
+    });
+  }
   ptImgFill(rows.slice(0, ORD_CAP).map(r => r.sku), false, ptIfTab('ord', renderOrd));
 }
 

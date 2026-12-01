@@ -25,7 +25,7 @@ function ordQtyAdjIndex() {
   ORD_ADJ_IX = { src, n: src.length, map };
   return map;
 }
-const ordQtyAdj = (orderNo, sku) => ordQtyAdjIndex().get(obKeyOf(orderNo, sku)) || [];
+const ordQtyAdj = (orderNo, sku) => { const s = typeof ordSrvCol === 'function' ? ordSrvCol(orderNo, sku, 'qtyAdj') : undefined; return s !== undefined ? (s || []) : (ordQtyAdjIndex().get(obKeyOf(orderNo, sku)) || []); };
 /** The ones waiting for an answer on this line. */
 const ordQtyUnseen = (orderNo, sku) => ordQtyAdj(orderNo, sku).filter(a => soQtyStage(a) === 'pending');
 /** Every one waiting across the whole book, oldest first — the order they should be answered in. */
