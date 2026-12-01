@@ -289,6 +289,39 @@ require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new
     ok('nothing sent', sends(C) === 0);
   }
 
+  console.log('== (2 Dec 2026) an ASIN typed in "Our SKU": our SKU(s) on it from the listing cache ==');
+  {
+    const now = Date.now();
+    const rec = (sku, asin, extra) => Object.assign({ sku, asin, b: 'CPC', pt: 'TABLECLOTH', t: 'CPC Indigo Hand Block Print Rectangle Tablecloth 90x60 Inch', bl: ['One.'], d: 'D', hl: [], kw: 'k', lvl: 'child', psku: 'CPC-P', theme: 'COLOR/SIZE', itk: 'tablecloths', va: { color: 'Indigo', size: '90x60', material: 'Cotton' }, img: {}, iss: [], readAt: now, rAt: now }, extra || {});
+    const go = async (C, v) => { const L = C.getCL(); L.step = 2; L.src = v; await C.clClone(v); await new Promise(r => setTimeout(r, 20)); };
+    // one SKU on the ASIN (a CPC one), brand not chosen
+    let C = await setup({ tab: 'clone', cpc: { 'CPC-01': rec('CPC-01', 'B0CPC00001') } });
+    await go(C, 'B0CPC00001');
+    let L = C.getCL();
+    ok('B0CPC00001 (one SKU of ours on it): CPC-01 copied, the brand CPC', L.cloned === 'CPC-01' && L.src === 'CPC-01' && L.brand === 'CPC' && L.wb.brandName === 'CPC', L.msg);
+    ok('…Amazon not asked', !C.asked.some(q => q.lfix === 'get'));
+    // several SKUs on one ASIN (one Ridhi, one CPC): the user picks
+    C = await setup({ tab: 'clone', cpc: { 'CPC-02': rec('CPC-02', 'B0OURS0001') } });
+    await go(C, 'b0ours0001');
+    L = C.getCL();
+    const h = html(C);
+    ok('b0ours0001 (two SKUs of ours, any case): nothing copied yet — "B0OURS0001 has 2 SKUs of ours — pick the one to copy:"', !L.cloned && /^B0OURS0001 has 2 SKUs of ours — pick the one to copy:/.test(L.msg) && /data-cw-srcmsg[^>]*>B0OURS0001 has 2 SKUs/.test(h), L.msg);
+    ok('…one button per SKU (RTC211-6090 · Ridhi, CPC-02 · CPC)', /data-cl="asinpick" data-cl-v="RTC211-6090" data-cl-b="SP"/.test(h) && /data-cl="asinpick" data-cl-v="CPC-02" data-cl-b="CPC"/.test(h));
+    await C.clClick({ dataset: { cl: 'asinpick', clV: 'CPC-02', clB: 'CPC' } });
+    await new Promise(r => setTimeout(r, 20));
+    L = C.getCL();
+    ok('…a click on CPC-02: copied, the brand CPC, the buttons gone', L.cloned === 'CPC-02' && L.brand === 'CPC' && L.wb.brandName === 'CPC' && !L.asinPick && !/data-cl="asinpick"/.test(html(C)), L.msg);
+    // no SKU of ours on the ASIN
+    C = await setup({ tab: 'clone' });
+    await go(C, 'B0NOTOURS1');
+    L = C.getCL();
+    ok('B0NOTOURS1 (not ours): "This ASIN isn\'t one of our listings (B0NOTOURS1)"; not busy; Amazon not asked', /^This ASIN isn't one of our listings \(B0NOTOURS1\)/.test(L.msg) && !L.busy && !L.cloned && !C.asked.some(q => q.lfix === 'get'), L.msg);
+    // not an ASIN (B0 + 7): a SKU as before
+    await go(C, 'B0SHORT01');
+    ok('"B0SHORT01" (9 characters) is a SKU, not an ASIN: looked up as a SKU ("Choose the brand first — B0SHORT01 is not in our listings…")', /^Choose the brand first — B0SHORT01/.test(C.getCL().msg), C.getCL().msg);
+    ok('nothing sent', sends(C) === 0);
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e && e.stack || e); process.exit(1); });

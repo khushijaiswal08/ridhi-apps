@@ -122,6 +122,9 @@ function clClone(srcSku, o) {
   o = o || {};
   const sku = String(srcSku || '').trim();
   if (!sku) { clSrcSay('Type the SKU to copy.'); return false; }
+  CL.asinPick = null;
+  // (2 Dec 2026) an ASIN typed instead of our SKU: our SKU(s) on it from the listing cache (both brands)
+  if (!o.amazon && CL_ASIN_RE.test(sku)) return clCloneAsin(sku.toUpperCase());
   // (2 Dec 2026) the brand not chosen yet ("— choose —"): the SKU is looked up in BOTH brands' listings and the brand set from it
   const chosen = clBrandChosen();
   const find = () => (typeof lmGet === 'function' ? lmGet(sku, chosen ? CL.brand : '') : null);
@@ -167,6 +170,54 @@ function clClone(srcSku, o) {
     clDraw();
     return true;
   })();
+}
+// An Amazon ASIN: B0 and 8 more letters / digits.
+const CL_ASIN_RE = /^B0[A-Z0-9]{8}$/i;
+/** Our SKUs on one ASIN, from the listing cache of both brands: [{ sku, brand, t, qty }] — the one with stock first. */
+function clSkusOfAsin(asin) {
+  const out = [];
+  if (typeof LM === 'undefined' || !LM.list) return out;
+  ['SP', 'CPC'].forEach(b => {
+    const list = LM.list[b];
+    if (!list || typeof list.forEach !== 'function') return;
+    list.forEach((raw, sku) => { if (raw && String(raw.asin || '').toUpperCase() === asin) out.push({ sku, brand: b, t: raw.t || '', qty: Number(raw.qty != null ? raw.qty : raw.fba) || 0 }); });
+  });
+  return out.sort((a, b) => b.qty - a.qty || a.sku.localeCompare(b.sku));
+}
+/** (2 Dec 2026) An ASIN in "Our SKU": one SKU of ours on it → copied; several → the user picks (buttons under the box); none → said. */
+async function clCloneAsin(asin) {
+  let hits = clSkusOfAsin(asin);
+  if (!hits.length && typeof lmEnsure === 'function') {
+    CL.busy = 'load'; clSrcSay(`Reading ${asin}… (finding our SKU on this ASIN)`);
+    try { await lmEnsure(); } catch (e) { /* the backend's copy next */ }
+    hits = clSkusOfAsin(asin);
+    if (!hits.length && typeof lmRefresh === 'function') {
+      try { await Promise.race([Promise.resolve(lmRefresh()), new Promise(r => setTimeout(r, CL_LOAD_WAIT_MS))]); } catch (e) { /* said below */ }
+      hits = clSkusOfAsin(asin);
+    }
+    CL.busy = '';
+  }
+  if (!hits.length) {
+    clSrcSay(!clCacheReady('') ? `${asin} looks like an ASIN — our listings are still loading, so its SKU could not be found yet. Try again in a minute, or type our SKU.`
+      : `This ASIN isn't one of our listings (${asin}) — type our SKU, or check the ASIN.`);
+    return false;
+  }
+  if (hits.length > 1) {
+    CL.asinPick = { asin, hits: hits.slice(0, 12) };
+    clSrcSay(`${asin} has ${hits.length} SKUs of ours — pick the one to copy:`);
+    return false;
+  }
+  return clCloneSku(hits[0].sku, hits[0].brand);
+}
+// Copy one SKU of a known brand (an ASIN's pick): the brand follows it, the box shows the SKU.
+function clCloneSku(sku, brand) {
+  CL.asinPick = null;
+  if (brand) CL.brand = brand;
+  CL.src = sku;
+  if (typeof cwWb === 'function' && clWizardOn() && brand) { const wb = cwWb(); if (!wb.brandName || (CW_BRANDS.find(x => x[0] === wb.brandName) || [])[1] !== brand) wb.brandName = brand === 'CPC' ? 'CPC' : 'Ridhi'; }
+  const r = clClone(sku);
+  clDraw();
+  return r;
 }
 // (2 Dec 2026) Has the user chosen the brand? In the steps: the Brand box (not "— choose —"); the one-SKU form always has one.
 const clBrandChosen = () => !(clWizardOn() && typeof cwWb === 'function') || !!cwWb().brandName;
@@ -905,6 +956,7 @@ function clClick(el) {
       clDraw();
     })();
   }
+  if (act === 'asinpick') return clCloneSku(el.dataset.clV, el.dataset.clB);
   if (act === 'clone') { const v = (typeof document !== 'undefined' && document.querySelector && document.querySelector('[data-cl-in="src"]')) ? document.querySelector('[data-cl-in="src"]').value : CL.src; const r = clClone(v); clDraw(); return r; }
   if (act === 'readall') return clReadAll();
   if (act === 'schema') return clSchemaRead();

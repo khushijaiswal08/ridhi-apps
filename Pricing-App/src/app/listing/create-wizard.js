@@ -231,6 +231,7 @@ function cwSkuHtml() {
     + `<div class="cw-row"><input data-cl-in="src" value="${cwEsc(v)}" placeholder="e.g. RTC211-6090" style="max-width:240px"><button type="button" class="${v ? 'sp-main' : 'ghost im-b'}" data-cl="clone" style="width:auto;padding:5px 14px"${CL.busy === 'load' ? ' disabled' : ''}>${CL.busy === 'load' ? 'Copying…' : 'Copy from this SKU'}</button>`
     + (v ? `<button type="button" class="ghost im-b" data-cl="readall"${CL.busy ? ' disabled' : ''}>${CL.busy === 'read' ? 'Reading…' : 'Read every attribute from Amazon'}</button>` : '') + '</div>'
     + (CL.srcMsg ? `<div class="cw-msg" data-cw-srcmsg role="status">${cwEsc(CL.srcMsg)}</div>` : '')
+    + (CL.asinPick && CL.asinPick.hits ? `<div class="cw-row" data-cw-asinpick>${CL.asinPick.hits.map(h => `<button type="button" class="ghost im-b" data-cl="asinpick" data-cl-v="${cwEsc(h.sku)}" data-cl-b="${cwEsc(h.brand)}" title="${cwEsc(h.t)}">${cwEsc(h.sku)} <small class="muted">${h.brand === 'CPC' ? 'CPC' : 'Ridhi'}${h.qty ? ` · ${h.qty} in stock` : ''}</small></button>`).join('')}</div>` : '')
     + (CL.cloned ? `<div class="cw-found">✓ Copied ${cwEsc(CL.cloned)} — product type <b>${cwEsc(CL.pt || '—')}</b>${CL.parentSku ? ` · parent ${cwEsc(CL.parentSku)}` : ''}${CL.theme ? ` · variation type: ${cwEsc(cwTheme(CL.theme))}` : ''}</div>` : '') + '</div>';
 }
 const cwTheme = t => { const k = String(t || '').toLowerCase().replace(/[^a-z]/g, ''); return /size/.test(k) && /colo/.test(k) ? 'Size & colour' : /colo/.test(k) ? 'Colour' : /size/.test(k) ? 'Size' : t; };
