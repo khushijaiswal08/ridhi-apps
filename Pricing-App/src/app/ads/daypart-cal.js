@@ -19,7 +19,7 @@
  *   its planned deals (D_PLAN, per parent, with dPlanSpan; the brand from dBrandOf), read with loadDeals when not loaded yet.
  * Main functions: dscModel (pure), dscPaint, dscEnsure, dscTipText, dscCsv, dscLegendHtml. */
 
-const DSC = { brand: '', metric: 'sales', weeks: 13, sel: '', col: -1, focus: '', loading: null, ready: false, deals: false, err: '' };
+const DSC = { brand: '', metric: 'sales', weeks: 13, sel: '', col: -1, focus: '', loading: null, ready: false, deals: false, err: '', demoT: null, demoEv: null };
 const DSC_METRICS = [['sales', 'Sales $'], ['units', 'Units'], ['orders', 'Orders'], ['adSales', 'Ad sales'], ['spend', 'Ad spend'], ['tacos', 'TACoS']];
 const DSC_WEEKS = [13, 26, 52];
 const DSC_SPIKE = 2;        // a day above this many times its weekday's average is a spike (★)
@@ -201,6 +201,7 @@ function dscEnsure() {
 }
 // The events source: the Deal Calendar's stores, a parent's brand and name when Sellora knows them.
 function dscEventSrc() {
+  if (DSC.demoEv) return { events: DSC.demoEv, plan: {}, brandOf: () => '', nameOf: (b, p) => p };   // demo data (ads/daypart-demo.js)
   let bmap = new Map();
   try { bmap = dBrandOf(); } catch (e) { /* Listing Health / BSR not read: brand not known */ }
   return { events: typeof D_EVENTS !== 'undefined' ? D_EVENTS : {}, plan: typeof D_PLAN !== 'undefined' ? D_PLAN : {},
@@ -209,10 +210,12 @@ function dscEventSrc() {
 
 /* ---------- drawing ---------- */
 const dscPick = () => DSC.brand || DPX.brand;
+// The days on show: the real TREND, or the demo's own made-up days (ads/daypart-demo.js) — TREND is never written here.
+const dscData = () => DSC.demoT || TREND;
 function dscModelNow() {
   const today = sdToday(), brand = dscPick();
   const from = sdShift(today, -sdcDowOf(today) - 7 * DSC.weeks), to = sdShift(today, 6 - sdcDowOf(today));
-  return dscModel({ T: TREND, brand, metric: DSC.metric, weeks: DSC.weeks, today, events: dscEvents(from, to, brand, dscEventSrc()) });
+  return dscModel({ T: dscData(), brand, metric: DSC.metric, weeks: DSC.weeks, today, events: dscEvents(from, to, brand, dscEventSrc()) });
 }
 function dscPaint() {
   const el = $('dpCal');
@@ -224,7 +227,7 @@ function dscPaint() {
     + `<div class="sta-fld"><span class="sta-lab">Metric</span>${seg('data-dscm', DSC_METRICS, m)}</div>`
     + `<div class="sta-fld"><span class="sta-lab">Range</span>${seg('data-dscw', DSC_WEEKS.map(n => [n, n + ' weeks']), DSC.weeks)}</div>`
     + '<button type="button" class="ghost dsc-csv" data-dsccsv="1" title="Every day on show, with each figure, as a CSV">Export</button></div>';
-  if (!DSC.ready) { el.innerHTML = `<div class="card sta-tcard dsc-card">${head}<div class="sta-msg">Reading Amazon's daily sales…</div></div>`; return; }
+  if (!DSC.ready && !DSC.demoT) { el.innerHTML = `<div class="card sta-tcard dsc-card">${head}<div class="sta-msg">Reading Amazon's daily sales…</div></div>`; return; }
   const M = dscModelNow();
   DSC.model = M;
   if (!M.last) {
@@ -261,7 +264,7 @@ function dscStripHtml(M, brand) {
   const line = (b, s) => (!s ? `<span><b>${dscBrandTxt(b)}</b> no data</span>`
     : `<span><b>${dscBrandTxt(b)}</b> ${sdcMoney(s.sales)} · ${SDC_NF.format(s.units)} units · ${SDC_NF.format(s.orders)} orders${s.units > 0 ? ` · avg price $${(s.sales / s.units).toFixed(2)}` : ''}`
       + `${s.spend != null ? ` · ad spend ${sdcMoney(s.spend)} · ad sales ${sdcMoney(s.adSales)} · TACoS ${s.sales > 0 ? (s.spend / s.sales * 100).toFixed(1) + '%' : '—'}` : ' · no ad figures'}</span>`);
-  const per = ['SP', 'CPC'].map(b => line(b, x.future ? null : dscBrandDay(TREND, b, x.d, dscSpan(TREND, b))));
+  const per = ['SP', 'CPC'].map(b => line(b, x.future ? null : dscBrandDay(dscData(), b, x.d, dscSpan(dscData(), b))));
   return `<div class="dp-strip dsc-strip" role="status"><b>${dscDate(x.d)}</b>${per.join('')}${x.event ? `<span>Event: ${dpEsc(x.event.join('; '))}</span>` : ''}</div>`;
 }
 // Export: the days on show.

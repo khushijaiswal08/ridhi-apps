@@ -226,13 +226,14 @@ async function dpLoad_() {
 // Save one brand's hourly rows (already merged): the chunks, then any chunk left over from a longer upload is removed. One
 // trail step per upload (who, which device, when, how many rows).
 async function dpSaveHourly(brand, rows, meta) {
-  await ppchNeedPerson();
+  if (!DPX.demo) await ppchNeedPerson();
   const prev = DPX.hourly[brand], at = Date.now();
   const trail = ((prev && prev.trail) || []).concat(ppchEvent('uploaded', { report: 'hourly', rows: rows.length })).slice(-30);
   const of = Math.max(1, Math.ceil(rows.length / DP.CHUNK));
   const clean = JSON.parse(JSON.stringify(rows));
   const rec = { key: brand, brand, uploadedAt: at, of, trail, meta: meta || {}, rows: clean };
-  if (DPX.where === 'fs') {
+  if (DPX.demo) { /* demo data (ads/daypart-demo.js): this page's memory only, never stored */ }
+  else if (DPX.where === 'fs') {
     for (let i = 0; i < of; i++) {
       await setDoc(doc(db, 'adsHourly', `${brand}_${i}`), Object.assign({ brand, n: i, of, uploadedAt: at, rows: clean.slice(i * DP.CHUNK, (i + 1) * DP.CHUNK) },
         i === 0 ? { trail, meta: rec.meta } : {}));
@@ -244,12 +245,13 @@ async function dpSaveHourly(brand, rows, meta) {
 }
 // Save one brand's schedule record (cells, campaigns, mode, status, trail), with one trail step `act`.
 async function dpSaveSched(brand, patch, act, extra) {
-  await ppchNeedPerson();
+  if (!DPX.demo) await ppchNeedPerson();
   const cur = DPX.sched[brand] || { key: brand, brand, cells: {}, cids: null, mode: 'review', status: 'saved', trail: [] };
   const next = Object.assign({}, cur, patch, { key: brand, brand, up: Date.now() });
   next.trail = (cur.trail || []).concat(ppchEvent(act, extra)).slice(-60);
   const clean = JSON.parse(JSON.stringify(next));
-  if (DPX.where === 'fs') { const c = Object.assign({}, clean); delete c.key; await setDoc(doc(db, 'adsDaypart', brand), c); }
+  if (DPX.demo) { /* demo data: this page's memory only, never stored */ }
+  else if (DPX.where === 'fs') { const c = Object.assign({}, clean); delete c.key; await setDoc(doc(db, 'adsDaypart', brand), c); }
   else if (DPX.where === 'local') await dpIdb('sched', 'put', clean);
   DPX.sched[brand] = next;
   return next;
@@ -480,6 +482,7 @@ function dpItemFor(rule) {
  * run / failed with Amazon's answer — every move one step of its trail. Returns { msg, results: [{ rule, ok, would, error }] }.
  */
 async function dpApply(rules, dry) {
+  if (DPX.demo) return { msg: dpDemoRefuse('Apply to Amazon'), results: [] };
   await staApplyCfg();
   if (!staApplyOn()) return { msg: 'Apply is not switched on yet — ' + staApplyWhy(), results: [] };
   const ups = (rules || []).filter(r => r.v > 0 && r.cids.length);
@@ -515,6 +518,7 @@ async function dpApply(rules, dry) {
 }
 // "Undo" on an applied rule: Search Term Analysis's own undo (staUnapply), which sends the rule's pause.
 async function dpUndo(id) {
+  if (DPX.demo) return dpDemoRefuse('Undo at Amazon');
   const x = ST_RL.items.find(y => y.id === id);
   return x ? staUnapply(x) : 'Not in the review list.';
 }
@@ -551,6 +555,12 @@ function renderDaypart() {
   const last = dpLast(b), up = DPX.hourly[b];
   $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> <span>${staBrandName(b)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
+  $('dpDemoBtn').textContent = DPX.demo ? 'Back to real data' : 'Demo data';
+  $('dpDemoBtn').setAttribute('aria-pressed', String(!!DPX.demo));
+  $('dpUpBtn').disabled = !!DPX.demo;
+  $('dpDemoNote').classList.toggle('hide', !DPX.demo);
+  $('dpDemoNote').innerHTML = DPX.demo ? '<b>Demo data</b> — made-up hours, schedule and daily sales, to see the page. Kept on this page only: nothing is saved, uploaded, sent to the review list or to Amazon.'
+    + (DPX.demoMsg ? ` <span class="sta-bad">${dpEsc(DPX.demoMsg)}</span>` : '') + ' <button type="button" class="sta-linkbtn" data-dpdemo="0">Back to real data</button>' : '';
   dscPaint();
   if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
   const sched = dpSched(b), only = dpTicked(b, { cids: dpCidsNow(b) });
@@ -565,7 +575,7 @@ function dpEmptyHtml(b) {
     + '<ol><li>Amazon Ads console → <b>Reports</b> (Report Center) → <b>Create report</b>.</li><li>Ad product <b>Sponsored Products</b>, report category <b>Campaign</b>.</li>'
     + '<li><b>Time unit → Hourly</b>, the last 30 days (Amazon keeps hourly data for a limited time), CSV.</li><li>Download it, then <b>Upload hourly report</b> here, brand first.</li></ol>'
     + '<p><b>What it unlocks:</b> the hour-of-week heatmap (spend, sales, orders, ACoS, CVR, clicks), the hours worth bidding down or up, a saved schedule, and the increases sent to Amazon as schedule bid rules.</p>'
-    + '<button type="button" class="sta-btn" data-dpup="1">Upload hourly report</button></div>';
+    + '<button type="button" class="sta-btn" data-dpup="1">Upload hourly report</button> <button type="button" class="ghost" data-dpdemo="1">See it with demo data</button></div>';
 }
 function dpBoxesHtml(A, L, P) {
   const acos = dpAcos(A.tot);
@@ -690,6 +700,7 @@ function dpStepsText(b, up) {
 
 /* ---------- 8. the dialogs ---------- */
 function dpUpOpen() {
+  if (DPX.demo) { dpDemoRefuse('Uploading'); renderDaypart(); return; }
   DPX.up = { brand: DPX.brand, res: null, file: '' };
   $('dpUpDlg').classList.remove('hide');
   dpUpDraw();
@@ -729,6 +740,7 @@ async function dpUpSave() {
 }
 // The Apply confirm dialog: every rule (days, hours, %, campaigns), the campaigns Amazon may refuse, the dry run first.
 function dpApOpen() {
+  if (DPX.demo) { dpDemoRefuse('Apply to Amazon'); renderDaypart(); return; }
   const b = DPX.brand, sched = dpSched(b), ids = dpTicked(b, sched);
   DPX.ap = { brand: b, rules: dpRules(b, sched.cells || {}, ids, 'up'), dry: null, busy: false };
   $('dpApDlg').classList.remove('hide');
@@ -830,6 +842,7 @@ async function dpPropToSchedule() {
 }
 // The proposal to the review list: one item per rule it makes (kind 'daypart'), like every other review item.
 async function dpPropToReview() {
+  if (DPX.demo) return dpDemoRefuse('Send to review (the shared review list)');
   const P = DPX.prop, b = DPX.brand;
   if (!P || !P.list.length) return '';
   const cells = {};
@@ -861,9 +874,11 @@ function dpWire() {
   $('dpUpBtn').addEventListener('click', dpUpOpen);
   $('dpLegendBtn').addEventListener('click', dpLegendOpen);
   $('dpCsv').addEventListener('click', dpCsv);
+  $('dpDemoBtn').addEventListener('click', () => dpDemoSet(!DPX.demo));
   pane.addEventListener('click', e => {
-    const t = e.target.closest('[data-dpp],[data-dpm],[data-dpmode],[data-dpd],[data-dpchip],[data-dped-save],[data-dped-discard],[data-dpprop],[data-dpamz],[data-dpappr],[data-dpcopy],[data-dpundo],[data-dpup]');
+    const t = e.target.closest('[data-dpp],[data-dpm],[data-dpmode],[data-dpd],[data-dpchip],[data-dped-save],[data-dped-discard],[data-dpprop],[data-dpamz],[data-dpappr],[data-dpcopy],[data-dpundo],[data-dpup],[data-dpdemo]');
     if (!t) return;
+    if (t.dataset.dpdemo != null) { dpDemoSet(t.dataset.dpdemo === '1'); return; }
     if (t.dataset.dpp) { DPX.period = Number(t.dataset.dpp); renderDaypart(); }
     else if (t.dataset.dpm) { DPX.metric = t.dataset.dpm; renderDaypart(); }
     else if (t.dataset.dpmode) { if (t.dataset.dpmode !== 'auto') say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }

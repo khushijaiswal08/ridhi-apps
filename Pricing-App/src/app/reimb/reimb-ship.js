@@ -416,6 +416,8 @@ function rbshDrawBar() {
   $('rbshFindBtn').setAttribute('aria-pressed', String(RBSH.find));
   $('rbshFindBtn').textContent = RBSH.find ? 'Show every shipment' : 'Find missing units';
   $('rbshSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
+  $('rbshUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));   // no uploads on the sample (rbUploadSave refuses them too)
+  rbDemoBtn('rbshDemoBtn');
 }
 // The "data as of" bar, in the Ads pages' look: the shipment data, the Inventory Ledger and the Reimbursements report, each with
 // its last day and where it came from; red when the shipment contents were uploaded, or the ledger ends, over RBSH_OLD days ago.
@@ -970,6 +972,7 @@ $('rbshLegendX').addEventListener('click', () => $('rbshLegend').classList.add('
 $('rbshLegend').addEventListener('click', e => { if (e.target === $('rbshLegend')) $('rbshLegend').classList.add('hide'); });
 $('rbshLegend').addEventListener('keydown', e => { if (e.key === 'Escape') $('rbshLegend').classList.add('hide'); });
 $('rbshCsv').addEventListener('click', rbshCsv);
+$('rbshDemoBtn').addEventListener('click', () => rbDemoSet(!(RBD && RBD.sample)));
 // The drawer.
 $('rbshDrawer').addEventListener('click', async e => {
   if (e.target.closest('[data-rbshshade]')) { rbshDrClose(); return; }

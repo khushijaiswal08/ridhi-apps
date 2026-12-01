@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ================================================================================================
-     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 101 files of src/ joined into one page.
+     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 102 files of src/ joined into one page.
      The real, grouped source: Pricing-App/src/   (map and workflow: src/README.md)
        src/index.html   page markup        src/styles.css   stylesheet        src/app/ORDER   join order
        src/app/<group>/ the code, by group: core, research, sales, inventory, reimb, listing, ads
@@ -6837,6 +6837,12 @@
   #paneDaypart i.dsc-k.dsc-evk{width:8px;height:8px;border-radius:50%;background:var(--violet-ink)}
   #paneDaypart .dsc-strip{margin:10px 16px 14px}
   @media (max-width:760px){#paneDaypart .dsc-ctl .dsc-csv{margin-left:0}#paneDaypart td.dsc-c{height:44px}}
+  /* Demo data on (ads/daypart-demo.js): the yellow banner under the data line. */
+  #paneDaypart .dp-demo{margin:0 0 12px;padding:9px 12px;border-radius:var(--r-row);background:var(--rev-bg);color:var(--rev-ink);font-size:12.5px;line-height:1.5;
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rev) 45%,var(--card))}
+  #paneDaypart .dp-demo.hide{display:none}
+  #paneDaypart .dp-demo b{color:inherit}
+  #paneDaypart #dpDemoBtn[aria-pressed="true"]{background:var(--rev-bg);color:var(--rev-ink)}
   .sta-sellwarn{display:none;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--act-ink);white-space:normal}
   tr.sta-sellon .sta-sellwarn{display:block}
   tr.sta-sellon td{background:color-mix(in srgb,var(--act) 7%,var(--card))}
@@ -8949,6 +8955,8 @@
     <!-- The "Data as of" bar (ads/ads-numbers.js): one look on every Ads page; the hourly data's own last day under it. -->
     <div id="dpAsOf" class="ads-asofs"></div>
     <div id="dpDataLine" class="ads-asof dp-dataline" role="status"></div>
+    <!-- Demo data (ads/daypart-demo.js): the banner while it is on; nothing is saved or sent then. -->
+    <div id="dpDemoNote" class="dp-demo hide" role="note"></div>
     <div class="card sta-barcard">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
@@ -8958,6 +8966,7 @@
         <div class="sta-fld"><span class="sta-lab" title="Observe: look only. Review: save, send to review, apply. Auto: Sellora's hourly job (locked)">Mode</span>
           <div class="seg" id="dpModeSeg" role="group" aria-label="Mode"></div><small id="dpModeNote" class="sta-dash dp-modenote"></small></div>
         <div class="sta-acts">
+          <button id="dpDemoBtn" class="ghost" type="button" aria-pressed="false" title="The whole page on made-up figures, to see it without an upload. Nothing is saved or sent while it is on.">Demo data</button>
           <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
           <button id="dpLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
           <button id="dpCsv" class="ghost" type="button" title="Every hour of the week on screen, with the schedule and the proposal, as a CSV">Export</button>
@@ -9058,6 +9067,7 @@
         <div class="sta-acts" id="rbBarInfo">
           <span id="rbAsOf" class="rb-asof"></span>
           <span id="rbSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
+          <button id="rbDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report, Inventory Ledger and shipment contents, downloaded from Seller Central">Upload Amazon reports</button>
           <button id="rbLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora counts</button>
           <button id="rbCsv" class="ghost" type="button" title="The action list below, every row under its choices, as a CSV">Export</button>
@@ -9121,6 +9131,7 @@
         <div class="sta-acts" id="rbqBarInfo">
           <span id="rbqAsOf" class="rb-asof"></span>
           <span id="rbqSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
+          <button id="rbqDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbqUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report, Inventory Ledger and shipment contents, downloaded from Seller Central">Upload Amazon reports</button>
           <button id="rbqLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora counts</button>
           <button id="rbqCsv" class="ghost" type="button" title="Every row of the table under its choices (not only the first 50), as a CSV">Export</button>
@@ -9167,6 +9178,7 @@
           </div></div>
         <div class="sta-acts" id="rbshBarInfo">
           <span id="rbshSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
+          <button id="rbshDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbshUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The shipment contents, the Inventory Ledger and the Reimbursements report, downloaded from Seller Central">Upload</button>
           <button id="rbshLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
           <button id="rbshCsv" class="ghost" type="button" title="The shipments under the choices, one line per SKU, as a CSV">Export</button>
@@ -16077,7 +16089,8 @@ function rbSampleData() {
  *      once the backend team writes them (their shapes: THE DATA CONTRACT in reimb-core.js);
  *   2. for a report the backend does not give yet, the reports a person uploaded (Upload Amazon reports, on the page);
  *   3. nothing: source 'none', and the page shows "Connect Amazon's data" with the upload buttons instead of empty boxes.
- * The sample (reimb-sample.js) only with ?sample=1 in the address — and then always with the yellow banner.
+ * The sample (reimb-sample.js) only with ?sample=1 in the address or "Demo data" pressed (RBX.demo) — always with the yellow
+ * banner; uploads are refused then, and the case records stay in this browser (reimbCasesSample).
  * INBOUND SHORTAGES need the units SHIPPED per shipment: the backend's reimbInbound, else the SHIPMENT CONTENTS a person
  * uploads (1 Dec 2026: Seller Central's shipment contents export, or any CSV with its columns — rbParseInbound below; one row
  * per shipment and SKU, grouped into shipments by rbInboundShipments). RECEIVED: the file's own count; without one, the
@@ -16099,8 +16112,10 @@ const RB_CHUNK = 1500;          // rows per reimbData document (a row is a few h
 const RB_IDB = { name: 'selloraReimb', store: 'uploads' };
 // The uploads: key 'SP_payouts' → { key, brand, report, rows, uploadedAt, of, trail, meta }; where they are kept ('fs' the
 // shared copy, 'local' this browser until the rule is deployed, 'mem' this visit only when the browser refuses too).
-const RBX = { uploads: {}, where: '', err: '' };
-const rbSampleAsked = () => { try { return /[?&]sample=1(&|$)/.test(location.search || ''); } catch (e) { return false; } };
+// demo: the "Demo data" button on the Reimbursement pages (rbDemoSet, reimb-overview.js) — the sample, this visit only.
+const RBX = { uploads: {}, where: '', err: '', demo: false };
+// The sample: ?sample=1 in the address, or "Demo data" pressed (never remembered: a reload starts on real data).
+const rbSampleAsked = () => { if (RBX.demo) return true; try { return /[?&]sample=1(&|$)/.test(location.search || ''); } catch (e) { return false; } };
 
 async function rbLoad() {
   if (rbSampleAsked()) return rbSampleData();
@@ -16207,6 +16222,7 @@ async function rbUploadsLoad() {
 // Save one report of one brand (its rows already merged with what was kept): the chunks, then any chunk left over from a
 // longer upload is removed. One trail step per upload (who, which device, when, how many rows).
 async function rbUploadSave(brand, report, rows, meta) {
+  if (rbSampleAsked()) throw new Error('demo data is on: uploads are off — Back to real data first');   // never into the shared copy
   await ppchNeedPerson();
   const key = brand + '_' + report, prev = RBX.uploads[key], at = Date.now();
   const trail = ((prev && prev.trail) || []).concat(ppchEvent('uploaded', { report, rows: rows.length })).slice(-30);
@@ -16449,6 +16465,36 @@ function rbLoadAll() {
   }
   return RB_LOADING;
 }
+/* "Demo data" / "Back to real data" (1 Dec 2026), in every Reimbursement page's bar: the sample for this visit (RBX.demo), or
+ * the real data again — and ?sample=1 taken out of the address. Everything is read again, so the case records follow
+ * (rbCasesLoad: with the sample they stay in this browser, reimbCasesSample, and never reach the shared list); uploads are
+ * refused while it is on (rbUploadSave). Never remembered: a reload starts on real data. */
+async function rbDemoSet(on) {
+  RBX.demo = !!on;
+  if (!on) {
+    try {
+      const u = new URL(location.href);
+      if (u.searchParams.has('sample')) { u.searchParams.delete('sample'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+    } catch (e) { /* no address to tidy */ }
+  }
+  if (RB_LOADING) { try { await RB_LOADING; } catch (e) { /* read again below */ } }
+  RBD = null;
+  RB_ERR = '';
+  RB_NOTE = '';
+  if (typeof RBQ !== 'undefined') { RBQ.sel = []; RBQ.why = ''; }
+  if (typeof RBSH_DR !== 'undefined' && RBSH_DR) rbshDrClose(true);
+  rbRedrawAll();
+  try { await rbLoadAll(); } catch (e) { RB_ERR = String((e && e.message) || e); }
+  rbRedrawAll();
+}
+// The demo button's words, on every page's bar.
+function rbDemoBtn(id) {
+  const b = $(id);
+  if (!b) return;
+  const on = !!(RBD && RBD.sample);
+  b.textContent = on ? 'Back to real data' : 'Demo data';
+  b.setAttribute('aria-pressed', String(on));
+}
 // Today: the sample's own day (so its numbers never move), else this computer's calendar day.
 function rbToday() {
   if (RBD && RBD.sample) return rbDay(RBD.asOf);
@@ -16584,6 +16630,7 @@ function rbDrawBar() {
       : `Amazon data up to ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
   $('rbUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
+  rbDemoBtn('rbDemoBtn');
 }
 // ▲ 12% / ▼ 5% / new / —: green when the move is good (upGood: up is good; Lost: up is bad).
 function rbArrow(d, upGood) {
@@ -17197,6 +17244,7 @@ $('rbPeriod').addEventListener('click', e => {
   rbRedraw();
 }));
 $('rbCsv').addEventListener('click', rbCsv);
+$('rbDemoBtn').addEventListener('click', () => rbDemoSet(!(RBD && RBD.sample)));
 $('rbLegendBtn').addEventListener('click', () => { $('rbLegendBody').innerHTML = rbLegendHtml(); $('rbLegend').classList.remove('hide'); });
 $('rbMsg').addEventListener('click', e => { if (e.target.closest('[data-rbretry]')) { RB_ERR = ''; ensureReimb(); } });
 $('rbBoxes').addEventListener('click', e => {
@@ -17443,6 +17491,7 @@ function rbqDrawBar() {
       : `Amazon data as of ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbqSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
   $('rbqUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
+  rbDemoBtn('rbqDemoBtn');
 }
 const RBQ_IC = {
   claim: RB_IC.owed, exp: RB_IC.exp,
@@ -17761,6 +17810,7 @@ $('rbqMsg').addEventListener('click', e => { if (e.target.closest('[data-rbqretr
 $('rbqUpBtn').addEventListener('click', () => rbUpOpen(RBQ.brand));
 $('rbqLegendBtn').addEventListener('click', () => { $('rbLegendBody').innerHTML = rbLegendHtml(); $('rbLegend').classList.remove('hide'); });
 $('rbqCsv').addEventListener('click', rbqCsv);
+$('rbqDemoBtn').addEventListener('click', () => rbDemoSet(!(RBD && RBD.sample)));
 /* ============================== FILE: src/app/reimb/reimb-ship.js ============================== */
 /* ================= REIMBURSEMENT · SHIPMENTS: shipped vs received per SKU, Find missing units, the case drawer (1 Dec 2026) =================
  * Screen: Reimbursement › Shipments (tab 'reimbShip', pane paneReimbShip; core/nav.js calls ensureReimbShip when it opens). It
@@ -18180,6 +18230,8 @@ function rbshDrawBar() {
   $('rbshFindBtn').setAttribute('aria-pressed', String(RBSH.find));
   $('rbshFindBtn').textContent = RBSH.find ? 'Show every shipment' : 'Find missing units';
   $('rbshSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
+  $('rbshUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));   // no uploads on the sample (rbUploadSave refuses them too)
+  rbDemoBtn('rbshDemoBtn');
 }
 // The "data as of" bar, in the Ads pages' look: the shipment data, the Inventory Ledger and the Reimbursements report, each with
 // its last day and where it came from; red when the shipment contents were uploaded, or the ledger ends, over RBSH_OLD days ago.
@@ -18734,6 +18786,7 @@ $('rbshLegendX').addEventListener('click', () => $('rbshLegend').classList.add('
 $('rbshLegend').addEventListener('click', e => { if (e.target === $('rbshLegend')) $('rbshLegend').classList.add('hide'); });
 $('rbshLegend').addEventListener('keydown', e => { if (e.key === 'Escape') $('rbshLegend').classList.add('hide'); });
 $('rbshCsv').addEventListener('click', rbshCsv);
+$('rbshDemoBtn').addEventListener('click', () => rbDemoSet(!(RBD && RBD.sample)));
 // The drawer.
 $('rbshDrawer').addEventListener('click', async e => {
   if (e.target.closest('[data-rbshshade]')) { rbshDrClose(); return; }
@@ -58256,13 +58309,14 @@ async function dpLoad_() {
 // Save one brand's hourly rows (already merged): the chunks, then any chunk left over from a longer upload is removed. One
 // trail step per upload (who, which device, when, how many rows).
 async function dpSaveHourly(brand, rows, meta) {
-  await ppchNeedPerson();
+  if (!DPX.demo) await ppchNeedPerson();
   const prev = DPX.hourly[brand], at = Date.now();
   const trail = ((prev && prev.trail) || []).concat(ppchEvent('uploaded', { report: 'hourly', rows: rows.length })).slice(-30);
   const of = Math.max(1, Math.ceil(rows.length / DP.CHUNK));
   const clean = JSON.parse(JSON.stringify(rows));
   const rec = { key: brand, brand, uploadedAt: at, of, trail, meta: meta || {}, rows: clean };
-  if (DPX.where === 'fs') {
+  if (DPX.demo) { /* demo data (ads/daypart-demo.js): this page's memory only, never stored */ }
+  else if (DPX.where === 'fs') {
     for (let i = 0; i < of; i++) {
       await setDoc(doc(db, 'adsHourly', `${brand}_${i}`), Object.assign({ brand, n: i, of, uploadedAt: at, rows: clean.slice(i * DP.CHUNK, (i + 1) * DP.CHUNK) },
         i === 0 ? { trail, meta: rec.meta } : {}));
@@ -58274,12 +58328,13 @@ async function dpSaveHourly(brand, rows, meta) {
 }
 // Save one brand's schedule record (cells, campaigns, mode, status, trail), with one trail step `act`.
 async function dpSaveSched(brand, patch, act, extra) {
-  await ppchNeedPerson();
+  if (!DPX.demo) await ppchNeedPerson();
   const cur = DPX.sched[brand] || { key: brand, brand, cells: {}, cids: null, mode: 'review', status: 'saved', trail: [] };
   const next = Object.assign({}, cur, patch, { key: brand, brand, up: Date.now() });
   next.trail = (cur.trail || []).concat(ppchEvent(act, extra)).slice(-60);
   const clean = JSON.parse(JSON.stringify(next));
-  if (DPX.where === 'fs') { const c = Object.assign({}, clean); delete c.key; await setDoc(doc(db, 'adsDaypart', brand), c); }
+  if (DPX.demo) { /* demo data: this page's memory only, never stored */ }
+  else if (DPX.where === 'fs') { const c = Object.assign({}, clean); delete c.key; await setDoc(doc(db, 'adsDaypart', brand), c); }
   else if (DPX.where === 'local') await dpIdb('sched', 'put', clean);
   DPX.sched[brand] = next;
   return next;
@@ -58510,6 +58565,7 @@ function dpItemFor(rule) {
  * run / failed with Amazon's answer — every move one step of its trail. Returns { msg, results: [{ rule, ok, would, error }] }.
  */
 async function dpApply(rules, dry) {
+  if (DPX.demo) return { msg: dpDemoRefuse('Apply to Amazon'), results: [] };
   await staApplyCfg();
   if (!staApplyOn()) return { msg: 'Apply is not switched on yet — ' + staApplyWhy(), results: [] };
   const ups = (rules || []).filter(r => r.v > 0 && r.cids.length);
@@ -58545,6 +58601,7 @@ async function dpApply(rules, dry) {
 }
 // "Undo" on an applied rule: Search Term Analysis's own undo (staUnapply), which sends the rule's pause.
 async function dpUndo(id) {
+  if (DPX.demo) return dpDemoRefuse('Undo at Amazon');
   const x = ST_RL.items.find(y => y.id === id);
   return x ? staUnapply(x) : 'Not in the review list.';
 }
@@ -58581,6 +58638,12 @@ function renderDaypart() {
   const last = dpLast(b), up = DPX.hourly[b];
   $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> <span>${staBrandName(b)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
+  $('dpDemoBtn').textContent = DPX.demo ? 'Back to real data' : 'Demo data';
+  $('dpDemoBtn').setAttribute('aria-pressed', String(!!DPX.demo));
+  $('dpUpBtn').disabled = !!DPX.demo;
+  $('dpDemoNote').classList.toggle('hide', !DPX.demo);
+  $('dpDemoNote').innerHTML = DPX.demo ? '<b>Demo data</b> — made-up hours, schedule and daily sales, to see the page. Kept on this page only: nothing is saved, uploaded, sent to the review list or to Amazon.'
+    + (DPX.demoMsg ? ` <span class="sta-bad">${dpEsc(DPX.demoMsg)}</span>` : '') + ' <button type="button" class="sta-linkbtn" data-dpdemo="0">Back to real data</button>' : '';
   dscPaint();
   if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
   const sched = dpSched(b), only = dpTicked(b, { cids: dpCidsNow(b) });
@@ -58595,7 +58658,7 @@ function dpEmptyHtml(b) {
     + '<ol><li>Amazon Ads console → <b>Reports</b> (Report Center) → <b>Create report</b>.</li><li>Ad product <b>Sponsored Products</b>, report category <b>Campaign</b>.</li>'
     + '<li><b>Time unit → Hourly</b>, the last 30 days (Amazon keeps hourly data for a limited time), CSV.</li><li>Download it, then <b>Upload hourly report</b> here, brand first.</li></ol>'
     + '<p><b>What it unlocks:</b> the hour-of-week heatmap (spend, sales, orders, ACoS, CVR, clicks), the hours worth bidding down or up, a saved schedule, and the increases sent to Amazon as schedule bid rules.</p>'
-    + '<button type="button" class="sta-btn" data-dpup="1">Upload hourly report</button></div>';
+    + '<button type="button" class="sta-btn" data-dpup="1">Upload hourly report</button> <button type="button" class="ghost" data-dpdemo="1">See it with demo data</button></div>';
 }
 function dpBoxesHtml(A, L, P) {
   const acos = dpAcos(A.tot);
@@ -58720,6 +58783,7 @@ function dpStepsText(b, up) {
 
 /* ---------- 8. the dialogs ---------- */
 function dpUpOpen() {
+  if (DPX.demo) { dpDemoRefuse('Uploading'); renderDaypart(); return; }
   DPX.up = { brand: DPX.brand, res: null, file: '' };
   $('dpUpDlg').classList.remove('hide');
   dpUpDraw();
@@ -58759,6 +58823,7 @@ async function dpUpSave() {
 }
 // The Apply confirm dialog: every rule (days, hours, %, campaigns), the campaigns Amazon may refuse, the dry run first.
 function dpApOpen() {
+  if (DPX.demo) { dpDemoRefuse('Apply to Amazon'); renderDaypart(); return; }
   const b = DPX.brand, sched = dpSched(b), ids = dpTicked(b, sched);
   DPX.ap = { brand: b, rules: dpRules(b, sched.cells || {}, ids, 'up'), dry: null, busy: false };
   $('dpApDlg').classList.remove('hide');
@@ -58860,6 +58925,7 @@ async function dpPropToSchedule() {
 }
 // The proposal to the review list: one item per rule it makes (kind 'daypart'), like every other review item.
 async function dpPropToReview() {
+  if (DPX.demo) return dpDemoRefuse('Send to review (the shared review list)');
   const P = DPX.prop, b = DPX.brand;
   if (!P || !P.list.length) return '';
   const cells = {};
@@ -58891,9 +58957,11 @@ function dpWire() {
   $('dpUpBtn').addEventListener('click', dpUpOpen);
   $('dpLegendBtn').addEventListener('click', dpLegendOpen);
   $('dpCsv').addEventListener('click', dpCsv);
+  $('dpDemoBtn').addEventListener('click', () => dpDemoSet(!DPX.demo));
   pane.addEventListener('click', e => {
-    const t = e.target.closest('[data-dpp],[data-dpm],[data-dpmode],[data-dpd],[data-dpchip],[data-dped-save],[data-dped-discard],[data-dpprop],[data-dpamz],[data-dpappr],[data-dpcopy],[data-dpundo],[data-dpup]');
+    const t = e.target.closest('[data-dpp],[data-dpm],[data-dpmode],[data-dpd],[data-dpchip],[data-dped-save],[data-dped-discard],[data-dpprop],[data-dpamz],[data-dpappr],[data-dpcopy],[data-dpundo],[data-dpup],[data-dpdemo]');
     if (!t) return;
+    if (t.dataset.dpdemo != null) { dpDemoSet(t.dataset.dpdemo === '1'); return; }
     if (t.dataset.dpp) { DPX.period = Number(t.dataset.dpp); renderDaypart(); }
     else if (t.dataset.dpm) { DPX.metric = t.dataset.dpm; renderDaypart(); }
     else if (t.dataset.dpmode) { if (t.dataset.dpmode !== 'auto') say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
@@ -58985,7 +59053,7 @@ function dpFocusSel() {
  *   its planned deals (D_PLAN, per parent, with dPlanSpan; the brand from dBrandOf), read with loadDeals when not loaded yet.
  * Main functions: dscModel (pure), dscPaint, dscEnsure, dscTipText, dscCsv, dscLegendHtml. */
 
-const DSC = { brand: '', metric: 'sales', weeks: 13, sel: '', col: -1, focus: '', loading: null, ready: false, deals: false, err: '' };
+const DSC = { brand: '', metric: 'sales', weeks: 13, sel: '', col: -1, focus: '', loading: null, ready: false, deals: false, err: '', demoT: null, demoEv: null };
 const DSC_METRICS = [['sales', 'Sales $'], ['units', 'Units'], ['orders', 'Orders'], ['adSales', 'Ad sales'], ['spend', 'Ad spend'], ['tacos', 'TACoS']];
 const DSC_WEEKS = [13, 26, 52];
 const DSC_SPIKE = 2;        // a day above this many times its weekday's average is a spike (★)
@@ -59167,6 +59235,7 @@ function dscEnsure() {
 }
 // The events source: the Deal Calendar's stores, a parent's brand and name when Sellora knows them.
 function dscEventSrc() {
+  if (DSC.demoEv) return { events: DSC.demoEv, plan: {}, brandOf: () => '', nameOf: (b, p) => p };   // demo data (ads/daypart-demo.js)
   let bmap = new Map();
   try { bmap = dBrandOf(); } catch (e) { /* Listing Health / BSR not read: brand not known */ }
   return { events: typeof D_EVENTS !== 'undefined' ? D_EVENTS : {}, plan: typeof D_PLAN !== 'undefined' ? D_PLAN : {},
@@ -59175,10 +59244,12 @@ function dscEventSrc() {
 
 /* ---------- drawing ---------- */
 const dscPick = () => DSC.brand || DPX.brand;
+// The days on show: the real TREND, or the demo's own made-up days (ads/daypart-demo.js) — TREND is never written here.
+const dscData = () => DSC.demoT || TREND;
 function dscModelNow() {
   const today = sdToday(), brand = dscPick();
   const from = sdShift(today, -sdcDowOf(today) - 7 * DSC.weeks), to = sdShift(today, 6 - sdcDowOf(today));
-  return dscModel({ T: TREND, brand, metric: DSC.metric, weeks: DSC.weeks, today, events: dscEvents(from, to, brand, dscEventSrc()) });
+  return dscModel({ T: dscData(), brand, metric: DSC.metric, weeks: DSC.weeks, today, events: dscEvents(from, to, brand, dscEventSrc()) });
 }
 function dscPaint() {
   const el = $('dpCal');
@@ -59190,7 +59261,7 @@ function dscPaint() {
     + `<div class="sta-fld"><span class="sta-lab">Metric</span>${seg('data-dscm', DSC_METRICS, m)}</div>`
     + `<div class="sta-fld"><span class="sta-lab">Range</span>${seg('data-dscw', DSC_WEEKS.map(n => [n, n + ' weeks']), DSC.weeks)}</div>`
     + '<button type="button" class="ghost dsc-csv" data-dsccsv="1" title="Every day on show, with each figure, as a CSV">Export</button></div>';
-  if (!DSC.ready) { el.innerHTML = `<div class="card sta-tcard dsc-card">${head}<div class="sta-msg">Reading Amazon's daily sales…</div></div>`; return; }
+  if (!DSC.ready && !DSC.demoT) { el.innerHTML = `<div class="card sta-tcard dsc-card">${head}<div class="sta-msg">Reading Amazon's daily sales…</div></div>`; return; }
   const M = dscModelNow();
   DSC.model = M;
   if (!M.last) {
@@ -59227,7 +59298,7 @@ function dscStripHtml(M, brand) {
   const line = (b, s) => (!s ? `<span><b>${dscBrandTxt(b)}</b> no data</span>`
     : `<span><b>${dscBrandTxt(b)}</b> ${sdcMoney(s.sales)} · ${SDC_NF.format(s.units)} units · ${SDC_NF.format(s.orders)} orders${s.units > 0 ? ` · avg price $${(s.sales / s.units).toFixed(2)}` : ''}`
       + `${s.spend != null ? ` · ad spend ${sdcMoney(s.spend)} · ad sales ${sdcMoney(s.adSales)} · TACoS ${s.sales > 0 ? (s.spend / s.sales * 100).toFixed(1) + '%' : '—'}` : ' · no ad figures'}</span>`);
-  const per = ['SP', 'CPC'].map(b => line(b, x.future ? null : dscBrandDay(TREND, b, x.d, dscSpan(TREND, b))));
+  const per = ['SP', 'CPC'].map(b => line(b, x.future ? null : dscBrandDay(dscData(), b, x.d, dscSpan(dscData(), b))));
   return `<div class="dp-strip dsc-strip" role="status"><b>${dscDate(x.d)}</b>${per.join('')}${x.event ? `<span>Event: ${dpEsc(x.event.join('; '))}</span>` : ''}</div>`;
 }
 // Export: the days on show.
@@ -59308,6 +59379,104 @@ function dscGoHours(dow) {
     }
   });
 })();
+/* ============================== FILE: src/app/ads/daypart-demo.js ============================== */
+/* ================= ADVERTISING · DAYPARTING · DEMO DATA (1 Dec 2026) =================
+ * "Demo data" in the Dayparting bar shows the whole page — the hourly heatmap, the schedule, the proposal, the Sales calendar —
+ * on made-up figures, for a look without an upload. "Back to real data" puts the real ones back exactly as they were.
+ * SAFE BY CONSTRUCTION, while it is on (DPX.demo):
+ *   - the demo hours and schedules live in this page's memory only: dpSaveHourly / dpSaveSched write neither Firestore nor this
+ *     browser (daypart.js checks DPX.demo), and the real ones are kept aside untouched (DPX.realData) and put back on leaving;
+ *   - uploading, Apply to Amazon, Send to review (the shared review list), Undo: refused, saying so — nothing reaches Amazon,
+ *     PPC History or anybody else;
+ *   - the Sales calendar reads its own made-up days (DSC.demoT, DSC.demoEv): the real TREND — which the Overview saves back to
+ *     Firestore — and the Deal Calendar's stores are never written to.
+ * Never remembered: a reload, or leaving the page, starts on real data. The figures are seeded, so they are the same each time,
+ * and every campaign is named "Demo · …" with an id starting DEMO-.
+ * Main functions: dpDemoSet, dpDemoHourly, dpDemoTrend. */
+
+// A small seeded random (the same figures every time).
+const dpDemoRnd = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+// 30 days of hours ending the day before `today` (Amazon's day), two campaigns per brand: nights weak, weekend evenings strong.
+function dpDemoHourly(today) {
+  const out = {};
+  [['SP', 7, [['Demo · Tablecloths · Broad', 'DEMO-SP-1'], ['Demo · Napkins · Auto', 'DEMO-SP-2']]],
+    ['CPC', 19, [['Demo · Block Print Runners · Exact', 'DEMO-CPC-1'], ['Demo · Pillow Covers · Auto', 'DEMO-CPC-2']]]].forEach(([b, seed, camps]) => {
+    const rnd = dpDemoRnd(seed), rows = [];
+    for (let i = 30; i >= 1; i--) {
+      const d = sdShift(today, -i), w = dpWeekday(d);
+      for (let h = 0; h < 24; h++) {
+        camps.forEach(([cn, cid], k) => {
+          const base = h < 6 ? 0.4 : h < 17 ? 1 : 1.5;
+          const c = Math.round((6 + rnd() * 8) * base * (k ? 0.6 : 1) * (b === 'CPC' ? 0.7 : 1));
+          const sp = Math.round(c * (0.55 + rnd() * 0.2) * 100) / 100;
+          const conv = h >= 1 && h <= 4 ? 0.01 : (w >= 5 && h >= 18 && h <= 21) ? 0.2 : 0.09;
+          const o = Math.round(c * conv + (rnd() < 0.3 && h > 6 ? 1 : 0));
+          rows.push({ d, h, cid, cn, i: c * 35, c, sp, s: Math.round(o * (28 + rnd() * 6) * 100) / 100, o, u: o });
+        });
+      }
+    }
+    out[b] = { key: b, brand: b, uploadedAt: Date.now(), of: 1, trail: [], meta: { file: 'demo data', demo: true }, rows };
+  });
+  return out;
+}
+// A year of Amazon days per brand (TREND's shape), ending the day before `today`: a weekday rhythm, a six-day gap of no data,
+// Black Friday / Cyber Monday high, one spike; ad figures for the last 95 days.
+function dpDemoTrend(today) {
+  const d = { SP: {}, CPC: {} }, rnd = dpDemoRnd(11), end = sdShift(today, -1), from = sdShift(end, -364), adFrom = sdShift(end, -94);
+  const gapA = sdShift(end, -48), gapZ = sdShift(end, -43), spike = sdShift(end, -27);
+  for (let day = from; day <= end; day = sdShift(day, 1)) {
+    if (day >= gapA && day <= gapZ) continue;
+    const w = new Date(day + 'T00:00:00Z').getUTCDay(), base = [1.35, 1.05, 1, 1, 0.62, 0.95, 1.2][w];
+    const md = day.slice(5), bf = md >= '11-27' && md <= '11-30' ? 2.6 : 1;
+    const s = Math.round(9000 * base * bf * (day === spike ? 2.8 : 1) * (0.85 + rnd() * 0.3)), u = Math.round(s / 31);
+    const c = Math.round(3200 * base * bf * (0.85 + rnd() * 0.3)), cu = Math.round(c / 28);
+    const ad = day >= adFrom;
+    d.SP[day] = [s, u, Math.round(u * 0.92), ad ? 50000 : 0, ad ? 900 : 0, ad ? Math.round(s * 0.11) : 0, ad ? Math.round(u * 0.3) : 0, ad ? Math.round(s * 0.34) : 0];
+    d.CPC[day] = [c, cu, Math.round(cu * 0.95), ad ? 14000 : 0, ad ? 300 : 0, ad ? Math.round(c * 0.13) : 0, ad ? 8 : 0, ad ? Math.round(c * 0.3) : 0];
+  }
+  return { d, at: end + ' 06:00', adAt: '', adFrom, adTo: end, pending: [], adDone: {} };
+}
+// The demo's events: Black Friday and Cyber Monday of the year on show, and a made-up mid-sale two months back.
+function dpDemoEvents(today) {
+  const y = +today.slice(0, 4), bf = `${today.slice(5) >= '11-27' ? y : y - 1}`;
+  return { [`Black Friday and Cyber Monday (demo)`]: { start: `${bf}-11-27`, end: `${bf}-11-30` }, 'Demo mid-season sale': { start: sdShift(today, -63), end: sdShift(today, -62) } };
+}
+// Demo on: the real hours and schedules set aside (loaded first, so nothing lands on top of the demo later), the made-up ones
+// in; off: the real ones back, the demo forgotten.
+async function dpDemoSet(on) {
+  if (!!DPX.demo === !!on) return;
+  if (on) {
+    if (!DPX.loaded) { try { await dpLoad(); } catch (e) { /* the demo needs none of it */ } }
+    const today = sdToday();
+    DPX.realData = { hourly: DPX.hourly, sched: DPX.sched, brand: DPX.brand };
+    DPX.hourly = dpDemoHourly(today);
+    DPX.sched = {};
+    DPX.demo = true;
+    DSC.demoT = dpDemoTrend(today);
+    DSC.demoEv = dpDemoEvents(today);
+  } else {
+    const R = DPX.realData || { hourly: {}, sched: {}, brand: DPX.brand };
+    DPX.hourly = R.hourly;
+    DPX.sched = R.sched;
+    DPX.brand = R.brand;
+    DPX.realData = null;
+    DPX.demo = false;
+    DSC.demoT = null;
+    DSC.demoEv = null;
+  }
+  DPX.draft = null;
+  DPX.sel = null;
+  DPX.prop = null;
+  DPX.msg = '';
+  DPX.demoMsg = '';
+  DSC.sel = '';
+  renderDaypart();
+}
+// Refused while the demo is on: the words the page shows (and returns, for the callers that print it).
+function dpDemoRefuse(what) {
+  DPX.demoMsg = `${what} is off while the demo is on.`;
+  return DPX.demoMsg;
+}
 /* ============================== FILE: src/app/ads/ppc-history.js ============================== */
 /* ================= ADS · PPC HISTORY: who changed what in the ads from Sellora, from which device, and when (20 Nov 2026) =================
  * Screen: PPC History (tab 'ppch', pane panePpch; core/nav.js calls ensurePpch when it opens). Whoever has Search Term

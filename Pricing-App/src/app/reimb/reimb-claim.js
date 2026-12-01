@@ -129,6 +129,7 @@ function rbqDrawBar() {
       : `Amazon data as of ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbqSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
   $('rbqUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
+  rbDemoBtn('rbqDemoBtn');
 }
 const RBQ_IC = {
   claim: RB_IC.owed, exp: RB_IC.exp,
@@ -447,3 +448,4 @@ $('rbqMsg').addEventListener('click', e => { if (e.target.closest('[data-rbqretr
 $('rbqUpBtn').addEventListener('click', () => rbUpOpen(RBQ.brand));
 $('rbqLegendBtn').addEventListener('click', () => { $('rbLegendBody').innerHTML = rbLegendHtml(); $('rbLegend').classList.remove('hide'); });
 $('rbqCsv').addEventListener('click', rbqCsv);
+$('rbqDemoBtn').addEventListener('click', () => rbDemoSet(!(RBD && RBD.sample)));

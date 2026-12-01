@@ -6807,6 +6807,12 @@
   #paneDaypart i.dsc-k.dsc-evk{width:8px;height:8px;border-radius:50%;background:var(--violet-ink)}
   #paneDaypart .dsc-strip{margin:10px 16px 14px}
   @media (max-width:760px){#paneDaypart .dsc-ctl .dsc-csv{margin-left:0}#paneDaypart td.dsc-c{height:44px}}
+  /* Demo data on (ads/daypart-demo.js): the yellow banner under the data line. */
+  #paneDaypart .dp-demo{margin:0 0 12px;padding:9px 12px;border-radius:var(--r-row);background:var(--rev-bg);color:var(--rev-ink);font-size:12.5px;line-height:1.5;
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rev) 45%,var(--card))}
+  #paneDaypart .dp-demo.hide{display:none}
+  #paneDaypart .dp-demo b{color:inherit}
+  #paneDaypart #dpDemoBtn[aria-pressed="true"]{background:var(--rev-bg);color:var(--rev-ink)}
   .sta-sellwarn{display:none;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--act-ink);white-space:normal}
   tr.sta-sellon .sta-sellwarn{display:block}
   tr.sta-sellon td{background:color-mix(in srgb,var(--act) 7%,var(--card))}

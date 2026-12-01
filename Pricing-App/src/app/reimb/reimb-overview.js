@@ -90,6 +90,36 @@ function rbLoadAll() {
   }
   return RB_LOADING;
 }
+/* "Demo data" / "Back to real data" (1 Dec 2026), in every Reimbursement page's bar: the sample for this visit (RBX.demo), or
+ * the real data again — and ?sample=1 taken out of the address. Everything is read again, so the case records follow
+ * (rbCasesLoad: with the sample they stay in this browser, reimbCasesSample, and never reach the shared list); uploads are
+ * refused while it is on (rbUploadSave). Never remembered: a reload starts on real data. */
+async function rbDemoSet(on) {
+  RBX.demo = !!on;
+  if (!on) {
+    try {
+      const u = new URL(location.href);
+      if (u.searchParams.has('sample')) { u.searchParams.delete('sample'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+    } catch (e) { /* no address to tidy */ }
+  }
+  if (RB_LOADING) { try { await RB_LOADING; } catch (e) { /* read again below */ } }
+  RBD = null;
+  RB_ERR = '';
+  RB_NOTE = '';
+  if (typeof RBQ !== 'undefined') { RBQ.sel = []; RBQ.why = ''; }
+  if (typeof RBSH_DR !== 'undefined' && RBSH_DR) rbshDrClose(true);
+  rbRedrawAll();
+  try { await rbLoadAll(); } catch (e) { RB_ERR = String((e && e.message) || e); }
+  rbRedrawAll();
+}
+// The demo button's words, on every page's bar.
+function rbDemoBtn(id) {
+  const b = $(id);
+  if (!b) return;
+  const on = !!(RBD && RBD.sample);
+  b.textContent = on ? 'Back to real data' : 'Demo data';
+  b.setAttribute('aria-pressed', String(on));
+}
 // Today: the sample's own day (so its numbers never move), else this computer's calendar day.
 function rbToday() {
   if (RBD && RBD.sample) return rbDay(RBD.asOf);
@@ -225,6 +255,7 @@ function rbDrawBar() {
       : `Amazon data up to ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
   $('rbUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
+  rbDemoBtn('rbDemoBtn');
 }
 // ▲ 12% / ▼ 5% / new / —: green when the move is good (upGood: up is good; Lost: up is bad).
 function rbArrow(d, upGood) {
@@ -838,6 +869,7 @@ $('rbPeriod').addEventListener('click', e => {
   rbRedraw();
 }));
 $('rbCsv').addEventListener('click', rbCsv);
+$('rbDemoBtn').addEventListener('click', () => rbDemoSet(!(RBD && RBD.sample)));
 $('rbLegendBtn').addEventListener('click', () => { $('rbLegendBody').innerHTML = rbLegendHtml(); $('rbLegend').classList.remove('hide'); });
 $('rbMsg').addEventListener('click', e => { if (e.target.closest('[data-rbretry]')) { RB_ERR = ''; ensureReimb(); } });
 $('rbBoxes').addEventListener('click', e => {

@@ -4,7 +4,8 @@
  *      once the backend team writes them (their shapes: THE DATA CONTRACT in reimb-core.js);
  *   2. for a report the backend does not give yet, the reports a person uploaded (Upload Amazon reports, on the page);
  *   3. nothing: source 'none', and the page shows "Connect Amazon's data" with the upload buttons instead of empty boxes.
- * The sample (reimb-sample.js) only with ?sample=1 in the address — and then always with the yellow banner.
+ * The sample (reimb-sample.js) only with ?sample=1 in the address or "Demo data" pressed (RBX.demo) — always with the yellow
+ * banner; uploads are refused then, and the case records stay in this browser (reimbCasesSample).
  * INBOUND SHORTAGES need the units SHIPPED per shipment: the backend's reimbInbound, else the SHIPMENT CONTENTS a person
  * uploads (1 Dec 2026: Seller Central's shipment contents export, or any CSV with its columns — rbParseInbound below; one row
  * per shipment and SKU, grouped into shipments by rbInboundShipments). RECEIVED: the file's own count; without one, the
@@ -26,8 +27,10 @@ const RB_CHUNK = 1500;          // rows per reimbData document (a row is a few h
 const RB_IDB = { name: 'selloraReimb', store: 'uploads' };
 // The uploads: key 'SP_payouts' → { key, brand, report, rows, uploadedAt, of, trail, meta }; where they are kept ('fs' the
 // shared copy, 'local' this browser until the rule is deployed, 'mem' this visit only when the browser refuses too).
-const RBX = { uploads: {}, where: '', err: '' };
-const rbSampleAsked = () => { try { return /[?&]sample=1(&|$)/.test(location.search || ''); } catch (e) { return false; } };
+// demo: the "Demo data" button on the Reimbursement pages (rbDemoSet, reimb-overview.js) — the sample, this visit only.
+const RBX = { uploads: {}, where: '', err: '', demo: false };
+// The sample: ?sample=1 in the address, or "Demo data" pressed (never remembered: a reload starts on real data).
+const rbSampleAsked = () => { if (RBX.demo) return true; try { return /[?&]sample=1(&|$)/.test(location.search || ''); } catch (e) { return false; } };
 
 async function rbLoad() {
   if (rbSampleAsked()) return rbSampleData();
@@ -134,6 +137,7 @@ async function rbUploadsLoad() {
 // Save one report of one brand (its rows already merged with what was kept): the chunks, then any chunk left over from a
 // longer upload is removed. One trail step per upload (who, which device, when, how many rows).
 async function rbUploadSave(brand, report, rows, meta) {
+  if (rbSampleAsked()) throw new Error('demo data is on: uploads are off — Back to real data first');   // never into the shared copy
   await ppchNeedPerson();
   const key = brand + '_' + report, prev = RBX.uploads[key], at = Date.now();
   const trail = ((prev && prev.trail) || []).concat(ppchEvent('uploaded', { report, rows: rows.length })).slice(-30);

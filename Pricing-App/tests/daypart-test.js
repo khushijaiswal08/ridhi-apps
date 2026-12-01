@@ -12,7 +12,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
 const FILES = ['sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
-  'ads/ppc-history.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'sales/sales-charts.js', 'reimb/reimb-core.js'];
+  'ads/ppc-history.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'ads/daypart-demo.js', 'sales/sales-charts.js', 'reimb/reimb-core.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 const tick = () => new Promise(r => setImmediate(r));
 
@@ -361,6 +361,40 @@ if (require.main === module) (async () => {
     ok('the shared pieces: sdcCalWeeks (Sun–Sat, ending this week) and the day line "Wed, Sep 30 · $14,855 · 376 units"',
       C.run('sdcCalWeeks')('2026-12-01', 2).map(w => w.start).join() === '2026-11-22,2026-11-29' && C.run('sdcCalHead')('2026-09-30') === 'Wed, Sep 30'
       && C.run('sdcCalLine')(14855, 376, '2026-09-30', '2026-12-01') === '$14,855 · 376 units');
+    // DEMO DATA (ads/daypart-demo.js): the page on made-up figures; nothing saved, uploaded, sent to review or to Amazon.
+    {
+      const D = app({ cfg: { on: true, dryRun: false, editor: true, route: true }, answer: () => ({ ok: true, results: [] }) });
+      let writes = 0;
+      D.setDoc = async () => { writes++; };
+      D.run(`DPX.where = 'fs'; DPX.loaded = true; TREND = ${JSON.stringify(T)};`);
+      const realRows = sample(() => [5, 2, 10, 1]);
+      D.run(`DPX.hourly.SP = { key: 'SP', brand: 'SP', uploadedAt: 1, of: 1, trail: [], rows: ${JSON.stringify(realRows)} }; DPX.sched.SP = { key: 'SP', brand: 'SP', cells: { '0|3': -20 }, cids: null, mode: 'review', status: 'saved', trail: [] };`);
+      const trendBefore = JSON.stringify(D.run('TREND'));
+      D.run(`$('paneDaypart').classList.remove('hide'); DSC.ready = true;`);
+      await D.run('dpDemoSet(true)');
+      ok('Demo data: both brands\' made-up hours (campaigns "Demo · …", ids DEMO-), the heatmap drawn, the banner and "Back to real data"',
+        D.run('DPX.demo') === true && ['SP', 'CPC'].every(b => D.run(`dpRowsOf('${b}').length`) > 1000) && D.run(`dpRowsOf('SP').every(r => /^DEMO-/.test(r.cid) && /^Demo · /.test(r.cn))`)
+        && /dp-heat/.test(D.els.dpMain.innerHTML) && !D.els.dpDemoNote.classList.contains('hide') && /nothing is saved, uploaded, sent to the review list or to Amazon/.test(D.els.dpDemoNote.innerHTML)
+        && D.els.dpDemoBtn.textContent === 'Back to real data' && D.els.dpUpBtn.disabled === true);
+      D.run(`dpSetCell(5, 19, 10); dpSetCell(1, 3, 'P');`);
+      await D.run('dpSave()');
+      await D.run('dpSaveSched(DPX.brand, { mode: "observe" }, "mode", { mode: "observe" })');
+      ok('…the schedule saves and changes mode in this page\'s memory only: no write to Firestore (or this browser)', writes === 0 && D.run(`DPX.sched.SP.cells['4|19']`) === undefined
+        && D.run(`DPX.sched.SP.cells['5|19']`) === 10 && D.run('DPX.sched.SP.mode') === 'observe' && D.run('DPX.sched.SP.trail.length') === 2);
+      const ap = await D.run('dpApply([{ v: 10, cids: ["DEMO-SP-1"], brand: "SP", days: [5], start: 18, end: 21, key: "x", name: "x", cnames: [] }], false)');
+      ok('…Apply to Amazon refused, nothing posted to the backend', /Apply to Amazon is off while the demo is on/.test(ap.msg) && D.run('posts').length === 0 && !D.run('ST_RL.items.length'));
+      ok('…Send to review and Undo refused (the shared review list untouched)', /Send to review/.test(await D.run('dpPropToReview()')) && /Undo/.test(await D.run('dpUndo("x")')) && !D.run('ST_RL.items.length') && writes === 0);
+      D.run('dpUpOpen(); dpApOpen();');
+      ok('…the upload and Apply dialogs do not open; the banner says why', D.run("$('dpUpDlg').classList.contains('hide') && $('dpApDlg').classList.contains('hide')") && /Apply to Amazon is off/.test(D.els.dpDemoNote.innerHTML));
+      const DM = D.run('dscModelNow()');
+      ok('…the Sales calendar on made-up days (a no-data gap, ad figures), the real TREND never written', DM.last && DM.rows.flatMap(r => r.days).some(x => !x.future && !x.x)
+        && JSON.stringify(D.run('TREND')) === trendBefore && /Sales calendar · Amazon/.test(D.els.dpCal.innerHTML));
+      await D.run('dpDemoSet(false)');
+      ok('"Back to real data": the real hours and schedule back exactly as they were, the demo gone', D.run('DPX.demo') === false && D.run(`dpRowsOf('SP').length`) === realRows.length
+        && D.run(`JSON.stringify(DPX.sched.SP.cells)`) === '{"0|3":-20}' && !D.run('DPX.hourly.CPC') && D.els.dpDemoNote.classList.contains('hide') && D.els.dpDemoBtn.textContent === 'Demo data'
+        && D.run('DSC.demoT') === null && writes === 0);
+      ok('…never remembered: nothing about the demo is put in this browser\'s storage', !Object.keys(D.store).some(k => /demo/i.test(k + D.store[k])));
+    }
     ok('daypart-cal.js is LF and reads TREND (never the Sales page\'s sdDays)', !/\r/.test(fs.readFileSync(path.join(APP, 'ads', 'daypart-cal.js'), 'utf8'))
       && !/sdDays\(/.test(fs.readFileSync(path.join(APP, 'ads', 'daypart-cal.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')));
   }

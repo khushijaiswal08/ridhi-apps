@@ -40,7 +40,8 @@ function app(o) {
       setTimeout: (f, ms) => { if (!(ms > 1000)) Promise.resolve().then(f); return 0; }, clearTimeout() {}, setInterval: () => 0, requestAnimationFrame: () => 0,
       localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
       document: { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: () => makeEl('a') }, window: { addEventListener() {}, open() {} },
-      navigator: { userAgent: '', userAgentData: { platform: 'Windows', brands: [{ brand: 'Google Chrome', version: '158' }] } }, location: { search: o.search || '' },
+      navigator: { userAgent: '', userAgentData: { platform: 'Windows', brands: [{ brand: 'Google Chrome', version: '158' }] } }, location: { search: o.search || '', pathname: '/', hash: '#reimbShip', href: 'http://localhost:5000/' + (o.search || '') + '#reimbShip' }, URL,
+      history: { state: null, replaceState(st, t, u) { this.last = u; base.location.search = (String(u).match(/\?[^#]*/) || [''])[0]; } },   // as a browser does
       ME: { email: 'asha.verma@example.com', admin: true, tabs: ['reimb'] }, auth: { currentUser: { uid: 'u1', getIdToken: async () => 'tok' } },
       fetch: async () => { throw new Error('nothing may call out'); }, db: {}, doc: (d, c, id) => ({ c, id }), collection: (d, c) => ({ c }),
       getDoc: async () => ({ exists: () => false, data: () => ({}) }), getDocs: async () => { throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); },
@@ -252,6 +253,30 @@ if (require.main === module) (async () => {
     // Follow up after 7 days with no answer.
     const fu = C.rbshReminders({ recs: [{ part: 1, status: 'in_case', stage: 'waiting', filedOn: ago(9), trail: [{ t: t0 - 9 * D }] }], claim: 0 }, t0);
     ok('reminder: "No answer for 9 days: follow up"', fu.length === 1 && fu[0].t === 'No answer for 9 days: follow up');
+  }
+
+  console.log('== 4b. Demo data: the sample for this visit, and back ==');
+  {
+    const D = app();
+    D.run(`$('paneReimbShip').classList.remove('hide');`);
+    await D.run('ensureReimbShip()');
+    ok('real data, nothing uploaded: "Connect shipment data", the button says "Demo data"', !D.run('RBD.sample') && /Connect shipment data/.test(D.els.rbshConnect.innerHTML) && D.els.rbshDemoBtn.textContent === 'Demo data');
+    await D.run('rbDemoSet(true)');
+    ok('"Demo data": the sample, its banner, "Back to real data"; the upload button hidden', D.run('RBD.sample') === true && !D.els.rbshSampleNote.classList.contains('hide')
+      && D.els.rbshDemoBtn.textContent === 'Back to real data' && D.els.rbshUpBtn.classList.contains('hide') && D.run('RBSH_M.ships.length') === 14);
+    ok('…its case records stay in this browser (never the shared list)', D.run('RBC.where') === 'sample');
+    let refused = '';
+    try { await D.run("rbUploadSave('SP', 'inbound', [{ shipmentId: 'X', sku: 'S' }], {})"); } catch (e) { refused = e.message; }
+    ok('…an upload is refused while it is on (nothing reaches the shared copy)', /demo data is on: uploads are off/.test(refused) && !Object.keys(D.run('RBX.uploads')).length);
+    await D.run('rbDemoSet(false)');
+    ok('"Back to real data": real again (nothing uploaded: "Connect shipment data"), the records from the real list', D.run('RBD.sample') === false && D.run('RBC.where') === 'local'
+      && /Connect shipment data/.test(D.els.rbshConnect.innerHTML) && D.els.rbshDemoBtn.textContent === 'Demo data');
+    const Q = app({ search: '?sample=1' });
+    Q.run(`$('paneReimbShip').classList.remove('hide');`);
+    await Q.run('ensureReimbShip()');
+    await Q.run('rbDemoSet(false)');
+    ok('opened with ?sample=1: "Back to real data" takes it out of the address too', Q.run('RBD.sample') === false && Q.run('history.last') === '/#reimbShip', Q.run('history.last'));
+    ok('never remembered: the demo is not put in this browser\'s storage', !Object.keys(D.store).some(k => /demo/i.test(k)));
   }
 
   console.log('== 5. the page: empty state, list, sort, export, sample, wiring ==');

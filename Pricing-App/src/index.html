@@ -1368,6 +1368,8 @@
     <!-- The "Data as of" bar (ads/ads-numbers.js): one look on every Ads page; the hourly data's own last day under it. -->
     <div id="dpAsOf" class="ads-asofs"></div>
     <div id="dpDataLine" class="ads-asof dp-dataline" role="status"></div>
+    <!-- Demo data (ads/daypart-demo.js): the banner while it is on; nothing is saved or sent then. -->
+    <div id="dpDemoNote" class="dp-demo hide" role="note"></div>
     <div class="card sta-barcard">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
@@ -1377,6 +1379,7 @@
         <div class="sta-fld"><span class="sta-lab" title="Observe: look only. Review: save, send to review, apply. Auto: Sellora's hourly job (locked)">Mode</span>
           <div class="seg" id="dpModeSeg" role="group" aria-label="Mode"></div><small id="dpModeNote" class="sta-dash dp-modenote"></small></div>
         <div class="sta-acts">
+          <button id="dpDemoBtn" class="ghost" type="button" aria-pressed="false" title="The whole page on made-up figures, to see it without an upload. Nothing is saved or sent while it is on.">Demo data</button>
           <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
           <button id="dpLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
           <button id="dpCsv" class="ghost" type="button" title="Every hour of the week on screen, with the schedule and the proposal, as a CSV">Export</button>
@@ -1477,6 +1480,7 @@
         <div class="sta-acts" id="rbBarInfo">
           <span id="rbAsOf" class="rb-asof"></span>
           <span id="rbSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
+          <button id="rbDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report, Inventory Ledger and shipment contents, downloaded from Seller Central">Upload Amazon reports</button>
           <button id="rbLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora counts</button>
           <button id="rbCsv" class="ghost" type="button" title="The action list below, every row under its choices, as a CSV">Export</button>
@@ -1540,6 +1544,7 @@
         <div class="sta-acts" id="rbqBarInfo">
           <span id="rbqAsOf" class="rb-asof"></span>
           <span id="rbqSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
+          <button id="rbqDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbqUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report, Inventory Ledger and shipment contents, downloaded from Seller Central">Upload Amazon reports</button>
           <button id="rbqLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora counts</button>
           <button id="rbqCsv" class="ghost" type="button" title="Every row of the table under its choices (not only the first 50), as a CSV">Export</button>
@@ -1586,6 +1591,7 @@
           </div></div>
         <div class="sta-acts" id="rbshBarInfo">
           <span id="rbshSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
+          <button id="rbshDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbshUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The shipment contents, the Inventory Ledger and the Reimbursements report, downloaded from Seller Central">Upload</button>
           <button id="rbshLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
           <button id="rbshCsv" class="ghost" type="button" title="The shipments under the choices, one line per SKU, as a CSV">Export</button>
