@@ -24,7 +24,9 @@ async function newListing(o) {
   Object.assign(C.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: (o && o.colours) || 'Autumn Vine = 043', sizes: (o && o.sizes) || '132 Round\n90 Round', price: '39.99' });
   C.cwSync(); await C.cnGenerate(); await C.cnUse();
   await C.cwClick({ dataset: { cw: 'next' }, disabled: false });
-  Object.assign(C.ffS(), { prefix: 'CPC', exempt: true, qty: '5', fulfil: (o && o.fulfil) || 'FBM' });
+  // (2 Dec 2026) round sizes now get our stock file's codes (90 Round → 6R), and CPC043-6R / -12R are real listings in this stock file: this
+  // made-up family writes the diameter (the Round sizes box) so its SKUs stay CPC043-132 / CPC043-90
+  Object.assign(C.ffS(), { prefix: 'CPC', exempt: true, qty: '5', fulfil: (o && o.fulfil) || 'FBM', round: '90=90, 132=132' });
   // FBM: the template's rules ask the package and the shipping template (facts typed for the whole file)
   const tp = C.getFF().tpl.TABLECLOTH, pk = re => tp.cols.find(c => re.test(c.name)).name;
   Object.assign(C.ffS().fills, { [pk(/^item_package_dimensions.*length.value$/)]: '18', [pk(/^item_package_dimensions.*width.value$/)]: '12', [pk(/^item_package_dimensions.*height.value$/)]: '2', [pk(/^item_package_weight.*#1.value$/)]: '1.6', [pk(/^merchant_shipping_group.marketplace_id=ATVPDKIKX0DER/)]: 'Migrated Template' });
@@ -43,7 +45,7 @@ const html = C => { C.clDraw(); return C.el('clPane').innerHTML; };
   const [par, kid] = b.rows, a = kid.attributes;
   ok('the parent: PUT, LISTING_PRODUCT_ONLY (no offer); a child: PUT, LISTING', par.op === 'put' && par.requirements === 'LISTING_PRODUCT_ONLY' && kid.op === 'put' && kid.requirements === 'LISTING' && !par.attributes.purchasable_offer);
   ok('field code → path: item_name[marketplace_id=…][language_tag=en_US]#1.value → item_name: [{ marketplace_id, language_tag, value }]', JSON.stringify(a.item_name) === JSON.stringify([{ marketplace_id: MK, language_tag: 'en_US', value: 'CPC Autumn Vine Hand Block Print Round Tablecloth 132 Inch' }]), JSON.stringify(a.item_name));
-  ok('…bullet_point #1…#4 → an array of 4; the colour, size "132 Inch Round", shape', a.bullet_point.length === 4 && a.bullet_point.every(x => x.language_tag === 'en_US' && x.value) && a.color[0].value === 'Autumn Vine' && a.size[0].value === '132 Inch Round' && a.item_shape[0].value === 'Round');
+  ok('…bullet_point #1…#5 → an array of 5 (our rules: one per fact — 2 Dec 2026); the colour, size "132 Inch Round", shape', a.bullet_point.length === 5 && a.bullet_point.every(x => x.language_tag === 'en_US' && x.value) && a.color[0].value === 'Autumn Vine' && a.size[0].value === '132 Inch Round' && a.item_shape[0].value === 'Round');
   ok('…the price, 4 levels down: purchasable_offer [{ marketplace_id, audience ALL, currency USD, our_price [{ schedule [{ value_with_tax }] }] }] — only Amazon US', JSON.stringify(a.purchasable_offer) === JSON.stringify([{ marketplace_id: MK, audience: 'ALL', our_price: [{ schedule: [{ value_with_tax: '39.99' }] }], currency: 'USD' }]), JSON.stringify(a.purchasable_offer));
   ok('…stock (FBM): fulfillment_availability [{ channel "Fulfillment by Merchant (Default)" (the template\'s words — the backend converts), quantity 5 }]; the family: parentage Child, parent CPC-P as a variation, theme SIZE', JSON.stringify(a.fulfillment_availability) === '[{"fulfillment_channel_code":"Fulfillment by Merchant (Default)","quantity":"5"}]' && a.parentage_level[0].value === 'Child'
     && JSON.stringify(a.child_parent_sku_relationship) === JSON.stringify([{ marketplace_id: MK, parent_sku: 'CPC-P', child_relationship_type: 'variation' }]) && a.variation_theme[0].name === 'SIZE');
