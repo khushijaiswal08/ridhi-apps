@@ -125,7 +125,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     let h = html(C);
     ok('template dropped: "✓ Dehumidifier DEHUMIDIFIER — 29 columns, 14 required, 9 lists of allowed values"; Next enabled', C.getCL().pt === 'DEHUMIDIFIER' && /✓ Dehumidifier<\/b> <span class="ui-mono">DEHUMIDIFIER<\/span> — 29 columns, <b>14<\/b> required, <b>9<\/b> lists of allowed values/.test(h)
       && !/data-cw="next"[^>]*disabled/.test(h), strip(h).slice(0, 500));
-    ok('…kept as a saved-template card (shared list), category, date and who', /class="cw-tpl is-on" data-cw="tpl" data-cw-pt="DEHUMIDIFIER"><b>Dehumidifier<\/b>/.test(h) && /· vee · 29 columns/.test(h) && C.store['history/fftpl_index'].list[0].pt === 'DEHUMIDIFIER');
+    ok('…kept as a saved-template card (shared list), category, date and who', /class="cw-tpl is-on" data-cw="tpl" data-cw-pt="DEHUMIDIFIER"><b>Dehumidifier<\/b>/.test(h) && /· Vee · 29 columns/.test(h) && C.store['history/fftpl_index'].list[0].pt === 'DEHUMIDIFIER', (h.match(/<small>[^<]*29 columns<\/small>/) || [])[0]);
 require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new-1.html'), h);
     await click(C, { cw: 'next' });
     h = html(C);
@@ -287,6 +287,19 @@ require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new
     L = C.getCL();
     ok('the read itself failed: "Could not read ZZ-NET — Amazon error: Failed to fetch"', /^Could not read ZZ-NET — Amazon error: Failed to fetch/.test(L.msg) && !L.busy, L.msg);
     ok('nothing sent', sends(C) === 0);
+  }
+
+  console.log('== (2 Dec 2026) the template card says WHO uploaded it, by name — never "it" ==');
+  {
+    const C2 = await setup({});
+    const at = Date.now();
+    C2.getFF().index = [{ pt: 'TABLECLOTH', acct: '', at, by: 'it@ridhihome.com', byName: 'Asha Rao', cols: 345 }, { pt: 'TABLE_NAPKIN', acct: '', at, by: 'it@ridhihome.com', cols: 200 }, { pt: 'PLACEMAT', acct: '', at, by: 'vishal.k@ridhihome.com', cols: 150 }];
+    C2.getCL().step = 1;
+    const h = html(C2), small = pt => ((h.match(new RegExp('data-cw-pt="' + pt + '">[\\s\\S]*?<small>([^<]*)</small>')) || [])[1] || '');
+    ok('kept with its name: "Asha Rao" (never "it")', /· Asha Rao · 345 columns/.test(small('TABLECLOTH')), small('TABLECLOTH'));
+    ok('no name kept, a short e-mail name ("it"): the whole address "it@ridhihome.com", never a bare "it"', /· it@ridhihome\.com · 200 columns/.test(small('TABLE_NAPKIN')), small('TABLE_NAPKIN'));
+    ok('no name kept, a real e-mail name: "Vishal K"', /· Vishal K · 150 columns/.test(small('PLACEMAT')), small('PLACEMAT'));
+    ok('an upload keeps the uploader\'s name with the template (byName in the shared list)', Object.prototype.hasOwnProperty.call(C.store['history/fftpl_index'].list[0], 'byName'));
   }
 
   console.log('== (2 Dec 2026) an ASIN typed in "Our SKU": our SKU(s) on it from the listing cache ==');

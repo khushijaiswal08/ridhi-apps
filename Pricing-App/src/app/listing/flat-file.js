@@ -351,16 +351,27 @@ function ffTplSync(pt) {
   else if (all.length) { delete FF.tpl[pt]; delete FF.bytes[pt]; FF.miss = { pt, brand, have: [...new Set(all.map(t => ffAcctWord(t._acct)))] }; }
   return pick;
 }
+// (2 Dec 2026) My name as people know it: the account's display name, else the names list (history/tasknames), else '' (the e-mail is kept too).
+function ffMyName() {
+  try {
+    const u = typeof auth !== 'undefined' && auth && auth.currentUser;
+    const shown = u && String(u.displayName || '').trim();
+    if (shown) return shown;
+    const t = typeof tkUserOf === 'function' ? tkUserOf(ffMe()) : null;
+    return (t && String(t.name || '').trim()) || '';
+  } catch (e) { return ''; }
+}
 async function ffTemplateKeep(pt, t, bytes, fileName) {
   const me = (typeof ME !== 'undefined' && ME && ME.email) || '';
+  const byName = ffMyName();
   const file = { name: fileName };
   const acct = ffTplAcct(t);
-  const meta = { pt, acct, file: String((file && file.name) || 'template.xlsx').slice(0, 120), at: Date.now(), by: me, size: bytes.length };
+  const meta = { pt, acct, file: String((file && file.name) || 'template.xlsx').slice(0, 120), at: Date.now(), by: me, byName, size: bytes.length };
   const key = pt + '|' + acct;
   FF.tplBy[key] = Object.assign(t, { meta, _key: key, _acct: acct }); FF.bytesBy[key] = bytes;
   FF.tpl[pt] = t; FF.bytes[pt] = bytes;
   FF.checked = null; FF.memo.k = '';
-  ffIndexPut({ pt, acct, at: meta.at, by: me, file: meta.file, cols: t.cols.length, req: t.nReq });
+  ffIndexPut({ pt, acct, at: meta.at, by: me, byName, file: meta.file, cols: t.cols.length, req: t.nReq });
   // the steps: this template's product type is the listing's (another one clears the old colour, size and text — create-wizard.js)
   if (typeof cwPtChange === 'function' && typeof clWizardOn === 'function' && clWizardOn()) cwPtChange(pt);
   const from = t.ptFrom ? ` (product type ${pt}, from ${t.ptFrom})` : '';
@@ -897,6 +908,15 @@ function ffDefaultOf(col) {
   return '';                                                     // not in its list: never invented
 }
 const ffDefaultCols = tpl => (tpl ? tpl.cols.filter(c => ffDefaultOf(c)) : []);
+/* (2 Dec 2026) Columns that read the same on screen (Amazon's TABLECLOTH: "Item Length Unit" is both item_length_width#1.length.unit and
+ * item_length#1.unit) are shown ONCE: one control, and a value typed there goes to every column of that name. → [[col, …], …] in order. */
+function ffSameLabel(cols, labelOf) {
+  const g = new Map();
+  cols.forEach(c => { const k = String(labelOf(c) || '').trim().toLowerCase(); g.set(k, (g.get(k) || []).concat([c])); });
+  return [...g.values()];
+}
+// The attribute that carries the other columns of the same name.
+const ffFillsAttr = grp => (grp.length > 1 ? ` data-ff-fills="${ffEsc(grp.map(c => c.name).join('|'))}"` : '');
 /* ----- the template's own formulas, read per row ----- */
 /** Evaluate one of the template's rule formulas (Excel) for a row. get(colIndex) → the row's cell; lists: CONDITION_LIST_n → values.
  *  Understands what Amazon's templates use: AND OR NOT IF COUNTIF LEN TRUE FALSE, Template!$XX1 cells, "text", numbers, = <> < > <= >=.
@@ -1262,6 +1282,22 @@ function ffFillCols(tpl, rows) {
   cols.forEach(e => { e.suggest = e.empty ? ffSuggestOf(e.col) : ''; });
   return { cols, red, other, rows: use.length };
 }
+// The panel's entries, one per name on screen: same-named one-value columns as ONE entry (red when any is), the values of all of them.
+function ffFillGroups(cols) {
+  const one = cols.filter(e => !e.bySize), out = [];
+  const groups = ffSameLabel(one.map(e => e.col), c => c.label || c.name);
+  const byCol = new Map(one.map(e => [e.col, e]));
+  const first = new Map(groups.map(g => [g[0], g]));
+  cols.forEach(e => {
+    if (e.bySize) { out.push(e); return; }
+    const g = first.get(e.col);
+    if (!g) return;                                   // another column of a name already shown
+    if (g.length === 1) { out.push(e); return; }
+    const es = g.map(c => byCol.get(c));
+    out.push(Object.assign({}, e, { same: g, empty: es.reduce((n, x) => n + x.empty, 0), vals: new Set(es.flatMap(x => [...x.vals])) }));
+  });
+  return out;
+}
 function ffFillAllHtml(tpl, rows) {
   const F = ffFillCols(tpl, rows);
   if (!F.cols.length && !F.red) return '';
@@ -1271,8 +1307,9 @@ function ffFillAllHtml(tpl, rows) {
     const c = e.col, typed = s.fills[c.name];
     const list = [...e.vals].filter(v => v !== ''), mixed = list.length > 1;
     const cur = typed != null && typed !== '' ? typed : list.length === 1 ? list[0] : '';
-    if (c.valid && c.valid.length <= 400) return `<select data-ff-fill="${ffEsc(c.name)}">${mixed ? '<option value="">mixed (per row)</option>' : `<option value="">${cur ? '—' : '— choose —'}</option>`}${c.valid.map(v => `<option${v === cur ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}${cur && !c.valid.includes(cur) ? `<option selected>${ffEsc(cur)}</option>` : ''}</select>`;
-    return `<input data-ff-fill="${ffEsc(c.name)}" value="${ffEsc(mixed ? '' : cur)}" placeholder="${ffEsc(mixed ? 'mixed — per row (e.g. ' + list[0] + ')' : 'fill this')}"${mixed ? ' title="The rows differ: a value typed here goes to every row that has no value of its own"' : ''}>`;
+    const all = e.same ? ffFillsAttr(e.same) : '';
+    if (c.valid && c.valid.length <= 400) return `<select data-ff-fill="${ffEsc(c.name)}"${all}>${mixed ? '<option value="">mixed (per row)</option>' : `<option value="">${cur ? '—' : '— choose —'}</option>`}${c.valid.map(v => `<option${v === cur ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}${cur && !c.valid.includes(cur) ? `<option selected>${ffEsc(cur)}</option>` : ''}</select>`;
+    return `<input data-ff-fill="${ffEsc(c.name)}"${all} value="${ffEsc(mixed ? '' : cur)}" placeholder="${ffEsc(mixed ? 'mixed — per row (e.g. ' + list[0] + ')' : 'fill this')}"${mixed ? ' title="The rows differ: a value typed here goes to every row that has no value of its own"' : ''}>`;
   };
   const item = e => {
     const c = e.col, sug = e.suggest ? ` <button type="button" class="ghost im-b ff-fa-sug" data-ff="usev" data-ff-c="${ffEsc(c.name)}" data-ff-v="${ffEsc(e.suggest)}" title="A suggestion from our own words — check it">Use “${ffEsc(e.suggest)}”?</button>` : '';
@@ -1282,7 +1319,7 @@ function ffFillAllHtml(tpl, rows) {
   };
   return `<div class="ff-fillall" id="ffFillAll" data-ff-fillall><div class="ff-fa-h"><b>Fill for all rows</b> <span class="${F.red ? 'err' : 'ff-ok'}" data-ff-redleft>${F.red ? `${F.red} red cell${F.red === 1 ? '' : 's'} left` : '✓ 0 red cells'}</span>`
     + `<small class="muted">what Amazon's template asks of these ${F.rows} row${F.rows === 1 ? '' : 's'} — a value here goes to every row (a row's own: click the row); red dot = still empty${F.other ? ` · ${F.other} red cell${F.other === 1 ? '' : 's'} in BR / MX columns stay empty (we sell in the US only)` : ''}</small></div>`
-    + `<div class="ff-fa-grid">${F.cols.map(item).join('')}</div></div>`;
+    + `<div class="ff-fa-grid">${ffFillGroups(F.cols).map(item).join('')}</div></div>`;
 }
 // The required columns the family gives no value for (a column of the table: fill all / per row).
 function ffExtraCols(tpl) {
@@ -1715,7 +1752,7 @@ function ffHtml(o) {
     + `<div class="muted" style="font-size:12px">${impRows.length} row${impRows.length === 1 ? '' : 's'} · ${impRows.filter(r => r.asin).length} already on Amazon (Partial Update — only the filled columns change) · ${impRows.filter(r => !r.asin).length} new · parent: ${[...new Set(impRows.map(r => (typeof sfParentSku === 'function' && sfParentSku(r)) || (r.pasin ? r.pasin + ' (SKU unknown)' : '—')))].map(ffEsc).join(', ')}</div>`
     + unknownPar.concat(typedPar.filter(k => !unknownPar.includes(k))).map(pa => `<div class="cn-row"><label>Parent SKU of <span class="ui-mono">${ffEsc(pa)}</span> <input data-ff-par="${ffEsc(pa)}" value="${ffEsc((s.impParent || {})[pa] || '')}" placeholder="not in our listing cache" style="width:180px"></label></div>`).join('') + '</div>' : '';
   const defs = ffDefaultCols(tpl);
-  const defRow = defs.length ? `<div class="cn-row ff-fills ff-defs" data-ff-defs><span class="muted">Our defaults${ffTextile() ? ' (our textiles)' : ''} — change any that is not true:</span>${defs.map(c => { const cur = s.fills[c.name] || ffDefaultOf(c); return `<label>${ffEsc(c.label || c.name)} ${c.valid ? `<select data-ff-fill="${ffEsc(c.name)}">${c.valid.slice(0, 300).map(v => `<option${v === cur ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : `<input data-ff-fill="${ffEsc(c.name)}" value="${ffEsc(cur)}" style="width:120px">`}</label>`; }).join('')}</div>` : '';
+  const defRow = defs.length ? `<div class="cn-row ff-fills ff-defs" data-ff-defs><span class="muted">Our defaults${ffTextile() ? ' (our textiles)' : ''} — change any that is not true:</span>${ffSameLabel(defs, c => c.label || c.name).map(grp => { const c = grp[0], all = ffFillsAttr(grp); const cur = s.fills[c.name] || ffDefaultOf(c); return `<label>${ffEsc(c.label || c.name)} ${c.valid ? `<select data-ff-fill="${ffEsc(c.name)}"${all}>${c.valid.slice(0, 300).map(v => `<option${v === cur ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : `<input data-ff-fill="${ffEsc(c.name)}"${all} value="${ffEsc(cur)}" style="width:120px">`}</label>`; }).join('')}</div>` : '';
   const fillAll = extra.length ? `<div class="cn-row ff-fills"><span class="muted">Required by the template, not in the family — fill all:</span>${extra.map(c => `<label>${ffEsc(c.label || c.name)} ${c.valid ? `<select data-ff-fill="${ffEsc(c.name)}"><option value="">—</option>${c.valid.slice(0, 300).map(v => `<option${s.fills[c.name] === v ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : `<input data-ff-fill="${ffEsc(c.name)}" value="${ffEsc(s.fills[c.name] || '')}" style="width:120px">`}</label>`).join('')}</div>` : '';
   const chk = FF.checked && ffCheckFresh() ? FF.checked : null;
   const step4 = rows.length ? `<div class="cn-step"><div class="cn-sh">4 · Rows <span class="muted" style="font-weight:400">${rows.length}${rows.some(r => r.parent) ? ` (1 parent + ${nKids})` : ''}</span></div>${ffHelp('Each row gets the chosen title, bullets, description, keywords and Item Highlights with its own colour, size and shape. Click a row (or Enter) to change its text; ↑ ↓ move between rows.')}`
@@ -1783,7 +1820,7 @@ function ffInput(el) {
   if (d.ffIn === 'round') { try { if (typeof localStorage !== 'undefined') { if (el.value.trim()) localStorage.setItem(FF_ROUND_KEY, el.value); else localStorage.removeItem(FF_ROUND_KEY); } } catch (e) { /* this draft only */ } }
   if (d.ffIn !== undefined) { s[d.ffIn] = el.type === 'checkbox' ? el.checked : el.value; return ffChanged(el.type === 'checkbox'); }
   if (d.ffPrice !== undefined) { s.price[d.ffPrice] = el.value; return ffChanged(); }
-  if (d.ffFill !== undefined) { s.fills[d.ffFill] = el.value; return ffChanged(el.tagName === 'SELECT'); }
+  if (d.ffFill !== undefined) { (d.ffFills ? String(d.ffFills).split('|') : [d.ffFill]).forEach(n => { s.fills[n] = el.value; }); return ffChanged(el.tagName === 'SELECT'); }   // one control, every column of that name
   if (d.ffFz !== undefined) { const [c, z] = String(d.ffFz).split('|'); s.bySize = s.bySize || {}; (s.bySize[c] = s.bySize[c] || {})[z] = el.value.trim(); ffSizeMemPut(c, z, el.value.trim()); return ffChanged(); }
   if (d.ffPar !== undefined) { s.impParent = s.impParent || {}; s.impParent[d.ffPar] = el.value.trim(); return ffChanged(); }
   if (d.ffCell !== undefined) {

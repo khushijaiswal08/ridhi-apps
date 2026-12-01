@@ -163,9 +163,19 @@ function cwStep1Html() {
   const idx = typeof FF !== 'undefined' ? (FF.index || []) : [];
   const date = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const name = pt => (typeof cnProductOf === 'function' ? cnProductOf(pt) : pt);
-  const who = e => String(e || '').split('@')[0] || 'someone';
+  // (2 Dec 2026) who uploaded it, by name: the name kept with it, else the names list, else the e-mail's name — a short one ("it") as the whole address
+  const who = x => {
+    if (x.byName) return x.byName;
+    const e = String(x.by || '').toLowerCase();
+    if (!e) return 'someone';
+    let u = null;
+    try { u = typeof tkUserOf === 'function' ? tkUserOf(e) : null; } catch (err) { u = null; }
+    if (u && u.name) return u.name;
+    const local = e.split('@')[0];
+    return local.replace(/[^a-z]/g, '').length >= 3 ? (typeof sqName === 'function' ? sqName(e) : local) : e;
+  };
   const cards = idx.length ? `<div class="cw-sub">Saved templates — click one to use it</div><div class="cw-tpls">${idx.map(x => `<button type="button" class="cw-tpl${String(CL.pt).toUpperCase() === x.pt && tpl ? ' is-on' : ''}" data-cw="tpl" data-cw-pt="${cwEsc(x.pt)}">`
-    + `<b>${cwEsc(name(x.pt))}${x.acct && typeof ffAcctWord === 'function' ? ' · ' + cwEsc(ffAcctWord(x.acct)) : ''}</b><span class="ui-mono">${cwEsc(x.pt)}</span><small>${date(x.at)} · ${cwEsc(who(x.by))}${x.cols ? ` · ${x.cols} columns` : ''}</small></button>`).join('')}</div>` : '';
+    + `<b>${cwEsc(name(x.pt))}${x.acct && typeof ffAcctWord === 'function' ? ' · ' + cwEsc(ffAcctWord(x.acct)) : ''}</b><span class="ui-mono">${cwEsc(x.pt)}</span><small>${date(x.at)} · ${cwEsc(who(x))}${x.cols ? ` · ${x.cols} columns` : ''}</small></button>`).join('')}</div>` : '';
   const pend = typeof FF !== 'undefined' && FF.pendingTpl ? `<div class="cw-need">This template does not say its product type. Type it: <input data-cw-in="tplpt" placeholder="e.g. DEHUMIDIFIER" style="width:180px"> <button type="button" class="sp-main" data-cw="tplpt" style="width:auto;padding:4px 12px">Save template</button></div>` : '';
   const found = tpl ? `<div class="cw-found"><b>✓ ${cwEsc(name(CL.pt))}</b> <span class="ui-mono">${cwEsc(CL.pt)}</span> — ${tpl.cols.length} columns, <b>${tpl.nReq}</b> required, <b>${tpl.nValid}</b> lists of allowed values${tpl.ptFrom ? ` · product type from ${cwEsc(tpl.ptFrom)}` : ''}${tpl.meta && tpl.meta.at ? ` · template from ${date(tpl.meta.at)}` : ''}${tpl.settings ? ` · our rows start at row ${tpl.dataStart}` : ''}</div>` : '';
   const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()] ? '<div class="muted"><span class="spin"></span> Reading the saved template…</div>' : '';

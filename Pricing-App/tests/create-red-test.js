@@ -130,6 +130,20 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
     ok('storage blocked: typing still fills this draft (70 Round → 20), nothing thrown', !threw && cell2(k70, /^item_package_dimensions.*length.value$/) === '20', threw);
   }
 
+  // (2 Dec 2026) two template columns read "Item Length Unit" (item_length_width length.unit, item_length unit): shown ONCE, one control sets both
+  {
+    const lu = tpl.cols.filter(c => c.label === 'Item Length Unit');
+    const hh = (C.clDraw(), C.el('clPane').innerHTML);
+    const n = (hh.match(/>Item Length Unit</g) || []).length + (hh.match(/>[^<>]*Item Length Unit[^<>]*<\/span>/g) || []).length;
+    ok('the template has two "Item Length Unit" columns; the page shows the name ONCE', lu.length === 2 && (strip(hh).match(/Item Length Unit/g) || []).length === 1, [lu.length, (strip(hh).match(/Item Length Unit/g) || []).length, n]);
+    const ctlName = (hh.match(/data-ff-fill="([^"]+)" data-ff-fills="([^"]+)"/) || []);
+    ok('…its control carries both columns', !!ctlName[2] && lu.every(c => ctlName[2].split('|').includes(c.name)), ctlName[2]);
+    C.ffInput({ dataset: { ffFill: lu[0].name, ffFills: lu.map(c => c.name).join('|') }, value: 'Centimeters', tagName: 'SELECT' });
+    ok('…changed once → both columns on every child', kids.every(r => cellOf(r, /^item_length_width.*length\.unit$/) === 'Centimeters' && cellOf(r, /^item_length\[.*#1\.unit$/) === 'Centimeters'),
+      kids.map(r => cellOf(r, /^item_length_width.*length\.unit$/) + '/' + cellOf(r, /^item_length\[.*#1\.unit$/)));
+    C.ffInput({ dataset: { ffFill: lu[0].name, ffFills: lu.map(c => c.name).join('|') }, value: '', tagName: 'SELECT' });
+    ok('…emptied → back to our default (Inches) on both', kids.every(r => /inch/i.test(cellOf(r, /^item_length_width.*length\.unit$/)) && /inch/i.test(cellOf(r, /^item_length\[.*#1\.unit$/))));
+  }
   // a change later, for all rows
   C.ffInput({ dataset: { ffFill: name(/^manufacturer/) }, value: 'Cotton Print Club Inc', tagName: 'INPUT' });
   ok('a panel value can be changed any time → every row', kids.every(r => cellOf(r, /^manufacturer/) === 'Cotton Print Club Inc'));
