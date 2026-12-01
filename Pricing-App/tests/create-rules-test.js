@@ -48,9 +48,10 @@ const set = async (C, re, v) => { const c = colOf(C, re); if (v == null) delete 
 
   console.log('== Conditionally Required, WHEN the template says (TABLECLOTH, our textile, FBA) ==');
   const C = await tablecloths();
-  ok('FBA, nothing else typed: the package\'s length, width, height and weight are asked (their units are our default: Inches / Pounds)', missing(C).join() === 'Item Package Length,Item Package Width,Item Package Height,Package Weight', missing(C).join());
+  ok('FBA, nothing else typed: Style, Occasion, Pattern (suggested only) and the package\'s length, width, height and weight are asked (their units are our default: Inches / Pounds)', missing(C).join() === 'Style,Occasion,Pattern,Item Package Length,Item Package Width,Item Package Height,Package Weight', missing(C).join());
+  await set(C, /^style\[/, 'Farmhouse'); await set(C, /^occasion_type.*#1\.value$/, 'Party'); await set(C, /^pattern\[/, 'Floral');
   await set(C, /^item_package_dimensions.*length\.value$/, '18'); await set(C, /^item_package_dimensions.*width\.value$/, '12'); await set(C, /^item_package_dimensions.*height\.value$/, '2'); await set(C, /^item_package_weight.*#1\.value$/, '1.6');
-  ok('…typed (for the whole file): "Required 10/10 · Conditionally required 17/17 ✓"', C.ffNeedWords(need(C)) === 'Required 10/10 · Conditionally required 17/17 ✓', C.ffNeedWords(need(C)));
+  ok('…typed (for the whole file): "Required 9/9 · Conditionally required 31/31 ✓" (every cell Excel would show red when empty)', C.ffNeedWords(need(C)) === 'Required 9/9 · Conditionally required 31/31 ✓', C.ffNeedWords(need(C)));
   await set(C, /^batteries_required/, 'Yes'); await set(C, /^batteries_included/, 'Yes');
   ok('batteries included = Yes → "Battery Cell Composition" asked (the template\'s rule)', missing(C).join() === 'Battery Cell Composition', missing(C).join());
   await set(C, /^battery.*cell_composition#1\.value$/, 'Lithium Ion');

@@ -23,7 +23,7 @@ const same = (a, b) => a && b && a.length === b.length && a.every((x, i) => x ==
   ok('product type TABLECLOTH from AttributePTDMAP B1', tpl && tpl.pt === 'TABLECLOTH' && tpl.ptFrom === 'AttributePTDMAP B1', tpl && tpl.ptFrom);
   ok('rows from row 1\'s settings: labels row 4, field codes row 5, our data from row 7', tpl.settings && tpl.labelRow === 4 && tpl.attrRow === 5 && tpl.dataStart === 7);
   ok('row 6 (Amazon\'s example: ABC123 / Adidas Blue Sneakers) is never ours — blank in the header rows we write', tpl.head.length === 6 && !tpl.head[5].length && tpl.head[4][0] === 'contribution_sku#1.value');
-  ok('345 columns, 10 required, 105 lists (Valid Values for every column of a field: Dangerous Goods #1, Material #1 …), macro-enabled', tpl.cols.length === 345 && tpl.nReq === 10 && tpl.nValid === 105 && tpl.xlsm, `${tpl.cols.length} ${tpl.nReq} ${tpl.nValid}`);
+  ok('345 columns, 10 required, 179 lists (Valid Values for every column of a field: Dangerous Goods #1, Material #1 …; the lists that depend on the product type — Style, Pattern … — resolved), macro-enabled', tpl.cols.length === 345 && tpl.nReq === 10 && tpl.nValid === 179 && tpl.xlsm, `${tpl.cols.length} ${tpl.nReq} ${tpl.nValid}`);
 
   console.log('== import CPC · Autumn Vine · Round Tablecloth → Step 3 → Check rows ==');
   await C.sfUpload(file('Stock_Required_Ridhi__CPC_1.xlsx', new Uint8Array(stockFile(ROWS))));

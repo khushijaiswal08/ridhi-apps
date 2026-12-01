@@ -28,6 +28,8 @@ async function newListing(o) {
   // FBM: the template's rules ask the package and the shipping template (facts typed for the whole file)
   const tp = C.getFF().tpl.TABLECLOTH, pk = re => tp.cols.find(c => re.test(c.name)).name;
   Object.assign(C.ffS().fills, { [pk(/^item_package_dimensions.*length.value$/)]: '18', [pk(/^item_package_dimensions.*width.value$/)]: '12', [pk(/^item_package_dimensions.*height.value$/)]: '2', [pk(/^item_package_weight.*#1.value$/)]: '1.6', [pk(/^merchant_shipping_group.marketplace_id=ATVPDKIKX0DER/)]: 'Migrated Template' });
+  // Excel shows Style / Occasion / Pattern red: chosen in "Fill for all rows" (Sellora only suggests them)
+  Object.assign(C.ffS().fills, { [pk(/^style\[/)]: 'Farmhouse', [pk(/^occasion_type.*#1\.value$/)]: 'Party', [pk(/^pattern\[/)]: 'Floral' });
   C.ffChanged(); await wait(10);
   return C;
 }

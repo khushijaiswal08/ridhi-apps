@@ -311,3 +311,29 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
   again — the backend could not confirm who you are (…)", nothing read or sent (also before REQUIRE_SIGNIN); the log records that confirmed
   e-mail, never the browser's `by`. Code.gs: `if (p.lfeed === 'send') return json_(lfeedSend_(p, who));`
 - Tests: `tests/create-fixes-test.js` (18), `tests/listing-feed-gs-test.js` (40).
+
+## Red columns + the always-visible "Fill for all rows" panel (1 Dec 2026)
+
+- **What Excel shows red, per row:** the template's own conditional formatting (Template sheet, every column's rules in priority order, each
+  stop-if-true, each with its style — red = the red border) and the named formulas they use (`PTList…`, `req…`, `req_tog…`, `nreq_row…`,
+  `only_enf…`, `for_min…`, `for_maxf…`, `CONDITION_LIST_n`). The first rule that is true decides (`ffRedCells`). Every red cell is required;
+  the parent row too. Check rows counts them ("· N red cells in Excel") and blocks the download until 0. After the download the file itself is
+  read again the same way: "The file: 0 red cells (read like Excel)" (`ffRedCellsOfFile`).
+- **Another marketplace (BR / MX):** Excel also turns Shipping Template (BR) / (MX) red on FBM rows. We sell in the US only: never filled,
+  never blocking — one warning and a line in the panel ("N red cells in BR / MX columns stay empty"). Columns named "(US, BR, MX)"
+  (Quantity, Inventory Always Available) are ours.
+- **Smart defaults (our textiles, every child, each changeable in the panel):** Model Number = SKU, Part Number = SKU, Model Name = "<Colour>
+  <Pattern> <Product>", Manufacturer = the brand's full name (Cotton Print Club / Ridhi), Number of Items = 1, Unit Count = 1 + Unit Count Type
+  = Count, Included Components = "1 <Product>", Item Condition = New, Package Contains SKU Quantity = 1, List Price = the price, Item Length
+  Longer Edge / Width Shorter Edge and Item Length / Item Width from the size (120x80 → 120 / 80; Round → the diameter both ways), in Inches.
+- **Suggested, never put in by themselves:** Style, Pattern, Occasion, Theme — a value of the template's own list ("Use “Floral”?": a flower
+  name → Floral; our words → Party, Farmhouse …).
+- **Asked, never guessed:** Item Package Length / Width / Height, Package Weight, Item Weight — one line per size, applied to every colour of
+  that size; Shipping Template (US) on FBM; the stock (Quantity) on FBM.
+- **The panel** sits at the top of step 3 and stays there (sticky; it never goes away after typing): every column the template asks of these
+  rows with its value now, a red dot on the empty ones, "X red cells left" / "✓ 0 red cells". A value there goes to every row; a row's own
+  value: open the row ("this row only"); when rows differ the panel says "mixed".
+- Real TABLECLOTH template, a new CPC family (2 colours × 132 Round / 90x60, FBA): 28 red cells after our defaults (Style, Occasion, Pattern,
+  the package ×4 per size) → after "Use" on the three suggestions and the package per size: Check rows 0 errors, 0 red cells; the downloaded
+  .xlsm 0 red cells. Tests: `tests/create-red-test.js` (59) on `tests/tablecloth2-fixture.js` (now with the real file's conditional
+  formatting, red style and named formulas).

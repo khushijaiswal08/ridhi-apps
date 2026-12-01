@@ -20,6 +20,8 @@ const SETTINGS = [SETTINGS1, 'settings2=' + Buffer.from(JSON.stringify({ version
 function tablecloth2(o) {
   o = o || {};
   const pt = o.pt || T2.ptB1;
+  // another product type: its own name where the rules test the product type (PTList0 … Template!$B1="TABLECLOTH")
+  const ptIn = v => (o.pt ? String(v).split('"' + T2.ptB1 + '"').join('"' + pt + '"') : v);
   const valid = Object.assign({}, T2.valid);
   Object.keys(valid).forEach(k => { if (/^product_type#1\.value$/.test(k)) valid[k] = [pt]; if (o.brands && /^brand\[/.test(k)) valid[k] = o.brands; });
   const codes = T2.cols.map(c => c[2]);
@@ -37,23 +39,28 @@ function tablecloth2(o) {
   const parts = {
     'Changes to the template': simple([['⚠️ Important! This Product spreadsheet has changed.']]), Instructions: simple([['Using your Inventory File Template']]), Images: simple([['Image Standards']]),
     'Data Definitions': simple([['How to complete your inventory template'], ['Group Name', 'Field Name', 'Local Label Name', 'Accepted Values', 'Example', 'Required?']].concat(T2.dd.slice(1).map(r => [r[0], r[1], r[2], '', '', r[3]]))),
-    Template: sheet(tplRows, `<dataValidations count="${dv.length}">${dv.join('')}</dataValidations>`),'Browse Data': simple([['Browse Node', 'Browse Path'], ['tablecloths', 'Home & Kitchen > Kitchen & Dining > Kitchen & Table Linens > Tablecloths']]),
+    // what Excel shows red: each column's conditional-formatting rules, in their priority, style 0 (red border) or 1 (grey) — as the real file
+    Template: sheet(tplRows, Object.entries(T2.cf || {}).map(([code, rules]) => { const c = col(codes.indexOf(code)); return `<conditionalFormatting sqref="${c}7:${c}1048576">${rules.map(([p, fm, red, stop]) => `<cfRule type="expression" dxfId="${red ? 0 : 1}" priority="${p}"${stop ? ' stopIfTrue="1"' : ''}><formula>${xesc(ptIn(fm))}</formula></cfRule>`).join('')}</conditionalFormatting>`; }).join('')
+      + `<dataValidations count="${dv.length}">${dv.join('')}</dataValidations>`),'Browse Data': simple([['Browse Node', 'Browse Path'], ['tablecloths', 'Home & Kitchen > Kitchen & Dining > Kitchen & Table Linens > Tablecloths']]),
     // the Conditions List as Amazon wrote it (the values the rules count in), at its own row numbers
     'Conditions List': sheet(T2.conditions.map(([r, cells]) => rowXml(r, cells)).join('')), 'Valid Values': simple([['Listing Identity']]), 'Dropdown Lists': simple(dl), AttributePTDMAP: simple([['', pt]]),
   };
   const sheets = T2.sheets;
   const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
     + '<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/>'
-    + sheets.map((n, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>';
+    + sheets.map((n, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
   const files = [
     ['[Content_Types].xml', ct],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
     ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
       + sheets.map((n, i) => `<sheet name="${xesc(n)}" sheetId="${i + 1}"${T2.hidden.includes(n) ? ' state="hidden"' : ''} r:id="rId${i + 1}"/>`).join('') + '</sheets>'
       // the template's own rules (form_rg / nreq_row per field code, CONDITION_LIST_n), as named formulas
-      + `<definedNames>${Object.entries(T2.names).map(([n, v]) => `<definedName name="${xesc(n)}">${xesc(v)}</definedName>`).join('')}</definedNames></workbook>`],
+      + `<definedNames>${Object.entries(Object.assign({}, T2.names, T2.fnames || {})).map(([n, v]) => `<definedName name="${xesc(n)}">${xesc(ptIn(v))}</definedName>`).join('')}</definedNames></workbook>`],
+    // two conditional-formatting styles: 0 the red border Amazon uses for "required and empty", 1 a grey one
+    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dxfs count="2"><dxf><border><left style="thin"><color rgb="FFFF0000"/></left><right style="thin"><color rgb="FFFF0000"/></right><top style="thin"><color rgb="FFFF0000"/></top><bottom style="thin"><color rgb="FFFF0000"/></bottom></border></dxf><dxf><border><left style="thin"><color rgb="FFD4D4D4"/></left></border></dxf></dxfs></styleSheet>'],
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((n, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
-      + '<Relationship Id="rId91" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/></Relationships>'],
+      + '<Relationship Id="rId91" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/><Relationship Id="rId92" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
   ].concat(sheets.map((n, i) => [`xl/worksheets/sheet${i + 1}.xml`, parts[n]]))
     .concat([['xl/vbaProject.bin', Buffer.from(Array.from({ length: 4096 }, (x, i) => (i * 131 + 7) & 255))]]);
   return zipOf(files.map(([n, d]) => [n, Buffer.isBuffer(d) ? d : Buffer.from(d, 'utf8')]));
