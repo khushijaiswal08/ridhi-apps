@@ -28,7 +28,8 @@ const FF_ROW_H = 34, FF_VIEW_H = 440, FF_PAD_ROWS = 8;
 const FF_CHUNK = 700000;                          // base64 characters per history/fftpl_<PT>_<n> document (Firestore: 1 MB a document)
 const FF_PATTERN = '{PREFIX}{DESIGN}-{L}{B}', FF_PARENT_PATTERN = '{PREFIX}{DESIGN}-P';
 const FF_TITLE_MAX = 200;
-let FF = { tpl: {}, bytes: {}, loading: {}, msg: '', index: [], pendingTpl: null, checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false };
+// tpl / bytes: the template IN USE per product type (for the listing's brand); tplBy / bytesBy: every template read, by product type + account
+let FF = { tpl: {}, bytes: {}, tplBy: {}, bytesBy: {}, miss: null, loading: {}, msg: '', index: [], pendingTpl: null, checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false };
 
 const ffEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 const ffLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -292,22 +293,52 @@ async function ffTemplatePending(pt) {
   const t = await ffParseTemplate(p.bytes, p.name);
   return t.ok ? ffTemplateKeep(String(pt).toUpperCase(), t, p.bytes, p.name) : null;
 }
+/* ----- one template per product type AND seller account: TABLECLOTH · CPC, TABLECLOTH · Ridhi ----- */
+// The account a template was downloaded from: the brands its own Brand list names (CPC COTTON PRINT CLUB → CPC; Ridhi → SP). No list: ''
+// (it serves any brand).
+function ffTplAcct(t) {
+  const c = t && t.cols ? t.cols.find(x => ffConcept(x.name).k === 'brand') : null;
+  const l = (c && c.valid) || [];
+  if (l.some(v => /\bcpc\b/i.test(v))) return 'CPC';
+  if (l.some(v => /\bridhi\b/i.test(v))) return 'SP';
+  return '';
+}
+const ffAcctWord = a => (a === 'CPC' ? 'CPC' : a === 'SP' ? 'Ridhi' : 'any brand');
+// Does the template serve this brand? Its Brand list names it (as ffBrandPick reads it), or it has no list
+const ffTplServes = (t, brandName) => { if (!brandName) return true; const c = t.cols.find(x => ffConcept(x.name).k === 'brand'); return !c || !c.valid || c.valid.includes(ffBrandPick(c, brandName)); };
+/** The template in use for a product type: the newest one read that serves the listing's brand (none chosen yet: the newest). None serves it
+ *  while another account's exists → FF.miss { pt, brand } ("Download TABLECLOTH from Ridhi's Seller Central and upload it here"). */
+function ffTplSync(pt) {
+  pt = String(pt || ffPt()).toUpperCase();
+  if (!pt) return null;
+  const all = Object.keys(FF.tplBy).filter(k => k.split('|')[0] === pt).map(k => FF.tplBy[k]);
+  const brand = CL.brandName || '';
+  const pick = all.filter(t => ffTplServes(t, brand)).sort((a, b) => ((b.meta && b.meta.at) || 0) - ((a.meta && a.meta.at) || 0))[0] || null;
+  if (pick) { FF.tpl[pt] = pick; FF.bytes[pt] = FF.bytesBy[pick._key]; if (FF.miss && FF.miss.pt === pt) FF.miss = null; }
+  else if (all.length) { delete FF.tpl[pt]; delete FF.bytes[pt]; FF.miss = { pt, brand, have: [...new Set(all.map(t => ffAcctWord(t._acct)))] }; }
+  return pick;
+}
 async function ffTemplateKeep(pt, t, bytes, fileName) {
   const me = (typeof ME !== 'undefined' && ME && ME.email) || '';
   const file = { name: fileName };
-  const meta = { pt, file: String((file && file.name) || 'template.xlsx').slice(0, 120), at: Date.now(), by: me, size: bytes.length };
-  FF.tpl[pt] = Object.assign(t, { meta }); FF.bytes[pt] = bytes;
+  const acct = ffTplAcct(t);
+  const meta = { pt, acct, file: String((file && file.name) || 'template.xlsx').slice(0, 120), at: Date.now(), by: me, size: bytes.length };
+  const key = pt + '|' + acct;
+  FF.tplBy[key] = Object.assign(t, { meta, _key: key, _acct: acct }); FF.bytesBy[key] = bytes;
+  FF.tpl[pt] = t; FF.bytes[pt] = bytes;
   FF.checked = null; FF.memo.k = '';
-  ffIndexPut({ pt, at: meta.at, by: me, file: meta.file, cols: t.cols.length, req: t.nReq });
+  ffIndexPut({ pt, acct, at: meta.at, by: me, file: meta.file, cols: t.cols.length, req: t.nReq });
   // the steps: this template's product type is the listing's (another one clears the old colour, size and text — create-wizard.js)
   if (typeof cwPtChange === 'function' && typeof clWizardOn === 'function' && clWizardOn()) cwPtChange(pt);
   const from = t.ptFrom ? ` (product type ${pt}, from ${t.ptFrom})` : '';
-  if (ffTest()) FF.msg = `Template read${from}: ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values. Test site — kept in this browser only.`;
+  if (typeof ffTplSync === 'function') ffTplSync(pt);
+  const forWho = ` · ${ffAcctWord(acct)}${acct ? ' (its Brand list)' : ''}`;
+  if (ffTest()) FF.msg = `Template read${from}${forWho}: ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values. Test site — kept in this browser only.`;
   else {
     try {
       const b64 = ffB64(bytes), of = Math.max(1, Math.ceil(b64.length / FF_CHUNK));
-      for (let i = 0; i < of; i++) await setDoc(doc(db, 'history', ffDocId('fftpl', pt, i)), Object.assign({ kind: 'fftpl', pt, n: i, of, at: meta.at, part: b64.slice(i * FF_CHUNK, (i + 1) * FF_CHUNK) }, i === 0 ? { meta } : {}));
-      FF.msg = `Template saved for ${pt} (shared${t.ptFrom ? ', product type from ' + t.ptFrom : ''}): ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values.`;
+      for (let i = 0; i < of; i++) await setDoc(doc(db, 'history', ffDocId('fftpl', acct ? pt + '_' + acct : pt, i)), Object.assign({ kind: 'fftpl', pt, n: i, of, at: meta.at, part: b64.slice(i * FF_CHUNK, (i + 1) * FF_CHUNK) }, i === 0 ? { meta } : {}));
+      FF.msg = `Template saved for ${pt}${forWho} (shared${t.ptFrom ? ', product type from ' + t.ptFrom : ''}): ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values.`;
     } catch (e) { FF.msg = `Template read, but it could not be saved for the team (${(e && (e.code || e.message)) || 'no access'}) — kept in this browser.`; }
   }
   ffRedraw();
@@ -321,33 +352,41 @@ async function ffIndexLoad() {
   return FF.index;
 }
 async function ffIndexPut(x) {
-  FF.index = [x].concat(FF.index.filter(y => y.pt !== x.pt)).slice(0, 60);
+  FF.index = [x].concat(FF.index.filter(y => !(y.pt === x.pt && (y.acct || '') === (x.acct || '')))).slice(0, 60);
   if (ffTest() || typeof setDoc !== 'function') return;
   try {
     let list = FF.index;
-    if (typeof getDoc === 'function') { const d = await getDoc(doc(db, 'history', 'fftpl_index')); const v = d && d.exists && d.exists() ? d.data() : null; if (v && Array.isArray(v.list)) list = [x].concat(v.list.filter(y => y.pt !== x.pt)).slice(0, 60); }
+    if (typeof getDoc === 'function') { const d = await getDoc(doc(db, 'history', 'fftpl_index')); const v = d && d.exists && d.exists() ? d.data() : null; if (v && Array.isArray(v.list)) list = [x].concat(v.list.filter(y => !(y.pt === x.pt && (y.acct || '') === (x.acct || '')))).slice(0, 60); }
     await setDoc(doc(db, 'history', 'fftpl_index'), { kind: 'fftplindex', list, at: Date.now() });
   } catch (e) { /* the template itself is kept */ }
 }
 /** The kept template of a product type (shared), read once. */
 async function ffTemplateLoad(pt) {
   pt = pt || ffPt();
+  if (pt && !FF.tpl[pt]) ffTplSync(pt);                      // one read already (another brand chosen since)
   if (!pt || FF.tpl[pt] || FF.loading[pt] || ffTest() || typeof getDoc !== 'function') return FF.tpl[pt] || null;
   FF.loading[pt] = true;
+  // every saved template of this product type not read yet: each account's (TABLECLOTH_CPC, TABLECLOTH_SP) and an older one with none
+  const accts = [...new Set(['', 'CPC', 'SP'].concat(FF.index.filter(x => x.pt === pt).map(x => x.acct || '')))].filter(a => !FF.tplBy[pt + '|' + a]);
+  for (const acct of accts) await ffTemplateLoadOne(pt, acct);
+  FF.loading[pt] = false;
+  ffTplSync(pt);
+  ffRedraw();
+  return FF.tpl[pt] || null;
+}
+async function ffTemplateLoadOne(pt, acct) {
+  const id = acct ? pt + '_' + acct : pt;
   try {
-    const d0 = await getDoc(doc(db, 'history', ffDocId('fftpl', pt, 0)));
+    const d0 = await getDoc(doc(db, 'history', ffDocId('fftpl', id, 0)));
     if (d0 && d0.exists && d0.exists()) {
       const h = d0.data() || {};
       const parts = [h.part || ''];
-      for (let i = 1; i < (h.of || 1); i++) { const d = await getDoc(doc(db, 'history', ffDocId('fftpl', pt, i))); const v = d && d.exists && d.exists() ? d.data() : null; if (!v || v.at !== h.at) throw new Error('a part of the template is missing'); parts.push(v.part || ''); }
+      for (let i = 1; i < (h.of || 1); i++) { const d = await getDoc(doc(db, 'history', ffDocId('fftpl', id, i))); const v = d && d.exists && d.exists() ? d.data() : null; if (!v || v.at !== h.at) throw new Error('a part of the template is missing'); parts.push(v.part || ''); }
       const bytes = ffUnB64(parts.join(''));
       const t = await ffParseTemplate(bytes, h.meta && h.meta.file);
-      if (t.ok) { FF.tpl[pt] = Object.assign(t, { meta: h.meta || { pt, at: h.at } }); FF.bytes[pt] = bytes; }
+      if (t.ok) { const a = ffTplAcct(t), key = pt + '|' + a; FF.tplBy[key] = Object.assign(t, { meta: h.meta || { pt, at: h.at }, _key: key, _acct: a }); FF.bytesBy[key] = bytes; }
     }
   } catch (e) { FF.msg = 'The saved template could not be read (' + ((e && (e.code || e.message)) || 'no access') + ').'; }
-  FF.loading[pt] = false;
-  ffRedraw();
-  return FF.tpl[pt] || null;
 }
 
 /* ============================================================================================
@@ -1206,6 +1245,7 @@ function ffCellsTable(rows, extra) {
     + `<div class="ff-tr ff-th" style="${ffGrid(extra)}" role="row"><span>SKU</span><span>Colour</span><span>Size</span><span>Shape</span><span>Price</span><span>Qty</span><span>${ffImpOn() ? 'ASIN · Listing Action' : 'UPC'}</span>${extra.map(c => `<span title="${ffEsc(c.name)}">${ffEsc(c.label || c.name)}</span>`).join('')}<span>Required</span><span>Check</span></div>`
     + `<div class="ff-tb" id="ffTb" style="height:${rows.length * FF_ROW_H}px">${ffPaintHtml(rows, extra, 0)}</div></div>`;
 }
+const FF_PF_TIP = 'Partial update: only the columns this file fills change on Amazon — everything else (pictures, other attributes) stays as it is. Full update: the whole listing is replaced by this row — anything left empty is removed.';
 const ffImpOn = () => typeof sfRows === 'function' && sfRows().length > 0;
 const ffGrid = extra => `grid-template-columns:minmax(130px,1.4fr) minmax(100px,1fr) ${ffImpOn() ? '110px' : '80px'} 80px 74px 56px ${ffImpOn() ? '200px' : '120px'}${extra.map(() => ' 120px').join('')} 96px 70px`;
 // The rows in view only (+ a few each side): the table stays fast with hundreds of rows.
@@ -1219,7 +1259,7 @@ function ffPaintHtml(rows, extra, top) {
     const r = rows[i], st = by.get(r.key);
     const inp = (f, v, w, ph) => `<input data-ff-cell="${ffEsc(r.key)}" data-ff-f="${f}" value="${ffEsc(v)}" placeholder="${ffEsc(ph || '')}" aria-label="${f} of ${ffEsc(r.sku)}"${f === 'sku' && r.imp ? ' readonly title="The stock file\'s SKU — never changed"' : ''}>`;
     // an imported row: its ASIN (UPDATE) and Listing Action — Partial Update unless picked; Full Update says what it does
-    const impCell = () => `<span class="sf-asin">${r.asin ? `<b class="ui-mono">${ffEsc(r.asin)}</b> <select data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" aria-label="Listing Action of ${ffEsc(r.sku)}"><option value="partial"${r.action === 'partial' ? ' selected' : ''}>Partial update</option><option value="full"${r.action === 'full' ? ' selected' : ''}>Full update ⚠</option></select>` : '<span class="muted">no ASIN · new listing</span>'}</span>`;
+    const impCell = () => `<span class="sf-asin">${r.asin ? `<b class="ui-mono">${ffEsc(r.asin)}</b> <select data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" aria-label="Listing Action of ${ffEsc(r.sku)}" title="${ffEsc(FF_PF_TIP)}"><option value="partial"${r.action === 'partial' ? ' selected' : ''}>Partial update</option><option value="full"${r.action === 'full' ? ' selected' : ''}>Full update ⚠</option></select>` : '<span class="muted">no ASIN · new listing</span>'}</span>`;
     h += `<div class="ff-tr${r.parent ? ' is-parent' : ''}${FF.sel === r.key ? ' is-sel' : ''}" role="row" tabindex="0" data-ff-row="${ffEsc(r.key)}" data-ff-ix="${i}" style="top:${i * FF_ROW_H}px;${ffGrid(extra)}">`
       + `<span class="${r.dup || r.taken ? 'ff-bad' : ''}" title="${r.dup ? 'In the file more than once' : r.taken ? 'Already a listing of ours' : ''}">${inp('sku', r.sku, 0)}</span>`
       + (r.parent ? `<span class="muted">Parent · variation type: ${ffEsc(ffThemeWord(ffTheme((FF.tpl[ffPt()] || { cols: [] }).cols.find(c => ffConcept(c.name).k === 'theme'))))}</span><span></span><span></span><span></span><span></span><span></span>`
@@ -1238,7 +1278,7 @@ function ffImpEditorHtml(r, c) {
   const facts = `<div class="sf-now"><div><b>Stock file</b> row ${r.line} · ${ffEsc(r.imp.sub || '')} · ${ffEsc(r.imp.size || '')}${r.asin ? ` · ASIN <span class="ui-mono">${ffEsc(r.asin)}</span>` : ''}${r.pasin ? ` · parent <span class="ui-mono">${ffEsc(r.pasin)}</span>` : ''}</div>`
     + (r.asin ? `<div><b>On Amazon now</b> ${now.known ? `${ffEsc(now.status || 'status unknown')} · ${now.price ? '$' + now.price : 'no price'} · ${now.bullets.length} bullet${now.bullets.length === 1 ? '' : 's'} · ${now.imgs.filter(Boolean).length} picture${now.imgs.filter(Boolean).length === 1 ? '' : 's'}${now.desc ? ' · description' : ' · no description'}` : 'not in our listing cache — everything typed here is written'}</div>` : '')
     + fl.filter(x => x.sev !== 'info').map(x => `<div class="${x.sev === 'err' ? 'err' : 'ff-warn'}">${x.sev === 'err' ? '✕' : '⚠'} ${ffEsc(x.msg)}</div>`).join('') + '</div>';
-  const act = r.asin ? `<div class="sf-act"><b>Listing Action</b> <label><input type="radio" name="sfAct" data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" value="partial"${r.action === 'partial' ? ' checked' : ''}> Partial update — only the filled columns change (recommended)</label>`
+  const act = r.asin ? `<div class="sf-act" title="${ffEsc(FF_PF_TIP)}"><b>Listing Action</b> <span class="muted" title="${ffEsc(FF_PF_TIP)}">ⓘ</span> <label><input type="radio" name="sfAct" data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" value="partial"${r.action === 'partial' ? ' checked' : ''}> Partial update — only the filled columns change (recommended)</label>`
     + `<label><input type="radio" name="sfAct" data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" value="full"${r.action === 'full' ? ' checked' : ''}> Full update</label>`
     + (r.action === 'full' ? '<div class="err">⚠ Full update REPLACES the whole listing: attributes this file leaves empty are wiped on Amazon. Amazon\'s own pictures and kept text are written back, but attributes Sellora has not read are not.</div>' : '') + '</div>' : '';
   // Amazon's own text judged by the same house-style rules: "already correct" is said, and it stays (never rewritten for nothing)

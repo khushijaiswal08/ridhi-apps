@@ -5541,6 +5541,7 @@
   .jf-json summary{cursor:pointer;font-size:11.5px;color:var(--accent-ink)}
   .jf-json pre{max-height:260px;overflow:auto;font-size:11px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--ink) 6%,transparent);white-space:pre-wrap;word-break:break-all}
   .jf-feed{margin-top:8px;font-size:12.5px}
+  .cw-howto{font-size:12px;margin:0 0 10px}.cw-howto summary{cursor:pointer;color:var(--accent-ink)}.cw-howto ol{margin:4px 0 0 18px;padding:0}.cw-howto li{margin:2px 0}
   @media (max-width:640px){.sf-fams{grid-template-columns:minmax(0,1fr)}}
   /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
   .ff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;font-size:12.5px}

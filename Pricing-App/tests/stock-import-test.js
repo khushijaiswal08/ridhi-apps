@@ -113,7 +113,8 @@ async function setup(o) {
   C.clStoreUse({ get: async () => draft, put: async x => { draft = JSON.parse(JSON.stringify(x)); }, del: async () => { draft = null; } });
   local.set('sellora.cl.tab.vee@example.com', o.tab || 'new');
   await C.cwOpen();
-  if (o.tpl !== false) await C.ffTemplateUpload(file('TABLECLOTH_2.xlsm', new Uint8Array(tablecloth2())));
+  // Amazon's template per account: CPC's (its Brand list: CPC COTTON PRINT CLUB …) and Ridhi's (Ridhi) — each brand's rows use their own
+  if (o.tpl !== false) { await C.ffTemplateUpload(file('TABLECLOTH_2.xlsm', new Uint8Array(tablecloth2({ brands: ['Ridhi'] })))); await C.ffTemplateUpload(file('TABLECLOTH_2.xlsm', new Uint8Array(tablecloth2()))); }
   C.getCL().step = 2;
   return C;
 }

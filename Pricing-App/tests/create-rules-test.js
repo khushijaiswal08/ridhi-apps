@@ -139,6 +139,27 @@ const set = async (C, re, v) => { const c = colOf(C, re); if (v == null) delete 
     ok('…Amazon\'s current pictures shown (3)', /<div class="sf-pics" data-sf-pics>(<img src="https:\/\/m\.media-amazon\.com\/[^"]+"[^>]*>){3}<\/div>/.test(h));
   }
 
+  console.log('== one SKU = the same steps; How it works; Partial vs Full in words ==');
+  {
+    const O = await setup({ tab: 'new' });
+    O.getCL().step = 2;
+    let h = (O.clDraw(), O.el('clPane').innerHTML);
+    ok('"Just one SKU?" (no second form, no second logic)', /data-cw="single"[^>]*>Just one SKU\?</.test(h));
+    await O.cwClick({ dataset: { cw: 'single' }, disabled: false });
+    Object.assign(O.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine\nRustic Brown', sizes: '90 Round\n60 Round', price: '39.99' });
+    O.cwSync();
+    ok('…one SKU: the first colour and the first size only — one row, no parent; the same template, checks and Send', O.getCL().oneSku && O.ffRows().length === 1 && !O.ffRows()[0].parent && O.ffRows()[0].colour === 'Autumn Vine' && O.ffRows()[0].size === '90 Round' && /One SKU: type one colour and one size/.test(O.getCL().msg));
+    h = (O.clDraw(), O.el('clPane').innerHTML);
+    ok('"How it works" on the step: three lines', /<details class="cw-howto" data-cw-howto><summary>How it works — step 2<\/summary><ol>(<li>[^<]+<\/li>){3}<\/ol>/.test(h));
+    const S = await setup({ tab: 'new' });
+    await S.sfUpload(file('stock.xlsx', new Uint8Array(stockFile(ROWS))));
+    S.SF.pick.add(S.sfFamilies().find(f => /^CPC · Autumn Vine/.test(f.name)).key);
+    await S.sfUse(); S.getCL().step = 3;
+    S.ffSelect(S.ffRows()[0].key);
+    h = (S.clDraw(), S.el('clPane').innerHTML);
+    ok('Partial vs Full explained where it is chosen (the row\'s select and the open row): "Partial update: only the columns this file fills change on Amazon … Full update: the whole listing is replaced …"', /data-ff-f="action"[^>]*title="Partial update: only the columns this file fills change on Amazon — everything else \(pictures, other attributes\) stays as it is\. Full update: the whole listing is replaced by this row — anything left empty is removed\."/.test(h) && /class="sf-act" title="Partial update:/.test(h));
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e && e.stack || e); process.exit(1); });

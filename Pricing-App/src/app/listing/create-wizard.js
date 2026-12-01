@@ -19,6 +19,12 @@
 
 const CW_TABS = [['clone', 'Existing listing', 'New colour/size in our family'], ['new', 'New listing', 'Learn from competitors']];
 const CW_STEPS = [[1, 'pick', 'Upload template', "Amazon's file for the category"], [2, 'check', 'What to write', 'Our facts and the text'], [3, 'fix', 'Rows & download', 'Every colour × size, checked']];
+// "How it works": three lines per step
+const CW_HOW = {
+  1: ["Download Amazon's flat-file template for the category from Seller Central (Catalog → Add Products via Upload), for the brand's own account.", 'Drop it here once: the whole team uses it for that product type and brand (TABLECLOTH · CPC, TABLECLOTH · Ridhi).', 'Sellora reads its columns, its required fields, its allowed values and its own rules from the file.'],
+  2: ['Existing listing: copy one of our SKUs (new colour / size in its family). New listing: paste competitors to learn from. Or import "Need Listing" rows from the stock file.', 'Type only what is true for our product — brand, product, material, colours, sizes, price; for anything that is not a textile also batteries and Dangerous goods.', 'Prepare the text (our house style; ✨ AI when set up), pick and Use it.'],
+  3: ['Every colour × size is a row; each says "Required x/x · Conditionally required y/y" and what is still missing (red "fill this").', 'Check rows (errors block, warnings do not), then Download the flat file — or Check with Amazon and Send as JSON.', 'A row Amazon already has is a Partial update (only the filled columns change); Full update only on purpose.'],
+};
 const CW_BRANDS = [['Ridhi', 'SP'], ['Whimsical Corner', 'SP'], ['CPC', 'CPC']];
 let CW = { pending: null, details: false };
 
@@ -87,7 +93,11 @@ function cwSync() {
   CL.size = sizes[0] || '';
   CL.price = wb.price;
   if (typeof cnS === 'function') Object.assign(cnS().basics, { pt: CL.pt || '', product: wb.product, material: wb.material, colour: cols[0] || '', size: sizes[0] || '', design: wb.design, print: wb.print, price: wb.price, pack: wb.pack });
-  if (typeof ffS === 'function') { const f = ffS(); f.colours = cwLines(wb.colours).join('\n'); f.sizes = sizes.join('\n'); if (typeof FF !== 'undefined') FF.memo.k = ''; }
+  // one SKU: the first colour and the first size only (the same steps; Sellora says so in step 2)
+  if (CL.oneSku) { cols.length = Math.min(cols.length, 1); sizes.length = Math.min(sizes.length, 1); }
+  if (typeof ffS === 'function') { const f = ffS(); f.colours = (CL.oneSku ? cwLines(wb.colours).slice(0, 1) : cwLines(wb.colours)).join('\n'); f.sizes = sizes.join('\n'); if (typeof FF !== 'undefined') FF.memo.k = ''; }
+  // the brand chooses its template (TABLECLOTH · CPC or TABLECLOTH · Ridhi)
+  if (CL.pt && typeof ffTplSync === 'function') ffTplSync(CL.pt);
 }
 const cwIsTextile = () => (typeof cnTextile === 'function' ? cnTextile(CL.pt, cwWb().print) : true);
 
@@ -125,11 +135,13 @@ function cwStep1Html() {
   const name = pt => (typeof cnProductOf === 'function' ? cnProductOf(pt) : pt);
   const who = e => String(e || '').split('@')[0] || 'someone';
   const cards = idx.length ? `<div class="cw-sub">Saved templates — click one to use it</div><div class="cw-tpls">${idx.map(x => `<button type="button" class="cw-tpl${String(CL.pt).toUpperCase() === x.pt && tpl ? ' is-on' : ''}" data-cw="tpl" data-cw-pt="${cwEsc(x.pt)}">`
-    + `<b>${cwEsc(name(x.pt))}</b><span class="ui-mono">${cwEsc(x.pt)}</span><small>${date(x.at)} · ${cwEsc(who(x.by))}${x.cols ? ` · ${x.cols} columns` : ''}</small></button>`).join('')}</div>` : '';
+    + `<b>${cwEsc(name(x.pt))}${x.acct && typeof ffAcctWord === 'function' ? ' · ' + cwEsc(ffAcctWord(x.acct)) : ''}</b><span class="ui-mono">${cwEsc(x.pt)}</span><small>${date(x.at)} · ${cwEsc(who(x.by))}${x.cols ? ` · ${x.cols} columns` : ''}</small></button>`).join('')}</div>` : '';
   const pend = typeof FF !== 'undefined' && FF.pendingTpl ? `<div class="cw-need">This template does not say its product type. Type it: <input data-cw-in="tplpt" placeholder="e.g. DEHUMIDIFIER" style="width:180px"> <button type="button" class="sp-main" data-cw="tplpt" style="width:auto;padding:4px 12px">Save template</button></div>` : '';
   const found = tpl ? `<div class="cw-found"><b>✓ ${cwEsc(name(CL.pt))}</b> <span class="ui-mono">${cwEsc(CL.pt)}</span> — ${tpl.cols.length} columns, <b>${tpl.nReq}</b> required, <b>${tpl.nValid}</b> lists of allowed values${tpl.ptFrom ? ` · product type from ${cwEsc(tpl.ptFrom)}` : ''}${tpl.meta && tpl.meta.at ? ` · template from ${date(tpl.meta.at)}` : ''}${tpl.settings ? ` · our rows start at row ${tpl.dataStart}` : ''}</div>` : '';
   const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()] ? '<div class="muted"><span class="spin"></span> Reading the saved template…</div>' : '';
-  return `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
+  const miss = typeof FF !== 'undefined' && FF.miss && FF.miss.pt === String(CL.pt || '').toUpperCase() ? FF.miss : null;
+  const missHtml = miss ? `<div class="cw-need" data-cw-miss>Download <b>${cwEsc(miss.pt)}</b> from <b>${cwEsc(miss.brand)}</b>'s Seller Central (Catalog → Add Products via Upload) and upload it here — the saved one is ${cwEsc(miss.have.join(' / '))}'s, and Amazon takes a brand only from its own account's template.</div>` : '';
+  return missHtml + `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
     + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`
     + pend + found + loading + cards
     + (CL.mode === 'clone' ? '<div class="cw-help muted">Existing listing: once you pick the SKU in step 2, the saved template of its product type is chosen by itself.</div>' : '');
@@ -218,7 +230,9 @@ function cwStep3Need() {
   const out = [];
   if (!CL.pt || !cwTpl()) {
     const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()];
-    if (!loading) out.push({ msg: CL.pt ? `Choose Amazon's ${CL.pt} template in Step 1` : "Choose Amazon's template in Step 1", n: 1 });
+    const miss = typeof FF !== 'undefined' && FF.miss && FF.miss.pt === String(CL.pt || '').toUpperCase() ? FF.miss : null;
+    if (miss) out.push({ msg: `Download ${miss.pt} from ${miss.brand}'s Seller Central and upload it here — the saved ${miss.pt} template is ${miss.have.join(' / ')}'s`, n: 1 });
+    else if (!loading) out.push({ msg: CL.pt ? `Choose Amazon's ${CL.pt} template in Step 1` : "Choose Amazon's template in Step 1", n: 1 });
   }
   const imp = typeof sfRows === 'function' ? sfRows() : [];
   if (!imp.length) {
@@ -260,12 +274,13 @@ function cwDraw() {
   if (n === 1) body = cwStep1Html();
   else if (n === 2) body = (typeof sfHtml === 'function' ? sfHtml() : '') + (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml() + cwWriteHtml();
   else body = cwStep3Html();
+  const how = CW_HOW[n] ? `<details class="cw-howto" data-cw-howto><summary>How it works — step ${n}</summary><ol>${CW_HOW[n].map(l => `<li>${cwEsc(l)}</li>`).join('')}</ol></details>` : '';
   const nav = `<div class="cw-nav"><button type="button" class="ghost im-b" data-cw="back"${n > 1 ? '' : ' disabled'}>← Back</button>`
     + (n < 3 ? `<button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${n === 1 ? 'Choose a template first' : 'Put the text in the listing first'}">Next →</button>` : '')
-    + `<button type="button" class="cw-link" data-cw="single">Single SKU, no flat file</button></div>`;
+    + `<button type="button" class="cw-link" data-cw="single" title="One colour and one size: the same steps, checks and Send to Amazon">${CL.oneSku ? 'Several colours / sizes' : 'Just one SKU?'}</button></div>`;
   box.innerHTML = `<div class="cl-wrap cw-root sp-root">${head}${pend}${tabs}${cwStepperHtml(st)}${cwStatusHtml(st)}`
     + (CL.msg ? `<div class="cw-msg muted">${cwEsc(CL.msg)}</div>` : '') + (typeof FF !== 'undefined' && FF.msg && n === 1 ? `<div class="cw-msg muted" data-ff-msg>${cwEsc(FF.msg)}</div>` : '')
-    + `<div class="card cl-card cw-body" id="cwStep${n}">${body}</div>${nav}</div>`;
+    + `<div class="card cl-card cw-body" id="cwStep${n}">${how}${body}</div>${nav}</div>`;
   if (n === 3 && typeof ffAfterDraw === 'function') ffAfterDraw();
 }
 const cwPendText = d => [d.pt, d.cn && d.cn.comps && d.cn.comps.length ? `${d.cn.comps.length} competitors` : '', d.src ? 'from ' + d.src : '', d.title ? 'text written' : '',
@@ -298,6 +313,7 @@ async function cwAutoTpl() {
   if (!CL.pt || cwTpl() || typeof ffTemplateLoad !== 'function') return null;
   const t = await ffTemplateLoad(CL.pt);
   if (t) CL.msg = `The saved ${CL.pt} template is chosen (step 1).`;
+  else if (typeof FF !== 'undefined' && FF.miss && FF.miss.pt === String(CL.pt).toUpperCase()) CL.msg = `The saved ${CL.pt} template is ${FF.miss.have.join(' / ')}'s — download ${CL.pt} from ${FF.miss.brand}'s Seller Central and upload it in step 1.`;
   else if (CL.mode === 'clone') CL.msg = `No saved template for ${CL.pt} yet — upload it in step 1.`;
   clDraw();
   return t;
@@ -331,7 +347,8 @@ async function cwClick(el) {
   if (act === 'go') { CL.step = Number(el.dataset.cwN) || 1; moved(); return clDraw(); }
   if (act === 'next') { if (cwCanNext(cwStepState())) { CL.step = cwStep() + 1; moved(); } if (typeof clDraftSoon === 'function') clDraftSoon(); return clDraw(); }
   if (act === 'back') { CL.step = Math.max(1, cwStep() - 1); moved(); return clDraw(); }
-  if (act === 'single') { CL.view = 'single'; return clDraw(); }
+  // one SKU: the same three steps, the same checks and the same send — one colour and one size (the old one-SKU form is not used)
+  if (act === 'single') { CL.oneSku = !CL.oneSku; CL.msg = CL.oneSku ? 'One SKU: type one colour and one size in Step 2 — the same steps, Check rows, Check with Amazon and Send at the end.' : ''; return clDraw(); }
   if (act === 'steps') { CL.view = ''; return clDraw(); }
   if (act === 'details') { CW.details = !CW.details; return clDraw(); }
   if (act === 'continue') return cwContinue();

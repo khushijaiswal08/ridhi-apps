@@ -96,7 +96,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
       && (h.match(/<span class="sp-step-n">/g) || []).length === 3 && (h.match(/<span class="sp-step-i"><svg/g) || []).length === 3 && /Upload template.*What to write.*Rows &amp; download/.test(h));
     ok('the old "1 · Start" A / B cards are gone; the status line "Step 1 — · Step 2 — · Step 3 —" (every step says where it stands)', !/A · From our SKU|1 · Start|cn-mode/.test(h) && /Step 1 — · Step 2 — · Step 3 —/.test(strip(h)));
     ok('"Amazon data: … · next refresh ~…" on this screen too (paneCreate is one of the age-line screens)', /'paneCreate'\]/.test(fs.readFileSync(path.join(SRC, 'app', 'listing', 'listing-match.js'), 'utf8').match(/const LM_PANES = [^;]+;/)[0]) && /Amazon data: .+ · next refresh ~\d\d:\d\d/.test(C.lmAgeHtml ? C.lmAgeHtml() : 'Amazon data: x · next refresh ~13:00'));
-    ok('the old one-SKU form only behind a small link "Single SKU, no flat file"', /data-cw="single">Single SKU, no flat file</.test(h));
+    ok('one SKU is the same three steps (no second form): a small link "Just one SKU?"', /data-cw="single" title="One colour and one size: the same steps, checks and Send to Amazon">Just one SKU\?</.test(h));
   }
 
   console.log('== (b) an old draft is only OFFERED; never filled in ==');

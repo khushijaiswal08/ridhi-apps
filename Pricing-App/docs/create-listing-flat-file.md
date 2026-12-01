@@ -280,3 +280,17 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
 - Code.gs: three single lines — `doPost`: `if (p.lfeed === 'send') return json_(lfeedSend_(p));` · `doGet`: `if (p.lfeed === 'status') return
   json_(lfeedStatus_(p));` · `doGet`: `if (p.lfeed === 'log') return json_(lfeedLogRead_(p));`.
 - Tests: `tests/listing-feed-test.js` (36), `tests/listing-feed-gs-test.js` (36, the .gs in a sandbox).
+
+## Templates per brand, one SKU, How it works (1 Dec 2026)
+
+- **A template per product type AND account:** a template serves the brands its own Brand list names (the CPC account's TABLECLOTH lists CPC
+  COTTON PRINT CLUB, THE WHIMSICAL CORNER; Ridhi's lists Ridhi). Kept as `history/fftpl_<PT>_<CPC|SP>_<n>` (an older one without an account
+  serves any brand); the listing's brand picks its own (`ffTplSync`). Only another account's saved → step 1 / 3: "Download TABLECLOTH from
+  Ridhi's Seller Central and upload it here"; copying a Ridhi SKU says the same. Step 1's cards say whose template each is.
+- **Any category** (napkin, runner, placemat, pillow / cushion cover, a non-textile) works from its own template: the same columns, rules,
+  defaults and send.
+- **Just one SKU?** — the same three steps, checks and Send: the first colour and the first size only (one row, no parent). The old one-SKU
+  form is no longer opened from the wizard.
+- **How it works** (three lines) at the top of every step; Partial vs Full explained wherever it is chosen (a tooltip on the row's select and
+  the open row).
+- Pictures: a row with an ASIN shows Amazon's current pictures; a new SKU says "Main image needed" with the Image Manager button.
