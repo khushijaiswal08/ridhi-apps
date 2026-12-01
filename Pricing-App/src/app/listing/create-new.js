@@ -456,10 +456,14 @@ async function cnGenerate() {
   const fx = cnFacts();
   const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
   let raw = null, by = 'rules', why = '', cost = 0;
-  if (ai) {
+  // (2 Dec 2026) asked only when the backend lists new_listing; an answer later than 25 s is not waited for — our rules write it
+  let note = '';
+  if (ai && typeof aiHas === 'function' && !aiHas('new_listing')) note = 'AI comes after the backend update';
+  else if (ai) {
     if (typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without the winning words */ } }
     const r = await aiAsk('new_listing', CL.brand, '', { d: cnAiFacts(fx), style: typeof aiStyleParam === 'function' ? aiStyleParam(String(b.pt).toUpperCase()) : '' });
     if (r && r.ok && r.result) { const v = r.result; raw = { titles: v.titles || [], bullets: v.bullets || [], hl: v.highlights || '', desc: v.description || '', kw: v.kw || '' }; by = 'ai'; cost = r.costUsd || 0; }
+    else if (r && r.timeout) note = "AI didn't answer";
     else why = (r && r.reason) || 'the AI gave no answer';
   }
   if (!raw) raw = cnRulesDraft(fx);
@@ -471,7 +475,10 @@ async function cnGenerate() {
   CN_MEMO.clear();
   CL.busy = '';
   CL.msg = by === 'ai' ? `✨ Written: ${titles.length} titles, ${bullets.length} bullets, Item Highlights, a description and search terms — each fixed and checked by our rules.`
-    : `Prepared by our rules from the facts you typed${why ? ` (the AI: ${why})` : ' (the AI is not set up)'} — add what only you know by hand.`;
+    : note === "AI didn't answer" ? "AI didn't answer — using our rules: prepared from the facts you typed — add what only you know by hand."
+      : note ? `Prepared by our rules (${note}) — add what only you know by hand.`
+        : `Prepared by our rules from the facts you typed${why ? ` (the AI: ${why})` : ' (the AI is not set up)'} — add what only you know by hand.`;
+  s.gen.why = s.gen.why || note;
   if (typeof clDraftSoon === 'function') clDraftSoon();
   clDraw();
   return s.gen;

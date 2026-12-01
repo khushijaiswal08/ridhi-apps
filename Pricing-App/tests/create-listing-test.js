@@ -29,7 +29,7 @@ const SCHEMA_REQ = ['item_name', 'brand', 'item_type_keyword', 'externally_assig
 const AIR = { calls: [], status: 'ready' };
 const aiFetch = async url => {
   const q = Object.fromEntries(new URL(String(url)).searchParams.entries());
-  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80 }) };
+  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80, tasks: ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check', 'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas', 'new_listing', 'follow_family'] }) };   // (2 Dec 2026) the backend lists its tasks
   AIR.calls.push(q);
   const res = { title: { title: GOOD('18 x 18', 'Sage') }, bullets: { bullets: B5.map(b => b.replace('18 x 18', '18 x 18')) }, description: { description: 'Printed by hand with carved wooden blocks on soft cotton. Each napkin is a little different.\n\nSet of six, 18 x 18 inches. Machine wash cold.' },
     kw: { kw: 'serviettes party wedding kitchen everyday picnic brunch holiday' } }[q.task] || {};

@@ -547,6 +547,9 @@ function clClose() {
 /* ============================================================================================
  * 6. ✨ AI WRITE — the shared aiAsk, the approved house style (hidden until AI is set up)
  * ============================================================================================ */
+// (2 Dec 2026) why the text came from our rules: the backend does not list the task yet, or the AI did not answer within 25 s
+const CL_AI_NOT_LISTED = 'AI comes after the backend update';
+const CL_AI_LATE = "AI didn't answer";
 const CL_AI_FIELDS = [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']];
 // The clone's text of a field, with the new colour / size / shape swapped in (what the AI is asked to CORRECT, not rewrite).
 function clNowOf(field, F) {
@@ -590,6 +593,9 @@ async function clAiWrite(o) {
   try { const t = typeof lrTemplateFor === 'function' ? lrTemplateFor(Object.assign({}, c.row, { sku: CL.src }), c.cfg) : null; tpl = t && t.template ? t.template : ''; } catch (e) { tpl = ''; }
   CL.ai = {};
   let off = !ai;
+  // (2 Dec 2026) only the tasks the backend lists are asked; an answer later than 25 s is not waited for — our rules write the rest
+  CL.aiNote = '';
+  if (!off && typeof aiHas === 'function' && !CL_AI_FIELDS.every(([t]) => aiHas(t))) { off = true; CL.aiNote = CL_AI_NOT_LISTED; }
   for (const [task, field] of CL_AI_FIELDS) {
     let r = null;
     if (!off) {
@@ -599,7 +605,8 @@ async function clAiWrite(o) {
         : task === 'kw' ? { max: typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249, win: typeof aiWinWords === 'function' ? aiWinWords(c, CL.kw).slice(0, 25).map(e => e.w) : [], now: clNowOf('kw', F) } : {};
       r = await aiAsk(task, CL.brand, CL.src, Object.assign({}, base, extra));
       if (!r.ok && /not set up|limit reached/i.test(r.reason || '')) off = true;
-    }
+      if (!r.ok && r.timeout) { off = true; CL.aiNote = CL_AI_LATE; }          // no answer in 25 s: the rest by our rules, none asked again
+    } else if (CL.aiNote) r = { ok: false, reason: CL.aiNote };
     if (r && r.ok) {
       const v = r.result || {};
       const text = task === 'title' ? v.title || '' : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description || '' : v.kw || '';
@@ -661,11 +668,17 @@ async function clPrepare() {
   if (!CL.schema && CL.pt) { await clSchemaRead(); CL.busy = 'prep'; }
   // a family with children: written in the family's format, from its model sibling (family-format.js)
   const fam = typeof fyActive === 'function' && fyActive();
-  if (fam) await fyPrepare(); else await clAiWrite({ prep: true });
+  // (2 Dec 2026) the spinner never stays: anything that fails on the way still ends the busy state, with the reason said
+  try { if (fam) await fyPrepare(); else await clAiWrite({ prep: true }); }
+  catch (e) { CL.busy = ''; CL.msg = 'Could not prepare the text: ' + String((e && e.message) || e).slice(0, 200); clDraw(); return null; }
   CL.prepared = Date.now();
   const n = Object.values(CL.ai).filter(s => s && !s.err).length;
-  CL.msg = fam && CL.fy ? `Prepared in the family's format (model ${CL.fy.model}${CL.fy.by === 'ai' && !CL.fy.note ? ', ✨ AI' : ', our rules'}): ${n} of 4 texts — the same headings and order; only the colour, size and shape are this child's. Use each one, or Use all.`
-    : `Prepared: ${n} of 4 texts suggested${Object.values(CL.ai).some(s => s && s.by === 'rules') ? ' (from the clone, fixed by our rules — the AI is not set up)' : ''}. Use each one, or Use all.`;
+  // (2 Dec 2026) why our rules wrote it, when the AI was meant to: the backend does not list the task yet, or the AI did not answer in 25 s
+  const why = CL.aiNote && !(fam && CL.fy && CL.fy.by === 'ai') ? (CL.aiNote === CL_AI_LATE ? `${CL_AI_LATE} — using our rules` : `Prepared by our rules (${CL.aiNote})`) : '';
+  CL.msg = fam && CL.fy && why ? `${why}, in the family's format (model ${CL.fy.model}): ${n} of 4 texts — the same headings and order; only the colour, size and shape are this child's. Use each one, or Use all.`
+    : fam && CL.fy ? `Prepared in the family's format (model ${CL.fy.model}${CL.fy.by === 'ai' && !CL.fy.note ? ', ✨ AI' : ', our rules'}): ${n} of 4 texts — the same headings and order; only the colour, size and shape are this child's. Use each one, or Use all.`
+    : why ? `${why}: ${n} of 4 texts. Use each one, or Use all.`
+        : `Prepared: ${n} of 4 texts suggested${Object.values(CL.ai).some(s => s && s.by === 'rules') ? ' (from the clone, fixed by our rules — the AI is not set up)' : ''}. Use each one, or Use all.`;
   CL.busy = '';
   clDraftSoon();
   clDraw();

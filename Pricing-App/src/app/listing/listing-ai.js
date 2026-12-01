@@ -55,6 +55,11 @@ function aiSessionGet() { try { const v = JSON.parse(sessionStorage.getItem(AI_S
 function aiSessionSet(ready) { try { sessionStorage.setItem(AI_SESSION_KEY, JSON.stringify({ ready, at: Date.now(), tasks: AI.tasks || null })); } catch (e) { /* private window: asked again next load */ } }
 // Does the backend have this task? Its status answer lists its tasks (ListingAI.gs from 2 Dec 2026); an older backend lists none.
 const aiHas = task => Array.isArray(AI.tasks) && AI.tasks.includes(task);
+// May a screen ask the AI for this task now? Set up AND the backend lists it (Create Listing asks nothing a backend has not listed).
+const aiCan = task => aiOn() && aiHas(task);
+const AI_TIMEOUT_MS = 25000;                    // an AI answer later than this is not waited for (the screen uses our rules)
+const AI_LATE = "AI didn't answer";
+const AI_NOT_LISTED = 'AI comes after the backend update';
 /** The one status check: GET ?ai=ask&task=status → { ok, ready, monthUsd, limitUsd }. A backend without the route, a failed call or
  *  ready: false → hidden. Asked once per page load (the session's answer is used when there is one). Returns the promise of AI.ready. */
 function aiStatusCheck() {
@@ -119,7 +124,11 @@ async function aiAsk(task, brand, sku, opts) {
   if (AI.memo.has(key)) return AI.memo.get(key);
   AI.calls++;
   let reply;
-  try { reply = await aiGet(params); } catch (e) { reply = { ok: false, reason: 'Could not reach the backend (' + String((e && e.message) || e).slice(0, 100) + ')' }; }
+  // (2 Dec 2026) never a spinner for ever: no answer within AI.timeoutMs (25 s) → { ok: false, timeout: true } and the screen uses our rules
+  let timer = null;
+  const late = new Promise(res => { timer = setTimeout(() => res({ ok: false, timeout: true, reason: AI_LATE }), AI.timeoutMs || AI_TIMEOUT_MS); });
+  try { reply = await Promise.race([aiGet(params), late]); } catch (e) { reply = { ok: false, reason: 'Could not reach the backend (' + String((e && e.message) || e).slice(0, 100) + ')' }; }
+  clearTimeout(timer);
   if (!reply || typeof reply !== 'object') reply = { ok: false, reason: 'The backend gave no answer' };
   // a backend without the AI route answers like the old ASIN lookup: AI is not set up there yet
   if (!reply.ok && !reply.reason && /No ASIN found/i.test(String(reply.error || ''))) reply.reason = 'AI not set up yet';

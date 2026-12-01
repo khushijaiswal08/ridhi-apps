@@ -32,8 +32,9 @@ const SCHEMA_REQ = ['item_name', 'brand', 'item_type_keyword', 'externally_assig
 const AIR = { calls: [], status: 'ready', answer: {} };
 const aiFetch = async url => {
   const q = Object.fromEntries(new URL(String(url)).searchParams.entries());
-  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80 }) };
+  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80, tasks: AIR.tasks !== undefined ? AIR.tasks : ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check', 'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas', 'new_listing'] }) };   // (2 Dec 2026) the backend lists its tasks (not follow_family: this suite is the four questions)
   AIR.calls.push(q);
+  if (AIR.slow) await new Promise(r => setTimeout(r, AIR.slow));   // an AI that does not answer in time
   const res = (AIR.answer[q.task] || (() => ({})))(q);
   return { text: async () => JSON.stringify({ ok: true, task: q.task, result: res, why: 'x', model: 'claude-sonnet-5-5', costUsd: 0.01, monthUsd: 1, limitUsd: 80, style: null }) };
 };
@@ -286,6 +287,41 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     K.clClick({ dataset: { cl: 'typofix', clK: 'colour', clV: 'Natural Spring' } });
     ok('…one click each: 100% Cotton, Natural Spring — and nothing more to say', L.fields.fabric_type === '100% Cotton' && L.colour === 'Natural Spring' && !K.clReady().items.some(i => i.k === 'typo'));
     ok('…nothing sent', K.posts.length === 0);
+  }
+
+  console.log('== (2 Dec 2026) ✨ Prepare listing never stays spinning: a backend that lists no task, an AI that does not answer ==');
+  {
+    // the backend does not list the tasks (an older ListingAI.gs): no AI question at all — our rules, said in plain words
+    AIR.tasks = null;
+    const K = await setup();
+    AIR.calls.length = 0;
+    await K.clClone('RTC211-80120');
+    Object.assign(K.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
+    await K.clPrepare();
+    let L = K.getCL();
+    ok('a backend that lists no tasks: NO AI question; all 4 texts by our rules; "Prepared by our rules (AI comes after the backend update)"; not busy',
+      AIR.calls.length === 0 && ['title', 'bullets', 'desc', 'kw'].every(k => L.ai[k] && L.ai[k].by === 'rules') && /^Prepared by our rules \(AI comes after the backend update\)/.test(L.msg) && !L.busy,
+      L.msg + ' | ' + AIR.calls.map(q => q.task).join());
+    ok('…the button is not left at "✨ Preparing…"', !/Preparing…/.test(html(K)));
+    ok('…Use all works: the four boxes take the rules texts', K.clAiUseAll() === 4 && L.title === L.ai.title.text && L.kw === L.ai.kw.text && L.bullets[0] === L.ai.bullets.text[0]);
+    // the AI is asked but does not answer within the time (25 s; 60 ms here): our rules kept, said, the next questions not waited for
+    AIR.tasks = undefined;
+    const K2 = await setup();
+    K2.AI.timeoutMs = 60;
+    AIR.slow = 400;
+    AIR.calls.length = 0;
+    await K2.clClone('RTC211-80120');
+    Object.assign(K2.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
+    const t0 = Date.now();
+    await K2.clPrepare();
+    const took = Date.now() - t0;
+    L = K2.getCL();
+    AIR.slow = 0;
+    ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; every text by our rules; not busy', /^AI didn't answer — using our rules/.test(L.msg) && ['title', 'bullets', 'desc', 'kw'].every(k => L.ai[k] && L.ai[k].by === 'rules') && !L.busy, L.msg);
+    ok('…asked ONCE, never waited for again (one timeout, not four)', AIR.calls.length === 1 && took < 1000, AIR.calls.length + ' calls, ' + took + ' ms');
+    ok('…Use all works', K2.clAiUseAll() === 4 && L.title === L.ai.title.text);
+    ok('…the 25 s default', K2.AI.timeoutMs === 60 && /25000/.test(fs.readFileSync(path.join(__dirname, '../src/app/listing/listing-ai.js'), 'utf8').match(/AI_TIMEOUT_MS = \d+/)[0]));
+    await new Promise(r => setTimeout(r, 450));                    // the slow answers settle before the next section
   }
 
   console.log('== nothing sent ==');

@@ -270,7 +270,9 @@ async function fyPrepare() {
       const diff = fyHeadsDiffer(b.text, heads);
       if (diff) { CL.ai.bullets = rules.bullets; info.note = `✨ The AI's bullets were not used: ${diff} — the family's format is kept (written by our rules).`; }
     }
-    info.by = 'ai';
+    // (2 Dec 2026) ✨ only when the AI really wrote something; else why our rules did (the backend's list, or no answer in 25 s)
+    info.by = Object.values(CL.ai || {}).some(x => x && x.by === 'ai') ? 'ai' : 'rules';
+    if (info.by === 'rules' && CL.aiNote && !info.note) info.note = CL.aiNote === "AI didn't answer" ? "AI didn't answer — using our rules." : `Prepared by our rules (${CL.aiNote}).`;
   }
   // the headings exactly as the family writes them (a fix may have touched one)
   const bl = CL.ai.bullets;
@@ -316,6 +318,7 @@ async function fyAiAsk(sk, heads) {
     ours: { colour: CL.colour, size: F && F.fmt ? F.fmt : CL.size, shape: F ? F.shape : '', product: (CL.wb && CL.wb.product) || '', pattern: (CL.wb && CL.wb.design) || '', pack: (CL.wb && CL.wb.pack) || '' },
     was: { colour: sk.model.f.colour, size: sk.model.f.size, shape: F && F.old ? F.old.shape : '' }, max: 200, kwMax: typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249 };
   const r = await aiAsk('follow_family', CL.brand, '', { d });
+  if (r && !r.ok && r.timeout) CL.aiNote = "AI didn't answer";     // (2 Dec 2026) no answer in 25 s: said as such on the screen
   if (!r || !r.ok) return { ok: false, why: `✨ follow_family did not answer (${(r && r.reason) || 'no answer'}) — written by our rules from ${md.sku}.` };
   const v = r.result || {};
   const bl = fyBl(v.bullets);

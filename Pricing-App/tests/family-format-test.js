@@ -243,7 +243,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     L = await newChild(D, 'RTC305-12080', 'Rust Orange', '90x60');
     ok('an answer that keeps the model\'s size (120x80) → rejected, our rules', /rejected: .*120x80/.test(L.fy.note || '') && L.ai.bullets.by === 'rules', L.fy.note);
     // an older backend: no follow_family in its status — the usual four questions, bullets with other headings → the family's
-    AIR.tasks = null;
+    AIR.tasks = ['title', 'bullets', 'description', 'kw'];
     AIR.answer.title = () => ({ title: 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch' });
     AIR.answer.bullets = () => ({ bullets: ['Size: 90x60 Inch Rectangle.', 'Material: cotton.', 'In the box: one tablecloth.', 'Care: wash cold.', 'Design: Rust Orange marigold.'] });
     AIR.answer.description = () => ({ description: 'A Rust Orange tablecloth, 90x60 inches.' });
@@ -253,6 +253,12 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     L = await newChild(D, 'RTC305-12080', 'Rust Orange', '90x60');
     ok('older backend: the usual questions (no follow_family); its bullets had other headings → replaced by the family\'s (our rules), said', !AIR.calls.some(x => x.task === 'follow_family') && AIR.calls.some(x => x.task === 'bullets')
       && L.ai.bullets.by === 'rules' && D.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' ') && /The AI's bullets were not used: bullet 1 heading "Size:" vs family "SIZE:"/.test(L.fy.note) && L.ai.title.by === 'ai', L.fy.note);
+    // (2 Dec 2026) a backend whose status lists NO tasks: no AI question at all — our rules, said, never left spinning
+    AIR.tasks = null;
+    D = await setup();
+    AIR.calls.length = 0;
+    L = await newChild(D, 'RTC305-12080', 'Rust Orange', '90x60');
+    ok('a backend that lists no tasks: no AI question; every text by our rules, the family\'s headings; "Prepared by our rules (AI comes after the backend update)"; not busy', !AIR.calls.some(x => x.task !== 'status') && L.ai.bullets.by === 'rules' && L.ai.title.by === 'rules' && D.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' ') && /Prepared by our rules \(AI comes after the backend update\)/.test(L.fy.note + ' ' + L.msg) && !L.busy, (L.fy.note || '') + ' | ' + L.msg + ' | ' + AIR.calls.map(x => x.task).join(','));
     AIR.status = 'off'; AIR.tasks = null;
   }
 

@@ -33,7 +33,7 @@ const OLD = { brand: 'SP', mode: 'new', pt: 'TABLECLOTH', colour: 'Natural Sprin
 const AIR = { status: 'off', answer: null, calls: [] };
 const aiFetch = async url => {
   const q = Object.fromEntries(new URL(String(url)).searchParams.entries());
-  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80 }) };
+  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80, tasks: ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check', 'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas', 'new_listing', 'follow_family'] }) };   // (2 Dec 2026) the backend lists its tasks
   AIR.calls.push(q);
   if (AIR.status !== 'ready' || !AIR.answer) return { text: async () => JSON.stringify({ ok: false, reason: 'AI not set up yet' }) };
   return { text: async () => JSON.stringify({ ok: true, task: q.task, result: AIR.answer(q), why: 'x', model: 'm', costUsd: 0.02, monthUsd: 1, limitUsd: 80, style: null }) };

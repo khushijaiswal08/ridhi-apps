@@ -43,8 +43,9 @@ AIR.answer.new_listing = () => ({ titles: [T1, T2, T3], bullets: B7,
   kw: 'ridhi natural sage hand block print tablecloth rectangle table cover 120x80 cotton dining kitchen etopia christmas fern floral washable' });
 const aiFetch = async url => {
   const q = Object.fromEntries(new URL(String(url)).searchParams.entries());
-  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80 }) };
+  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80, tasks: AIR.tasks !== undefined ? AIR.tasks : ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check', 'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas', 'new_listing', 'follow_family'] }) };   // (2 Dec 2026) the backend lists its tasks
   AIR.calls.push(q);
+  if (AIR.slow) await new Promise(r => setTimeout(r, AIR.slow));   // an AI that does not answer in time
   if (AIR.status !== 'ready') return { text: async () => JSON.stringify({ ok: false, reason: 'AI not set up yet' }) };
   return { text: async () => JSON.stringify({ ok: true, task: q.task, result: (AIR.answer[q.task] || (() => ({})))(q), why: 'x', model: 'claude-sonnet-5-5', costUsd: 0.02, monthUsd: 1, limitUsd: 80, style: null }) };
 };
@@ -243,6 +244,31 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     ok('…no competitor fact copied into ours (their 60 x 120, Blue never appear)', !JSON.stringify(g).match(/60 x 120|\bBlue\b/));
     ok('…a product type allowing 10 bullets: "N of 10 allowed"', D.cnS().bmax === 10 && /of 10 allowed/.test(html(D)));
     ok('…nothing sent', sends(D) === 0);
+  }
+
+  console.log('== 6. (2 Dec 2026) ✨ Generate never stays spinning: a backend without new_listing, an AI that does not answer ==');
+  {
+    const gen = async (o) => {
+      AIR.tasks = o.tasks; AIR.slow = o.slow || 0; AIR.status = 'ready';
+      const D = await setup({});
+      if (o.timeoutMs) D.AI.timeoutMs = o.timeoutMs;
+      D.clClick({ dataset: { cl: 'mode', clV: 'new' } });
+      D.cnS().input = 'B0COMPAAA1 B0COMPCCC3';
+      await D.cnFetch();
+      Object.assign(D.cnS().basics, { colour: 'Indigo', size: '54x54', material: 'Cotton', design: 'Fern' });
+      AIR.calls.length = 0;
+      await D.cnGenerate();
+      AIR.slow = 0; AIR.tasks = undefined;
+      return D;
+    };
+    let D = await gen({ tasks: ['title', 'bullets', 'description', 'kw'] });
+    let g = D.cnS().gen, m = D.getCL().msg || '';
+    ok('the backend does not list new_listing: NO AI question; our rules; "Prepared by our rules (AI comes after the backend update)"; not busy', AIR.calls.length === 0 && g.by === 'rules' && /Prepared by our rules \(AI comes after the backend update\)/.test(m + ' ' + html(D)) && !D.cnS().busy && !D.getCL().busy,
+      m + ' | ' + AIR.calls.map(x => x.task).join());
+    D = await gen({ slow: 400, timeoutMs: 60 });
+    g = D.cnS().gen; m = D.getCL().msg || '';
+    ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; our rules\' titles; not busy', g.by === 'rules' && /AI didn't answer — using our rules/.test(m + ' ' + html(D)) && g.titles[0].text === 'Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch' && !D.cnS().busy && !D.getCL().busy, m);
+    await new Promise(r => setTimeout(r, 450));
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);
