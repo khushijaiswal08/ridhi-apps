@@ -230,6 +230,18 @@ console.log('== the sample ==');
   ok('nav: \'reimb\' after \'age\', its title, its loader, and not inherited', /'age', 'reimb'/.test(nav) && /reimb: 'Reimbursement · Overview'/.test(nav)
     && /if \(which === 'reimb'\) ensureReimb\(\);/.test(nav) && !/TAB_INHERIT = \{[^}]*[{ ,]reimb:/.test(nav));
   ok('the Access page: a Reimbursement card holding the reimb box', /\{ key: 'reimb', sellora: \['reimb'\] \}/.test(read('core/admin-access.js')));
+  // (1 Dec 2026) the Access by role page (access-design.js) too: its own list of Sellora's screens now has the Reimbursement box,
+  // and saving still keeps any box that page has no row for.
+  {
+    const AX = read('core/access-design.js');
+    const groups = new Function(AX.slice(AX.indexOf('const SELLORA_GROUPS'), AX.indexOf('];', AX.indexOf('const SELLORA_GROUPS')) + 2) + '\nreturn SELLORA_GROUPS;')();
+    const g = groups.find(x => x.name === 'Reimbursement');
+    ok('Access by role: a Reimbursement group with the one reimb box (To Claim and Shipments come with it), after Inventory & social',
+      g && JSON.stringify(g.items.map(i => i[0])) === '["reimb"]' && groups.indexOf(g) === groups.findIndex(x => x.name === 'Inventory & social') + 1
+      && !groups.some(x => x.items.some(i => i[0] === 'rbclaim' || i[0] === 'reimbShip')));
+    ok('…and saving there keeps any Sellora box it has no row for (acxRecord: keepS)', /const keepS = \(old\.tabs \|\| \[\]\)\.filter\(t => !ALL_SELLORA\.includes\(t\)\)/.test(AX)
+      && /rec\.tabs = SIDE === 'sellora' \? \[\.\.\.new Set\(a\.sellora\.concat\(keepS\)\)\]/.test(AX));
+  }
   const rules = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8');
   ok('firestore.rules: reimbCases written like adsActions (read, create, update with the right; never delete)',
     /match \/reimbCases\/\{id\} \{\s*allow read, create, update: if can\('reimb'\) \|\| can\('audit'\);\s*allow delete: if false;\s*\}/.test(rules));
