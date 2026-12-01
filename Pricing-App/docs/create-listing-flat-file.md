@@ -294,3 +294,20 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
 - **How it works** (three lines) at the top of every step; Partial vs Full explained wherever it is chosen (a tooltip on the row's select and
   the open row).
 - Pictures: a row with an ASIN shows Amazon's current pictures; a new SKU says "Main image needed" with the Image Manager button.
+
+## Next says why; rules-mode text; Send only signed in (1 Dec 2026)
+
+- **Next disabled always says why** — under it ("Next needs: …") and on hover, each reason with its button: "No TABLECLOTH template for Ridhi
+  — upload Ridhi's in Step 1 (the saved one is CPC's)" (← Step 1), "Choose the brand", "Add at least one size / colour" (to the box), "Pick a
+  title — prepare the text first" (Prepare the text) / "… put the text in the listing" (Use selected / Use all), "Copy one of our SKUs".
+  Cause of the silent case: since templates are per brand, a Ridhi listing with only CPC's TABLECLOTH saved has no template in use, so step 2
+  could show "✓ In the listing" with Next disabled.
+- **Rules-mode text (no AI):** the description is built from the facts we have to 200+ characters — colour, pattern, print, size and shape,
+  material, the category's use (for the dining table … — what a tablecloth is for, not a claim about this piece), care only when known, a
+  brand line; nothing invented. Pattern names in title case ("MariGold" → "Marigold"). Search words: use / occasion / style words first
+  (table cover, dining, kitchen, party, farmhouse …), then what most competitors write; never a care-label or filler word (bleach, care, dry,
+  low, machine, wash, iron, 100%, a number alone) or a word the title has; our word rules (brands once, no other brand, the byte limit) after.
+- **Send to Amazon only signed in:** `lfeedSend_(p, who)` — doPost's `who = writerOf_(p.idToken)` is passed in; no confirmed person → "Sign in
+  again — the backend could not confirm who you are (…)", nothing read or sent (also before REQUIRE_SIGNIN); the log records that confirmed
+  e-mail, never the browser's `by`. Code.gs: `if (p.lfeed === 'send') return json_(lfeedSend_(p, who));`
+- Tests: `tests/create-fixes-test.js` (18), `tests/listing-feed-gs-test.js` (40).

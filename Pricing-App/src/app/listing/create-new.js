@@ -51,6 +51,59 @@ const cnOn = () => CL.mode === 'new';
 const cnEsc = s => (typeof clEsc === 'function' ? clEsc(s) : String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch])));
 const cnCaps = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, ch => ch.toUpperCase()));
 const cnLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+// A pattern / design name in title case: "MariGold" → "Marigold", "kashmiri saffron" → "Kashmiri Saffron"; a short all-capital word or one with a
+// number stays as typed ("CPC", "B12")
+const cnName = s => cnLine(s).split(' ').map(w => (/\d/.test(w) || (/^[A-Z]{2,4}$/.test(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(' ');
+/* ----- rules mode (no AI yet): the description and search words from the facts we have ----- */
+// What each of our products is for — the category's own use, not a claim about this piece (search words and the description's use sentence)
+const CN_USE = [
+  [/table\s*cloth/i, { says: 'for the dining table, the kitchen table, everyday meals, dinner parties and holiday gatherings', words: ['table cover', 'dining table', 'kitchen', 'dinner party', 'holiday', 'farmhouse', 'tablecloths'] }],
+  [/napkin/i, { says: 'for everyday meals, dinner parties and holiday tables', words: ['dinner napkins', 'cloth napkins', 'dining', 'party', 'holiday', 'table setting'] }],
+  [/runner/i, { says: 'for the dining table, a sideboard or a console table', words: ['table runner', 'dining table', 'sideboard', 'party', 'holiday', 'farmhouse'] }],
+  [/placemat|place mat/i, { says: 'for everyday meals and dinner parties', words: ['place mats', 'dining table', 'kitchen', 'party', 'table setting'] }],
+  [/pillow|cushion/i, { says: 'for the sofa, a bed or an armchair', words: ['throw pillow cover', 'cushion cover', 'sofa', 'couch', 'bedroom', 'living room'] }],
+];
+const cnUseOf = prod => (CN_USE.find(([re]) => re.test(prod)) || [null, { says: '', words: [] }])[1];
+// Words a search term never needs: care-label and filler words, a number alone, "100%"
+const CN_KW_DROP = /^(bleach|care|dry|low|machine|wash|washable|washing|iron|ironing|tumble|hand|cold|warm|gentle|cycle|do|not|non|only|100%?|\d+(\.\d+)?%?|inch|inches|in|cm|size|pcs|piece|pieces|pack|of|and|or|for|with|the|a|an|by|to|on|is|are)$/i;
+/** The search words, rules mode: use / occasion / style words first, then what most competitors write; never a care or filler word, never a
+ *  word the title already has (Amazon indexes the title), our brand once, no other brand — and within Amazon's byte limit (cnFix → aiKwClean). */
+function cnRulesKw(fx, prod, extra, titleText) {
+  const inTitle = new Set(String(titleText || '').toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean));
+  const brandWords = new Set(String(fx.F.brand || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+  const seen = new Set(), out = [];
+  const add = phrase => {
+    const words = String(phrase || '').toLowerCase().split(/[^a-z0-9%&-]+/).filter(Boolean).filter(w => !CN_KW_DROP.test(w) && !inTitle.has(w) && !brandWords.has(w) && !seen.has(w));
+    if (!words.length) return;
+    words.forEach(w => seen.add(w));
+    out.push(words.join(' '));
+  };
+  cnUseOf(prod).words.forEach(add);
+  (extra || []).forEach(add);
+  cnCommon(cnS().comps).map(x => x.w).slice(0, 20).forEach(add);
+  // our brand once (the title has it already: the search words do not repeat it — lrSuggestWords keeps our brands as its rules say)
+  return out.join(' ');
+}
+// The facts' description, 200+ characters, nothing invented: colour, pattern, print, size, shape, material, care (only when known), the
+// category's use, a brand line.
+function cnRulesDesc(fx, o) {
+  const parts = [];
+  const lead = `${o.colour ? o.colour + ' ' : ''}${o.prod}${o.design ? ` in the ${o.design} pattern` : ''}${o.print ? `, ${o.print.toLowerCase()}` : ''}.`;
+  parts.push(lead.charAt(0).toUpperCase() + lead.slice(1));
+  if (o.size) parts.push(`Size ${o.size}${o.shape ? `, ${o.shape.toLowerCase()}` : ''}${o.mat ? `; made of ${o.mat.toLowerCase()}` : ''}.`);
+  else if (o.mat) parts.push(`Made of ${o.mat.toLowerCase()}.`);
+  if (/block/i.test(o.print || '')) parts.push('Each piece is printed by hand with carved wooden blocks, so small differences in the print are part of its character.');
+  const use = cnUseOf(o.prod).says;
+  if (use) parts.push(`A ${o.shape ? o.shape.toLowerCase() + ' ' : ''}${o.prod.toLowerCase()} ${use}.`);
+  if (o.care) parts.push(`Care: ${o.care.replace(/\.$/, '')}.`);
+  if (fx.F.brand) parts.push(`From ${fx.F.brand}${/block/i.test(o.print || '') ? ', hand block printed home textiles' : ''}.`);
+  let d = parts.join(' ');
+  if (d.length < 200 && o.colour) d += ` Colours may look a little different on screens${/block/i.test(o.print || '') ? ', and hand printing makes every piece its own' : ''}.`;
+  if (d.length < 200 && o.size) d += ' Check the measurements of your table or room before you order, so it fits the way you want.';
+  return d;
+}
+// The care instructions we know (the family's own attribute on Amazon, or typed) — never guessed
+const cnCareOf = () => { try { const a = typeof ffAttrPlain === 'function' ? ffAttrPlain() : {}; return cnLine((CL.fields || {}).care_instructions || a.care_instructions || cnS().basics.care || ''); } catch (e) { return ''; } };
 
 /* ============================================================================================
  * 1. PASTE — ASINs or Amazon links
@@ -267,7 +320,7 @@ function cnFacts() {
       // any other product: Brand · key facts · Product · Size (its own unit), Pack — no shape, no Inch, no print unless typed
       const size = cnLine(b.size), pack = cnPackText(b.pack);
       Object.assign(F, { shape: '', fmt: '', nums: [], round: false, famShape: false, size, print: cnLine(b.print), old: { colour: '', size: '', shape: '' } });
-      F.order = [F.brand, cnCaps(b.material), cnCaps(b.colour), F.print, cnCaps(b.design), product].filter(Boolean).join(' ') + (size ? ' ' + size : '') + (pack ? (size ? ', ' : ' ') + pack : '');
+      F.order = [F.brand, cnCaps(b.material), cnCaps(b.colour), F.print, cnName(b.design), product].filter(Boolean).join(' ') + (size ? ' ' + size : '') + (pack ? (size ? ', ' : ' ') + pack : '');
       F.order = F.order.replace(/\s{2,}/g, ' ').trim();
     }
     F.product = product;
@@ -327,7 +380,7 @@ function cnAiFacts(fx) {
   const avoid = typeof aiAvoid === 'function' ? (() => { try { return aiAvoid(fx.c); } catch (e) { return []; } })() : [];
   let win = [];
   try { win = typeof aiWinWords === 'function' ? aiWinWords(fx.c, '').slice(0, 20).map(e => e.w) : []; } catch (e) { win = []; }
-  const d = { ours: { productType: String(b.pt || '').toUpperCase(), product: F.product, colour: cnCaps(b.colour), size: F.fmt || (F.textile ? cnSize(b.size) : cnLine(b.size)), shape: F.shape, material: cnLine(b.material), design: cnLine(b.design),
+  const d = { ours: { productType: String(b.pt || '').toUpperCase(), product: F.product, colour: cnCaps(b.colour), size: F.fmt || (F.textile ? cnSize(b.size) : cnLine(b.size)), shape: F.shape, material: cnLine(b.material), design: cnName(b.design),
     pack: cnPackText(b.pack), textile: !!F.textile, print: F.print || '' },
     order: F.order, max: 75, hlMax: CN_HL_MAX, kwMax: typeof lrKwMax === 'function' ? lrKwMax(fx.c.cfg) : 249, words: fx.keep.map(p => p.text).slice(0, 20), avoid: avoid.slice(0, 30),
     common: cnCommon(s.comps).map(x => x.w).slice(0, 30), win, competitors: [] };
@@ -342,7 +395,7 @@ function cnAiFacts(fx) {
 function cnRulesDraft(fx) {
   const b = cnS().basics, F = fx.F;
   if (!F.textile) return cnRulesOther(fx);
-  const colour = cnCaps(b.colour), print = F.print || cnLine(b.print), mat = cnCaps(b.material), design = cnCaps(b.design), prod = F.product, low = prod.toLowerCase();
+  const colour = cnCaps(b.colour), print = F.print || cnLine(b.print), mat = cnCaps(b.material), design = cnName(b.design), prod = F.product, low = prod.toLowerCase();
   const size = F.fmt || cnSize(b.size);
   const at = (t, before, word) => (word && !new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(t) && t.includes(before) ? t.replace(before, word + ' ' + before) : '');
   const max = typeof ttLimits === 'function' ? (ttLimits(fx.c.cfg) || {}).max || 75 : 75;
@@ -355,15 +408,16 @@ function cnRulesDraft(fx) {
     design && `Design: the ${design} pattern in ${colour}, printed in our own studio.`,
     `Colour: ${colour}. Colours may look a little different on screens, and hand printing makes every piece its own.`,
   ].filter(Boolean);
-  const desc = `${colour} ${prod}${design ? ` in the ${design} pattern` : ''}${print ? `, ${print.toLowerCase()}` : ''}. Size ${inches}${mat ? `; made of ${mat.toLowerCase()}` : ''}.`;
-  const kw = [F.brand, colour, print, F.shape, prod, mat, design].concat(cnCommon(cnS().comps).map(x => x.w).slice(0, 12)).filter(Boolean).join(' ').toLowerCase();
+  const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care: cnCareOf() });
+  // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
+  const kw = cnRulesKw(fx, prod, [mat, design], titles[0]);
   const hl = [colour, print, F.shape, prod, size].filter(Boolean).join(' ');
   return { titles, bullets, hl, desc, kw };
 }
 /** Any other product (not one of our textiles): only what the person typed — the title in its order, a bullet per fact, no textile word. */
 function cnRulesOther(fx) {
   const b = cnS().basics, F = fx.F;
-  const mat = cnCaps(b.material), colour = cnCaps(b.colour), prod = F.product, size = cnLine(b.size), pack = cnPackText(b.pack);
+  const mat = cnCaps(b.material), colour = cnCaps(b.colour), prod = F.product, size = cnLine(b.size), pack = cnPackText(b.pack), design = cnName(b.design);
   const max = typeof ttLimits === 'function' ? (ttLimits(fx.c.cfg) || {}).max || 75 : 75;
   const short = [F.brand, mat, prod].filter(Boolean).join(' ') + (size ? ' ' + size : '') + (pack ? (size ? ', ' : ' ') + pack : '');
   const titles = [...new Set([F.order].concat([short.replace(/\s{2,}/g, ' ').trim()].filter(t => t && t.length <= max)))];
@@ -373,8 +427,8 @@ function cnRulesOther(fx) {
     colour && `Colour: ${colour}.`,
     !size && pack && `In the box: ${pack.toLowerCase()}.`,
   ].filter(Boolean);
-  const desc = [`${F.brand ? F.brand + ' ' : ''}${prod}.`, size && `Size ${size}${pack ? ', ' + pack.toLowerCase() : ''}.`, mat && `Made of ${mat.toLowerCase()}.`].filter(Boolean).join(' ');
-  const kw = [F.brand, prod, mat, colour].concat(cnCommon(cnS().comps).map(x => x.w).slice(0, 14)).filter(Boolean).join(' ').toLowerCase();
+  const desc = [`${F.brand ? F.brand + ' ' : ''}${prod}${design ? ` in the ${design} design` : ''}.`, size && `Size ${size}${pack ? ', ' + pack.toLowerCase() : ''}.`, mat && `Made of ${mat.toLowerCase()}.`, colour && `Colour: ${colour}.`, cnCareOf() && `Care: ${cnCareOf().replace(/\.$/, '')}.`].filter(Boolean).join(' ');
+  const kw = cnRulesKw(fx, prod, [mat, colour], titles[0]);
   const hl = [mat, prod, size, pack].filter(Boolean).join(', ');
   return { titles, bullets, hl, desc, kw };
 }

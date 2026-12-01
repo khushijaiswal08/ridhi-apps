@@ -5571,6 +5571,7 @@
   .jf-json summary{cursor:pointer;font-size:11.5px;color:var(--accent-ink)}
   .jf-json pre{max-height:260px;overflow:auto;font-size:11px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--ink) 6%,transparent);white-space:pre-wrap;word-break:break-all}
   .jf-feed{margin-top:8px;font-size:12.5px}
+  .cw-why{margin:-4px 0 12px}.cw-why ul{margin:4px 0 0 16px;padding:0}.cw-why li{margin:3px 0}.cw-why button{width:auto;min-height:0;padding:2px 10px;font-size:11.5px;margin-left:6px}.cw-next-wrap{display:inline-flex}
   .cw-howto{font-size:12px;margin:0 0 10px}.cw-howto summary{cursor:pointer;color:var(--accent-ink)}.cw-howto ol{margin:4px 0 0 18px;padding:0}.cw-howto li{margin:2px 0}
   @media (max-width:640px){.sf-fams{grid-template-columns:minmax(0,1fr)}}
   /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
@@ -43827,6 +43828,59 @@ const cnOn = () => CL.mode === 'new';
 const cnEsc = s => (typeof clEsc === 'function' ? clEsc(s) : String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch])));
 const cnCaps = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, ch => ch.toUpperCase()));
 const cnLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+// A pattern / design name in title case: "MariGold" → "Marigold", "kashmiri saffron" → "Kashmiri Saffron"; a short all-capital word or one with a
+// number stays as typed ("CPC", "B12")
+const cnName = s => cnLine(s).split(' ').map(w => (/\d/.test(w) || (/^[A-Z]{2,4}$/.test(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(' ');
+/* ----- rules mode (no AI yet): the description and search words from the facts we have ----- */
+// What each of our products is for — the category's own use, not a claim about this piece (search words and the description's use sentence)
+const CN_USE = [
+  [/table\s*cloth/i, { says: 'for the dining table, the kitchen table, everyday meals, dinner parties and holiday gatherings', words: ['table cover', 'dining table', 'kitchen', 'dinner party', 'holiday', 'farmhouse', 'tablecloths'] }],
+  [/napkin/i, { says: 'for everyday meals, dinner parties and holiday tables', words: ['dinner napkins', 'cloth napkins', 'dining', 'party', 'holiday', 'table setting'] }],
+  [/runner/i, { says: 'for the dining table, a sideboard or a console table', words: ['table runner', 'dining table', 'sideboard', 'party', 'holiday', 'farmhouse'] }],
+  [/placemat|place mat/i, { says: 'for everyday meals and dinner parties', words: ['place mats', 'dining table', 'kitchen', 'party', 'table setting'] }],
+  [/pillow|cushion/i, { says: 'for the sofa, a bed or an armchair', words: ['throw pillow cover', 'cushion cover', 'sofa', 'couch', 'bedroom', 'living room'] }],
+];
+const cnUseOf = prod => (CN_USE.find(([re]) => re.test(prod)) || [null, { says: '', words: [] }])[1];
+// Words a search term never needs: care-label and filler words, a number alone, "100%"
+const CN_KW_DROP = /^(bleach|care|dry|low|machine|wash|washable|washing|iron|ironing|tumble|hand|cold|warm|gentle|cycle|do|not|non|only|100%?|\d+(\.\d+)?%?|inch|inches|in|cm|size|pcs|piece|pieces|pack|of|and|or|for|with|the|a|an|by|to|on|is|are)$/i;
+/** The search words, rules mode: use / occasion / style words first, then what most competitors write; never a care or filler word, never a
+ *  word the title already has (Amazon indexes the title), our brand once, no other brand — and within Amazon's byte limit (cnFix → aiKwClean). */
+function cnRulesKw(fx, prod, extra, titleText) {
+  const inTitle = new Set(String(titleText || '').toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean));
+  const brandWords = new Set(String(fx.F.brand || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+  const seen = new Set(), out = [];
+  const add = phrase => {
+    const words = String(phrase || '').toLowerCase().split(/[^a-z0-9%&-]+/).filter(Boolean).filter(w => !CN_KW_DROP.test(w) && !inTitle.has(w) && !brandWords.has(w) && !seen.has(w));
+    if (!words.length) return;
+    words.forEach(w => seen.add(w));
+    out.push(words.join(' '));
+  };
+  cnUseOf(prod).words.forEach(add);
+  (extra || []).forEach(add);
+  cnCommon(cnS().comps).map(x => x.w).slice(0, 20).forEach(add);
+  // our brand once (the title has it already: the search words do not repeat it — lrSuggestWords keeps our brands as its rules say)
+  return out.join(' ');
+}
+// The facts' description, 200+ characters, nothing invented: colour, pattern, print, size, shape, material, care (only when known), the
+// category's use, a brand line.
+function cnRulesDesc(fx, o) {
+  const parts = [];
+  const lead = `${o.colour ? o.colour + ' ' : ''}${o.prod}${o.design ? ` in the ${o.design} pattern` : ''}${o.print ? `, ${o.print.toLowerCase()}` : ''}.`;
+  parts.push(lead.charAt(0).toUpperCase() + lead.slice(1));
+  if (o.size) parts.push(`Size ${o.size}${o.shape ? `, ${o.shape.toLowerCase()}` : ''}${o.mat ? `; made of ${o.mat.toLowerCase()}` : ''}.`);
+  else if (o.mat) parts.push(`Made of ${o.mat.toLowerCase()}.`);
+  if (/block/i.test(o.print || '')) parts.push('Each piece is printed by hand with carved wooden blocks, so small differences in the print are part of its character.');
+  const use = cnUseOf(o.prod).says;
+  if (use) parts.push(`A ${o.shape ? o.shape.toLowerCase() + ' ' : ''}${o.prod.toLowerCase()} ${use}.`);
+  if (o.care) parts.push(`Care: ${o.care.replace(/\.$/, '')}.`);
+  if (fx.F.brand) parts.push(`From ${fx.F.brand}${/block/i.test(o.print || '') ? ', hand block printed home textiles' : ''}.`);
+  let d = parts.join(' ');
+  if (d.length < 200 && o.colour) d += ` Colours may look a little different on screens${/block/i.test(o.print || '') ? ', and hand printing makes every piece its own' : ''}.`;
+  if (d.length < 200 && o.size) d += ' Check the measurements of your table or room before you order, so it fits the way you want.';
+  return d;
+}
+// The care instructions we know (the family's own attribute on Amazon, or typed) — never guessed
+const cnCareOf = () => { try { const a = typeof ffAttrPlain === 'function' ? ffAttrPlain() : {}; return cnLine((CL.fields || {}).care_instructions || a.care_instructions || cnS().basics.care || ''); } catch (e) { return ''; } };
 
 /* ============================================================================================
  * 1. PASTE — ASINs or Amazon links
@@ -44043,7 +44097,7 @@ function cnFacts() {
       // any other product: Brand · key facts · Product · Size (its own unit), Pack — no shape, no Inch, no print unless typed
       const size = cnLine(b.size), pack = cnPackText(b.pack);
       Object.assign(F, { shape: '', fmt: '', nums: [], round: false, famShape: false, size, print: cnLine(b.print), old: { colour: '', size: '', shape: '' } });
-      F.order = [F.brand, cnCaps(b.material), cnCaps(b.colour), F.print, cnCaps(b.design), product].filter(Boolean).join(' ') + (size ? ' ' + size : '') + (pack ? (size ? ', ' : ' ') + pack : '');
+      F.order = [F.brand, cnCaps(b.material), cnCaps(b.colour), F.print, cnName(b.design), product].filter(Boolean).join(' ') + (size ? ' ' + size : '') + (pack ? (size ? ', ' : ' ') + pack : '');
       F.order = F.order.replace(/\s{2,}/g, ' ').trim();
     }
     F.product = product;
@@ -44103,7 +44157,7 @@ function cnAiFacts(fx) {
   const avoid = typeof aiAvoid === 'function' ? (() => { try { return aiAvoid(fx.c); } catch (e) { return []; } })() : [];
   let win = [];
   try { win = typeof aiWinWords === 'function' ? aiWinWords(fx.c, '').slice(0, 20).map(e => e.w) : []; } catch (e) { win = []; }
-  const d = { ours: { productType: String(b.pt || '').toUpperCase(), product: F.product, colour: cnCaps(b.colour), size: F.fmt || (F.textile ? cnSize(b.size) : cnLine(b.size)), shape: F.shape, material: cnLine(b.material), design: cnLine(b.design),
+  const d = { ours: { productType: String(b.pt || '').toUpperCase(), product: F.product, colour: cnCaps(b.colour), size: F.fmt || (F.textile ? cnSize(b.size) : cnLine(b.size)), shape: F.shape, material: cnLine(b.material), design: cnName(b.design),
     pack: cnPackText(b.pack), textile: !!F.textile, print: F.print || '' },
     order: F.order, max: 75, hlMax: CN_HL_MAX, kwMax: typeof lrKwMax === 'function' ? lrKwMax(fx.c.cfg) : 249, words: fx.keep.map(p => p.text).slice(0, 20), avoid: avoid.slice(0, 30),
     common: cnCommon(s.comps).map(x => x.w).slice(0, 30), win, competitors: [] };
@@ -44118,7 +44172,7 @@ function cnAiFacts(fx) {
 function cnRulesDraft(fx) {
   const b = cnS().basics, F = fx.F;
   if (!F.textile) return cnRulesOther(fx);
-  const colour = cnCaps(b.colour), print = F.print || cnLine(b.print), mat = cnCaps(b.material), design = cnCaps(b.design), prod = F.product, low = prod.toLowerCase();
+  const colour = cnCaps(b.colour), print = F.print || cnLine(b.print), mat = cnCaps(b.material), design = cnName(b.design), prod = F.product, low = prod.toLowerCase();
   const size = F.fmt || cnSize(b.size);
   const at = (t, before, word) => (word && !new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(t) && t.includes(before) ? t.replace(before, word + ' ' + before) : '');
   const max = typeof ttLimits === 'function' ? (ttLimits(fx.c.cfg) || {}).max || 75 : 75;
@@ -44131,15 +44185,16 @@ function cnRulesDraft(fx) {
     design && `Design: the ${design} pattern in ${colour}, printed in our own studio.`,
     `Colour: ${colour}. Colours may look a little different on screens, and hand printing makes every piece its own.`,
   ].filter(Boolean);
-  const desc = `${colour} ${prod}${design ? ` in the ${design} pattern` : ''}${print ? `, ${print.toLowerCase()}` : ''}. Size ${inches}${mat ? `; made of ${mat.toLowerCase()}` : ''}.`;
-  const kw = [F.brand, colour, print, F.shape, prod, mat, design].concat(cnCommon(cnS().comps).map(x => x.w).slice(0, 12)).filter(Boolean).join(' ').toLowerCase();
+  const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care: cnCareOf() });
+  // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
+  const kw = cnRulesKw(fx, prod, [mat, design], titles[0]);
   const hl = [colour, print, F.shape, prod, size].filter(Boolean).join(' ');
   return { titles, bullets, hl, desc, kw };
 }
 /** Any other product (not one of our textiles): only what the person typed — the title in its order, a bullet per fact, no textile word. */
 function cnRulesOther(fx) {
   const b = cnS().basics, F = fx.F;
-  const mat = cnCaps(b.material), colour = cnCaps(b.colour), prod = F.product, size = cnLine(b.size), pack = cnPackText(b.pack);
+  const mat = cnCaps(b.material), colour = cnCaps(b.colour), prod = F.product, size = cnLine(b.size), pack = cnPackText(b.pack), design = cnName(b.design);
   const max = typeof ttLimits === 'function' ? (ttLimits(fx.c.cfg) || {}).max || 75 : 75;
   const short = [F.brand, mat, prod].filter(Boolean).join(' ') + (size ? ' ' + size : '') + (pack ? (size ? ', ' : ' ') + pack : '');
   const titles = [...new Set([F.order].concat([short.replace(/\s{2,}/g, ' ').trim()].filter(t => t && t.length <= max)))];
@@ -44149,8 +44204,8 @@ function cnRulesOther(fx) {
     colour && `Colour: ${colour}.`,
     !size && pack && `In the box: ${pack.toLowerCase()}.`,
   ].filter(Boolean);
-  const desc = [`${F.brand ? F.brand + ' ' : ''}${prod}.`, size && `Size ${size}${pack ? ', ' + pack.toLowerCase() : ''}.`, mat && `Made of ${mat.toLowerCase()}.`].filter(Boolean).join(' ');
-  const kw = [F.brand, prod, mat, colour].concat(cnCommon(cnS().comps).map(x => x.w).slice(0, 14)).filter(Boolean).join(' ').toLowerCase();
+  const desc = [`${F.brand ? F.brand + ' ' : ''}${prod}${design ? ` in the ${design} design` : ''}.`, size && `Size ${size}${pack ? ', ' + pack.toLowerCase() : ''}.`, mat && `Made of ${mat.toLowerCase()}.`, colour && `Colour: ${colour}.`, cnCareOf() && `Care: ${cnCareOf().replace(/\.$/, '')}.`].filter(Boolean).join(' ');
+  const kw = cnRulesKw(fx, prod, [mat, colour], titles[0]);
   const hl = [mat, prod, size, pack].filter(Boolean).join(', ');
   return { titles, bullets, hl, desc, kw };
 }
@@ -46578,6 +46633,36 @@ function cwStepState() {
 }
 const cwTextUsed = () => (CL.mode === 'new' ? !!(CL.cn && CL.cn.used) : Object.values(CL.ai || {}).some(x => x && x.used));
 const cwCanNext = st => (cwStep() === 1 ? st.s1 : cwStep() === 2 ? st.s2 : false);
+/** Why Next is disabled, in plain words, each with the button that fixes it: [{ msg, btn: { label, attrs } }]. Empty when Next works.
+ *  (Step 2 shows "✓ In the listing" as soon as the text is used — but Next also needs a template that serves the listing's brand.) */
+function cwNextWhy(st) {
+  const n = cwStep(), out = [], pt = String(CL.pt || '').toUpperCase();
+  if (n > 2 || cwCanNext(st)) return out;
+  const go1 = { label: '← Step 1', attrs: 'data-cw="go" data-cw-n="1"' };
+  const miss = typeof FF !== 'undefined' && FF.miss && FF.miss.pt === pt ? FF.miss : null;
+  if (!st.s1) {
+    if (miss) out.push({ msg: `No ${pt} template for ${miss.brand} — upload ${miss.brand}'s in Step 1 (the saved one is ${miss.have.join(' / ')}'s)`, btn: n === 1 ? null : go1 });
+    else if (typeof FF !== 'undefined' && pt && FF.loading[pt]) out.push({ msg: `Reading the saved ${pt} template…`, btn: null });
+    else out.push({ msg: pt ? `No ${pt} template yet — upload Amazon's ${pt} template in Step 1` : "Upload Amazon's template for the category in Step 1 (or pick a saved one)", btn: n === 1 ? null : go1 });
+  }
+  if (n === 2) {
+    const imp = typeof sfRows === 'function' ? sfRows() : [];
+    const wb = cwWb(), focus = (k, label) => ({ label, attrs: `data-cw="focus" data-cw-f="${k}"` });
+    if (!imp.length) {
+      if (!wb.brandName) out.push({ msg: 'Choose the brand', btn: focus('brandName', 'Brand') });
+      if (CL.mode === 'clone' && !CL.cloned) out.push({ msg: 'Copy one of our SKUs (the listing to start from)', btn: { label: 'Our SKU', attrs: 'data-cw="focus" data-cw-f="src"' } });
+      if (!cwLines(wb.sizes).length && (cwIsTextile() || !cwLines(wb.colours).length)) out.push({ msg: 'Add at least one size', btn: focus('sizes', 'Sizes') });
+      if (!cwLines(wb.colours).length && cwIsTextile()) out.push({ msg: 'Add at least one colour', btn: focus('colours', 'Colours') });
+      if (!(String(CL.title || '').trim() && cwTextUsed())) {
+        const gen = CL.mode === 'new' ? !!(CL.cn && CL.cn.gen) : Object.values(CL.ai || {}).some(x => x && !x.err);
+        out.push(gen ? { msg: 'Pick a title and put the text in the listing', btn: CL.mode === 'new' ? { label: 'Use selected', attrs: 'data-cn="use"' } : { label: 'Use all', attrs: 'data-cl="aiuseall"' } }
+          : { msg: 'Pick a title — prepare the text first', btn: CL.mode === 'new' ? { label: 'Prepare the text', attrs: 'data-cn="gen"' } : { label: 'Prepare the text', attrs: 'data-cl="prep"' } });
+      }
+    }
+  }
+  return out;
+}
+const cwWhyHtml = why => (why.length ? `<div class="cw-need cw-why" data-cw-why><b>Next needs:</b><ul>${why.map(w => `<li>${cwEsc(w.msg)}${w.btn ? ` <button type="button" class="ghost im-b" ${w.btn.attrs}>${cwEsc(w.btn.label)}</button>` : ''}</li>`).join('')}</ul></div>` : '');
 // "Step 1 ✓ · Step 2 — · Step 3 —": ✓ done, — not yet; step 3 says its errors once checked ("Step 3 ✕ 2 errors") or ✓ when ready to download.
 function cwStatusHtml(st) {
   const ok = '<span class="ff-ok">✓</span>';
@@ -46740,12 +46825,15 @@ function cwDraw() {
   else if (n === 2) body = (typeof sfHtml === 'function' ? sfHtml() : '') + (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml() + cwWriteHtml();
   else body = cwStep3Html();
   const how = CW_HOW[n] ? `<details class="cw-howto" data-cw-howto><summary>How it works — step ${n}</summary><ol>${CW_HOW[n].map(l => `<li>${cwEsc(l)}</li>`).join('')}</ol></details>` : '';
+  // why Next is disabled — under it in words, each with its button; the same words when Next is hovered (a disabled button shows no title in
+  // some browsers: its wrapper carries them too)
+  const why = cwNextWhy(st);
   const nav = `<div class="cw-nav"><button type="button" class="ghost im-b" data-cw="back"${n > 1 ? '' : ' disabled'}>← Back</button>`
-    + (n < 3 ? `<button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${n === 1 ? 'Choose a template first' : 'Put the text in the listing first'}">Next →</button>` : '')
+    + (n < 3 ? `<span class="cw-next-wrap" title="${cwEsc(why.map(w => w.msg).join(' · '))}"><button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${cwEsc(why.length ? 'Next needs: ' + why.map(w => w.msg).join(' · ') : 'Next step')}">Next →</button></span>` : '')
     + `<button type="button" class="cw-link" data-cw="single" title="One colour and one size: the same steps, checks and Send to Amazon">${CL.oneSku ? 'Several colours / sizes' : 'Just one SKU?'}</button></div>`;
   box.innerHTML = `<div class="cl-wrap cw-root sp-root">${head}${pend}${tabs}${cwStepperHtml(st)}${cwStatusHtml(st)}`
     + (CL.msg ? `<div class="cw-msg muted">${cwEsc(CL.msg)}</div>` : '') + (typeof FF !== 'undefined' && FF.msg && n === 1 ? `<div class="cw-msg muted" data-ff-msg>${cwEsc(FF.msg)}</div>` : '')
-    + `<div class="card cl-card cw-body" id="cwStep${n}">${how}${body}</div>${nav}</div>`;
+    + `<div class="card cl-card cw-body" id="cwStep${n}">${how}${body}</div>${nav}${cwWhyHtml(why)}</div>`;
   if (n === 3 && typeof ffAfterDraw === 'function') ffAfterDraw();
 }
 const cwPendText = d => [d.pt, d.cn && d.cn.comps && d.cn.comps.length ? `${d.cn.comps.length} competitors` : '', d.src ? 'from ' + d.src : '', d.title ? 'text written' : '',
@@ -46816,6 +46904,8 @@ async function cwClick(el) {
   if (act === 'single') { CL.oneSku = !CL.oneSku; CL.msg = CL.oneSku ? 'One SKU: type one colour and one size in Step 2 — the same steps, Check rows, Check with Amazon and Send at the end.' : ''; return clDraw(); }
   if (act === 'steps') { CL.view = ''; return clDraw(); }
   if (act === 'details') { CW.details = !CW.details; return clDraw(); }
+  // a reason's button: to the box that fixes it
+  if (act === 'focus') { const n = typeof document !== 'undefined' && document.querySelector ? document.querySelector(`[data-cw-in="${el.dataset.cwF}"], [data-cl-in="${el.dataset.cwF}"]`) : null; if (n && n.focus) { if (n.scrollIntoView) n.scrollIntoView({ block: 'center' }); n.focus(); } return null; }
   if (act === 'continue') return cwContinue();
   if (act === 'fresh') { CW.pending = null; return clDraftClear(); }
   if (act === 'tpl') {

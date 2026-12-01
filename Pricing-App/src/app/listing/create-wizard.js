@@ -113,6 +113,36 @@ function cwStepState() {
 }
 const cwTextUsed = () => (CL.mode === 'new' ? !!(CL.cn && CL.cn.used) : Object.values(CL.ai || {}).some(x => x && x.used));
 const cwCanNext = st => (cwStep() === 1 ? st.s1 : cwStep() === 2 ? st.s2 : false);
+/** Why Next is disabled, in plain words, each with the button that fixes it: [{ msg, btn: { label, attrs } }]. Empty when Next works.
+ *  (Step 2 shows "✓ In the listing" as soon as the text is used — but Next also needs a template that serves the listing's brand.) */
+function cwNextWhy(st) {
+  const n = cwStep(), out = [], pt = String(CL.pt || '').toUpperCase();
+  if (n > 2 || cwCanNext(st)) return out;
+  const go1 = { label: '← Step 1', attrs: 'data-cw="go" data-cw-n="1"' };
+  const miss = typeof FF !== 'undefined' && FF.miss && FF.miss.pt === pt ? FF.miss : null;
+  if (!st.s1) {
+    if (miss) out.push({ msg: `No ${pt} template for ${miss.brand} — upload ${miss.brand}'s in Step 1 (the saved one is ${miss.have.join(' / ')}'s)`, btn: n === 1 ? null : go1 });
+    else if (typeof FF !== 'undefined' && pt && FF.loading[pt]) out.push({ msg: `Reading the saved ${pt} template…`, btn: null });
+    else out.push({ msg: pt ? `No ${pt} template yet — upload Amazon's ${pt} template in Step 1` : "Upload Amazon's template for the category in Step 1 (or pick a saved one)", btn: n === 1 ? null : go1 });
+  }
+  if (n === 2) {
+    const imp = typeof sfRows === 'function' ? sfRows() : [];
+    const wb = cwWb(), focus = (k, label) => ({ label, attrs: `data-cw="focus" data-cw-f="${k}"` });
+    if (!imp.length) {
+      if (!wb.brandName) out.push({ msg: 'Choose the brand', btn: focus('brandName', 'Brand') });
+      if (CL.mode === 'clone' && !CL.cloned) out.push({ msg: 'Copy one of our SKUs (the listing to start from)', btn: { label: 'Our SKU', attrs: 'data-cw="focus" data-cw-f="src"' } });
+      if (!cwLines(wb.sizes).length && (cwIsTextile() || !cwLines(wb.colours).length)) out.push({ msg: 'Add at least one size', btn: focus('sizes', 'Sizes') });
+      if (!cwLines(wb.colours).length && cwIsTextile()) out.push({ msg: 'Add at least one colour', btn: focus('colours', 'Colours') });
+      if (!(String(CL.title || '').trim() && cwTextUsed())) {
+        const gen = CL.mode === 'new' ? !!(CL.cn && CL.cn.gen) : Object.values(CL.ai || {}).some(x => x && !x.err);
+        out.push(gen ? { msg: 'Pick a title and put the text in the listing', btn: CL.mode === 'new' ? { label: 'Use selected', attrs: 'data-cn="use"' } : { label: 'Use all', attrs: 'data-cl="aiuseall"' } }
+          : { msg: 'Pick a title — prepare the text first', btn: CL.mode === 'new' ? { label: 'Prepare the text', attrs: 'data-cn="gen"' } : { label: 'Prepare the text', attrs: 'data-cl="prep"' } });
+      }
+    }
+  }
+  return out;
+}
+const cwWhyHtml = why => (why.length ? `<div class="cw-need cw-why" data-cw-why><b>Next needs:</b><ul>${why.map(w => `<li>${cwEsc(w.msg)}${w.btn ? ` <button type="button" class="ghost im-b" ${w.btn.attrs}>${cwEsc(w.btn.label)}</button>` : ''}</li>`).join('')}</ul></div>` : '');
 // "Step 1 ✓ · Step 2 — · Step 3 —": ✓ done, — not yet; step 3 says its errors once checked ("Step 3 ✕ 2 errors") or ✓ when ready to download.
 function cwStatusHtml(st) {
   const ok = '<span class="ff-ok">✓</span>';
@@ -275,12 +305,15 @@ function cwDraw() {
   else if (n === 2) body = (typeof sfHtml === 'function' ? sfHtml() : '') + (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml() + cwWriteHtml();
   else body = cwStep3Html();
   const how = CW_HOW[n] ? `<details class="cw-howto" data-cw-howto><summary>How it works — step ${n}</summary><ol>${CW_HOW[n].map(l => `<li>${cwEsc(l)}</li>`).join('')}</ol></details>` : '';
+  // why Next is disabled — under it in words, each with its button; the same words when Next is hovered (a disabled button shows no title in
+  // some browsers: its wrapper carries them too)
+  const why = cwNextWhy(st);
   const nav = `<div class="cw-nav"><button type="button" class="ghost im-b" data-cw="back"${n > 1 ? '' : ' disabled'}>← Back</button>`
-    + (n < 3 ? `<button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${n === 1 ? 'Choose a template first' : 'Put the text in the listing first'}">Next →</button>` : '')
+    + (n < 3 ? `<span class="cw-next-wrap" title="${cwEsc(why.map(w => w.msg).join(' · '))}"><button type="button" class="sp-main" data-cw="next" style="width:auto;padding:6px 18px"${cwCanNext(st) ? '' : ' disabled'} title="${cwEsc(why.length ? 'Next needs: ' + why.map(w => w.msg).join(' · ') : 'Next step')}">Next →</button></span>` : '')
     + `<button type="button" class="cw-link" data-cw="single" title="One colour and one size: the same steps, checks and Send to Amazon">${CL.oneSku ? 'Several colours / sizes' : 'Just one SKU?'}</button></div>`;
   box.innerHTML = `<div class="cl-wrap cw-root sp-root">${head}${pend}${tabs}${cwStepperHtml(st)}${cwStatusHtml(st)}`
     + (CL.msg ? `<div class="cw-msg muted">${cwEsc(CL.msg)}</div>` : '') + (typeof FF !== 'undefined' && FF.msg && n === 1 ? `<div class="cw-msg muted" data-ff-msg>${cwEsc(FF.msg)}</div>` : '')
-    + `<div class="card cl-card cw-body" id="cwStep${n}">${how}${body}</div>${nav}</div>`;
+    + `<div class="card cl-card cw-body" id="cwStep${n}">${how}${body}</div>${nav}${cwWhyHtml(why)}</div>`;
   if (n === 3 && typeof ffAfterDraw === 'function') ffAfterDraw();
 }
 const cwPendText = d => [d.pt, d.cn && d.cn.comps && d.cn.comps.length ? `${d.cn.comps.length} competitors` : '', d.src ? 'from ' + d.src : '', d.title ? 'text written' : '',
@@ -351,6 +384,8 @@ async function cwClick(el) {
   if (act === 'single') { CL.oneSku = !CL.oneSku; CL.msg = CL.oneSku ? 'One SKU: type one colour and one size in Step 2 — the same steps, Check rows, Check with Amazon and Send at the end.' : ''; return clDraw(); }
   if (act === 'steps') { CL.view = ''; return clDraw(); }
   if (act === 'details') { CW.details = !CW.details; return clDraw(); }
+  // a reason's button: to the box that fixes it
+  if (act === 'focus') { const n = typeof document !== 'undefined' && document.querySelector ? document.querySelector(`[data-cw-in="${el.dataset.cwF}"], [data-cl-in="${el.dataset.cwF}"]`) : null; if (n && n.focus) { if (n.scrollIntoView) n.scrollIntoView({ block: 'center' }); n.focus(); } return null; }
   if (act === 'continue') return cwContinue();
   if (act === 'fresh') { CW.pending = null; return clDraftClear(); }
   if (act === 'tpl') {
