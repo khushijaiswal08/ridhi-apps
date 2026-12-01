@@ -69,6 +69,7 @@ ads/search-terms.js
 ads/ngram.js
 ads/placement.js
 ads/placement-decide.js
+ads/daypart.js
 ads/ppc-history.js
 ads/ads-charts.js
 ads/ads-health.js

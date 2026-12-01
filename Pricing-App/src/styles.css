@@ -6665,6 +6665,80 @@
   .sta-scope .sta-smallline{grid-column:1/-1;margin-top:-2px;padding:9px 14px;border-radius:var(--r-row);background:var(--soft);color:var(--muted);
     box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;line-height:1.5}
   .sta-scope .sta-smallline b{color:var(--ink)}
+  /* 1 Dec 2026 — Dayparting (ads/daypart.js): the 7 × 24 heatmap (amounts on the brand's blue, ACoS green / amber / red against
+     target and break-even, grey no value), the saved schedule inside cells, proposed cells outlined, the slot's strip, the
+     schedule editor, the proposal and Apply to Amazon. Search Term Analysis's look; tokens only, so both themes follow. */
+  #paneDaypart .dp-dataline{margin:0 0 12px}
+  #paneDaypart .dp-modenote{display:block;margin-top:3px;font-size:11px}
+  #paneDaypart .dp-boxes{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #paneDaypart .dp-box{cursor:default}
+  #paneDaypart .dp-acos.is-ok,#paneDaypart .dp-acos.dp-good{color:var(--accent-ink)}
+  #paneDaypart .dp-acos.is-mid,#paneDaypart .dp-acos.dp-mid{color:var(--rev-ink)}
+  #paneDaypart .dp-acos.is-bad,#paneDaypart .dp-acos.dp-bad{color:var(--bad-ink)}
+  #paneDaypart .card{margin-top:12px}
+  #paneDaypart .dp-wrap{overflow-x:auto;padding:4px 14px 10px}
+  #paneDaypart table.dp-heat{border-collapse:separate;border-spacing:3px;width:100%;table-layout:fixed;min-width:760px}
+  #paneDaypart .dp-heat th{font-size:10.5px;font-weight:600;color:var(--faint);text-align:center;padding:0}
+  #paneDaypart .dp-heat th.dp-hd{width:38px;text-align:left;color:var(--muted)}
+  #paneDaypart .dp-heat td{height:26px;border-radius:5px;padding:0;text-align:center;vertical-align:middle;position:relative;cursor:pointer;
+    background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+  #paneDaypart .dp-heat td.dp-amt{background:color-mix(in srgb,var(--brand) calc(var(--h,0) * 85%),var(--card))}
+  #paneDaypart .dp-heat td.dp-na{background:var(--soft)}
+  #paneDaypart .dp-heat td.dp-good{background:color-mix(in srgb,var(--accent) 45%,var(--card))}
+  #paneDaypart .dp-heat td.dp-mid{background:color-mix(in srgb,var(--rev) 45%,var(--card))}
+  #paneDaypart .dp-heat td.dp-bad{background:color-mix(in srgb,var(--bad) 50%,var(--card))}
+  #paneDaypart .dp-heat td.dp-prop{box-shadow:inset 0 0 0 2px var(--ink)}
+  #paneDaypart .dp-heat td.on,#paneDaypart .dp-heat td:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+  #paneDaypart .dp-sv{font-size:10px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--card) 80%,transparent);border-radius:3px;padding:0 2px}
+  #paneDaypart .dp-legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:0 14px 12px;font-size:11.5px;color:var(--muted)}
+  #paneDaypart .dp-legend span{display:inline-flex;align-items:center;gap:6px}
+  #paneDaypart .dp-legend i{display:inline-block;width:14px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);background:var(--soft)}
+  #paneDaypart .dp-legend i.dp-amt{background:color-mix(in srgb,var(--brand) calc(var(--h,0) * 85%),var(--card))}
+  #paneDaypart .dp-legend i.dp-good{background:color-mix(in srgb,var(--accent) 45%,var(--card))}
+  #paneDaypart .dp-legend i.dp-mid{background:color-mix(in srgb,var(--rev) 45%,var(--card))}
+  #paneDaypart .dp-legend i.dp-bad{background:color-mix(in srgb,var(--bad) 50%,var(--card))}
+  #paneDaypart .dp-legend i.dp-prop-k{box-shadow:inset 0 0 0 2px var(--ink);background:var(--card)}
+  #paneDaypart .dp-strip{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:10px;padding:10px 14px;border-radius:var(--r-row);
+    background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;color:var(--muted)}
+  #paneDaypart .dp-strip b{color:var(--ink)}
+  #paneDaypart .sta-thead .seg{flex-wrap:wrap}
+  #paneDaypart table.dp-ed td{cursor:crosshair;font-size:10px;font-weight:700;color:var(--ink);user-select:none;touch-action:none}
+  #paneDaypart table.dp-ed.dp-lock td{cursor:not-allowed;opacity:.7}
+  #paneDaypart table.dp-ed td.dp-e-p{background:color-mix(in srgb,var(--faint) 45%,var(--card))}
+  #paneDaypart table.dp-ed td.dp-e-dn{background:color-mix(in srgb,var(--bad) 30%,var(--card))}
+  #paneDaypart table.dp-ed td.dp-e-up{background:color-mix(in srgb,var(--accent) 35%,var(--card))}
+  #paneDaypart .dp-edrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;padding:4px 14px 14px}
+  #paneDaypart .dp-cps,#paneDaypart .dp-prev{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted)}
+  #paneDaypart .dp-cps b,#paneDaypart .dp-prev b{color:var(--ink)}
+  #paneDaypart .dp-cp{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:12.5px;text-transform:none;letter-spacing:0;margin:0;overflow-wrap:anywhere}
+  #paneDaypart .dp-prev .btns{display:flex;gap:8px;margin-top:6px}
+  #paneDaypart .dp-knobs{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--muted)}
+  #paneDaypart .dp-knobs label{display:inline-flex;align-items:center;gap:6px;margin:0;text-transform:none;letter-spacing:0}
+  #paneDaypart .dp-knobs input{width:70px}
+  #paneDaypart .dp-why{margin:0 14px 10px}
+  #paneDaypart table.dp-prop td.dp-find{white-space:normal;min-width:240px;color:var(--muted)}
+  #paneDaypart .sta-more{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  #paneDaypart .dp-amz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:4px 14px 14px}
+  #paneDaypart .dp-amz section{display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted)}
+  #paneDaypart .dp-amz h4{margin:0;font-size:13px;color:var(--ink)}
+  #paneDaypart .dp-rules,#paneDaypart .dp-items{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+  #paneDaypart .dp-rules b{color:var(--ink)}
+  #paneDaypart .dp-steps{width:100%;box-sizing:border-box;margin:0;padding:10px 12px;border-radius:var(--r-row);background:var(--soft);color:var(--ink);
+    font-size:11.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+  #paneDaypart .dp-locked,.dp-locked{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:var(--r-row);background:var(--rev-bg);color:var(--rev-ink);font-size:12.5px}
+  .dp-locked ul{margin:4px 0 0;padding-left:18px}
+  #paneDaypart .dp-wait{padding:8px 10px;border-radius:var(--r-row);background:var(--soft);color:var(--ink)}
+  #paneDaypart .dp-empty{padding:18px 20px;font-size:13px;color:var(--muted);line-height:1.55}
+  #paneDaypart .dp-empty h3{margin:0 0 6px;color:var(--ink)}
+  #paneDaypart .dp-empty ol{margin:8px 0;padding-left:20px}
+  #paneDaypart .dp-empty b{color:var(--ink)}
+  #paneDaypart .dp-upsum{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding:10px 12px;border-radius:var(--r-row);background:var(--soft);font-size:12.5px;color:var(--muted)}
+  #paneDaypart .dp-upsum b{color:var(--ink)}
+  #paneDaypart .dp-aptbl td{white-space:normal}
+  #paneDaypart .dp-elig{margin-top:12px}
+  #paneDaypart .dp-elig ul{margin:4px 0 0;padding-left:18px}
+  @media (max-width:1100px){#paneDaypart .dp-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}#paneDaypart .dp-amz,#paneDaypart .dp-edrow{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:620px){#paneDaypart .dp-boxes{grid-template-columns:minmax(0,1fr)}}
   .sta-sellwarn{display:none;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--act-ink);white-space:normal}
   tr.sta-sellon .sta-sellwarn{display:block}
   tr.sta-sellon td{background:color-mix(in srgb,var(--act) 7%,var(--card))}

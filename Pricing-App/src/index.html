@@ -133,7 +133,7 @@
       <button id="tabLhist" class="nav">Listing History</button></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,ppch,deals">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals">
       <span class="caret">&#9656;</span> Advertising</button>
     <div class="navsec" id="secAds">
       <button id="tabTrends" class="nav">Overview</button>
@@ -143,6 +143,7 @@
       <button id="tabSt" class="nav">Search Term Analysis</button>
       <button id="tabNgram" class="nav">N-Gram Analysis</button>
       <button id="tabPlc" class="nav">Placement</button>
+      <button id="tabDaypart" class="nav">Dayparting</button>
       <button id="tabPpch" class="nav">PPC History</button>
       <button id="tabDeals" class="nav">Deal Calendar</button>
     </div></div>
@@ -1348,6 +1349,58 @@
       <div id="plxLegendBody" class="sta-mb sta-legend"></div>
     </div></div>
   </div><!-- /panePlc -->
+
+  <!-- ============ Dayparting: the hour of the week, from the hourly report a person uploads (ads/daypart.js) ============
+       1 Dec 2026. Read: the Sponsored Products campaign report with Time unit Hourly (uploaded here; Firestore adsHourly, else this
+       browser). Shown: the "Data as of" bar, the hourly data's line, the bar (brand, period, Upload, How Sellora decides, Export,
+       mode), four boxes, the 7 × 24 heatmap with its strip, the schedule editor, the hourly proposal, and Apply to Amazon (the
+       increases as schedule bid rules through Search Term Analysis's Apply path; decreases approved for the hourly job; the
+       steps to set them by hand). Everything else is drawn into dpMain by renderDaypart. Hours are US Pacific (Amazon's). -->
+  <div id="paneDaypart" class="hide sta-scope">
+    <!-- The "Data as of" bar (ads/ads-numbers.js): one look on every Ads page; the hourly data's own last day under it. -->
+    <div id="dpAsOf" class="ads-asofs"></div>
+    <div id="dpDataLine" class="ads-asof dp-dataline" role="status"></div>
+    <div class="card sta-barcard">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+        <div class="sta-fld"><span class="sta-lab" title="The last 7, 14 or 30 days of the uploaded hourly data, ending on its last day">Period</span>
+          <div class="seg" id="dpPeriod" role="group" aria-label="Period"></div></div>
+        <div class="sta-fld"><span class="sta-lab" title="Observe: look only. Review: save, send to review, apply. Auto: Sellora's hourly job (locked)">Mode</span>
+          <div class="seg" id="dpModeSeg" role="group" aria-label="Mode"></div><small id="dpModeNote" class="sta-dash dp-modenote"></small></div>
+        <div class="sta-acts">
+          <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
+          <button id="dpLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
+          <button id="dpCsv" class="ghost" type="button" title="Every hour of the week on screen, with the schedule and the proposal, as a CSV">Export</button>
+        </div>
+      </div>
+    </div>
+    <div id="dpMain"></div>
+
+    <!-- Upload hourly report: the brand first, then the file read in this browser, summed up, and saved on "Save". -->
+    <div id="dpUpDlg" class="modal sta-modal hide" role="dialog" aria-modal="true" aria-labelledby="dpUpTitle"><div class="modalbox">
+      <div class="sta-mh"><div><b id="dpUpTitle">Upload hourly report</b><small>Uploading again replaces the rows with the same brand, date, hour and campaign — never doubles them.</small></div><button id="dpUpX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div class="sta-mb">
+        <div class="sta-fld"><span class="sta-lab">Brand — first</span>
+          <div class="seg" id="dpUpBrand" role="group" aria-label="Brand of the report"><button class="segbtn" type="button" data-b="SP" aria-pressed="false">Ridhi</button><button class="segbtn" type="button" data-b="CPC" aria-pressed="false">Cotton Print Club</button></div></div>
+        <div id="dpUpBody"></div>
+      </div>
+      <div class="sta-mf"><small id="dpUpNote"></small><div class="btns"><button id="dpUpClose" class="ghost" type="button">Close</button></div></div>
+    </div></div>
+
+    <!-- Apply to Amazon: every increase rule, the campaigns Amazon may refuse, the dry run first, then for real. -->
+    <div id="dpApDlg" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-labelledby="dpApTitle"><div class="modalbox">
+      <div class="sta-mh"><div><b id="dpApTitle">Apply to Amazon · schedule bid rules</b><small>Only the increases of the saved schedule. Each rule goes into the review list and PPC History, with an Undo that pauses it.</small></div><button id="dpApX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div class="sta-mb" id="dpApBody"></div>
+      <div class="sta-mf"><small id="dpApNote"></small><div class="btns"><button id="dpApClose" class="ghost" type="button">Close</button><button id="dpApDry" class="ghost" type="button">Dry run</button><button id="dpApReal" type="button">Apply for real</button></div></div>
+    </div></div>
+
+    <!-- How Sellora decides: the rules, the time zone, the data, and what reaches Amazon and when (dpLegendOpen). -->
+    <div id="dpLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides dayparting"><div class="modalbox">
+      <div class="sta-mh"><div><b>How Sellora decides dayparting</b><small>Every rule on this page. Nothing here changes anything at Amazon by itself.</small></div><button id="dpLegendX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div class="sta-mb sta-legend" id="dpLegendBody"></div>
+    </div></div>
+  </div><!-- /paneDaypart -->
 
   <!-- ============ PPC History: who changed what in the ads from Sellora, from which device, and when (ads/ppc-history.js) ============ -->
   <div id="panePpch" class="hide sta-scope">
