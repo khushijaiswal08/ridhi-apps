@@ -75,7 +75,7 @@ const OLD_TITLE = 'CPC Autumn Vine Hand Block Print Round Tablecloth 90 Inch';
 const PIC = n => `https://m.media-amazon.com/images/I/cpc043-6r-${n}.jpg`;
 async function setup(o) {
   o = o || {};
-  const now = Date.now(), store = o.store ? JSON.parse(JSON.stringify(o.store)) : {}, local = new Map(), errors = [];
+  const now = Date.now(), store = o.store ? JSON.parse(JSON.stringify(o.store)) : {}, local = o.local || new Map(), errors = [];   // o.local: this browser's storage kept from another page load
   const meta = { v: 2, kind: 'full', startedAt: IST(now), finishedAt: IST(now), upTo: IST(now), lastFull: { finishedAt: IST(now), brands: ['SP', 'CPC'], gaveUp: [] }, hash: 'h1',
     parts: { listings: { SP: ['lmListings_SP_1_0'], CPC: ['lmListings_CPC_1_0'] }, catalog: { SP: ['lmCatalog_SP_1_0'], CPC: ['lmCatalog_CPC_1_0'] } } };
   const it = (sku, asin, b, pt, x) => Object.assign({ sku, asin, b, pt, t: '', bl: [], d: '', hl: [], kw: '', lvl: 'child', psku: '', theme: '', va: {}, img: {}, iss: [], readAt: now, rAt: now }, x || {});
@@ -102,7 +102,7 @@ async function setup(o) {
     ctx: { document, fetch: async () => ({ text: async () => '{"ok":false}' }), API: { url: 'https://backend.test/exec', key: 'k' }, sessionStorage: { getItem: () => null, setItem() {} }, ME: { email: 'vee@example.com' },
       localStorage: { getItem: k => (local.has(k) ? local.get(k) : null), setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) },
       console: { log() {}, warn() {}, info() {}, error: (...a) => errors.push(a.map(String).join(' ')) } } });
-  C.errors = errors; C.store = store;
+  C.errors = errors; C.store = store; C.local = local;
   if (C.setHealthLoaded) C.setHealthLoaded(true);
   C.HEALTH.SP = { at: new Date(), rows: [{ brand: 'SP', sku: 'RTC211-6090', asin: 'B0OURS0001', parent: 'B0OURSPAR1', title: tabs.lmListings_SP_1_0.items['RTC211-6090'].t, qty: 5, price: 39.99, status: 'Active', content: {} }] };
   C.HEALTH.CPC = { at: new Date(), rows: [{ brand: 'CPC', sku: 'CPC043-6R', asin: 'B0HB56FWHC', parent: 'B0FX15TBJM', title: OLD_TITLE, qty: 0, price: 54.99, status: 'Inactive', content: {} },

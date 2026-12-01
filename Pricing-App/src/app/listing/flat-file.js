@@ -761,7 +761,8 @@ function ffCells(row, tpl, plain, parentSku) {
     let v = '';
     if (own != null && own !== '') v = own;
     else if (s.fills[col.name] != null && s.fills[col.name] !== '' && cc.k !== 'sku' && (!row.parent || ffParentFills(tpl, col, cc))) v = s.fills[col.name];
-    else if (!row.parent && s.bySize && s.bySize[col.name] && s.bySize[col.name][String(row.size).toLowerCase()]) v = s.bySize[col.name][String(row.size).toLowerCase()];   // one value per size (package, weight)   // typed for the whole file wins (a parent: where Amazon asks it)
+    else if (!row.parent && s.bySize && s.bySize[col.name] && s.bySize[col.name][String(row.size).toLowerCase()]) v = s.bySize[col.name][String(row.size).toLowerCase()];
+    else if (!row.parent && ffBySize(col) && ffSizeMemOf(col.name, row.size)) v = ffSizeMemOf(col.name, row.size);   // (2 Dec 2026) remembered for this size and product type   // one value per size (package, weight)   // typed for the whole file wins (a parent: where Amazon asks it)
     else if (cc.k === 'sku') v = row.sku;
     else if (cc.k === 'pt') v = ffPick(col, [tpl.pt, ffPt(), ffPt().toLowerCase()]);
     else if (cc.k === 'brand') v = ffBrandPick(col, brand);
@@ -797,6 +798,12 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (!row.parent || ffParentFills(tpl, col, cc)) v = ffOtherVal(col, cc, plain);
     if (row.imp && !(own != null && own !== '')) v = ffImpCell(row, cc, col, v, now, pSku, t);
     out.push(v == null ? '' : String(v));
+  });
+  // (2 Dec 2026) an item weight typed for this size: its unit too (Pounds) — only where the weight is there (an empty unit would be red)
+  if (!row.parent) tpl.cols.forEach((c, j) => {
+    if (ffBare(c.name).toLowerCase() !== 'item_weight#1.unit' || String(out[j] || '').trim()) return;
+    const vj = tpl.cols.findIndex(x => ffBare(x.name).toLowerCase() === 'item_weight#1.value');
+    if (vj >= 0 && String(out[vj] || '').trim()) out[j] = ffPick(c, ['Pounds', 'pounds']);
   });
   // the template's red cells (its conditional formatting): what Sellora can fill by itself, it does — model number / part number = the SKU,
   // model name, manufacturer, counts, the list price, the measurements from the size (ffSmartOf); filling one can make another red, so twice.
@@ -1200,6 +1207,31 @@ function ffSafeOf(col, cc) {
 /* ----- "FILL FOR ALL ROWS": every column the template asks of these rows (red when empty), its value now, changeable any time ----- */
 const FF_BYSIZE = /^(item_package_dimensions#1\.(length|width|height)\.value|item_package_weight#1\.value|item_weight#1\.value)$/;
 const ffBySize = col => FF_BYSIZE.test(ffBare(col.name).toLowerCase());
+/* (2 Dec 2026) THE PACKAGE PER SIZE, REMEMBERED: what was typed for a size (package length / width / height / weight, item weight) is kept in
+ * this browser per product type and size, and fills that size next time (any colour, any template of the type). Storage may be blocked: then
+ * this draft only. */
+const ffSzMemKey = pt => 'sellora.ff.bysize.' + pt;
+function ffSizeMem(pt) {
+  pt = pt || ffPt();
+  if (!pt) return {};
+  FF.szMem = FF.szMem || {};
+  if (!FF.szMem[pt]) {
+    let v = {};
+    try { v = (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem(ffSzMemKey(pt)) || '{}')) || {}; } catch (e) { v = {}; }
+    FF.szMem[pt] = v && typeof v === 'object' ? v : {};
+  }
+  return FF.szMem[pt];
+}
+// The remembered value of one per-size column for one size ('' = none).
+const ffSizeMemOf = (colName, size) => { const m = ffSizeMem()[ffBare(colName).toLowerCase()]; return (m && m[String(size).toLowerCase()]) || ''; };
+function ffSizeMemPut(colName, z, v) {
+  const pt = ffPt();
+  if (!pt) return;
+  const m = ffSizeMem(pt), k = ffBare(colName).toLowerCase();
+  m[k] = m[k] || {};
+  if (v) m[k][z] = v; else delete m[k][z];
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(ffSzMemKey(pt), JSON.stringify(m)); } catch (e) { /* this draft only */ }
+}
 /** → { cols: [{ col, bySize, vals: Set (the rows' values), empty (rows where it is red), suggest }], red (Excel's red cells left), rows } —
  *  the non-Partial rows (a Partial update keeps Amazon's values), the parent too. */
 function ffFillCols(tpl, rows) {
@@ -1218,7 +1250,7 @@ function ffFillCols(tpl, rows) {
       if (cc.k && !/^(condition|fabric|material|channel)$/.test(cc.k)) return;          // the row's own facts (SKU, title, size, price …) live in the table
       if (cc.k === 'channel' || oth.has(c.i)) return;                                  // FBA / FBM: Prices and stock · another marketplace: not ours
       const asked = reds.has(c.i) || ffAskRed(tpl, c.i, vals);
-      if (!asked && !ffDefaultOf(c) && !(ffSmartAll(c) && !r.parent)) return;
+      if (!asked && !ffDefaultOf(c) && !(ffSmartAll(c) && !r.parent) && !(ffBySize(c) && !r.parent)) return;   // package / weight: always, per size
       const e = out.get(c.i) || { col: c, bySize: ffBySize(c), vals: new Set(), empty: 0, sizes: {} };
       e.vals.add(cells[j]);
       if (reds.has(c.i)) e.empty++;
@@ -1245,7 +1277,7 @@ function ffFillAllHtml(tpl, rows) {
   const item = e => {
     const c = e.col, sug = e.suggest ? ` <button type="button" class="ghost im-b ff-fa-sug" data-ff="usev" data-ff-c="${ffEsc(c.name)}" data-ff-v="${ffEsc(e.suggest)}" title="A suggestion from our own words — check it">Use “${ffEsc(e.suggest)}”?</button>` : '';
     const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(c.label || c.name)}${c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}</span>`;
-    if (e.bySize) return `<div class="ff-fa-i ff-fa-size${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}<span class="ff-fa-sz">${Object.entries(e.sizes).map(([z, x]) => `<label><small>${dot(x.red)}${ffEsc(x.label)}</small><input data-ff-fz="${ffEsc(c.name + '|' + z)}" value="${ffEsc((s.bySize[c.name] || {})[z] || x.v || '')}" placeholder="fill this"></label>`).join('')}</span><small class="muted">one value per size — every colour of it</small></div>`;
+    if (e.bySize) return `<div class="ff-fa-i ff-fa-size${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}<span class="ff-fa-sz">${Object.entries(e.sizes).map(([z, x]) => `<label><small>${dot(x.red)}${ffEsc(x.label)}</small><input data-ff-fz="${ffEsc(c.name + '|' + z)}" value="${ffEsc((s.bySize[c.name] || {})[z] || x.v || '')}" placeholder="fill this"${!(s.bySize[c.name] || {})[z] && x.v && x.v === ffSizeMemOf(c.name, z) ? ' title="Remembered from last time for this size" data-ff-mem' : ''}></label>`).join('')}</span><small class="muted">one value per size — every colour of it; remembered for this size next time</small></div>`;
     return `<label class="ff-fa-i${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}${ctl(e)}${sug}</label>`;
   };
   return `<div class="ff-fillall" id="ffFillAll" data-ff-fillall><div class="ff-fa-h"><b>Fill for all rows</b> <span class="${F.red ? 'err' : 'ff-ok'}" data-ff-redleft>${F.red ? `${F.red} red cell${F.red === 1 ? '' : 's'} left` : '✓ 0 red cells'}</span>`
@@ -1752,7 +1784,7 @@ function ffInput(el) {
   if (d.ffIn !== undefined) { s[d.ffIn] = el.type === 'checkbox' ? el.checked : el.value; return ffChanged(el.type === 'checkbox'); }
   if (d.ffPrice !== undefined) { s.price[d.ffPrice] = el.value; return ffChanged(); }
   if (d.ffFill !== undefined) { s.fills[d.ffFill] = el.value; return ffChanged(el.tagName === 'SELECT'); }
-  if (d.ffFz !== undefined) { const [c, z] = String(d.ffFz).split('|'); s.bySize = s.bySize || {}; (s.bySize[c] = s.bySize[c] || {})[z] = el.value.trim(); return ffChanged(); }
+  if (d.ffFz !== undefined) { const [c, z] = String(d.ffFz).split('|'); s.bySize = s.bySize || {}; (s.bySize[c] = s.bySize[c] || {})[z] = el.value.trim(); ffSizeMemPut(c, z, el.value.trim()); return ffChanged(); }
   if (d.ffPar !== undefined) { s.impParent = s.impParent || {}; s.impParent[d.ffPar] = el.value.trim(); return ffChanged(); }
   if (d.ffCell !== undefined) {
     const o = s.over[d.ffCell] || (s.over[d.ffCell] = {});

@@ -97,6 +97,38 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
   let F1 = C.ffFillCols(tpl, C.ffRows());
   ok('0 red cells left, said in the panel', F1.red === 0 && strip(h).includes('✓ 0 red cells'), F1.red + ' ' + F1.cols.filter(e => e.empty).map(e => e.col.label).join(', '));
   ok('still at the top, editable: the typed package is in its box', h.includes('id="ffFillAll"') && /data-ff-fz="[^"]*length\.value\|132 round" value="24"/.test(h));
+  // (2 Dec 2026) Item Weight per size too (not red in this template, still asked per size); every per-size value remembered per size + product type
+  const iw = F1.cols.find(e => /^item_weight.*#1\.value$/.test(e.col.name));
+  ok('Item Weight is in the panel per size (132 Round, 90x60) even though the template does not mark it red', iw && iw.bySize && Object.keys(iw.sizes).length === 2, F1.cols.map(e => e.col.label).join(', '));
+  C.ffInput({ dataset: { ffFz: name(/^item_weight.*#1\.value$/) + '|132 round' }, value: '2.8' });
+  ok('…typed for 132 Round → both colours of 132 Round, not 90x60', kids.filter(r => /132/.test(r.size)).every(r => cellOf(r, /^item_weight.*#1\.value$/) === '2.8') && kids.filter(r => /90x60/i.test(r.size)).every(r => !cellOf(r, /^item_weight.*#1\.value$/)));
+  ok('…its unit Pounds only where the weight is (132 Round), never an empty-weight row (90x60)', kids.filter(r => /132/.test(r.size)).every(r => /^pounds$/i.test(cellOf(r, /^item_weight.*#1.unit$/))) && kids.filter(r => /90x60/i.test(r.size)).every(r => !cellOf(r, /^item_weight.*#1.unit$/)), kids.map(r => cellOf(r, /^item_weight.*#1.unit$/)));
+  const mem = JSON.parse(C.local.get('sellora.ff.bysize.TABLECLOTH') || '{}');
+  ok('…remembered in this browser per product type and size (TABLECLOTH: 132 round 24 × 16 × 3, 3.1 lb; 90x60 …; item weight 2.8)', mem['item_package_dimensions#1.length.value']['132 round'] === '24' && mem['item_package_weight#1.value']['90x60'] === '1.6' && mem['item_weight#1.value']['132 round'] === '2.8', JSON.stringify(mem).slice(0, 300));
+  {
+    // next time: a new TABLECLOTH family with 132 Round (another colour) — the package of 132 Round is already there; 70 Round is empty
+    const N = await setup({ tab: 'new', local: new Map(C.local) });
+    Object.assign(N.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Indigo Garden = 050', sizes: '132 Round\n70 Round', price: '44.99', design: 'MariGold' });
+    N.cwSync(); await N.cnGenerate(); await N.cnUse();
+    await click(N, { cw: 'next' });
+    Object.assign(N.ffS(), { prefix: 'CPC', exempt: true, fulfil: 'FBA' });
+    N.ffChanged(); await wait(10);
+    const t2 = N.getFF().tpl.TABLECLOTH, nr = N.ffRows(), np = nr.find(r => r.parent), k132 = nr.find(r => !r.parent && /132/.test(r.size)), k70 = nr.find(r => !r.parent && /70/.test(r.size));
+    const cell2 = (r, re) => N.ffCells(r, t2, {}, np.sku)[t2.cols.findIndex(c => re.test(c.name))];
+    ok('next time, 132 Round (a new colour): package 24 / 16 / 3, 3.1 lb and item weight 2.8 filled from memory', cell2(k132, /^item_package_dimensions.*length\.value$/) === '24' && cell2(k132, /^item_package_dimensions.*width\.value$/) === '16' && cell2(k132, /^item_package_weight.*#1\.value$/) === '3.1' && cell2(k132, /^item_weight.*#1\.value$/) === '2.8',
+      [cell2(k132, /^item_package_dimensions.*length\.value$/), cell2(k132, /^item_package_weight.*#1\.value$/), cell2(k132, /^item_weight.*#1\.value$/)]);
+    ok('…70 Round (never typed): empty, still red', !cell2(k70, /^item_package_dimensions.*length\.value$/));
+    const h2 = (N.clDraw(), N.el('clPane').innerHTML);
+    ok('…the panel shows the remembered value in the 132 Round box, marked "Remembered from last time"', /data-ff-fz="[^"]*length\.value\|132 round" value="24"[^>]*title="Remembered from last time for this size"/.test(h2));
+    N.ffInput({ dataset: { ffFz: name(/^item_package_dimensions.*length\.value$/) + '|132 round' }, value: '26' });
+    ok('…changed here → this family and the memory', cell2(k132, /^item_package_dimensions.*length\.value$/) === '26' && JSON.parse(N.local.get('sellora.ff.bysize.TABLECLOTH'))['item_package_dimensions#1.length.value']['132 round'] === '26');
+    // storage blocked: still works for this draft
+    N.local.has = () => { throw new Error('blocked'); }; N.local.set = () => { throw new Error('blocked'); };
+    N.getFF().szMem = null;
+    let threw = '';
+    try { N.ffInput({ dataset: { ffFz: name(/^item_package_dimensions.*length.value$/) + '|70 round' }, value: '20' }); N.clDraw(); } catch (e) { threw = String(e); }
+    ok('storage blocked: typing still fills this draft (70 Round → 20), nothing thrown', !threw && cell2(k70, /^item_package_dimensions.*length.value$/) === '20', threw);
+  }
 
   // a change later, for all rows
   C.ffInput({ dataset: { ffFill: name(/^manufacturer/) }, value: 'Cotton Print Club Inc', tagName: 'INPUT' });
