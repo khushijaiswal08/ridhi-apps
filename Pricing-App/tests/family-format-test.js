@@ -62,12 +62,27 @@ const smallOf = (o, k, v) => (o.small && SMALL.includes(k.sku) ? (Array.isArray(
 // o.wrong: two children copied from a pillow listing by mistake — RTC305-12080's bullet 3, RTC306-9060's description
 const PILLOW_B3 = 'INCLUDES: 1 pillow cover with a hidden zipper; pillow insert not included.';
 const wrongBl = (o, k, bl) => (o.wrong && k.sku === 'RTC305-12080' ? bl.map((b, i) => (i === 2 ? PILLOW_B3 : b)) : bl);
-const wrongD = (o, k, d) => (o.wrong && k.sku === 'RTC306-9060' ? d.replace('From Ridhi', 'Pairs with our cushion covers. From Ridhi') : d);
+const wrongD = (o, k, d) => (o.wrong && k.sku === 'RTC306-9060' ? d.replace('From Ridhi', 'This cushion cover closes with a zipper. From Ridhi') : d);
+// o.xsell: every child's bullet 5 cross-sells the collection (a companion mention — never wrong); o.pillow: CPC002-5270 (a pillow listing
+// put in this family by mistake) and two children whose bullet 3 describes a pillow cover — the same sentence
+const XSELL5 = c => `DESIGN: Marigold print in ${c} — this tablecloth pairs beautifully with coordinating Cotton Print Club napkins, table runners, pillow covers and quilts.`;
+const PILLOW_INC = 'INCLUDES: 1 pillow cover with a zipper closure for pillow insertion.';
+const PILLOW_KID = { sku: 'CPC002-5270', c: 'Sand Beige', z: '18x18', shape: 'Square', t: 'Ridhi Sand Beige Hand Block Print Throw Pillow Cover 18x18 Inch',
+  bl: ['SIZE: 18x18 Inch — these throw pillow covers are soft and fit an 18 inch insert.', 'MATERIAL: 100% cotton, soft and thick; hand block printed by artisans with carved wooden blocks.', PILLOW_INC,
+    'CARE: Machine wash cold with like colours; tumble dry low; iron warm.', 'DESIGN: Marigold print in Sand Beige — goes with plain plates and with patterned ones.'],
+  d: DESC('Sand Beige', '18x18'), kw: 'pillow cover sand beige', va: { color: 'Sand Beige', size: '18x18', item_shape: 'Square', material: 'Cotton' } };
+const kidsOf = o => (o && o.pillow ? KIDS.concat([PILLOW_KID]) : KIDS);
+const blOf = (o, k, bl) => {
+  let out = bl;
+  if (o.xsell) out = out.map((b, i) => (i === 4 ? XSELL5(k.c) : b));
+  if (o.pillow && ['RTC306-9060', 'RTC307-12080'].includes(k.sku)) out = out.map((b, i) => (i === 2 ? PILLOW_INC : b));
+  return out;
+};
 function cacheOf(at, o) {
   o = o || {};
   const items = {}, cat = {};
-  KIDS.forEach(k => {
-    items[k.sku] = { sku: k.sku, asin: A(k.sku), b: 'SP', as: o.noLive ? 'DISCOVERABLE' : 'BUYABLE,DISCOVERABLE', pt: 'TABLECLOTH', t: smallOf(o, k, k.t), bl: wrongBl(o, k, smallOf(o, k, k.bl)), d: wrongD(o, k, smallOf(o, k, k.d)), hl: [], kw: k.kw, lvl: 'child', psku: PARENT, theme: 'COLOR/SIZE', itk: 'tablecloths',
+  kidsOf(o).forEach(k => {
+    items[k.sku] = { sku: k.sku, asin: A(k.sku), b: 'SP', as: o.noLive ? 'DISCOVERABLE' : 'BUYABLE,DISCOVERABLE', pt: 'TABLECLOTH', t: smallOf(o, k, k.t), bl: blOf(o, k, wrongBl(o, k, smallOf(o, k, k.bl))), d: wrongD(o, k, smallOf(o, k, k.d)), hl: [], kw: k.kw, lvl: 'child', psku: PARENT, theme: 'COLOR/SIZE', itk: 'tablecloths',
       va: k.va, img: {}, iss: [], readAt: at, rs: 'Active', price: 40, ch: 'AMAZON_NA', rAt: at, fba: o.noLive ? 0 : 5, fyp: null, inSupReport: false, sup: null };
     cat[A(k.sku)] = { asin: A(k.sku), t: k.t, brand: '', img: {}, pa: [A(PARENT)], kids: [], theme: 'COLOR/SIZE', tattrs: [], vals: {}, bc: 'Home & Kitchen', rk: { main: null, sub: null }, aplus: null, readAt: at };
   });
@@ -97,10 +112,10 @@ async function setup(o) {
   C.setHealthLoaded(true);
   C.LI_WS.stored = true;
   C.SP.log = []; C.FA.log = [];
-  C.HEALTH.SP = { at: new Date(), rows: KIDS.map(k => ({ brand: 'SP', sku: k.sku, asin: A(k.sku), parent: A(PARENT), title: k.t, qty: o.noLive ? 0 : 5, status: o.noLive ? 'Inactive' : 'Active', channel: 'AMAZON_NA', price: 40, aplus: true, aplusAt: now, checked: now,
+  C.HEALTH.SP = { at: new Date(), rows: kidsOf(o).map(k => ({ brand: 'SP', sku: k.sku, asin: A(k.sku), parent: A(PARENT), title: k.t, qty: o.noLive ? 0 : 5, status: o.noLive ? 'Inactive' : 'Active', channel: 'AMAZON_NA', price: 40, aplus: true, aplusAt: now, checked: now,
     content: { titleLen: k.t.length, images: 8, bullets: 5, descLen: 300, title: k.t } })) };
   C.HEALTH.CPC = { at: new Date(), rows: [] };
-  C.setCat('SP', Object.fromEntries(KIDS.map(k => [k.sku, { subcat: 'Tablecloth', color: k.va.color, size: k.va.size }])));
+  C.setCat('SP', Object.fromEntries(kidsOf(o).map(k => [k.sku, { subcat: 'Tablecloth', color: k.va.color, size: k.va.size }])));
   const mem = { copy: null };
   C.lmStoreUse({ get: async () => mem.copy, put: async c => { mem.copy = JSON.parse(JSON.stringify(c)); return true; } });
   await C.lmEnsure(); await C.lmRefresh();
@@ -395,7 +410,8 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     ok('the default model: the majority group, a child with no other product\'s words — not RTC305-12080 even though it was copied', sk.group === sk.groups[0] && sk.model.m.sku !== 'RTC305-12080' && sk.model.m.sku !== 'RTC306-9060' && !sk.model.wrong.length, sk.model.m.sku);
     D.setClWizard(true); D.getCL().step = 2;
     let h = html(D);
-    ok('the family card: "Wrong product in the family" — both, with their sentence; the model has none', /data-fy-wrong/.test(h) && /⚠ Bullet 3 talks about pillow covers — wrong product — RTC305-12080: "INCLUDES: 1 pillow cover with a hidden zipper;"/.test(strip(h)) && /The description talks about pillow covers — wrong product — RTC306-9060: "Pairs with our cushion covers\."/.test(strip(h)) && /the model RTC30[5-7]-[0-9R]+ has none/.test(strip(h)), (strip(h).match(/Wrong product in the family.{0,400}/) || [''])[0]);
+    ok('the family card: "Wrong product in the family" — "2 children describe a pillow cover: RTC305-12080, RTC306-9060", each sentence; the model has none', /data-fy-wrong/.test(h) && /⚠ 2 children describe a pillow cover: RTC305-12080, RTC306-9060/.test(strip(h))
+      && /Bullet 3 — RTC305-12080: "INCLUDES: 1 pillow cover with a hidden zipper;"/.test(strip(h)) && /The description — RTC306-9060: "This cushion cover closes with a zipper\."/.test(strip(h)) && /the model RTC30[5-7]-[0-9R]+ has none/.test(strip(h)), (strip(h).match(/Wrong product in the family.{0,500}/) || [''])[0]);
     D.setClWizard(false);
     await D.clPrepare();
     ok('Prepare from the clean model: the new child has no wrong product', !D.fyWrongOf(D.fyNewText()).length && /^INCLUDES: 1 Tablecloth 90x60 Inch/.test(D.getCL().ai.bullets.text[2]));
@@ -412,9 +428,11 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     ok('Replace → bullet 3 "INCLUDES: 1 Tablecloth 90x60 Inch." — the heading kept, both pillow sentences gone; nothing else changed; no flag left', L.ai.bullets.text[2] === 'INCLUDES: 1 Tablecloth 90x60 Inch.' && L.ai.bullets.text.filter((b, i) => i !== 2).every(b => !/pillow|zipper/i.test(b)) && !(L.ai.bullets.left || []).some(x => /wrong product/.test(x)) && !/data-fy-wrong-new/.test(html(D)), L.ai.bullets.text[2]);
     ok('…the family\'s headings still exactly', D.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' '));
     // a description sentence: our product's use sentence in its place
-    D.getCL().desc = 'A Rust Orange tablecloth, 90x60 inches.\n\nPairs with our cushion covers. From Ridhi.';
+    D.getCL().desc = 'A Rust Orange tablecloth, 90x60 inches.\n\nThis cushion cover closes with a zipper. From Ridhi.';
     D.fyReplace('desc', -1);
-    ok('a description sentence about cushion covers → "A tablecloth for the dining table, …" (what the product is for — no fact invented); the rest kept', /^A Rust Orange tablecloth, 90x60 inches\.\s+A tablecloth for the dining table, the kitchen table, everyday meals, dinner parties and holiday gatherings\. From Ridhi\.$/.test(D.getCL().desc), D.getCL().desc);
+    ok('a description sentence describing a cushion cover → "A tablecloth for the dining table, …" (what the product is for — no fact invented); the rest kept', /^A Rust Orange tablecloth, 90x60 inches\.\s+A tablecloth for the dining table, the kitchen table, everyday meals, dinner parties and holiday gatherings\. From Ridhi\.$/.test(D.getCL().desc), D.getCL().desc);
+    D.getCL().desc = 'A Rust Orange tablecloth. Pairs with our cushion covers. From Ridhi.';
+    ok('…but "Pairs with our cushion covers." (a cross-sell) is not flagged and Replace leaves it', !D.fyWrongOf({ desc: D.getCL().desc }).length && (D.fyReplace('desc', -1), D.getCL().desc === 'A Rust Orange tablecloth. Pairs with our cushion covers. From Ridhi.'));
     D.setClWizard(false);
     // step 3: a row whose text still talks about another product → per row, Check rows (a warning), Replace there too
     D.clAiUseAll();
@@ -429,6 +447,36 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     D.fyClick({ dataset: { fy: 'repl', fyF: 'bullets', fyI: '3' } });
     ok('…Replace → every row: "CARE: A tablecloth for the dining table, …"; no wrong product left', rows().every(r => /^CARE: A tablecloth for the dining table/.test(D.ffContent(r).bullets[3]) && !D.fyRowCheck(r, D.ffRows()).wrong.length), D.ffContent(rows()[1]).bullets[3]);
     D.setClWizard(false);
+  }
+
+  console.log('== 10 · cross-sell is a companion, not the wrong product; only "this item is a pillow cover" is flagged; grouped on the card ==');
+  {
+    AIR.status = 'off';
+    const D = await setup({ xsell: true, pillow: true });
+    D.getCL().pt = 'TABLECLOTH';
+    const xs = t => !D.fyWrongOf({ bullets: [t] }).length;
+    ok('the cross-sell sentence is NOT flagged: "… this tablecloth pairs beautifully with coordinating Cotton Print Club napkins, table runners, pillow covers and quilts."', xs(XSELL5('Indigo Blue')));
+    ok('…nor after "matching", "goes with", "complements", "also see", "collection", "explore our"', xs('DESIGN: Add matching pillow covers.') && xs('DESIGN: It goes well with our cushion covers.') && xs('DESIGN: It complements our quilts.') && xs('DESIGN: Also see our duvet covers.') && xs('DESIGN: From the Marigold collection of quilts and pillow covers.') && xs('DESIGN: Explore our pillow covers.'));
+    const fl = t => (D.fyWrongOf({ bullets: [t] })[0] || {}).msg || '';
+    ok('flagged only when it describes THIS item as another product: "these throw pillow covers are soft", "zipper closure for pillow insertion"', fl('SIZE: 18x18 Inch — these throw pillow covers are soft.') === 'Bullet 1 talks about pillow covers — wrong product' && fl('INCLUDES: 1 cover with a zipper closure for pillow insertion.') === 'Bullet 1 talks about pillow covers — wrong product');
+    ok('…a sentence that cross-sells AND describes ("this pillow cover pairs with our napkins") is still flagged (the pillow word comes first)', fl('DESIGN: This pillow cover pairs with our napkins.') === 'Bullet 1 talks about pillow covers — wrong product');
+    D.getCL().pt = '';
+    await D.clClone('RTC305-12080');
+    Object.assign(D.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
+    const sk = D.fyFamily();
+    const flagged = sk.rows.filter(r => r.wrong.length).map(r => r.m.sku);
+    ok('the family (8 children, every bullet 5 a cross-sell): only CPC002-5270, RTC306-9060, RTC307-12080 flagged — CPC002-5270\'s pillow bullets (1 and 3), its title and search terms; never a bullet 5', flagged.join() === 'CPC002-5270,RTC306-9060,RTC307-12080'
+      && sk.rows.find(r => r.m.sku === 'CPC002-5270').wrong.map(w => w.where).join() === 'The title,Bullet 1,Bullet 3,The search terms' && sk.rows.every(r => !r.wrong.some(w => w.where === 'Bullet 5')), JSON.stringify(sk.rows.filter(r => r.wrong.length).map(r => [r.m.sku, r.wrong.map(w => w.where)])));
+    ok('…the default model is a clean child of the majority group', !sk.model.wrong.length && sk.group === sk.groups[0], sk.model.m.sku);
+    const w = D.fyWrongHtml(sk), ws = strip(w);
+    ok('the card: the true wrong-product children first with a count — "3 children describe a pillow cover: CPC002-5270, RTC306-9060, RTC307-12080"', (w.match(/data-fy-wrong-prod/g) || []).length === 1 && /⚠ 3 children describe a pillow cover: CPC002-5270, RTC306-9060, RTC307-12080/.test(ws), ws.slice(0, 300));
+    ok('…each sentence once: "Bullet 3 — same sentence in 3 children" (show children → the 3 SKUs) first, then CPC002-5270\'s own (title, bullet 1, search terms)', (w.match(/data-fy-wg>/g) || []).length === 4 && /Bullet 3 — same sentence in 3 children: "INCLUDES: 1 pillow cover with a zipper closure for pillow insertion\." show children/.test(ws)
+      && /<div class="muted" data-fy-wg-skus>CPC002-5270, RTC306-9060, RTC307-12080<\/div>/.test(w) && ws.indexOf('Bullet 3 — same sentence') < ws.indexOf('Bullet 1 — CPC002-5270'), ws.slice(0, 500));
+    // 310 children with the same sentence: one line, not 310
+    const many = Array.from({ length: 310 }, (x, i) => ({ sku: `CPC9${String(i).padStart(3, '0')}-9060`, t: `Ridhi Shade ${i} Cotton Cover 18x18 Inch`, bl: ['SIZE: 18x18 Inch.', 'MATERIAL: cotton.', 'INCLUDES: 1 cover.', 'CARE: wash.', `DESIGN: Shade ${i} — these throw pillow covers are soft.`], d: '', kw: '', va: { color: `Shade ${i}`, size: '18x18' } }));
+    D.getCL().pt = 'TABLECLOTH';
+    const big = D.fyWrongHtml(D.fySkeleton(many, ''));
+    ok('310 children with the same sentence (their own colour in it): ONE line "Bullet 5 — same sentence in 310 children", the count "310 children describe a pillow cover: … (+304)"', (big.match(/data-fy-wg>/g) || []).length === 1 && /Bullet 5 — same sentence in 310 children/.test(strip(big)) && /310 children describe a pillow cover: CPC9000-9060, .* … \(\+304\)/.test(strip(big)) && (big.match(/data-fy-wg-skus>([^<]*)</) || ['', ''])[1].split(', ').length === 310, strip(big).slice(0, 300));
   }
 
   console.log('== 5 · ListingAI.gs: the follow_family task (deployed by Umesh) ==');

@@ -27,7 +27,10 @@
  *     type's words (pillow, cushion, zipper, pillow insert in a tablecloth family; tablecloth, napkin in a pillow family — a group's own
  *     companions never count). The default model is the majority group's child without any; each one is flagged on the family card and
  *     in the new child ("Bullet 3 talks about pillow covers — wrong product"), with "Replace this sentence" (our rules' sentence for this
- *     product); step 3 says it per row and in Check rows (a warning).
+ *     product); step 3 says it per row and in Check rows (a warning). Only a sentence that describes THIS item as another product counts —
+ *     a cross-sell mention after "pairs with / coordinating / matching / goes with / complements / also see / collection" never does; the
+ *     card groups them: per product "3 children describe a pillow cover: …", then each sentence once ("Bullet 5 — same sentence in 310
+ *     children", show children).
  * Every name starts with fy / FY. */
 
 const FY_READ_MAX = 8;                 // siblings read from Amazon when the listing cache has none of them (read-only)
@@ -519,9 +522,7 @@ function fyCardHtml() {
     + (sk.flags.length ? `<div class="cn-row"><button type="button" class="ghost im-b" data-fy="fixprep">Fix the whole family — prepare it (nothing is sent)</button></div>` : '') + fyFixHtml();
   const note = CL.fy && CL.fy.note ? `<div class="ff-warn" data-fy-note>${fyEsc(CL.fy.note)}</div>` : '';
   // another product type's words: in the family's children (the model first), and in the new child — each with "Replace this sentence"
-  const kidsWrong = [md].concat(sk.rows.filter(r => r !== md)).filter(r => r.wrong.length);
-  const fam = kidsWrong.length ? `<div class="fy-wrong" data-fy-wrong><b>Wrong product in the family</b>${kidsWrong.map(r => r.wrong.map(w => `<div class="ff-warn">⚠ ${fyEsc(w.msg)} <small class="muted">— ${fyEsc(r.m.sku)}${r === md ? ' (the model)' : ''}: "${fyEsc(w.sentence.length > 110 ? w.sentence.slice(0, 110) + '…' : w.sentence)}"</small></div>`).join('')).join('')}`
-    + (md.wrong.length ? '' : `<small class="muted">the model ${fyEsc(md.m.sku)} has none — the new child is written from it</small>`) + '</div>' : '';
+  const fam = fyWrongHtml(sk);
   const mine = CL.colour || CL.size || (CL.ai && Object.keys(CL.ai).length) ? fyWrongOf(fyNewText()) : [];
   const newWrong = mine.length ? `<div class="fy-wrong" data-fy-wrong-new><b>In the new child</b>${mine.map(w => `<div class="ff-warn">⚠ ${fyEsc(w.msg)} <small class="muted">"${fyEsc(w.sentence.length > 110 ? w.sentence.slice(0, 110) + '…' : w.sentence)}" → "${fyEsc(fyRulesSentence(w.f === 'bullets' ? (fyHead(fyBl(fyNewText().bullets)[w.i]) || {}).key : ''))}"</small> ${fyReplBtn(w)}</div>`).join('')}</div>` : '';
   const cmp = sk.rows.length ? `<details class="fy-cmpbox" data-fy-cmp><summary>Compare with siblings</summary>${fyCompareTable(fyStep2Cols(sk))}</details>` : '';
@@ -704,13 +705,25 @@ function fyGroupOf(pt) {
 }
 // the sentences of a text (each keeps its own end: . ! ? ;)
 const fySentences = s => String(s || '').match(/[^.!?;]+(?:[.!?;]+|$)/g) || [];
-/** Another product type's word in a text: { word, product, sentence } or null. */
+// one of the product named in words ("3 children describe a pillow cover")
+const FY_ONE = { tablecloths: 'a tablecloth', napkins: 'a napkin', placemats: 'a placemat', 'table runners': 'a table runner', coasters: 'a coaster', 'kitchen towels': 'a kitchen towel',
+  aprons: 'an apron', 'pillow covers': 'a pillow cover', 'duvet covers': 'a duvet cover', quilts: 'a quilt', curtains: 'a curtain', bags: 'a bag', kaftans: 'a kaftan' };
+/* A CROSS-SELL sentence names other products as companions, not as this item: the other product's word comes AFTER "pairs (beautifully)
+ * with", "coordinating", "matching", "goes with", "complements", "also see", "collection", "shop / explore our" … — never flagged
+ * ("pairs beautifully with coordinating Cotton Print Club napkins, table runners … quilts"). */
+const FY_XSELL = /\b(?:pairs?\b(?:\s+\w+){0,2}\s+with|coordinat\w*|matching|match(?:es)?\s+(?:with|our|the)|goes?\s+(?:\w+\s+)?with|complement\w*|also\s+see|see\s+also|collections?|(?:shop|explore|discover|browse)\s+(?:the|our)|also\s+available|sold\s+separately|range\s+of)\b/i;
+/** A sentence that describes THIS item as another product type ("these throw pillow covers are soft", "zipper closure for pillow insertion"):
+ *  { word, product, one, sentence } — a companion mention after a cross-sell phrase is not one. null when none. */
 function fyWrongIn(text, group) {
   if (!group || !text) return null;
-  for (const e of FY_WRONG) {
-    if (e.group === group) continue;
-    const m = String(text).match(e.re);
-    if (m) return { word: m[2], product: e.product, sentence: (fySentences(text).find(x => e.re.test(x)) || String(text)).trim() };
+  for (const sen of fySentences(text)) {
+    for (const e of FY_WRONG) {
+      if (e.group === group) continue;
+      const m = sen.match(e.re);
+      if (!m) continue;
+      if (FY_XSELL.test(sen.slice(0, m.index + m[1].length))) continue;            // after a cross-sell phrase: a companion
+      return { word: m[2], product: e.product, one: FY_ONE[e.product] || e.product, sentence: sen.trim() };
+    }
   }
   return null;
 }
@@ -725,6 +738,35 @@ function fyWrongOf(c, pt) {
   add('desc', -1, 'The description', c.desc);
   add('kw', -1, 'The search terms', c.kw);
   return out;
+}
+/** The family card's "Wrong product in the family", grouped: per product the children that describe themselves as it, most first
+ *  ("3 children describe a pillow cover: CPC002-5270, …"), then each sentence once with how many children have it ("Bullet 3 — same
+ *  sentence in 310 children", "show children" opens the SKUs). */
+function fyWrongHtml(sk) {
+  const md = sk.model;
+  const by = new Map();
+  sk.rows.forEach(r => r.wrong.forEach(w => {
+    const p = by.get(w.product) || { one: w.one || w.product, skus: new Set(), sents: new Map() };
+    p.skus.add(r.m.sku);
+    // the same sentence: as written with each child's own colour / size marked ({colour} {size}), in any case
+    const key = w.where + '|' + fyGeneral(w.sentence, r.f).toLowerCase().replace(/\s+/g, ' ').trim();
+    const g = p.sents.get(key) || { where: w.where, sentence: w.sentence, msg: w.msg, rows: [] };
+    g.rows.push(r);
+    p.sents.set(key, g);
+    by.set(w.product, p);
+  }));
+  if (!by.size) return '';
+  const cut = s => (s.length > 110 ? s.slice(0, 110) + '…' : s);
+  const prods = [...by.values()].sort((a, b) => b.skus.size - a.skus.size);
+  return `<div class="fy-wrong" data-fy-wrong><b>Wrong product in the family</b> <small class="muted">sentences that describe the item as another product — a companion mention ("pairs with … napkins") is not one</small>`
+    + prods.map(p => {
+      const skus = [...p.skus];
+      const n = skus.length;
+      return `<div class="ff-warn" data-fy-wrong-prod>⚠ <b>${n} child${n === 1 ? '' : 'ren'} describe${n === 1 ? 's' : ''} ${fyEsc(p.one)}:</b> ${fyEsc(skus.slice(0, 6).join(', '))}${n > 6 ? ` … (+${n - 6})` : ''}${p.skus.has(md.m.sku) ? ' — including the model' : ''}</div>`
+        + [...p.sents.values()].sort((a, b) => b.rows.length - a.rows.length).map(g => `<details class="fy-wg" data-fy-wg><summary>${fyEsc(g.where)} — ${g.rows.length > 1 ? `same sentence in ${g.rows.length} children` : fyEsc(g.rows[0].m.sku)}: "${fyEsc(cut(g.sentence))}"${g.rows.length > 1 ? ' <small class="muted">show children</small>' : ''}</summary>`
+          + `<div class="muted" data-fy-wg-skus>${g.rows.map(r => fyEsc(r.m.sku) + (r === md ? ' (the model)' : '')).join(', ')}</div></details>`).join('');
+    }).join('')
+    + (md.wrong.length ? '' : `<small class="muted">the model ${fyEsc(md.m.sku)} has none — the new child is written from it</small>`) + '</div>';
 }
 // our product's word and its own use (create-new.js CN_USE), the new child's size as the family writes it
 function fyProductWord() { const p = (CL.wb && CL.wb.product) || (typeof cnProductOf === 'function' ? cnProductOf(CL.pt) : '') || String(CL.pt || '').toLowerCase().replace(/_/g, ' '); return String(p || '').trim(); }

@@ -377,5 +377,11 @@ when different) change.
   group's child without any. Flagged on the family card ("Bullet 3 talks about pillow covers — wrong product", each child, its sentence)
   and in the new child, with "Replace this sentence": our rules' sentence for this product (an Includes line → "1 Tablecloth 90x60 Inch.";
   else what the product is for — nothing invented), heading kept. Step 3: per row, in the open row (Replace there too) and in Check rows (a warning).
-- Tests: `tests/family-format-test.js` (88); `listing-ai-newlisting-test.js` sets the follow_family blocks aside when it compares
+- **Only real wrong product (less noise):** a sentence counts only when it describes THIS item as another product ("these throw pillow
+  covers are soft", "zipper closure for pillow insertion"). A cross-sell mention — the other product named after "pairs (beautifully) with",
+  "coordinating", "matching", "goes with", "complements", "also see", "collection", "shop / explore our", "sold separately" — is a
+  companion, never flagged ("this tablecloth pairs beautifully with coordinating Cotton Print Club napkins, table runners … quilts"). The card
+  groups them: per product the children first with a count ("3 children describe a pillow cover: CPC002-5270, …"), then each sentence once
+  ("Bullet 3 — same sentence in 310 children", show children).
+- Tests: `tests/family-format-test.js` (98); `listing-ai-newlisting-test.js` sets the follow_family blocks aside when it compares
   ListingAI.gs with its baseline.
