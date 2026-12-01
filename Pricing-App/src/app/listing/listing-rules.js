@@ -1457,8 +1457,9 @@ function lrTitleFix(row, ctx, o) {
     const own = lrSwFacts(r, cfg, null, { title: t }).colour;
     const fl = Object.assign({}, f, { colour: [f.colour, own].find(c => c && String(c).split(/\s+/).some(w => w.length > 2 && lrHas(t, w))) || f.colour });
     if (LR_TF_GUARD) {
-      /* 7 THE REMOVE-ALLOWLIST (22 Nov 2026): ONLY the material, the approved filler (whole phrases), the 74–75 short forms and — last — the
-       * shape word may go (lrShortenTitle). Every other word stays: brand, colour, product (any product, known or not), size, "Inch". */
+      /* 7 THE REMOVE-ALLOWLIST (22 Nov 2026; 2 Dec 2026: the shape is an identity word — never dropped): ONLY the low-value filler (whole
+       * phrases), a word said a second time, the material and the 74–75 short forms may go (lrShortenTitle). Every other word stays: brand,
+       * colour, product (any product, known or not), shape, size, "Inch". Still too long: held, "Only important words left — edit by hand". */
       t = lrShortenTitle(t, { max, min: lenRule && +(lenRule.params || {}).min || 0, shortFrom: lrAllow(cfg).shortFrom,
         names: f.names || [], keep: [fl.colour].concat(lrBrandWords(r, cfg)).filter(Boolean) }).after;
     } else {
@@ -1472,27 +1473,28 @@ function lrTitleFix(row, ctx, o) {
   // the rule before 22 Nov (debugTitleFix's "before"): whatever the suggestion-words rule left, held only when still too long
   if (!LR_TF_GUARD) return { before, after: t, fixes, held: t.length > max ? `${LR_SW_IMPORTANT} (${t.length} characters, over ${max})` : '', probs };
   // 8 NOTHING PROTECTED IS LOST (22 Nov 2026): the brand, the product's own name, the colour the title had, and the size it now carries
-  // must all still be there, within the length — else no suggestion at all: "Can't fit: needs a manual title".
+  // must all still be there, within the length — else no suggestion at all: "Only important words left — edit by hand".
   const lost = lrTitleLost(before, t, r, cfg, f, fixes);
   // THE SAFETY CHECK (22 Nov 2026): every word of the corrected title that is not on the remove-allowlist is still in the new one
   const missing = lrTitleMissing(pre, t, { names: f.names || [], keep: [f.colour].concat(lrBrandWords(r, cfg)).filter(Boolean) });
   if (t.length > max || lost.length || missing.length) {
     held = lost.length || missing.length
       ? `${LR_BLOCKED} — it would lose ${lost.concat(missing.map(w => `"${w}"`)).join(', ')}`
-      : `${LR_CANT_FIT} (${t.length} characters, over ${max})`;
+      : `${LR_SW_IMPORTANT} (${t.length} characters, over ${max})`;
     return { before, after: before, fixes: [], held, probs };
   }
   return { before, after: t, fixes, held, probs };
 }
-const LR_CANT_FIT = 'Can\'t fit: needs a manual title';
 const LR_BLOCKED = 'Blocked by the safety check';
 
 /* ================= THE TITLE REMOVE-ALLOWLIST (22 Nov 2026) — the ONE place that says what a title suggestion may take out =================
- * When a title is too long, ONLY these may go, in this order: (a) the material ("100% Cotton", "Pure Cotton", "Cotton", "Linen" and the
- * comma each leaves — lrDropMaterial), (b) the approved filler below, whole phrases, the last one first (a joining word it leaves dangling —
- * "for", "with", "and", "&" — goes with it), (c) the 74–75 short forms (lrSwShortForms), (d) last, the shape word (Square, Round, Rectangle,
- * Oval). Every other word stays — brand, colour, product (any product, even one Sellora has never seen), size, "Inch" — and the word order
- * never changes. Still too long: no suggestion ("Can't fit: needs a manual title"). lrTitleMissing is the safety check every suggestion
+ * When a title is too long, ONLY these may go, in this order (2 Dec 2026): (a) the low-value filler below — gift, Indian, decorative,
+ * vintage, the uses — whole phrases, the last one first (a joining word it leaves dangling — "for", "with", "and", "&" — goes with it),
+ * (b) a word said a second time (its second time), (c) the material ("100% Cotton", "Pure Cotton", "Cotton", "Linen" and the comma each
+ * leaves — lrDropMaterial), (d) the 74–75 short forms (lrSwShortForms — never a size's). NEVER the shape word (Square, Round, Rectangle,
+ * Oval — an identity word in our rules). Every other word stays — brand, colour, product (any product, even one Sellora has never seen),
+ * shape, size, "Inch" — and the word order never changes. Still too long: no suggestion, held — "Only important words left — edit by hand".
+ * lrTitleMissing is the safety check every suggestion
  * passes (Fix, Fix all, Fix all titles, ✨ AI title): every word of the old title that is not on this list must be in the new one.
  * A filler phrase never cuts a product phrase in half ("Dining Table Cover": only "Dining" may go, "Table Cover" stays whole); it may take
  * a word off a product phrase only when what is left is itself a product ("Dinner Napkins" → "Napkins"). To allow another filler: add it
@@ -1508,10 +1510,11 @@ const LR_TITLE_FILLER = [
   // praise and low-value words (the suggestion-words rule's low-value list; "Light" and "Neutral" left out — they can be a colour)
   'Gift Ideas', 'Indian', 'India', 'Colorful', 'Colourful', 'Beautiful', 'Elegant', 'Stylish', 'Cute', 'Lovely', 'Pretty', 'Nice', 'Perfect', 'Unique',
   'Best', 'Great', 'Amazing', 'Awesome', 'Fancy', 'Trendy', 'Attractive', 'Gorgeous', 'Premium', 'Luxury',
+  // vintage fillers (2 Dec 2026)
+  'Vintage Style', 'Vintage Look', 'Vintage', 'Retro',
 ];
 const LR_TITLE_JOINERS = new Set(['for', 'with', 'and', '&']);
 const LR_TITLE_MATERIAL_RE = /(?:\b100\s*%\s*)?(?:\b(?:pure|organic)\s+)?\b(?:cotton|linen)\b|\b100\s*%(?=[\s,]|$)/gi;
-const LR_TITLE_SHAPE_RE = /\b(?:square|rectangle|rectangular|oblong|round|circle|circular|oval)\b/gi;
 // A phrase as a whole-word pattern, plural-tolerant ("Dinner Napkin" finds "Dinner Napkins"): built once per phrase.
 const lrPhraseRe = p => new RegExp('(^|[^\\p{L}\\p{N}])(' + String(p).trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:s|es)?').join('\\s+') + ')(?=$|[^\\p{L}\\p{N}])', 'giu');
 const LR_TITLE_FILLER_RE = LR_TITLE_FILLER.slice().sort((a, b) => b.length - a.length).map(p => ({ p, re: lrPhraseRe(p) }));
@@ -1551,28 +1554,48 @@ function lrShortenTitle(text, o) {
   o = o || {};
   const max = +o.max || 75, min = +o.min || 0;
   const fits = x => x.length <= max;
-  let t = String(text || '');
-  if (fits(t)) return { after: t, fits: true };
-  // (a) the material
-  t = lrDropMaterial(t, { names: o.names || [], product: [], colour: (o.keep || [])[0] || '' }, fits, min);
-  // (b) the approved filler, whole phrases, the last one first — never under the length rule's minimum
+  const t0 = String(text || '');
+  if (fits(t0)) return { after: t0, fits: true };
+  const material = x => lrDropMaterial(x, { names: o.names || [], product: [], colour: (o.keep || [])[0] || '' }, fits, min);
+  // low-value words first; only when that order cannot fit within the length rule (its minimum), the material first — never the shape
+  const a = lrShortenSteps(t0, o, fits, min, material, false);
+  if (a.fits) return a;
+  const b = lrShortenSteps(t0, o, fits, min, material, true);
+  return b.fits ? b : a;
+}
+// The steps of lrShortenTitle, in order: (a) the low-value filler, (b) a word said a second time, (c) the material, (d) the short forms.
+// materialFirst: the material before (a) — tried only when the usual order cannot fit.
+function lrShortenSteps(t0, o, fits, min, material, materialFirst) {
+  let t = t0;
+  if (materialFirst) t = material(t);
+  // (a) the low-value filler (gift, Indian, decorative, vintage, the uses), whole phrases, the last one first — never under the minimum
   for (let k = 0; k < 30 && !fits(t); k++) {
     const next = lrTitleFillerHits(t, o).reverse().map(h => lrTitleCut(t, h.s, h.e)).find(x => x.length >= min);
     if (!next) break;
     t = next;
   }
-  // (c) the short forms, only at 74–75
-  const short = () => { if (!fits(t)) { const sh = lrSwShortForms(t, fits, +o.shortFrom || lrAllow((typeof LR !== 'undefined' && LR) || LR_DEFAULT).shortFrom); if (sh) t = sh.text; } };
-  short();
-  // (d) last, the shape word — the last one first, never inside the product's own name
-  for (let k = 0; k < 3 && !fits(t); k++) {
-    const keepSp = [].concat(o.names || []).filter(Boolean).flatMap(p => lrSpans(t, lrPhraseRe(p)));
-    const hits = [...t.matchAll(LR_TITLE_SHAPE_RE)].filter(m => !keepSp.some(g => g.s < m.index + m[0].length && m.index < g.e));
-    if (!hits.length) break;
-    const h = hits[hits.length - 1];
-    t = lrTitleCut(t, h.index, h.index + h[0].length);
-    short();
+  // (b) a word said a second time: its LAST repeat goes (never a number or size, "Inch", a joining word, the colour or the brand, and never
+  // a word inside a longer product phrase — "Napkins Set", "Table Cover" stay whole)
+  for (let k = 0; k < 10 && !fits(t); k++) {
+    const guard = [].concat(o.keep || []).filter(p => p && String(p).trim().length > 1).flatMap(p => lrSpans(t, lrPhraseRe(p)))
+      .concat(LR_TITLE_PRODUCT_RE.flatMap(({ p, re }) => (/\s/.test(String(p).trim()) ? lrSpans(t, re) : [])));
+    const seen = new Set();
+    let cut = null;
+    for (const m of t.matchAll(/(^|[^\p{L}\p{N}])(\p{L}{3,})(?=$|[^\p{L}\p{N}])/gu)) {
+      const st = m.index + m[1].length, en = st + m[2].length, key = lrSwKey(m[2]);
+      if (!key || /^inch(es)?$/i.test(m[2]) || LR_TITLE_JOINERS.has(m[2].toLowerCase()) || guard.some(g => g.s < en && st < g.e)) continue;
+      if (seen.has(key)) cut = { s: st, e: en }; else seen.add(key);
+    }
+    if (!cut) break;
+    const next = lrTitleCut(t, cut.s, cut.e);
+    if (next.length < min) break;
+    t = next;
   }
+  // (c) the material
+  if (!materialFirst) t = material(t);
+  // (d) the short forms, only at 74–75 (never a size's)
+  if (!fits(t)) { const sh = lrSwShortForms(t, fits, +o.shortFrom || lrAllow((typeof LR !== 'undefined' && LR) || LR_DEFAULT).shortFrom); if (sh) t = sh.text; }
+  // NEVER the shape word (2 Dec 2026): still too long → the caller holds it ("Only important words left — edit by hand")
   return { after: t, fits: fits(t) };
 }
 // A title's words as the safety check compares them: case aside; "18x18" = "18 x 18"; Inch = Inches = In = "; Set of 4 = 4 Pack; Pcs = Pieces.
@@ -1590,7 +1613,7 @@ function lrTitleMissing(oldT, newT, o) {
   o = o || {};
   let t = String(oldT || '').replace(LR_TITLE_MATERIAL_RE, ' ');
   lrTitleFillerHits(t, o).sort((a, b) => b.s - a.s).forEach(h => { t = t.slice(0, h.s) + ' ' + t.slice(h.e); });
-  t = t.replace(LR_TITLE_SHAPE_RE, ' ');
+  // (2 Dec 2026) the shape word stays protected: a suggestion that drops it is blocked
   const allow = new Set([].concat(o.allow || []).flatMap(lrTitleWords));
   const now = new Set(lrTitleWords(newT));
   return [...new Set(lrTitleWords(t).filter(w => !LR_TITLE_JOINERS.has(w) && !allow.has(w) && !now.has(w)))];

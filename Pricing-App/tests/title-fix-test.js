@@ -157,10 +157,11 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
       D1: 'Ridhi Cloth Napkins 100% Cotton 14 x 20 Inch Block Print - Teal',
       // THE REMOVE-ALLOWLIST (22 Nov 2026): too long → only the material, the approved filler (whole phrases), the 74–75 short forms and —
       // last — the shape go; every other word stays ("Dinner" goes, "Napkins" stays; "Napkins Set" stays whole)
-      L1: 'Ridhi Cloth Napkins 18 x 18 Inch Block Print Reusable Napkins - Ivory',
-      K1: 'Ridhi Block Print Cloth Napkins 20 x 20 Inch Reusable Dinner - Mustard',
-      M1: 'Ridhi Cloth Napkins 18 x 18 Inch Block Print Reusable Napkins - Olive',
-      C1: 'Ridhi Cloth Napkins 20 x 20 Inch Block Print Reusable Napkins Set - Black',
+      // (2 Dec 2026) the low-value words go FIRST ("Reusable", "Dinner", the uses), then a word said twice, then the material — never the shape
+      L1: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Napkins - Ivory',
+      K1: 'Ridhi Block Print Cloth Napkins 100% Cotton 20 x 20 Inch Reusable - Mustard',
+      M1: 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Napkins - Olive',
+      C1: 'Ridhi Cloth Napkins 20 x 20 Inch Block Print Napkins Set - Black',
     };
     Object.entries(expect).forEach(([sku, t]) => ok(`${sku} → "${t}"`, p(sku).ok && p(sku).after === t, p(sku).after + ' · ' + p(sku).why));
     const diff = (x, y) => { const a = x.split(' '), b = y.split(' '); return a.length === b.length ? a.filter((w, i) => w !== b[i]).length : -1; };
@@ -183,10 +184,10 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
 
     console.log('== held back, with the reason — nothing guessed, nothing reordered ==');
     ok('A1: its mistakes corrected in place (Block Print; its "14x20" as written) — but its brand is not at the start, so it is held for a person (Sellora never reorders)', !p('A1').ok && /the brand is not at the start/.test(p('A1').why) && /^Napkins Ridhi/.test(p('A1').after), p('A1').why + ' · ' + p('A1').after);
-    // THE REMOVE-ALLOWLIST: X1 loses its material and "Reusable" — every other word (its second "Napkins", its long colour) stays, and it is
-    // still over 75 → no suggestion: "Can't fit: needs a manual title"
-    ok('X1: only the allowlist may go ("100% Cotton", "Reusable") — still over 75 with the rest → held back: "Can\'t fit: needs a manual title", nothing suggested',
-      !p('X1').ok && /^Can't fit: needs a manual title \(\d+ characters, over 75\)/.test(p('X1').why) && p('X1').after === KIDS.X1.title, p('X1').why + ' · ' + p('X1').after);
+    // THE REMOVE-ALLOWLIST: X1 loses "Reusable" and its material — every other word (its long colour) stays, and it is still over 75 →
+    // no suggestion: "Only important words left — edit by hand" (2 Dec 2026)
+    ok('X1: only the allowlist may go — still over 75 with the rest → held back: "Only important words left — edit by hand", nothing suggested',
+      !p('X1').ok && /^Only important words left — edit by hand \(\d+ characters, over 75\)/.test(p('X1').why) && p('X1').after === KIDS.X1.title, p('X1').why + ' · ' + p('X1').after);
 
     console.log('== the popup ==');
     const pop = C.el('spModalBox').innerHTML;
@@ -311,7 +312,7 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
       p2.after + ' · ' + p2.after.length + ' · ' + p2.shortForms + ' · ' + p2.why);
     C.ttClick({ dataset: { tt: 'cancel' } });
     const l1 = C.ttPlans('SP', C.ttRows('SP').filter(r => r.row.sku === 'L1'), C.hCtx()).get('L1');
-    ok('L1: only the allowlist goes ("100% Cotton", "for Kitchen Party", "Dinner") — "Napkins" stays, "Reusable" fits and stays, the print stays', l1.ok && !l1.dropped.length && /Block Print Reusable Napkins - Ivory$/.test(l1.after) && l1.after.length <= 75, l1.dropped + ' · ' + l1.after);
+    ok('L1: the low-value words go first ("for Kitchen Party", "Dinner", "Reusable") — the material then fits and stays, "Napkins" stays, the print stays', l1.ok && !l1.dropped.length && l1.after === 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch Block Print Napkins - Ivory' && l1.after.length <= 75, l1.dropped + ' · ' + l1.after);
   }
 
   console.log('== a long print in the template ("Hand Block Print"): "Hand" is never dropped (19 Nov 2026) ==');
@@ -328,14 +329,15 @@ const ready = C => wait(() => C.TT.run && C.TT.run.plans.length && !C.TT.run.tot
     const tc = (sku, color, size) => C.ttBuild('SP', C.HEALTH.SP.rows.find(r => r.sku === sku), C.hCtx(), { va: { color, size, material: 'Cotton', item_shape: 'Rectangle' } });
     const b1 = tc('TC1', 'Mustard', '102x60');
     // OUR TITLE FORMAT (20 Nov 2026): its own words and order; "Hand Block Print" (the family's words) put in its place, whole — "Hand" never dropped
-    // (2 Dec 2026) the size is never shortened ("102 x 60 Inch" stays as written) — so the shape goes last to fit
-    ok('TC1: "Hand Block Print" (as its sibling writes it) added, whole; to fit 75 "Cotton" and "Dining" go (the allowlist), "Table Cover" stays whole; the size "102 x 60 Inch" as written; the shape goes last; its own order kept',
-      b1.after === 'Ridhi Hand Block Print Tablecloth 102 x 60 Inch Table Cover - Mustard' && !b1.why && b1.fixWhat.includes('Missing "Hand Block Print"'), b1.after + ' · ' + b1.after.length + ' · ' + b1.why);
+    // (2 Dec 2026) the size is never shortened and the SHAPE is never dropped: with "Hand Block Print" put in, "Dining" and "Cotton" out it
+    // is still 79 — held, "Only important words left — edit by hand" (no suggestion that loses "Rectangle")
+    ok('TC1: "Hand Block Print" would be added, "Dining" and "Cotton" go — still 79 with "Rectangle" and "Table Cover" kept → held: "Only important words left — edit by hand"',
+      b1.after === 'Ridhi Rectangle Tablecloth 102 x 60 Inch Cotton Dining Table Cover - Mustard' && /^Only important words left — edit by hand \(79 characters, over 75\)/.test(b1.why || ''), b1.after + ' · ' + b1.after.length + ' · ' + b1.why);
     const b2 = tc('TC2', 'Red', '90x60');
     ok('…a title with no mistake is left exactly as it is', b2.after === 'Ridhi Tablecloth Rectangle 100% Cotton 90 x 60 Inch Hand Block Print - Red' && /no mistake/.test(b2.why), b2.after + ' · ' + b2.why);
     C.TT.read.set('SP|TC1', { va: { color: 'Mustard', size: '102x60', material: 'Cotton', item_shape: 'Rectangle' }, pt: 'TABLECLOTH', at: now });
     const p1 = C.ttPlans('SP', C.ttRows('SP').filter(r => r.row.parent === 'TCP'), C.hCtx()).get('TC1');
-    ok('…and it passes every title rule — ready to send', p1 && p1.ok && p1.after === 'Ridhi Hand Block Print Tablecloth 102 x 60 Inch Table Cover - Mustard', p1 && (p1.why || p1.after));
+    ok('…and Fix all titles holds it with that reason (never sendable without its shape)', p1 && !p1.ok && /^Only important words left — edit by hand/.test(p1.why || ''), p1 && (p1.why || p1.after));
   }
 
   console.log('== the rules re-check holds a new title back ==');

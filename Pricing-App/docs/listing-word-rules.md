@@ -47,3 +47,15 @@ listing, a sibling, the stock file, what was typed).
 
 Before Check with Amazon, a suggestion only (one click to take it, never blocking): a percent typed as a 5 (`1005 cotton` → **100% Cotton**),
 and a colour, fabric or material 1–2 letters off one the family already writes (`Nature Spring` → **Natural Spring**).
+
+## Long titles: the shape is never dropped (manager, 2 Dec 2026)
+
+- Rectangle / Square / Round / Oval is an **identity word**: no title suggestion ever drops it to fit the length (and the safety check
+  `lrTitleMissing` blocks any suggestion without it).
+- To fit, in this order (`lrShortenTitle`): **(a) low-value words** — gift, Indian, decorative, vintage (Vintage, Vintage Style, Retro),
+  the uses (for Kitchen, Party, Dinner, Reusable…), whole phrases, the last one first; **(b) a word said a second time** (its second time —
+  never inside a longer product phrase such as "Napkins Set"); **(c) the material** ("100% Cotton"); **(d) the non-size 74–75 short forms**.
+  Only when that order cannot fit the length rule's minimum is the material tried first.
+- Still too long with only important words left (brand, colour, print, shape, product, size): **held** — "Only important words left — edit by
+  hand (N characters, over 75)", no suggestion (Fix all titles, Listing Errors, the Workspace, the Optimiser, ✨ AI titles).
+- Tests: `tests/title-shape-test.js` (77-character titles), `title-product-test.js`, `title-fix-test.js`, `fix-all-test.js`.

@@ -144,8 +144,9 @@ if (require.main === module) {
   console.log('== A2 / A3: same meaning, and the brands ==');
   ok('CPC title "MY WHIMSICAL CORNER …" with Amazon brand "THE WHIMSICAL CORNER": no brand error', !A.hit('C1a', 'title_template') && A.ids('C1a') === '', A.ids('C1a') + ' ' + JSON.stringify(A.hit('C1a', 'title_template')));
   ok('"The Whimsical Corner" from the Brand words setting: no brand error', A.ids('C1b') === '', A.ids('C1b'));
-  // (2 Dec 2026) its size stays exactly as it writes it ("60 x 90 Inch") — never the family's way, never turned round
-  ok('a CPC title with no brand word at all: "Missing brand", and the fix puts the brand in front, every other word as it is — the size "60 x 90 Inch" exactly as written', (A.hit('C1c', 'title_template') || {}).detail === 'Missing brand' && /^Change only that — the title keeps its own words and order: "Whimsical Corner Tablecloth 60 x 90 Inch Block Print Table Cover - Red"\.$/.test(A.hit('C1c', 'title_template').fix), JSON.stringify(A.hit('C1c', 'title_template')));
+  // (2 Dec 2026) its size stays exactly as written, and its shape is never dropped to fit: with the brand in front it would be 80 characters
+  // even without "Cotton" — so no ready title is offered, only the plain fix sentence
+  ok('a CPC title with no brand word at all: "Missing brand"; with the brand in front it cannot fit without losing "Rectangle" → no ready title, the plain fix', (A.hit('C1c', 'title_template') || {}).detail === 'Missing brand' && A.hit('C1c', 'title_template').fix === 'Correct it in the title; every other word stays as it is.', JSON.stringify(A.hit('C1c', 'title_template')));
   ok('Grey in the catalogue, Gray in the title: no colour error', A.ids('C2a') === '', A.ids('C2a'));
   ok('"Block-Print" counts as Block Print', A.ids('C2b') === '', A.ids('C2b'));
   console.log('== our brand words: Ridhi, CPC and Whimsical Corner, for BOTH accounts ==');
