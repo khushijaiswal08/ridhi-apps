@@ -192,13 +192,13 @@ if (require.main === module) (async () => {
   {
     const tpl = C.getFF().tpl.TABLECLOTH;
     const extra = C.ffExtraCols(tpl).map(c => c.name);
-    ok('the required columns the family gives no value for become table columns: color_map, country_of_origin', JSON.stringify(extra) === '["color_map","country_of_origin"]', JSON.stringify(extra));
+    ok('the required columns the family gives no value for become table columns: color_map (country_of_origin has our default, India)', JSON.stringify(extra) === '["color_map"]', JSON.stringify(extra));
     const t0 = Date.now();
     let chk = C.ffCheck();
     const ms = Date.now() - t0;
     console.log(`     (Check rows on 121 rows: ${ms} ms)`);
     const msgs = col => chk.errs.filter(e => e.col === col);
-    ok('errors: Color Map and Country of Origin required (every child), Product ID (no UPC, not exempt)', msgs('color_map').length === 120 && msgs('country_of_origin').length === 120 && msgs('external_product_id').length === 120 && /Required: Color Map/.test(msgs('color_map')[0].msg), JSON.stringify(chk.errs.slice(0, 3)));
+    ok('errors: Color Map required (every child), Product ID (no UPC, not exempt); Country of Origin filled by our default (India)', msgs('color_map').length === 120 && msgs('country_of_origin').length === 0 && msgs('external_product_id').length === 120 && /Required: Color Map/.test(msgs('color_map')[0].msg), JSON.stringify(chk.errs.slice(0, 3)));
     ok('…the parent is not asked for a colour, UPC or price', !chk.errs.some(e => e.key === 'parent'), JSON.stringify(chk.errs.filter(e => e.key === 'parent').slice(0, 3)));
     ok('…download blocked: the button disabled, ffDownload refuses with the count', /data-ff="dl"[^>]*disabled/.test(C.ffHtml()) && (await C.ffDownload('xlsx')) === null && /errors? to fix first/.test(C.getFF().msg));
     require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'ff-errors.html'), C.ffHtml());

@@ -5527,6 +5527,9 @@
   .sf-seg button{width:auto;min-height:0;padding:2px 10px;font-size:11.5px}
   .sf-ov{display:grid;gap:2px;margin-top:4px}.sf-ov p{margin:0 0 4px}.sf-ov small{color:var(--muted)}
   .sf-old{margin-top:3px}
+  .ff-need{font-size:11.5px;white-space:nowrap;color:var(--warn-ink)}.ff-need.is-done{color:var(--accent-ink)}
+  .ff-need-line{font-size:12px;margin:4px 0 6px;color:var(--warn-ink)}.ff-need-line.is-done{color:var(--accent-ink)}
+  .ff-defs label{font-size:12px}.ff-defs select{width:auto;max-width:200px}
   @media (max-width:640px){.sf-fams{grid-template-columns:minmax(0,1fr)}}
   /* Create Listing — Bulk variations + flat file (flat-file.js, 30 Nov 2026): a table that draws only the rows in view */
   .ff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;font-size:12.5px}

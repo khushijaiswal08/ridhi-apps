@@ -213,3 +213,19 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
   the family's other values in its spelling (Dangerous Goods "not_applicable" → "Not Applicable") and in the first column only (it went into
   #1…#5).
 - The "Step 1 ✓ · Step 2 ✓ · Step 3 …" line follows Check rows (it sits outside the redrawn card).
+
+## Every Required + Conditionally Required column; our defaults (1 Dec 2026)
+
+- **What each row must fill** comes from the template's "Data Definitions": every **Required** column (first value only, #1), and every
+  **Conditionally Required** column whose condition holds for that row — the family link (Parent SKU, theme, parentage), the product id (no
+  exemption, no ASIN), colour / size, shape and material (our textiles), the condition (when the row has a price), batteries required /
+  included and the weave (our textiles). Lithium, pesticide, FCC, hazmat … columns are only asked when their condition holds — never of us.
+- **Per row** in step 3: a "Required" column "10/10 · 10/10 ✓" (the words in its title), and in the open row "Required 10/10 ·
+  Conditionally required 10/10 ✓" or what is missing ("— missing: Conditionally required: Material"). Check rows reports the same:
+  "Required: …" / "Conditionally required: …". A Partial Update row says "Partial" (Amazon keeps the rest).
+- **Our defaults**, shown in step 3 as "Our defaults (our textiles) — change any that is not true": Country of Origin **India** (every
+  product); for our textiles Are batteries required? **No**, Are batteries included? **No**, Dangerous Goods **Not Applicable**, Compliance
+  Weave Type **Woven**, Compliance - Is Handmade **Yes**, Compliance - Printing method **Other Hand Printed** (the closest to hand block —
+  Amazon's only other hand-printed value is Batik), Safety Attestation **Yes**; Fabric Type from our basics. Each is written only when the
+  template has the column, only as a value EXACTLY in its list, only in #1; a value typed wins; a Partial Update of a listing Amazon has
+  never gets them.
