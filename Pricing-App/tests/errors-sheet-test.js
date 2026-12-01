@@ -48,7 +48,7 @@ const view = (brand, search) => {
 console.log('== the button ==');
 const A = view('ALL');
 ok('"⬇ Download errors (N)" sits in the bar beside Sort again / Check live listings on Amazon, as a ghost button',
-  /<div class="li-ws-barr">[^]*class="ghost li-ws-sweep"[^]*<button type="button" class="ghost li-ws-dl" data-li-ws-dl="1"[^>]*>⬇ Download errors \(\d+\)<\/button><button type="button" class="ghost li-ws-dl" data-li-ws-dlsize="1"[^>]*>⬇ Sizes written smaller-first<\/button><\/div><\/div>/.test(A.html));
+  /<div class="li-ws-barr">[^]*class="ghost li-ws-sweep"[^]*<button type="button" class="ghost li-ws-dl" data-li-ws-dl="1"[^>]*>⬇ Download errors \(\d+\)<\/button><\/div><\/div>/.test(A.html) && !/data-li-ws-dlsize/.test(A.html));          // (2 Dec 2026) the "sizes written smaller-first" sheet is gone
 ok(`N = the Error card's listings + its "check again" ones (${A.cardN})`, A.btnN === A.cardN && A.btnN > 0, A.btnN + ' vs ' + A.cardN);
 
 console.log('== the file ==');

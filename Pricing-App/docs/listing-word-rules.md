@@ -5,21 +5,27 @@ The one place these rules live in code is `src/app/listing/listing-rules.js` (th
 titles, Fix all search terms, the Title optimiser, the Season planner, Create Listing and every ✨ AI suggestion (`listing-ai.js`).
 Sellora only suggests: nothing is sent to Amazon until a person checks it (Check with Amazon → approve).
 
-## Size order — length × breadth, the bigger number first (manager, 30 Nov 2026)
+## Sizes are accepted as written (manager, 2 Dec 2026)
 
-- Sizes are written **length × breadth, the bigger number first**, exactly like Amazon's size buttons on our listings:
-  **120x80, 118x70, 90x60, 70x52**. Squares are as they are (**54x54, 60x60**). A round size is one number (**70 Inch**).
-- Plain `x` in titles (`120x80 Inch`, or `120 x 80 Inch` where the family writes it so) — never `×` (that is a size *format* matter, not an order one).
-- **Wrong:** smaller first — `80x120`, `70x118`. The finding reads:
-  **Size order — 80x120 should be 120x80 (length × breadth, bigger first)**, with the field when it is not the title
-  (`— in the bullet 2`, `— in the description`, `— in the search terms`, `— in the size attribute`).
-- `120 × 80` is **never** a size order error.
-- Level: **Can wait** (the lowest). Existing listings are never changed on Amazon by this rule; the fix is ready in Fix all titles and in the
-  Workspace sheet **⬇ Sizes written smaller-first** (Brand, Family, SKU, Field, Current, Suggested, with the counts per brand and family).
-- Every suggestion (rule-based or ✨ AI) writes sizes bigger-first; a smaller-first size it finds in existing text is turned round in its own
-  way of writing (`70 x 118 inches` → `118 x 70 inches`) and listed under **Fixed:**.
-- Code: `lrDimWrong`, `lrDimPair`, `lrSizeBigFirst`, `lrDimAll`; the switch `LR_SO_ON` (false = the rules before 30 Nov, for the tests).
-  Tests: `tests/size-order-test.js`, `tests/create-prepare-test.js`, `tests/rule-pin-test.js` (counts with the switch off = the old pins).
+The size ORDER and size FORMAT rule is removed. A size is never checked, flagged or rewritten for how it is written:
+**120x80 and 80x120, "×" and "x", `60" x 60"` (Square), `72x140Inch`** — all accepted, and kept exactly as the source has them (our
+listing, a sibling, the stock file, what was typed).
+
+- **The one size issue left: Size missing** — a field that should name a size names none (a title with no size at all): "Size missing", or in
+  a family whose children name sizes "Size missing — no size in the title; N sibling(s) name theirs". Its fix puts in the listing's own size
+  exactly as the catalogue / Amazon writes it ("Inch" added only when it names no unit).
+- A **new** listing (Create Listing): its size is what was typed — "60x90" stays 60x90; the copied text's old size becomes the typed one, and the
+  same size written the other way round in the copied text is written in the typed order, each text keeping its own "x" / "×" / spaces / unit.
+- **Removed:** "Size formatting inconsistent", "Size order" (was "Dimension order inconsistent"), "Variation naming inconsistent" (siblings
+  writing their size differently), "Missing "Inch" after the size"; the size short forms of a 74–75 title ("54x54" without spaces, "In" / `"`
+  for "Inch"); the Workspace sheet "Sizes written smaller-first"; Create Listing's "Size order — … should be …" suggestions and every
+  "Fixed: 70x108 → 108x70" line; Follow the family's "the family writes 70×108 … house style says 108x70" warning and its size fix of the whole
+  family (its only fix — the button is gone); the AI prompts' "bigger number first" (they now say: keep every size exactly as given).
+- A saved rule list that still names a retired rule drops it on load (`LR_SIZE_RETIRED`) — it can neither run nor be saved back.
+- **Unchanged:** SKU patterns — `{L}{B}` are still length × breadth, bigger first (`lrDimPair`, only for SKUs and the flat file's "Longer /
+  Shorter Edge" columns, never a text); seating by size works with either order (60x90 = 90x60); the shape the size says (Square for 54x54).
+- Tests: `tests/size-as-written-test.js` (80x120 not flagged anywhere, 108×70 kept as written, "Size missing"), `tests/rule-pin-test.js`
+  (re-pinned: only the size numbers moved, every other rule as before).
 
 ## Search terms
 
@@ -41,3 +47,15 @@ Sellora only suggests: nothing is sent to Amazon until a person checks it (Check
 
 Before Check with Amazon, a suggestion only (one click to take it, never blocking): a percent typed as a 5 (`1005 cotton` → **100% Cotton**),
 and a colour, fabric or material 1–2 letters off one the family already writes (`Nature Spring` → **Natural Spring**).
+
+## Long titles: the shape is never dropped (manager, 2 Dec 2026)
+
+- Rectangle / Square / Round / Oval is an **identity word**: no title suggestion ever drops it to fit the length (and the safety check
+  `lrTitleMissing` blocks any suggestion without it).
+- To fit, in this order (`lrShortenTitle`): **(a) low-value words** — gift, Indian, decorative, vintage (Vintage, Vintage Style, Retro),
+  the uses (for Kitchen, Party, Dinner, Reusable…), whole phrases, the last one first; **(b) a word said a second time** (its second time —
+  never inside a longer product phrase such as "Napkins Set"); **(c) the material** ("100% Cotton"); **(d) the non-size 74–75 short forms**.
+  Only when that order cannot fit the length rule's minimum is the material tried first.
+- Still too long with only important words left (brand, colour, print, shape, product, size): **held** — "Only important words left — edit by
+  hand (N characters, over 75)", no suggestion (Fix all titles, Listing Errors, the Workspace, the Optimiser, ✨ AI titles).
+- Tests: `tests/title-shape-test.js` (77-character titles), `title-product-test.js`, `title-fix-test.js`, `fix-all-test.js`.

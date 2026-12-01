@@ -81,7 +81,7 @@ function load(opts) {
   if (opts.im) { delete ctx.imLoad; delete ctx.imPost; delete ctx.IM_SKU_CHOICES; delete ctx.IML; delete ctx.IM_SLOTS; }   // image-manager.js has its own   // the Rules tab file defines its own
   const src = (opts.src || L('listing-rules.js')) + (opts.lm ? '\n' + L('listing-match.js') : '') + (opts.ws ? '\n' + L('listing-workspace.js') + '\n' + L('listing-saved.js') + '\n' + L('listing-kid.js') + '\n' + L('listing-bf.js') + '\n' + L('listing-sync.js') : '') + (opts.sp ? '\n' + L('season-planner.js') : '')
     + (opts.pc ? '\n' + L('picture-check.js') : '') + (opts.tab ? '\n' + L('listing-rules-tab.js') : '') + (opts.fa ? '\n' + L('fix-all.js') + '\n' + L('kw-fix.js') + (L('title-fix.js') ? '\n' + L('title-fix.js') : '') + (L('ip-guard.js') ? '\n' + L('family-check.js') + '\n' + L('ip-guard.js') : '') : '') + (opts.sp || opts.fa || opts.sq ? '\n' + L('listing-send-check.js') : '')
-    + (opts.le ? '\n' + L('listing-content.js') + '\n' + L('listing-errors.js') : '') + (opts.im ? '\n' + L('image-quality.js') + '\n' + L('image-manager.js') : '') + (opts.lh ? '\n' + L('listing-history.js') : '') + (opts.lo ? '\n' + L('listing-optimiser.js') : '') + (opts.ai ? '\n' + L('listing-ai.js') : '') + (opts.pr ? '\n' + L('listing-priority.js') : '') + (opts.cl ? '\n' + L('create-listing.js') : '')
+    + (opts.le ? '\n' + L('listing-content.js') + '\n' + L('listing-errors.js') : '') + (opts.im ? '\n' + L('image-quality.js') + '\n' + L('image-manager.js') : '') + (opts.lh ? '\n' + L('listing-history.js') : '') + (opts.lo ? '\n' + L('listing-optimiser.js') : '') + (opts.ai ? '\n' + L('listing-ai.js') : '') + (opts.pr ? '\n' + L('listing-priority.js') : '') + (opts.cl ? '\n' + L('create-listing.js') + (L('create-new.js') ? '\n' + L('create-new.js') : '') + (L('flat-file.js') ? '\n' + L('flat-file.js') : '') + (L('stock-import.js') ? '\n' + L('stock-import.js') : '') + (L('listing-feed.js') ? '\n' + L('listing-feed.js') : '') + (L('family-format.js') ? '\n' + L('family-format.js') : '') + (L('create-wizard.js') ? '\n' + L('create-wizard.js') : '') : '')
     // Winning keywords (kw-win.js, 27 Nov 2026): with every screen that suggests search terms (kw-win-test.js: opts.kw)
     + (opts.fa || opts.le || opts.ai || opts.cl || opts.kw ? (L('kw-win.js') ? '\n' + L('kw-win.js') : '') : '');
   const tail = '\n;LR = JSON.parse(JSON.stringify(LR_DEFAULT)); LR_CAT.SP = ' + JSON.stringify(CAT.SP) + '; LR_CAT.CPC = ' + JSON.stringify(CAT.CPC) + ';'
@@ -105,9 +105,9 @@ function load(opts) {
       'imCardsData', 'imKidMatch', 'imIsPicIssue', 'imPicErrs', 'imViewOpen', 'imViewMove', 'imViewAct', 'imViewClose', 'imDensity', 'imRangeSel', 'imKey', 'imKidChip', 'imState', 'imKidSummary', 'imReplace', 'imReplaceFile', 'imHelp', 'IM_OPEN', 'IM_SHUT', 'imFamToggle', 'imIsOpen', 'imListAgain', 'imUpload', 'imUploadMany', 'imDropSlots', 'imMsg', 'imRulesHtml', 'imTile', 'imBfOf', 'imListRender', 'imPastePreview', 'imRender', 'imHistLink', 'imShowEditor', 'imDlRows', 'imDlCsv', 'imDlDownload', 'imDlMenu', 'imDlMenuHtml', 'imDlClick', 'IM_DL_COLS', 'IM_DL_CHECKS', 'imDlLive', 'imCheck', 'imCheckWhy', 'imPicCount', 'imSizes', 'imSamePic', 'imUnchecked', 'IM_CHECKS', 'IM_CARDS', 'imLiveRead', 'imLiveReadMany', 'imgAccuracyReport', 'imgCounts', 'imDlRow', 'imqBase', 'imPicErrs', 'imOldCheck', 'imNeeds', 'imDlBtn', 'lrShopOf', 'lmNoteLive', 'LM', 'imqSeed', 'PC', 'imProblems', 'imKidChips', 'imCritical', 'imMainRejected', 'imServedPics', 'imDlRows', 'imPicErrText', 'imIssueSlot', 'lmImlItem', 'imSeqFamily', 'IM_SEQ', 'imStockSet', 'imStockOk', 'imMarks', 'imShownGroups', 'IM_STOCK_KEY', 'imMove', 'imDraftSet', 'imDraftUndo', 'imDraftDiscard', 'imDraftDiff', 'IM_DRAFT', 'imOneCopy', 'imOneFits', 'imPasteOne', 'imOneClear', 'imReplMenuHtml', 'imReplPicks', 'imReplMenu', 'imReplPick', 'imSeqTarget', 'imSeqPattern', 'imMatchFamily', 'imDraftJob', 'imDraftPreviewHtml', 'imDraftPreview', 'imDraftSend', 'imMainWarn', 'imKidRow', 'imItem'].map(n => ` ${n}: typeof ${n} === "undefined" ? null : ${n},`).join('')
       + ' getPV: () => (typeof IM_PV === "undefined" ? null : IM_PV), getVW: () => (typeof IM_VW === "undefined" ? null : IM_VW), getDense: () => (typeof IM_DENSE === "undefined" ? null : IM_DENSE), setHover: h => { IM_HOVER = h; }, getClip: () => IM_CLIP, imSend, imPasteMany, setIM: (im, start, now) => { IM = im; IM_START = start; IM_NOW = now; }, getIM: () => ({ IM, IM_START, IM_NOW }), IM_SEL, setClip: c => { IM_CLIP = c; }, IML,' : '')
     + (opts.lm ? ' LM, lmEnsure, lmRefresh, lmGet, lmGetAsin, lmOk, lmLiveOf, lmImlApply, lmImlFast, lmAmzApply, lmHealthApply, lmFcCat, lmRanks, lmNoteLive, lmAgeHtml, lmOldHtml, lmStoreUse, lmStatus, lmPicSizes, lmNextFull, lmFmt, lmTime, lmListOk, lmPassWhen, lmDataLabel, lmClock, liWsReadParent: typeof liWsReadParent === "function" ? liWsReadParent : null,' : '')
-    + (opts.ai ? ["AI","AI_TASKS","aiOn","aiStatusCheck","aiAsk","aiGet","aiCtx","aiCheck","aiProtected","aiLost","aiAvoid","aiBtnHtml","aiBtnOf","aiOpen","aiCardHtml","aiEdited","aiApprove","aiUse","aiUseRow","aiPreset","aiWasUsed","aiMarkUsed","aiOptCardHtml","aiOptAll","aiReport","aiStyleSectionHtml","aiTplHtml","aiPageAct","aiStyleParam","aiTitleFacts","aiTitleAutoFix","aiTextSwap","aiTitleParams","aiKwClean","aiKwDiff","lcSectionHtml","ttRowHtml","kfRowHtml","ipgFindsHtml","kfPreview","ttStartList","renderOpt"].map(n => ` ${n}: typeof ${n} === "undefined" ? null : ${n},`).join('') : '')   // ✨ AI (listing-ai-test.js)
+    + (opts.ai ? ["AI","AI_TASKS","aiOn","aiStatusCheck","aiAsk","aiGet","aiCtx","aiCheck","aiProtected","aiLost","aiAvoid","aiBtnHtml","aiBtnOf","aiOpen","aiCardHtml","aiEdited","aiApprove","aiUse","aiUseRow","aiPreset","aiWasUsed","aiMarkUsed","aiOptCardHtml","aiOptAll","aiReport","aiStyleSectionHtml","aiTplHtml","aiPageAct","aiStyleParam","aiTitleFacts","aiHas","aiTitleAutoFix","aiTextSwap","aiTitleParams","aiKwClean","aiKwDiff","lcSectionHtml","ttRowHtml","kfRowHtml","ipgFindsHtml","kfPreview","ttStartList","renderOpt"].map(n => ` ${n}: typeof ${n} === "undefined" ? null : ${n},`).join('') : '')   // ✨ AI (listing-ai-test.js)
     + (opts.pr ? ["PR","PR_LEVELS","prLevel","prOf","prFound","prChipHtml","prCsv","prSort","prSalesOld","prFilterHtml","prKeep","prToggle","prReport","prKid","prApc","prIpg","prCc","prFc","prLe","prIm"].map(n => ` ${n}: typeof ${n} === "undefined" ? null : ${n},`).join('') : '')   // priority (priority-test.js)
-    + (opts.cl ? ["clClone","clReadAll","clSchemaRead","clRequired","clAttributes","clChecks","clPreSubmit","clAmazonCheck","clCreate","clClose","clAiWrite","clAiUse","clAiCheck","clDraftSave","clDraftLoad","clDraftClear","clStoreUse","clOpen","clDraw","clTestSite","clResearch","clSkuSuggest","clPrepare","clReady","clAiUseAll","clFamFill","clClick"].map(n => ` ${n}: typeof ${n} === "undefined" ? null : ${n},`).join('') + ' getCL: () => CL, setCL: v => { CL = v; }, resetOpen: () => { clOpen.done = false; },' : '')   // Create Listing (create-listing-test.js)
+    + (opts.cl ? ["clClone","clReadAll","clSchemaRead","clRequired","clAttributes","clChecks","clPreSubmit","clAmazonCheck","clCreate","clClose","clAiWrite","clAiUse","clAiCheck","clDraftSave","clDraftLoad","clDraftClear","clStoreUse","clOpen","clDraw","clTestSite","clResearch","clSkuSuggest","clPrepare","clReady","clAiUseAll","clFamFill","clClick","cnParse","cnCompOf","cnFetch","cnCommon","cnPtGuess","cnFacts","cnCopied","cnGenerate","cnJudge","cnUse","cnHtml","cnModeHtml","cnMove","cnTick","cnClick","cnPicked","cnAiFacts","cnBulletMax","cnSize","cnS","ffParseTemplate","ffRows","ffSku","ffContent","ffCells","ffCheck","ffBuildXlsx","ffBuildTxt","ffHtml","ffS","ffConcept","ffTemplateUpload","ffTemplateLoad","ffColours","ffSizes","ffShapeOf","ffDraftSave","ffDraftLoad","ffExtraCols","ffMatrix","ffUnzip","ffRowsOf","ffShared","ffDownload","ffInput","cwDraw","cwSetTab","cwReset","cwPtChange","cwSync","cwWb","cwStepState","cwCanNext","cwClick","cwInput","cwOpen","cwContinue","cwIsTextile","cnTextile","cnSuggest","cnMissing","cnLeaks","ffTemplatePending","ffIndexLoad","clWizardOn","cwStep3Html","cwStep3Need","ffSizeText","ffTheme","ffBrandPick","ffRedraw","ffChanged","ffClick","ffSelect","sfParse","sfUpload","sfFamilies","sfFlagsOf","sfFlags","sfUse","sfClear","sfNow","sfWrite","sfParentSku","sfHtml","sfRows","sfPtOf","sfSizeFits","sfClick","SF","ffNeed","ffNeedOf","ffNeedWords","ffDefaultOf","ffDefaultCols","ffEval","ffRuleOf","ffClosest","ffSrcOf","ffRedCells","ffSmartOf","ffSuggestOf","ffRedCellsOfFile","ffFillCols","ffNeedPanelHtml","ffRedUs","fyHead","fyHeadsOf","fyGeneral","fyKids","fySkeleton","fyFamily","fyActive","fyPrepare","fyKeepHeads","fyHeadsDiffer","fyLeaks","fyOthers","fyBase","fyRowCheck","fyRowsLine","fyRowHtml","fyHeadEdit","fyAnswer","fyCardHtml","fyClick","fyUseHl","fyCompareHtml","fyLoad","FY","fyOn","fyLive","fySetOn","fySeatsFor","fySeatSwap","fySeatRow","fySeatsSave","fySeatInput","fyFamFix","fyFamSend","fyStyleFlags","FY_SEATS_DEF","fyGroupOf","fyWrongIn","fyWrongOf","fyFixWrong","fyReplace","fyRulesSentence","fyNewText","fyWrongHtml","jfSegs","jfRow","jfBuild","jfSend","jfStatus","jfHtml","jfClick","JF"].map(n => ` ${n}: typeof ${n} === "undefined" ? null : ${n},`).join('') + ' setClWizard: v => { CL_WIZARD = !!v; }, getCW: () => (typeof CW === "undefined" ? null : CW), getFF: () => (typeof FF === "undefined" ? null : FF), getCL: () => CL, setCL: v => { CL = v; }, resetOpen: () => { clOpen.done = false; },' : '')   // Create Listing (create-listing-test.js)
     + (opts.lo ? ' loGo: () => $("loGo").onclick(), getLO: () => LO_DATA, ensureOpt, loKeepWords: typeof loKeepWords === "function" ? loKeepWords : null, lmReviewFacts: typeof lmReviewFacts === "function" ? lmReviewFacts : null,' : '')
     + (opts.fa ? ' FA, faBlockHtml, faGroups, faCards, faPlan, faPlans, faShortTitle, faStart, faPutBack, faChangeList, faOnGet, faKids, faClick, faHistHtml, faLogLoad, faOpenImg, faOpenLerr, spParentPanelHtml, liWsPanelList, KF, kfShorten, kfItemOf, kfPlan, kfPreview, kfGo, kfInput, kfDraw, kfLeCardHtml, kfLeStart, kfOverRows, kfReport, kfStartGroup, faBackPatches, kfClick,' + ['TT', 'TT_DETS', 'TT_SCREEN', 'TT_ROW', 'ttBuild', 'ttParts', 'ttPlans', 'ttRows', 'ttFamily', 'ttFamilyN', 'ttPlanOfKid', 'ttStartFamily', 'ttStartOne', 'ttLeCardHtml', 'ttLeStart',
       'ttPreview', 'ttDraw', 'ttFamilyStep', 'ttFamilyFresh', 'faPlanOf', 'faLiveKey', 'FA_PLAN_KEEP', 'ttRowsStep', 'FA_W', 'faWork', 'faBgStart', 'faWarmParent', 'faParentSteps', 'ttRefresh', 'ttInput', 'ttGo', 'ttClick', 'ttClose', 'ttCheck', 'ttCtxWith', 'ttSafe', 'ttReport', 'ttAmazon', 'ttSizeNums', 'ttLimits', 'ttMark', 'ttChosen', 'ttRunCheck'].map(n => ` ${n}: typeof ${n} === "undefined" ? null : ${n},`).join('')
@@ -116,6 +116,7 @@ function load(opts) {
         'ipgDraw', 'ipgOpen', 'ipgClick', 'ipgFilter', 'ipgAllow', 'ipgAllowFam', 'ipgUndo', 'ipgOkLoad', 'ipgMarkOf', 'ipgFixKw', 'ipgFixTitle', 'ipgKwRisk', 'ipgTitleRisk', 'ipgAfterSend', 'ipReport', 'IPG_CSV_COLS', 'IPG_TYPE',
         'ttStartList', 'kfTokens', 'lrAllow'].map(n => ` ${n}: typeof ${n} === "undefined" ? null : ${n},`).join('') : '') + ' };';
   const api = new Function(...Object.keys(ctx), src + tail)(...Object.values(ctx));
+  if (api.setClWizard) api.setClWizard(!!opts.wizard);   // Create Listing: the old one-SKU form unless a test asks for the 3 steps
   // api.rows ARE the HEALTH rows (the same objects, brand on each): a test that changes one changes what every screen judges.
   api.score = sku => { const r = api.rows.find(x => x.sku === sku); return api.healthOf(r, api.hCtx()); };
   api.ids = sku => api.score(sku).found.map(h => h.detector).sort().join(',');
@@ -131,23 +132,21 @@ if (require.main === module) {
     Object.entries(TITLE_LEN).map(([sku, n]) => sku + '=' + SAMPLE.find(r => r.sku === sku).title.length + '/' + n).join(' '));
 
   console.log('== A1: near the 75-character limit ==');
-  ok('75-character title with "18x18 Inc": no size error', !A.hit('R1', 'size_format') && !A.hit('R1', 'variation_naming'), A.ids('R1'));
-  ok('the same size in a 62-character title: size error', !!A.hit('R2', 'size_format'), A.ids('R2'));
-  // OUR TITLE FORMAT (20 Nov 2026): "Inch" is never left out — a size with no unit is "Missing Inch" at any length (not a size_format error)
-  ok('74-character title with no unit: "Missing "Inch" after the size" (our title format), not a size format error', A.ids('R3') === 'title_template' && A.hit('R3', 'title_template').detail === 'Missing "Inch" after the size', A.ids('R3'));
-  ok('73-character title with no unit: the same, "Missing Inch"', !!A.hit('R4', 'title_template') && /Missing "Inch"/.test(A.hit('R4', 'title_template').detail) && !A.hit('R4', 'size_format'), A.ids('R4'));
+  // (2 Dec 2026) SIZE ORDER AND SIZE FORMAT ARE NEVER CHECKED: "18x18 Inc", "18x18" with no unit, at any length — accepted as written
+  ok('75-character title with "18x18 Inc": no size finding', A.ids('R1') === '', A.ids('R1'));
+  ok('the same size in a 62-character title: no size finding either (it was "Size not in our format")', A.ids('R2') === '', A.ids('R2'));
+  ok('74 / 73-character titles with "18x18" and no unit: no finding (it was "Missing Inch")', A.ids('R3') === '' && A.ids('R4') === '', A.ids('R3') + ' | ' + A.ids('R4'));
   ok('"18 x 18 Inc" is read as a size', A.hTitleSizes('Ridhi 18 x 18 Inc Blue').map(s => s.text).join() === '18 x 18 Inc');
   ok('…so no "missing size" and no "no size in the title"', !A.hit('R5', 'variation_value_missing') && !/missing[^·]*size/.test((A.hit('R5', 'title_template') || {}).detail || '') && A.ids('R5') === '', A.ids('R5'));
   ok('the house style passes', A.ids('R6') === '', A.ids('R6'));
-  // the family's sizes in our format are R6 / R13 "18 x 18 Inch" (R1–R4's "18x18 Inc" / "18x18" are wrong, they do not vote)
-  ok('the fix says how: the size our way, as the family writes it ("18 x 18 Inch"), and what it says',
-    A.hit('R2', 'size_format').fix === 'Write the size as "18 x 18 Inch" (the family\'s own way). It says "18x18 Inc".', A.hit('R2', 'size_format').fix);
+  ok('the retired rules are not in the defaults: no "Size formatting inconsistent", "Size order" or "Variation naming inconsistent"', !A.LR_DEFAULT.issues.some(i => /^(size_format|dimension_order|variation_naming)$/.test(i.detector)), A.LR_DEFAULT.issues.map(i => i.detector).join());
 
   console.log('== A2 / A3: same meaning, and the brands ==');
   ok('CPC title "MY WHIMSICAL CORNER …" with Amazon brand "THE WHIMSICAL CORNER": no brand error', !A.hit('C1a', 'title_template') && A.ids('C1a') === '', A.ids('C1a') + ' ' + JSON.stringify(A.hit('C1a', 'title_template')));
   ok('"The Whimsical Corner" from the Brand words setting: no brand error', A.ids('C1b') === '', A.ids('C1b'));
-  // its family writes "90x60 Inch" (C1a, C1b) — so the fix also writes the size the family's way (rule e), bigger first (30 Nov 2026)
-  ok('a CPC title with no brand word at all: "Missing brand", and the fix puts the brand in front, the size the family\'s way, every other word as it is (over 75 then: only the remove-allowlist — 22 Nov 2026: "Cotton", then the 74–75 short forms; "Table Cover" and the shape stay)', (A.hit('C1c', 'title_template') || {}).detail === 'Missing brand' && /^Change only that — the title keeps its own words and order: "Whimsical Corner Tablecloth Rectangle 90x60 In Block Print Table Cover Red"\.$/.test(A.hit('C1c', 'title_template').fix), JSON.stringify(A.hit('C1c', 'title_template')));
+  // (2 Dec 2026) its size stays exactly as written, and its shape is never dropped to fit: with the brand in front it would be 80 characters
+  // even without "Cotton" — so no ready title is offered, only the plain fix sentence
+  ok('a CPC title with no brand word at all: "Missing brand"; with the brand in front it cannot fit without losing "Rectangle" → no ready title, the plain fix', (A.hit('C1c', 'title_template') || {}).detail === 'Missing brand' && A.hit('C1c', 'title_template').fix === 'Correct it in the title; every other word stays as it is.', JSON.stringify(A.hit('C1c', 'title_template')));
   ok('Grey in the catalogue, Gray in the title: no colour error', A.ids('C2a') === '', A.ids('C2a'));
   ok('"Block-Print" counts as Block Print', A.ids('C2b') === '', A.ids('C2b'));
   console.log('== our brand words: Ridhi, CPC and Whimsical Corner, for BOTH accounts ==');
@@ -182,25 +181,24 @@ if (require.main === module) {
   console.log('== A5: every other detector as it was; B1: how to fix, in plain words ==');
   ok('4 pictures: Secondary images missing stays (an Error since 6 Nov), with its fix', (A.hit('R13', 'images_below') || {}).fix === 'Add 2 more pictures in Image Manager (the catalogue shows 4, needs 6).'
     && A.hit('R13', 'images_below').sev === 'critical' && A.hit('R13', 'images_below').stale === false, JSON.stringify(A.hit('R13', 'images_below')));
-  // SIZE ORDER (30 Nov 2026): length × breadth, the bigger number first — "36 x 14" is right now; "14 x 36" is the one to fix
-  ok('36 x 14: right now (bigger first) — no size order finding', !A.hit('R14', 'dimension_order'), JSON.stringify(A.hit('R14', 'dimension_order')));
+  // (2 Dec 2026) no size order rule: "36 x 14" and "14 x 36" alike
+  ok('36 x 14: no finding', A.ids('R14') === '', A.ids('R14'));
   {
     const t14 = 'Ridhi Table Runner Cotton 14 x 36 Inch Block Print for Dining Table - Blue', b14 = A.rows.find(x => x.sku === 'R14');
     const r14 = Object.assign({}, b14, { title: t14, shownTitle: t14, content: Object.assign({}, b14.content || {}, { title: t14, titleLen: t14.length }) });
     delete r14._f;
     delete r14._h;
-    const h = A.healthOf(r14, A.hCtx()).found.find(x => x.detector === 'dimension_order') || {};
-    ok('14 x 36: "Size order — 14x36 should be 36x14 (length × breadth, bigger first)", with its fix', h.name === 'Size order' && h.detail === '14x36 should be 36x14 (length × breadth, bigger first)'
-      && h.fix === 'Write the size length × breadth, the bigger number first: "36 x 14 Inch" (it says "14 x 36 Inch").', JSON.stringify(h));
+    const f14 = A.healthOf(r14, A.hCtx()).found;
+    ok('14 x 36 (smaller first): no finding at all — accepted as written', !f14.length, JSON.stringify(f14));
   }
   ok('every finding carries fix, tag and where Fix goes', A.rows.every(r => A.score(r.sku).found.every(h => h.fix && h.tag && 'kind' in h)));
-  ok('tags: pictures and sizes are company rules; Amazon\'s own verdicts are Amazon\'s', A.hit('R13', 'images_below').tag === 'Company rule' && A.hit('R13', 'images_below').kind === 'img' && A.hit('R2', 'size_format').kind === 'lerr'
+  ok('tags: pictures and sizes are company rules; Amazon\'s own verdicts are Amazon\'s', A.hit('R13', 'images_below').tag === 'Company rule' && A.hit('R13', 'images_below').kind === 'img' && A.hit('C1c', 'title_template').kind === 'lerr'
     && (() => { const r = Object.assign({}, A.rows.find(x => x.sku === 'R6'), { status: 'Inactive', qty: 3 }); const h = A.healthOf(r, A.hCtx()).found.find(x => x.detector === 'inactive_with_stock'); return h && h.tag === 'Amazon' && h.fix === 'It has stock but is Inactive. Open Listing Errors to see why.'; })());
   const html = A.lrProblemHtml(A.hit('R13', 'images_below'), { brand: 'SP', sku: 'R13' }, 'Listing Health snapshot · content read 2d ago');
   ok('B2: one problem block — dot, the level word, what is wrong, how to fix, source line, tag with its hover, Fix button to the Image Manager',
     /class="sev sev-c"/.test(html) && /lr-lvl is-c">✕ Error: fix first<\/span>Secondary images missing — 4 of 6</.test(html) && /lr-prob-how">Add 2 more pictures/.test(html)
     && /lr-prob-src">Listing Health snapshot/.test(html) && /lr-tag is-own" title="Your own rule. Amazon does not check this.">Company rule/.test(html) && /data-lr-fix="img\|SP\|R13"/.test(html) && !/Check now/.test(html), html);
-  const two = A.lrProblemsHtml([A.hit('R4', 'variation_naming'), Object.assign({}, A.hit('R4', 'size_format'), { sev: 'critical' })], { brand: 'SP', sku: 'R4' });
+  const two = A.lrProblemsHtml([A.hit('C1c', 'title_template'), Object.assign({}, A.hit('C1c', 'title_template'), { sev: 'critical', stale: false })], { brand: 'CPC', sku: 'C1c' });
   ok('B4: worst first', two.indexOf('sev-c') < two.indexOf('sev-a'));
   A.lrFixOpen('lerr', 'SP', 'R4', ['material']);
   ok('Fix hands over to Listing Errors with the attributes', A.calls.some(c => c.tab === 'lerr') && A.calls.some(c => c.sku === 'R4' && c.attrs.join() === 'material'), JSON.stringify(A.calls));
@@ -213,7 +211,7 @@ if (require.main === module) {
     && A.lrAllow({}).claims.split(',').length === 15 && /^antibacterial, antimicrobial, antiviral, organic, GOTS, OEKO-TEX,/.test(A.lrAllow({}).claims) && A.lrAllow({ allow: { otherBrands: '', claims: 'vegan' } }).otherBrands === '' && A.lrAllow({ allow: { claims: 'vegan' } }).claims === 'vegan');
   ok('a config saved with the old per-account lists: their words join the shared list (nothing typed is lost)', A.lrAllow({ allow: { brandWords: { SP: 'Ridhi, Ridhi Home', CPC: 'Whimsical Corner' } } }).ourBrands === 'Ridhi, CPC, Whimsical Corner, Ridhi Home', A.lrAllow({ allow: { brandWords: { SP: 'Ridhi, Ridhi Home', CPC: 'Whimsical Corner' } } }).ourBrands);
   A.getLR().allow = { shortFrom: 70 }; A.reset();
-  ok('Short forms allowed from 70: the 62-character title still fails, a 70+ one would not', !!A.hit('R2', 'size_format') && A.lrAllow(A.getLR()).shortFrom === 70);
+  ok('Short forms allowed from 70: saved and read back (a size is never judged on them any more)', A.lrAllow(A.getLR()).shortFrom === 70 && A.ids('R2') === '');
   A.getLR().allow = { ourBrands: '' }; A.reset();
   ok('no brand words and no Amazon brand: the brand is not judged', !/missing brand/.test((A.hit('C1c', 'title_template') || {}).detail || ''), JSON.stringify(A.hit('C1c', 'title_template')));
   A.getLR().allow = {}; A.reset();
@@ -228,20 +226,21 @@ if (require.main === module) {
   W.LI_WS.mode = 'live';
   const parents = W.liWsParents(['SP', 'CPC']);
   const p1 = parents.find(p => p.key === 'SP|P1');
-  ok('C1: the audit reads the same checks — Standard format fails for the 2 strict titles only, R1 (75, "18x18 Inc") passes it',
-    p1.audit.steps.find(s => s.k === 'fmt').failN === 2 && p1.kids.find(k => k.sku === 'R1').c.other.pass === true && p1.kids.find(k => k.sku === 'R2').c.other.pass === false, JSON.stringify(p1.audit.steps.map(s => [s.k, s.state, s.failN])));
+  // (2 Dec 2026) no size format rule: "18x18 Inc" / "18x18" pass Standard format at any length; only R13's pictures fail
+  ok('C1: the audit reads the same checks — Standard format passes for every child (sizes accepted as written), Images fails for R13 only',
+    p1.audit.steps.find(s => s.k === 'fmt').failN === 0 && p1.audit.steps.find(s => s.k === 'img').failN === 1 && p1.kids.find(k => k.sku === 'R1').c.other.pass === true && p1.kids.find(k => k.sku === 'R2').c.other.pass === true, JSON.stringify(p1.audit.steps.map(s => [s.k, s.state, s.failN])));
   const box = W.liWsAuditBox(p1);
   ok('C2: a failing step says what, how many, how to fix, and offers "Show these listings"; passing steps fold into one line; no red ✗ for steps without data',
-    /✗ Standard format — 2 of 7 listings fail: Size formatting inconsistent \(1\) · Variation naming inconsistent \(1\)/.test(box) && /li-ws-astep-how">Write the size as/.test(box) && /data-li-ws-show="SP\|P1\|fmt"[^>]*>Show these listings/.test(box)
+    !/✗ Standard format/.test(box) && !/Size formatting|Variation naming|Size order/.test(box) && /data-li-ws-show="SP\|P1\|img"[^>]*>Show these listings/.test(box)
     && /✗ Images — 1 of 7 listings fails: Secondary images missing \(1\)/.test(box) && /li-ws-astep-how">Add 2 more pictures in Image Manager/.test(box)
-    && /Not checked yet: Spec sheet \(needs the Amazon read/.test(box) && /Keyword research \(needs keyword data/.test(box) && !/✗ Keyword/.test(box) && /✗ Template — 2 of 7 listings fail: Title mistake \(2\)/.test(box), box);      // OUR TITLE FORMAT: R3 and R4 say no "Inch"
-  W.LI_WS.showStep.set('SP|P1', 'fmt');
+    && /Not checked yet: Spec sheet \(needs the Amazon read/.test(box) && /Keyword research \(needs keyword data/.test(box) && !/✗ Keyword/.test(box) && !/✗ Template/.test(box), box);      // (2 Dec 2026) no "Missing Inch" any more
+  W.LI_WS.showStep.set('SP|P1', 'img');
   const kidTable = W.liWsKidTable(p1, 8);
-  ok('"Show these listings" narrows the checklist to the 2 failing children', (kidTable.match(/class="li-ws-kid[" ]/g) || []).length === 2 && /Showing the 2 listings that fail “Standard format”/.test(kidTable), (kidTable.match(/class="li-ws-kid[" ]/g) || []).length);
+  ok('"Show these listings" narrows the checklist to the failing child (Images: R13)', (kidTable.match(/class="li-ws-kid[" ]/g) || []).length === 1 && /Showing the 1 listing that fails “Images”|Showing the 1 listings that fail “Images”/.test(kidTable), kidTable.slice(0, 400));
   W.LI_WS.showStep.clear();
-  const detail = W.liWsDetail(p1.kids.find(k => k.sku === 'R2'), 8);
+  const detail = W.liWsDetail(p1.kids.find(k => k.sku === 'R13'), 8);
   ok('B3: the detail shows only the problem, as the one block, with a source line; passed checks behind "Show passed checks (N)"; no Needed column, no "Nothing found"',
-    (detail.match(/class="lr-prob"/g) || []).length === 1 && /lr-prob-src">Listing Rules/.test(detail) && /Show passed checks \(\d+\)/.test(detail) && !/Needed/.test(detail) && !/Nothing found/.test(detail) && /data-lr-fix="lerr\|SP\|R2"/.test(detail), detail);
+    (detail.match(/class="lr-prob"/g) || []).length === 1 && /lr-prob-src">/.test(detail) && /Show passed checks \(\d+\)/.test(detail) && !/Needed/.test(detail) && !/Nothing found/.test(detail) && /data-lr-fix="img\|SP\|R13"/.test(detail), detail);
   ok('B3: the extras from Amazon (Specs, Search terms) are listed as ○ Not checked — not an error, never as failures', /○<\/span> <b>Specs<\/b> — Not checked: [^<]* — not an error/.test(detail) && /○<\/span> <b>Search terms<\/b> — Not checked: Not read from Amazon yet — not an error/.test(detail), detail);
 
   /* ---- 6 Nov 2026: only TRUE errors — a listing never shows an error its Amazon page does not have ---- */
@@ -336,8 +335,8 @@ if (require.main === module) {
   T.liWsCheckNow('SP', 'R2', { disabled: false, textContent: '' });
   ok('Check now marks the listing as reading until its LAST read lands (3 reads: content, status, catalogue pictures; its ASINs are not real, so no A+ call)', T.LI_WS.checking.get('SP|R2') === 3, JSON.stringify([...T.LI_WS.checking]));
   const box2 = T.liWsAuditBox(T.liWsParents(['SP', 'CPC']).find(x => x.key === 'SP|P1'));
-  ok('the audit box names the level in the two words: Images (R13, 4 pictures, an Error) and Standard format (Needs attention)',
-    /lr-lvl is-c">Error: fix first<\/span>✗ Images/.test(box2) && /lr-lvl is-a">Needs attention<\/span>✗ Standard format/.test(box2), box2);
+  ok('the audit box names the level in the two words: Images (R13, 4 pictures, an Error); Standard format passes (no size format rule)',
+    /lr-lvl is-c">Error: fix first<\/span>✗ Images/.test(box2) && !/✗ Standard format/.test(box2), box2);
   const box4 = T.liWsAuditBox(T.liWsParents(['SP', 'CPC']).find(x => x.key === 'SP|P4'));
   ok('…and "Error? Check again" (hollow) when every Error in the step rests on old data (R14, 21 days)', /sev sev-s"><\/span>[^]*?lr-lvl is-s">Error\? Check again<\/span>✗ Images/.test(box4), box4);
   r14.content.images = 8; r14.checked = NOW;
@@ -350,7 +349,7 @@ if (require.main === module) {
   ok('recommended levels: the seven Errors, and Missing required variation value / search terms / 6–7 pictures as Needs attention',
     ['amz_error', 'amz_suppressed', 'inv_mismatch', 'price_error', 'main_image', 'img_secondary', 'aplus_missing'].every(id => lv[id] === 'critical')
     && lv.var_value === 'action' && lv.kw_bytes === 'action' && lv.img_low === 'review' && T.LR_DEFAULT.issues.filter(it => it.sev === 'critical').length === 7, JSON.stringify(lv));
-  const two2 = T.lrProblemsHtml([T.hit('R4', 'title_template'), Object.assign({}, T.hit('R4', 'variation_naming'), { sev: 'review' }), Object.assign({}, T.hit('R4', 'title_template'), { sev: 'critical', stale: false })], { brand: 'SP', sku: 'R4' });
+  const two2 = T.lrProblemsHtml([T.hit('C1c', 'title_template'), Object.assign({}, T.hit('C1c', 'title_template'), { sev: 'review' }), Object.assign({}, T.hit('C1c', 'title_template'), { sev: 'critical', stale: false })], { brand: 'CPC', sku: 'C1c' });
   ok('Errors always come first, then Needs attention (action before review); review reads "Needs attention" in orange too',
     two2.indexOf('is-c">✕ Error: fix first') < two2.indexOf('is-a">✕ Needs attention') && (two2.match(/is-a">✕ Needs attention/g) || []).length === 2 && !/sev-r/.test(two2), two2);
   const render = (() => { T.LI_WS.on = true; T.LI_WS.sweep = null; /* the re-check above is still running (its stub calls never land): cleared, or the bar shows Stop */ T.liWsRender(); return T.el('liWs').innerHTML; })();
@@ -400,8 +399,8 @@ if (require.main === module) {
     && /<span class="ui-mono">P1<\/span> · Ridhi · 7 live of 7 listings/.test(P.innerHTML) && /data-li-ws-again="SP\|P1"[^>]*>Read from Amazon now</.test(P.innerHTML) && /data-li-ws-open="SP\|P1">Open in Parent ASINs</.test(P.innerHTML)
     && /data-li-ws-ptab="fix" aria-selected="false"/.test(P.innerHTML) && /data-li-ws-ptab="list" aria-selected="true"/.test(P.innerHTML) && /data-li-ws-ptab="audit"/.test(P.innerHTML), P.innerHTML.slice(0, 700));
   C.LI_WS.panel.tab = 'fix'; C.liWsPanelRender();
-  ok('What to fix: one row per rule, Errors first (Secondary images missing — 1 listing), then Needs attention (OUR TITLE FORMAT: Title mistake — 2 listings, "Missing Inch"), each with the level word, the SKUs, how to fix, a tag and Fix',
-    (() => { const h = P.innerHTML; const a = h.indexOf('is-c">✕ Error: fix first</span>Secondary images missing — 1 listing'), b = h.indexOf('is-a">✕ Needs attention</span>Title mistake — 2 listings'); return a > 0 && b > a && /<small title="R13">R13<\/small>/.test(h) && /ls-rec-how">Add 2 more pictures/.test(h) && /data-lr-fix="img\|SP\|R13"/.test(h) && /class="ls-rec is-err"/.test(h) && /class="ls-rec is-att"/.test(h); })(), P.innerHTML.slice(P.innerHTML.indexOf('ls-recs'), P.innerHTML.indexOf('ls-recs') + 900));
+  ok('What to fix: one row per rule — Secondary images missing (1 listing, an Error) with the level word, the SKUs, how to fix, a tag and Fix; no size row (2 Dec 2026)',
+    (() => { const h = P.innerHTML; const a = h.indexOf('is-c">✕ Error: fix first</span>Secondary images missing — 1 listing'); return a > 0 && !/Title mistake|Size formatting|Size order|Variation naming/.test(h) && /<small title="R13">R13<\/small>/.test(h) && /ls-rec-how">Add 2 more pictures/.test(h) && /data-lr-fix="img\|SP\|R13"/.test(h) && /class="ls-rec is-err"/.test(h); })(), P.innerHTML.slice(P.innerHTML.indexOf('ls-recs'), P.innerHTML.indexOf('ls-recs') + 900));
   ok('…Errors from old data read "Error? Check again" in the panel too', (() => {
     const r = C.rows.find(x => x.sku === 'R14'); r.content.images = 0; r.checked = NOW - 21 * DAY; C.reset(); C.liWsRender();
     C.liWsPanelOpen('SP|P4'); C.LI_WS.panel.tab = 'fix'; C.liWsPanelRender(); const h = C.el('lsPanel').innerHTML;
@@ -417,7 +416,7 @@ if (require.main === module) {
   C.LI_WS.panel.table = true; C.liWsPanelRender();
   ok('…"Show every check as a table" shows the checklist table', /class="li-ws-kidtable"/.test(C.el('lsPanel').innerHTML) && (C.el('lsPanel').innerHTML.match(/class="li-ws-kid[" ]/g) || []).length === 7);
   C.LI_WS.panel.table = false; C.LI_WS.panel.tab = 'audit'; C.liWsPanelRender();
-  ok('Audit tab: the failing steps with "Show these listings", the passing ones folded', /✗ Images/.test(C.el('lsPanel').innerHTML) && /data-li-ws-show="SP\|P1\|fmt"/.test(C.el('lsPanel').innerHTML) && /✗ Template/.test(C.el('lsPanel').innerHTML));      // OUR TITLE FORMAT: R3 / R4 say no "Inch"
+  ok('Audit tab: the failing step with "Show these listings", the passing ones folded', /✗ Images/.test(C.el('lsPanel').innerHTML) && /data-li-ws-show="SP\|P1\|img"/.test(C.el('lsPanel').innerHTML) && !/✗ Template/.test(C.el('lsPanel').innerHTML));      // (2 Dec 2026) no "Missing Inch"
   ok('↓ moves to the next parent in the order showing, ↑ back', (() => { const keys = C.LI_WS.rows.map(p => p.key); const i = keys.indexOf('SP|P1'); C.liWsPanelMove(1); const a = C.LI_WS.panel.key === keys[i + 1]; C.liWsPanelMove(-1); return a && C.LI_WS.panel.key === 'SP|P1'; })());
   C.liWsPanelClose(true);
   ok('close: the panel is hidden and empty, nothing is open', C.LI_WS.panel === null && P.hidden === true && P.innerHTML === '');
@@ -495,9 +494,7 @@ if (require.main === module) {
     ok('…a snapshot with only the 140-character cut ends it on a whole word with …', !!hit2 && /\b(until|it|is)…$/.test(hit2.detail) && hit2.detail.length <= 141, hit2 && hit2.detail);
     C.AMZ.map = null; C.reset();
   })();
-  ok('Size heading: Size not in our format: "18x18 Inc" — no "approved is"', (() => {
-    const h = C.lrProblemHtml(C.healthOf(C.rows.find(x => x.sku === 'R2'), C.hCtx()).found.find(x => x.detector === 'size_format'), null);
-    return /lr-prob-what"><span class="lr-lvl is-a">✕ Needs attention<\/span>Size not in our format: &quot;18x18 Inc&quot;</.test(h) && !/approved is/.test(h); })());
+  ok('(2 Dec 2026) no size heading at all: "18x18 Inc" is accepted as written', !C.healthOf(C.rows.find(x => x.sku === 'R2'), C.hCtx()).found.some(x => /^(size_format|dimension_order|variation_naming)$/.test(x.detector)));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

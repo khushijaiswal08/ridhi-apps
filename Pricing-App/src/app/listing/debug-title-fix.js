@@ -2,8 +2,8 @@
  * Console only: window.debugTitleFix() — the app is one module, so its own names cannot be reached from DevTools.
  * Works out every listing's title suggestion (listing-rules.js lrTitleFix, at Fix all titles' length) twice: as before 22 Nov
  * (LR_TF_GUARD off — the suggestion-words rule alone, which could cut any word it did not know, e.g. "Tissue Box Cover") and now (THE
- * REMOVE-ALLOWLIST: only the material, the approved filler, the 74–75 short forms and — last — the shape may go; every other word stays,
- * else "Can't fit: needs a manual title"; the safety check lrTitleMissing blocks anything else). Prints / returns:
+ * REMOVE-ALLOWLIST: only the low-value filler, a word said twice, the material and the 74–75 short forms may go — never the shape (2 Dec
+ * 2026); every other word stays, else "Only important words left — edit by hand"; the safety check lrTitleMissing blocks anything else). Prints / returns:
  *   changed     every suggestion that changed: the title, the suggestion before → now
  *   blocked     every OLD suggestion the safety check now blocks, with the words it would have lost
  *   nowBlocked  the listings whose suggestion is held now by the safety check, with its reason

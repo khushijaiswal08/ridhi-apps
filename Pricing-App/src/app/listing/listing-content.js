@@ -72,12 +72,7 @@ function lcCheck(field, vals, ctx) {
         push(false, `Names ${ev.name}, which is out of season now (in season ${lrFmtDate(season.from)} – ${lrFmtDate(season.to)}).`);
       }
     });
-    const sizeRule = lcRule('size_format');
-    if (sizeRule) {
-      // OUR TITLE FORMAT (20 Nov 2026): "54x54 Inch" or the family's "54 x 54 Inch"; the 74–75 short forms; no unit = "Missing Inch" below
-      hTitleSizes(title).filter(size => LR_UNIT_RE.test(size.text) && !lrSizeOurs(size.text, LR || LR_DEFAULT, title, sizeRule.params.example))
-        .forEach(size => push(false, `Size "${size.text}" — write it our way, like "54x54 Inch".`));
-    }
+    // (2 Dec 2026) a size is accepted as written — no size format / size order line
     // the real mistakes of OUR TITLE FORMAT (listing-rules.js lrTitleProblems — the same rule as Listing Health): spelling, shape, a missing part
     const fx = lcTitleFix(ctx.brand, ctx.sku, title);
     if (fx) fx.probs.forEach(p => push(false, p.what + '.'));

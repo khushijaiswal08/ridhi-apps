@@ -34,8 +34,9 @@ const ROUND_SKUS = Object.keys(EXTRA_CAT).filter(k => k !== 'RUN110');
 EXTRA.forEach(r => SAMPLE.push(r));
 Object.assign(CAT.SP, EXTRA_CAT);
 
-const EXPORT = '\n;globalThis.__R = { hTitleSizes, lrIsRound: typeof lrIsRound === "function" ? lrIsRound : null, lrSizeWant, lrTitleFix, lrTitleProblems,'
-  + ' lrRoundTwo: typeof lrRoundTwo === "function" ? lrRoundTwo : null, lrSizeOurs, lrSizeOk, lrSizeLoose, setRound: v => { if (typeof LR_ROUND_ON !== "undefined") LR_ROUND_ON = v; }, setSO: v => { if (typeof LR_SO_ON !== "undefined") LR_SO_ON = v; } };';
+// (2 Dec 2026) the size-format helpers (lrSizeWant, lrRoundTwo, lrSizeOurs, lrSizeOk, lrSizeLoose) are gone now — null when missing
+const EXPORT = '\n;globalThis.__R = { hTitleSizes, lrIsRound: typeof lrIsRound === "function" ? lrIsRound : null, lrSizeWant: typeof lrSizeWant === "function" ? lrSizeWant : null, lrTitleFix, lrTitleProblems,'
+  + ' lrRoundTwo: typeof lrRoundTwo === "function" ? lrRoundTwo : null, lrSizeOurs: typeof lrSizeOurs === "function" ? lrSizeOurs : null, lrSizeOk: typeof lrSizeOk === "function" ? lrSizeOk : null, lrSizeLoose: typeof lrSizeLoose === "function" ? lrSizeLoose : null, setRound: v => { if (typeof LR_ROUND_ON !== "undefined") LR_ROUND_ON = v; }, setSO: v => { if (typeof LR_SO_ON !== "undefined") LR_SO_ON = v; } };';
 const SRC_NOW = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'listing-rules.js'), 'utf8');
 // the rules just before the round change (744cef8f), when the history is there — for the check that "round OFF" equals them
 let SRC_BEFORE = '';
@@ -59,7 +60,7 @@ console.log('== the sizes a title holds ==');
   eq('"Round" with another shape named ("Square … for Round Table") is not round: W x H only', R.hTitleSizes('Ridhi Square Tablecloth 60x60 Inch for Round Table'), [{ text: '60x60 Inch', a: 60, b: 60, c: null }]);
   eq('round given by the listing (item_shape / sub-category), title without "Round": "110 Inch" found', S('Ridhi Block Print Tablecloth Yellow 110 Inch', true), ['110 Inch']);
   eq('round = false forces W x H only', S('Ridhi Round Tablecloth 110 Inch', false), []);
-  ok('a round size reads "our way" ("110 Inch") and its short forms are loose forms', R.lrSizeOurs('110 Inch', null, '') && R.lrSizeOk('110 Inch', '14 x 36 Inch') && R.lrSizeLoose('110 In') && R.lrSizeLoose('110"') && !R.lrSizeLoose('110'));
+  ok('(2 Dec 2026) no "our way" for a size any more: the size-format helpers are gone (a size is accepted as written)', !R.lrSizeOurs && !R.lrSizeOk && !R.lrSizeLoose && !R.lrSizeWant && !R.lrRoundTwo);
 }
 
 console.log('== what is round ==');
@@ -79,12 +80,12 @@ console.log('== the rules on round titles ==');
   const ctx = A.hCtx();
   const row = sku => A.rows.find(r => r.sku === sku);
   const found = sku => A.healthOf(row(sku), ctx).found.map(f => f.detector + ': ' + f.detail);
-  ['RTCR232-110', 'RR90', 'RR70', 'RRQ', 'RRS'].forEach(sku => ok(`${sku}: no "Missing size"`, !found(sku).some(x => /Missing size/.test(x)), found(sku).join(' | ')));
+  ['RTCR232-110', 'RR90', 'RR70', 'RRQ', 'RRS'].forEach(sku => ok(`${sku}: no "Size missing"`, !found(sku).some(x => /Size missing|Missing size/.test(x)), found(sku).join(' | ')));
   ok('RTCR232-110: no size-format, Inch or order finding either', !found('RTCR232-110').some(x => /^(size_format|dimension_order)|Missing "Inch"/.test(x)), found('RTCR232-110').join(' | '));
-  const x = found('RRX').find(f => /^size_format/.test(f));
-  ok('round "110x110 Inch" → size format: "a round size is one number: 110 Inch"', /"110x110 Inch" — a round size is one number: "110 Inch"/.test(x || ''), found('RRX').join(' | '));
+  // (2 Dec 2026) a round size written as two equal numbers ("110x110 Inch") is accepted as written — no finding, no fix
+  ok('round "110x110 Inch": no size finding at all (accepted as written)', !found('RRX').some(f => /^(size_format|dimension_order|variation_naming)|Missing "Inch"/.test(f)), found('RRX').join(' | '));
   const fix = R.lrTitleFix(row('RRX'), ctx);
-  eq('…and Fix suggests "110 Inch" (never the other way round)', [fix.after.includes(' 110 Inch '), fix.fixes.includes('Size: 110x110 Inch → 110 Inch')], [true, true]);
+  eq('…and Fix leaves "110x110 Inch" exactly as written', [fix.after.includes('110x110 Inch'), fix.fixes.some(f => /Size/.test(f))], [true, false]);
   const rfix = R.lrTitleFix(row('RTCR232-110'), ctx);
   ok('round "110 Inch": Fix leaves the size alone', !rfix.fixes.some(f => /Size|Missing size/.test(f)) && rfix.after.includes('110 Inch'), JSON.stringify(rfix.fixes));
   ok('round with no size at all, catalogue 110 → Fix adds "110 Inch"', (() => {
@@ -92,35 +93,39 @@ console.log('== the rules on round titles ==');
     r.content = Object.assign({}, r.content, { title: r.title });
     const p = R.lrTitleProblems(r, ctx).find(q => q.part === 'size');
     const f = R.lrTitleFix(r, ctx);
-    return p && /110 Inch/.test(f.after) && f.fixes.includes('Missing size');
+    return p && /110 Inch/.test(f.after) && f.fixes.includes('Size missing');
   })());
-  ok('RUN110 (a runner, not round) with "110 Inch": still "Missing size", as today', found('RUN110').some(x => /Missing size/.test(x)), found('RUN110').join(' | '));
+  ok('RUN110 (a runner, not round) with "110 Inch": still "Size missing", as today', found('RUN110').some(x => /Size missing/.test(x)), found('RUN110').join(' | '));
 }
 
 console.log('== the whole sample, judged with round sizes OFF (the rules before 22 Nov: W x H only) and ON ==');
 {
   // "before" = the same file with LR_ROUND_ON false — stable after every commit (comparing with git HEAD only worked before this one
   // was committed). The rules before the change, where the history is there (not in a shallow CI checkout), must agree with it.
+  // (2 Dec 2026) the retired size-format findings (size_format, dimension_order, variation_naming, "Missing Inch") are set aside, and
+  // "Missing size" / "no size in the title" read "Size missing" — the comparison is about how round sizes are READ
+  const SET_ASIDE = x => !/^(size_format|dimension_order|variation_naming): |Missing "Inch"/.test(x);
+  const WORDS = x => x.replace(/: Missing size$/, ': Size missing').replace(/: no size in the title/, ': Size missing — no size in the title');
   const judge = (src, on) => {
     const { A, R } = open(src);
     R.setRound(on);
     A.reset();
     const ctx = A.hCtx();
     const out = {};
-    A.rows.forEach(r => { out[r.brand + '|' + r.sku] = A.healthOf(r, ctx).found.map(f => f.detector + ': ' + f.detail).sort(); });
+    A.rows.forEach(r => { out[r.brand + '|' + r.sku] = A.healthOf(r, ctx).found.map(f => WORDS(f.detector + ': ' + f.detail)).filter(SET_ASIDE).sort(); });
     R.setRound(true);
     return out;
   };
   const before = judge(SRC_NOW, false), after = judge(SRC_NOW, true);
   // (30 Nov 2026) the size order rule (bigger first) came after 744cef8f: its switch off too for this comparison
-  const judgeOld = (src, on) => { const { A, R } = open(src); R.setRound(on); if (R.setSO) R.setSO(false); A.reset(); const ctx = A.hCtx(); const out = {}; A.rows.forEach(r => { out[r.brand + '|' + r.sku] = A.healthOf(r, ctx).found.map(f => f.detector + ': ' + f.detail).sort(); }); R.setRound(true); if (R.setSO) R.setSO(true); return out; };
+  const judgeOld = (src, on) => { const { A, R } = open(src); R.setRound(on); if (R.setSO) R.setSO(false); A.reset(); const ctx = A.hCtx(); const out = {}; A.rows.forEach(r => { out[r.brand + '|' + r.sku] = A.healthOf(r, ctx).found.map(f => WORDS(f.detector + ': ' + f.detail)).filter(SET_ASIDE).sort(); }); R.setRound(true); if (R.setSO) R.setSO(true); return out; };
   if (SRC_BEFORE) eq('round sizes OFF (and the 30-Nov size order off) judges exactly as the rules before the change (744cef8f) did', judge(SRC_BEFORE, false), judgeOld(SRC_NOW, false));
   const changed = Object.keys(after).filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
   const nonRound = changed.filter(k => !ROUND_SKUS.includes(k.split('|')[1]));
   eq('no finding changes on a non-round listing (the 19 sample listings + the runner)', nonRound, []);
   // the two ways a title with no size is reported: "Missing size" (title_template), or — in a family whose children name sizes —
   // "no size in the title; N sibling(s) name theirs" (variation_value_missing)
-  const missing = j => Object.keys(j).filter(k => j[k].some(x => /Missing size|no size in the title/.test(x))).map(k => k.split('|')[1]).sort();
+  const missing = j => Object.keys(j).filter(k => j[k].some(x => /Size missing|Missing size|no size in the title/.test(x))).map(k => k.split('|')[1]).sort();
   console.log('    no size found (Missing size / no size in the title) before:', missing(before).join(', ') || '—', '· after:', missing(after).join(', ') || '—');
   eq('"Missing size" / "no size in the title" go away only on the round listings written with one number (RTCR232-110 among them)',
     missing(before).filter(s => !missing(after).includes(s)), ['RR70', 'RR90', 'RRQ', 'RRS', 'RTCR232-110']);
@@ -129,7 +134,7 @@ console.log('== the whole sample, judged with round sizes OFF (the rules before 
   const pb = per(before), pa = per(after);
   const diff = [...new Set([...Object.keys(pb), ...Object.keys(pa)])].filter(d => (pb[d] || 0) !== (pa[d] || 0)).map(d => `${d} ${pb[d] || 0}→${pa[d] || 0}`);
   console.log('    per rule, changed:', diff.join(' · ') || 'none');
-  ok('per rule: only the round listings move (title_template down by the round ones, size_format up by the one 110x110)', changed.every(k => ROUND_SKUS.includes(k.split('|')[1])) && diff.length > 0, diff.join(' · '));
+  ok('per rule: only the round listings move (title_template down by the round ones)', changed.every(k => ROUND_SKUS.includes(k.split('|')[1])) && diff.length > 0, diff.join(' · '));
 }
 
 console.log('== window.debugRoundSizes() (listing/debug-round.js) on the same sample ==');

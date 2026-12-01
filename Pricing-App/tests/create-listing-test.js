@@ -29,7 +29,7 @@ const SCHEMA_REQ = ['item_name', 'brand', 'item_type_keyword', 'externally_assig
 const AIR = { calls: [], status: 'ready' };
 const aiFetch = async url => {
   const q = Object.fromEntries(new URL(String(url)).searchParams.entries());
-  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80 }) };
+  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80, tasks: ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check', 'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas', 'new_listing', 'follow_family'] }) };   // (2 Dec 2026) the backend lists its tasks
   AIR.calls.push(q);
   const res = { title: { title: GOOD('18 x 18', 'Sage') }, bullets: { bullets: B5.map(b => b.replace('18 x 18', '18 x 18')) }, description: { description: 'Printed by hand with carved wooden blocks on soft cotton. Each napkin is a little different.\n\nSet of six, 18 x 18 inches. Machine wash cold.' },
     kw: { kw: 'serviettes party wedding kitchen everyday picnic brunch holiday' } }[q.task] || {};
@@ -152,7 +152,7 @@ const fillGood = C => { const L = C.getCL(); Object.assign(L, { sku: 'NP-9', col
     L.title = 'Ridhi Cloth Napkins 100% Cotton 18 x 18 Inch - Sage Pottery Barn Style Set For Dinner Parties And More';
     let chk = C.clChecks();
     ok('a bad title: over 75 · Block Print left out · another brand\'s name — red, with its priority chip', !chk.title.pass && chk.title.fails.some(f => /over 75/.test(f)) && chk.title.fails.some(f => /Block Print/.test(f)) && chk.title.fails.some(f => /Pottery Barn/.test(f))
-      && /pr-chip[^"]*is-r[^>]*>🔴 Critical/.test(html(C)), chk.title.fails.join(' | '));
+      && /pr-chip[^"]*is-r[^>]*>🔴 Must fix/.test(html(C)), chk.title.fails.join(' | '));
     ok('…and Create is disabled', !C.clPreSubmit().pass && /<button type="button" data-cl="create"[^>]*disabled/.test(html(C)));
     L.title = GOOD('18 x 18', 'Sage');
     L.kw = 'serviettes ' + 'w'.repeat(260);

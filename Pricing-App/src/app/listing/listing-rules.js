@@ -82,9 +82,6 @@ const LR_DETECTORS = {
   desc_below: { label: 'Description shorter than N characters (not judged when A+ is live — Amazon shows the A+ instead)', params: ['n'] },
   keyword_bytes: { label: 'Search terms over MAX bytes, counting the words only (spaces and ; , . do not count)', params: ['max'] },
   title_length: { label: 'Title length outside MIN–MAX characters', params: ['min', 'max'] },
-  size_format: { label: 'A size in the title not written like the approved example', params: ['example'] },
-  dimension_order: { label: 'Size order: smaller number written first (length × breadth = bigger first)', params: [] },
-  variation_naming: { label: 'Siblings write their size differently', params: [] },
   title_template: { label: 'A real mistake in the title: spelling, the shape against the size, a missing part (brand, colour, product, size, Inch), a repeated word — never its word order', params: [] },
   title_keyword: { label: 'Title missing a required word (comma-separated: any one is enough)', params: ['words'] },
   title_contains: { label: 'Title contains a word (comma-separated)', params: ['words'] },
@@ -124,14 +121,11 @@ const LR_DEFAULT = {
     { id: 'kw_bytes', name: 'Search terms over the limit', sev: 'action', area: 'Content', detector: 'keyword_bytes', params: { max: 249 }, desc: 'Over the limit Amazon may ignore all of the search terms; spaces and ; , . do not count toward it' },
     { id: 'img_type', name: 'Important image type missing', sev: 'action', area: 'Images', detector: 'manual', desc: 'No size infographic, lifestyle, detail image, etc.' },
     { id: 'title_template', name: 'Title mistake', sev: 'action', area: 'Title', detector: 'title_template', desc: 'A spelling mistake, a shape the size contradicts, a missing part (brand, colour, product, size, "Inch") or a word said twice — the title keeps its own format and word order' },
-    { id: 'size_format', name: 'Size formatting inconsistent', sev: 'action', area: 'Size', detector: 'size_format', params: { example: '54x54 Inch' }, desc: '54×54, 60X90 Inches, etc. instead of our 54x54 Inch (or the family\'s 54 x 54 Inch)' },
-    { id: 'dim_order', name: 'Size order', sev: 'review', area: 'Size', detector: 'dimension_order', desc: 'Length × breadth, the bigger number first, as Amazon\'s size buttons on our listings: 120x80, 118x70, 90x60 (80x120 is the one to fix); squares as they are' },
     { id: 'title_keyword', name: 'Important title keyword missing', sev: 'action', area: 'Title', detector: 'title_keyword', params: { words: 'Block Print' }, desc: 'e.g. Hand Block Print omitted when required by template' },
     { id: 'bullet_missing', name: 'Missing bullet', sev: 'action', area: 'Content', detector: 'bullets_below', params: { n: 5 }, desc: 'Fewer than required number' },
     { id: 'bullet_structure', name: 'Bullet structure incorrect', sev: 'action', area: 'Content', detector: 'manual', desc: "Doesn't follow CPC standard" },
     { id: 'bullet_dup', name: 'Duplicate bullet content', sev: 'action', area: 'Content', detector: 'manual', desc: 'Same benefit repeated' },
     { id: 'attr_missing', name: 'Important attribute missing', sev: 'action', area: 'Content', detector: 'manual', desc: 'Pattern, material, shape, closure, etc.' },
-    { id: 'var_naming', name: 'Variation naming inconsistent', sev: 'action', area: 'Variation', detector: 'variation_naming', desc: '60x90 on one child vs 60 x 90 Inch on another' },
     { id: 'siblings', name: 'Parent siblings inconsistent', sev: 'action', area: 'Variation', detector: 'manual', desc: 'Some children use old naming/template' },
     { id: 'img_text', name: 'Image text inconsistent with listing', sev: 'action', area: 'Images', detector: 'manual', desc: "Same product but formatting/naming doesn't match" },
     { id: 'aplus_old', name: 'A+ incorrect/outdated', sev: 'action', area: 'Content', detector: 'manual', desc: 'A+ exists but wrong/old content assigned' },
@@ -193,7 +187,7 @@ const LR_DEFAULT = {
   ],
   /* WHAT PEOPLE MAY WRITE (Part A, 5 Nov 2026): things a person writes on purpose are not errors. Saved in the same document.
    *   shortFrom         a title of this many characters up to 75 was shortened on purpose to fit Amazon's 75: the short forms of
-   *                     a size ("18x18 Inc", "18×18", the unit left out) are then fine in size_format and variation_naming.
+   *                     a title's words (2 Dec 2026: a size is never judged on how it is written, at any length).
    *   ourBrands         OUR BRAND WORDS (12 Nov 2026): one list for every listing of BOTH accounts — Ridhi, CPC and Whimsical Corner are
    *                     all ours. A title has its brand when it holds ANY of them as whole words (case, "the" / "my" / "by" and
    *                     punctuation ignored, so "My Whimsical Corner" counts and "Ridhima" does not). The brand Amazon shows for the
@@ -384,21 +378,7 @@ function lrIsEmbroideryColor(color, cfg) {
 // "25 Dec 2026", or — for no date.
 const lrFmtDate = date => date ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—';
 
-/* ---- sizes ---- */
-/** The approved way to write a size, taken from the example the rule carries ("14 x 36 Inch"). */
-function lrSizeOk(text, example) {
-  const shape = String(example || '14 x 36 Inch').replace(/\d+(?:\.\d+)?/g, 'N');
-  const mine = String(text).replace(/\d+(?:\.\d+)?/g, 'N');
-  // a ROUND size is one number, its diameter ("110 Inch"), with the example's unit — hTitleSizes finds one only on a round product
-  return mine === shape || mine === shape.replace('N x N', 'N x N x N') || mine === shape.replace(/N(?: x N)+/, 'N');
-}
-/** The short forms a person uses to fit 75 characters (Part A1): the unit as Inc, In, In., in, " ″ ” or left out, Inches as
- *  Inch / In, Centimeter as cm, and no spaces around x, X or × — "18x18", "18X18 Inc", "18×18", "18 x 18 In". */
-function lrSizeLoose(text) {
-  const t = String(text).replace(/\d+(?:\.\d+)?/g, 'N');
-  return /^N\s*[x×X]\s*N(?:\s*[x×X]\s*N)?\s*(?:inches|inch|inc\.?|in\.?|"|”|″|cm)?$/i.test(t)
-    || /^N\s*(?:inches|inch|inc\.?|in\.?|"|”|″|cm)$/i.test(t);          // a round size: one number, always with its unit
-}
+/* ---- sizes (2 Dec 2026: accepted as written — no approved way, no short forms of a size) ---- */
 /** Every W x H (or W x H x D) written in a title, exactly as written, with the unit that follows it. */
 // Returns [{ text, a, b, c }]: the text as written, the two or three numbers (c is null for W x H). Inc, In and In. read as inch.
 /* ROUND PRODUCTS (22 Nov 2026). On a ROUND product a size is also ONE number with a unit after it — its diameter: "110 Inch", '110"',
@@ -539,8 +519,8 @@ function lrKwCheck(text, max, bytes) {
  *   `important` says so ("Only important words left — edit by hand").
  * RULE 3 — titles: the words stay in the template's order; only which words are kept changes ("Hand" of "Hand Block Print" stays).
  * SHORT FORMS (19 Nov 2026) — a title that still does not fit with only its important words left, before it is held: the short forms the
- *   house rule allows in a title of shortFrom–75 characters (Listing Rules "Short forms allowed from", 74) — the size without spaces
- *   ("54x54 Inch"), no " - " before the colour, "&" for "and", "2 Pack" for "Set of 2", "Pcs" for "Pieces", "In" or " for "Inch" — added
+ *   house rule allows in a title of shortFrom–75 characters (Listing Rules "Short forms allowed from", 74) — no " - " before the colour,
+ *   "&" for "and", "2 Pack" for "Set of 2", "Pcs" for "Pieces" (2 Dec 2026: never a size — its spaces and "Inch" stay as written) — added
  *   one at a time in that order until it fits (else the fewest that fit), and only when the title then has shortFrom–75 characters
  *   (below that the strict style stays).
  *   Every word is kept; the title checks run on it as on any new title. */
@@ -613,50 +593,16 @@ function lrKwOwnColours(colour) {
   LR_KW_SHADES.forEach(g => { const keys = g.map(lrSwKey); if (keys.some(k => own.has(k))) keys.forEach(k => own.add(k)); });
   return own;
 }
-/* ================= SIZE ORDER — LENGTH × BREADTH, THE BIGGER NUMBER FIRST (manager, 30 Nov 2026) =================
- * Our sizes are written like Amazon's size buttons on our listings: 120x80, 118x70, 90x60, 70x52 — the bigger number first; squares as they
- * are (54x54). "120 × 80" is never an error; smaller-first (80x120, 70x118) is the one to fix: "Size order — 80x120 should be 120x80
- * (length × breadth, bigger first)". ONE rule for titles, bullets, description, search terms and the size attribute, and for every suggestion
- * Sellora writes (rule-based or ✨ AI): lrDimWrong says it, lrDimPair orders two numbers, lrSizeBigFirst rewrites a text (each size keeps its
- * own way of writing — "70 x 118 inches" → "118 x 70 inches") and says what it changed. Nothing is sent: the person checks and sends. */
-// LR_SO_ON false = the rules before 30 Nov 2026 exactly (smaller first, titles only, no season / "seater" rule) — the tests' "before"
+/* ================= SIZES ARE ACCEPTED AS WRITTEN (2 Dec 2026 — the size order / size format rule is removed) =================
+ * Size ORDER and size FORMAT are never checked, flagged or rewritten: 120x80 and 80x120, "×" and "x", 60" x 60", "72x140Inch" — all as
+ * written, kept exactly as the source has them. The one size problem left is a field with NO size at all ("Size missing").
+ * lrDimPair (length and breadth of two numbers, the bigger first) stays ONLY for the SKU tokens {L}{B} and the flat file's "Longer Edge /
+ * Shorter Edge" columns — never for a text. */
+// LR_SO_ON false = the rules before 30 Nov 2026 (titles only, no season / "seater" search-term rule) — the tests' "before"
 let LR_SO_ON = true;
-const LR_DIM_NAME = 'Size order';
-const LR_DIM_DESC = 'Length × breadth, the bigger number first, as Amazon\'s size buttons on our listings: 120x80, 118x70, 90x60 (80x120 is the one to fix); squares as they are';
-const lrDimWrong = size => !!size && size.c == null && !size.one && (LR_SO_ON ? size.a < size.b : size.a > size.b);
-const lrDimPair = (a, b) => (LR_SO_ON ? [Math.max(a, b), Math.min(a, b)] : [Math.min(a, b), Math.max(a, b)]);
-/** A text with every smaller-first size turned round: { text, fixed: [{ from, to }] } — "70 x 118 inches" → "118 x 70 inches". */
-function lrSizeBigFirst(text) {
-  const t0 = String(text == null ? '' : text);
-  const fixed = [];
-  if (!LR_SO_ON || !/\d\s*(?:"|”|″|in\w*\.?|cm)?\s*[x×X*]\s*\d/i.test(t0)) return { text: t0, fixed };
-  let t = t0;
-  hTitleSizes(t0, false).filter(lrDimWrong).forEach(sz => {
-    const to = sz.text.replace(/^(\d+(?:\.\d+)?)([\s\S]*?[x×X*][\s\S]*?)(\d+(?:\.\d+)?)/, (m, a, mid, b) => b + mid + a);
-    if (to !== sz.text && t.includes(sz.text)) { t = t.replace(sz.text, to); fixed.push({ from: sz.text, to }); }
-  });
-  return { text: t, fixed };
-}
-/** Every smaller-first size one listing writes: [{ field (title | bullet N | description | search terms | size attribute), text, from, to, toText }]. */
-function lrDimAll(row) {
-  const out = [];
-  const look = (field, text, round) => hTitleSizes(String(text || ''), round).filter(lrDimWrong).forEach(sz => {
-    const big = lrSizeBigFirst(sz.text).text;
-    out.push({ field, text: sz.text, from: `${sz.a}x${sz.b}`, to: `${sz.b}x${sz.a}`, toText: big });
-  });
-  const title = hTitleText(row);
-  look('title', title, lrIsRound(row, title));
-  const m = LR_SO_ON && row.sku && typeof lmGet === 'function' ? lmGet(row.sku, row.brand) : null;
-  if (m) {
-    (m.bl || []).forEach((b, i) => look(`bullet ${i + 1}`, b, false));
-    look('description', m.d, false);
-    look('search terms', m.kw, false);
-    const va = m.va || {};
-    const sz = Array.isArray(va.size) ? (va.size[0] && va.size[0].value) : va.size;
-    if (sz) look('size attribute', sz, false);
-  }
-  return out;
-}
+const LR_SIZE_RETIRED = new Set(['size_format', 'dimension_order', 'variation_naming']);     // size format / order / siblings' way
+const lrDimPair = (a, b) => [Math.max(a, b), Math.min(a, b)];
+
 // (30 Nov 2026) search-term FRAGMENTS: a word that means nothing alone ("seater" without its number) — never added, and it goes when alone
 const LR_KW_FRAGMENTS = new Set(['seater', 'seaters'].map(lrSwKey));
 // (30 Nov 2026) SEASON WORDS in search terms — one rule (the suggestion-words rule, kw): kept only when the listing says that season
@@ -762,13 +708,10 @@ function lrSwFacts(row, cfg, va, o) {
 }
 // The short forms, mildest first: added one at a time in this order; when that overshoots, the fewest that fit (ties: the earlier ones).
 const LR_SW_SHORT = [
-  ['size without spaces', t => t.replace(/(\d+(?:\.\d+)?)\s+[x×X]\s+(\d+(?:\.\d+)?)(?:\s+[x×X]\s+(\d+(?:\.\d+)?))?/g, (m, a, b, c) => (c ? `${a}x${b}x${c}` : `${a}x${b}`))],
   ['no " - " before the colour', t => t.replace(/\s+[-–—]\s+/g, ' ')],
   ['"&" for "and"', t => t.replace(/\s+and\s+/gi, ' & ')],
   ['"N Pack" for "Set of N"', t => t.replace(/\bset of (\d+)\b/gi, '$1 Pack')],
   ['"Pcs" for "Pieces"', t => t.replace(/\bpieces\b/gi, 'Pcs')],
-  ['"In" for "Inch"', t => t.replace(/(\d(?:x\d+)*)\s+inch(?:es)?\b/gi, '$1 In')],
-  ['" for "Inch"', t => t.replace(/(\d(?:x\d+)*)\s+in(?:ch(?:es)?)?\b/gi, '$1"')],
 ];
 /** A title with only important words left that is still too long, in the short forms the house rule allows: { text, forms } — the fewest
  *  forms that make `fits` true with a length of `from`–75 (lrNear: where the short forms are not errors), or null. */
@@ -937,8 +880,8 @@ function lrSuggestWords(text, o) {
   const doneRaw = () => (leftovers(), { before, after: mode !== 'kw' && !toks.some(t => t.out) && shortText == null ? before : now(), short: shortForms, removed: toks.filter(t => t.out && !t.added).map(t => ({ w: t.raw, why: t.out, i: t.i, risk: t.risk, n: t.n || 0, by: t.by || '' })), toks, risky: toks.filter(t => t.risk).length,
     added: toks.filter(t => t.added && !t.out).map(t => ({ w: t.w, why: t.addWhy, i: t.i, proven: !!t.proven, replaces: t.replaces || [] })), notAdded: toks.filter(t => t.added && t.out).map(t => ({ w: t.w, why: t.out, i: t.i, proven: !!t.proven })),
     fits: fits(), important: !fits(), cut });
-  // SIZE ORDER (30 Nov 2026): whatever it suggests writes sizes length × breadth, the bigger number first ("70 x 118" → "118 x 70") — said in sized
-  const done = () => { const r = doneRaw(); const big = lrSizeBigFirst(r.after); r.after = big.text; r.sized = big.fixed; return r; };
+  // (2 Dec 2026) sizes stay exactly as written — nothing turned round or reformatted
+  const done = () => { const r = doneRaw(); r.sized = []; return r; };
   if (o.riskOnly) return done();
   const isProt = t => !!t.cls;
   const unit = t => t.cls === 'size' && !/[a-z]/.test(t.k.replace(/x/g, ''));         // a number or a unit of a size: never a "repeat"
@@ -1118,11 +1061,12 @@ function lrTemplateFor(row, cfg) {
 const lrCatOf = row => (LR_CAT[row.brand] && LR_CAT[row.brand][row.sku]) || null;
 // The shape word in a sub-category ("Rectangle Tablecloth" → "Rectangle"), or ''.
 const lrShape = sub => (String(sub || '').match(/\b(Rectangle|Rectangular|Round|Square|Oval)\b/i) || [])[1] || '';
-/** "60x90" from the catalog, written the approved way. */
-const lrSizeText = (size, example) => {
-  const nums = String(size || '').match(/\d+(?:\.\d+)?/g);
+/** The catalogue's size EXACTLY as written (2 Dec 2026 — never reordered or reformatted); "Inch" only when it names no unit. */
+const lrSizeText = size => {
+  const t = String(size || '').replace(/\s+/g, ' ').trim();
+  const nums = t.match(/\d+(?:\.\d+)?/g);
   if (!nums || nums.length < 2 || nums.length > 3) return '';
-  return nums.join(' x ') + ' ' + (String(example || '14 x 36 Inch').replace(/^[\d.\sx]+/i, '') || 'Inch');
+  return LR_UNIT_RE.test(t) ? t : t + ' Inch';
 };
 /** Occasions to ADD today (lrSeasonState active), in the order they fall. */
 // SMOOTH (17 Nov 2026): the same for every listing on one day — kept per day and calendar (the calendar's own words are the key, so an
@@ -1153,10 +1097,9 @@ function lrCtxOcc(ctx) {
 }
 function lrParts(row, tpl, cfg, today, occ) {
   const cat = lrCatOf(row) || {};
-  const example = ((cfg.issues || []).find(issue => issue.detector === 'size_format') || {}).params;   // the size_format rule's settings
   return {
     brand: lrBrandName(row, cfg), product: tpl.product || '', shape: lrShape(cat.subcat),
-    material: tpl.material || '', size: lrSizeText(cat.size, example && example.example), pattern: tpl.pattern || '',
+    material: tpl.material || '', size: lrSizeText(cat.size), pattern: tpl.pattern || '',
     uses: tpl.uses || '', occasions: (occ || lrOccasionsNow(cfg, today)).join(' '), color: cat.color || '',
   };
 }
@@ -1264,36 +1207,16 @@ const LR_DET = {
     ? `Amazon shows: "${row.shownTitle}" · Yours: "${row.submittedTitle}"` : ''),
   title_length: (row, ctx, params) => (row.content && (row.content.titleLen < (+params.min || 0) || row.content.titleLen > (+params.max || 999)))
     ? `${row.content.titleLen} characters` : '',
-  // OUR TITLE FORMAT (20 Nov 2026): "54x54 Inch" or "54 x 54 Inch" (the family's way), the rule's example, the 74–75 short forms; a size
-  // with no unit at all is title_template's "Missing Inch" (never two findings for one mistake)
-  size_format: (row, ctx, params) => {
-    const title = hTitleText(row);
-    const bad = hTitleSizes(title, lrIsRound(row, title)).find(size => LR_UNIT_RE.test(size.text) && (!lrSizeOurs(size.text, ctx.cfg, title, params.example) || lrSizeOffFamily(size, row, ctx, title) || lrRoundTwo(size)));
-    if (bad && lrRoundTwo(bad)) return `"${bad.text}" — a round size is one number: "${lrSizeWant(bad, row, ctx, title)}"`;
-    if (bad && lrSizeOurs(bad.text, ctx.cfg, title, params.example)) return `"${bad.text}" — the family writes "${lrSizeWant(bad, row, ctx, title)}"`;
-    return bad ? `"${bad.text}"` : '';               // the heading reads: Size not in our format: "60×60 Inches" (LR_WHAT_TEXT)
-  },
-  dimension_order: row => {
-    const w = lrDimAll(row)[0];
-    if (!LR_SO_ON) return w ? `${w.from.replace('x', ' x ')} should be ${w.to.replace('x', ' x ')}` : '';
-    return w ? `${w.from} should be ${w.to} (length × breadth, bigger first)${w.field !== 'title' ? ' — in the ' + w.field : ''}` : '';
-  },
+  // (2 Dec 2026) size ORDER and size FORMAT are never findings — a size is accepted as written; the retired rules find nothing
+  size_format: () => '',
+  dimension_order: () => '',
   variation_value_missing: (row, ctx) => {
     const title = hTitleText(row);
     if (!title || !row.parent) return '';
     const group = ctx.parents.get(row.parent + '|' + row.brand);
-    return group && group.sized > 0 && !hTitleSizes(title, lrIsRound(row, title)).length ? `no size in the title; ${group.sized} sibling(s) name theirs` : '';
+    return group && group.sized > 0 && !hTitleSizes(title, lrIsRound(row, title)).length ? `Size missing — no size in the title; ${group.sized} sibling(s) name theirs` : '';
   },
-  variation_naming: (row, ctx) => {
-    const title = hTitleText(row);
-    const size = hTitleSizes(title, lrIsRound(row, title))[0];
-    if (!size || !row.parent) return '';
-    if (lrNear(title, ctx.cfg)) return '';        // 74–75 characters: the short form was chosen to fit (Part A1)
-    const group = ctx.parents.get(row.parent + '|' + row.brand);
-    if (!group || group.shapes.size < 2) return '';
-    const mine = lrSizeShape(size.text);
-    return mine !== group.common ? `"${size.text}" while most siblings write "${group.commonExample}"` : '';
-  },
+  variation_naming: () => '',                       // (2 Dec 2026) retired: siblings may write their sizes their own way
   title_keyword: (row, ctx, params) => {
     const title = hTitleText(row);
     const words = lrWords(params.words);
@@ -1341,11 +1264,10 @@ function lrBlockPrintProof(row, ctx) {
  *   spelling   a word 1–2 letters from a word many of our titles use, itself in very few ("Rectange" → "Rectangle") — never a colour
  *              name (the listing's colour attribute, any catalogue colour) and never our brand words
  *   shape      the size contradicts it ("Square" on 60x90 → "Rectangle", "Rectangle" on 54x54 → "Square")
- *   missing    no brand · no colour · no product · no size · no "Inch" after the size → only that part, in its place in our order
+ *   missing    no brand · no colour · no product · no size ("Size missing") → only that part, in its place in our order
  *   repeated   a word said twice ("Tablecloth … Tablecloth") → the second goes
- *   size       written another way than ours ("54×54", "60X90 Inches") → the family's own way ("54x54 Inch" or "54 x 54 Inch"); "Inch"
- *              is never removed
- *   and the existing title rules: the size order (length × breadth, the bigger number first), "Block Print", the length limit (the 74–75 short forms), another brand's name.
+ *   size       (2 Dec 2026) never: a size is kept exactly as written — its order, "x" / "×", spaces and unit
+ *   and the existing title rules: "Block Print", the length limit (the 74–75 short forms), another brand's name.
  * Main functions: lrTitleProblems (what is wrong — the title_template finding), lrTitleFix (the smallest change), lrSizeOurs, lrSpellDict. */
 const LR_TITLE_FORMAT = '{brand} {color} {pattern} {shape} {product} {size}';
 const LR_SPELL_MANY = 10;              // a word this many of our titles use is one we write
@@ -1413,57 +1335,6 @@ function lrSpellOf(word, ctx, protect) {
   const to = d.cased.get(best.v) || best.v;
   return word[0] === word[0].toUpperCase() ? to.charAt(0).toUpperCase() + to.slice(1) : to.toLowerCase();
 }
-/** A size written our way: "54x54 Inch" or "54 x 54 Inch" (and W x H x D), the rule's own example, or — at 74–75 characters — a short form. */
-const LR_SIZE_OURS_RE = /^\d+(?:\.\d+)?(?: x |x)\d+(?:\.\d+)?(?:(?: x |x)\d+(?:\.\d+)?)? Inch$/;
-function lrSizeOurs(text, cfg, title, example) {
-  const t = String(text);
-  if (LR_SIZE_OURS_RE.test(t)) return true;
-  if (/^\d+(?:\.\d+)? Inch$/.test(t)) return true;          // a round size, our way ("110 Inch") — only a round product has one
-  if (example && lrSizeOk(t, example)) return true;
-  return lrNear(title, cfg) && lrSizeLoose(t);
-}
-// The family's sizes in our format ("54x54 Inch" / "54 x 54 Inch" — a size written wrong does not vote): how many write 'x' and how
-// many ' x ', counted once per family (ctx._sep).
-function lrSizeFam(row, ctx) {
-  if (!row.parent || !ctx || !ctx.rows) return { tight: 0, spaced: 0 };
-  const key = row.brand + '|' + row.parent;
-  ctx._sep = ctx._sep || new Map();
-  if (ctx._sep.has(key)) return ctx._sep.get(key);
-  const fam = { tight: 0, spaced: 0 };
-  ctx.rows.forEach(r => {
-    if (r.parent !== row.parent || (r.brand || row.brand) !== row.brand) return;
-    hTitleSizes(hTitleText(r)).forEach(s => { if (!LR_SIZE_OURS_RE.test(s.text)) return; if (/\d x \d/.test(s.text)) fam.spaced++; else fam.tight++; });
-  });
-  ctx._sep.set(key, fam);
-  return fam;
-}
-// The family's own way to write a size: what most of its children write; a tie or no family: the listing's own way (own), else "54x54".
-function lrSizeSep(row, ctx, own) {
-  const fam = lrSizeFam(row, ctx);
-  if (fam.spaced > fam.tight) return ' x ';
-  if (fam.tight > fam.spaced) return 'x';
-  return own && /\d x \d/.test(own) ? ' x ' : 'x';
-}
-// A size in our format ("54x54 Inch" / "54 x 54 Inch") written the other way from most of its family → the family's way (rule e).
-// Not at 74–75 when the family's way is longer (the short form was chosen to fit).
-function lrSizeOffFamily(size, row, ctx, title) {
-  const t = String(size.text);
-  if (!LR_SIZE_OURS_RE.test(t)) return false;
-  const fam = lrSizeFam(row, ctx), spaced = /\d x \d/.test(t);
-  if (spaced) return fam.tight > fam.spaced;
-  return fam.spaced > fam.tight && !lrNear(title, ctx.cfg);
-}
-// A size in our format, the family's way, LENGTH × BREADTH = the bigger number first (30 Nov 2026); a short unit ("In", ") kept at 74–75, else "Inch".
-function lrSizeWant(size, row, ctx, title) {
-  const nums = size.c === null ? lrDimPair(size.a, size.b) : [size.a, size.b, size.c];
-  const unit = (String(size.text).match(LR_UNIT_RE) || [])[1] || '';
-  const keep = /^(in\.?|"|”|″)$/i.test(unit) && lrNear(title, ctx.cfg) ? (unit === 'in' || unit === 'in.' ? 'In' : unit) : 'Inch';
-  // a ROUND size is one number — also when it was written as two equal ones ("110x110 Inch" → "110 Inch"), never the other way round
-  const one = size.one || lrRoundTwo(size);
-  return (one ? String(size.a) : nums.join(lrSizeSep(row, ctx, size.text))) + (/^["”″]$/.test(keep) ? keep : ' ' + keep);
-}
-// A round product's size written as two EQUAL numbers ("110x110 Inch"): its own way is the one number ("110 Inch").
-const lrRoundTwo = size => !!(size && size.round && !size.one && size.c === null && size.a === size.b);
 /** What is wrong with a title (never its word order): [{ k: spell | shape | missing | repeat, what (the heading), from, to, part }]. */
 function lrTitleProblems(row, ctx) {
   const title = hTitleText(row);
@@ -1499,8 +1370,8 @@ function lrTitleProblems(row, ctx) {
   if (prods.length && !prods.some(p => lrHas(fixedT, p))) out.push({ k: 'missing', part: 'product', what: 'Missing product', value: prods[0] });
   if (!size) {
     const group = row.parent ? ctx.parents.get(row.parent + '|' + row.brand) : null;
-    if (f.size && !(group && group.sized > 0)) out.push({ k: 'missing', part: 'size', what: 'Missing size', value: f.size });   // a family that names sizes: its own rule
-  } else if (!LR_UNIT_RE.test(size.text)) out.push({ k: 'missing', part: 'inch', what: 'Missing "Inch" after the size' });
+    if (f.size && !(group && group.sized > 0)) out.push({ k: 'missing', part: 'size', what: 'Size missing', value: f.size });   // a family that names sizes: its own rule
+  }
   // a word that is pure waste: right after itself ("Tablecloth Tablecloth"), or the product / shape / colour word three times — not
   // ordinary English ("Table Runner for Dining Table") and not the old template's "Cloth Napkins … Dinner Napkins" (said twice)
   const toks = fixedT.match(/[A-Za-z]{3,}/g) || [];
@@ -1512,7 +1383,7 @@ function lrTitleProblems(row, ctx) {
   return out;
 }
 /** THE SMALLEST FIX of a title: { before, after, fixes: [what], held } — the listing's own words, in its own order, with only its real
- *  mistakes corrected (lrTitleProblems), the size our way, "Block Print" where the rule asks for it, another brand's name out (o.risk),
+ *  mistakes corrected (lrTitleProblems), the size exactly as written, "Block Print" where the rule asks for it, another brand's name out (o.risk),
  *  and over the length limit the suggestion-words rule (the 74–75 short forms). o: { title, va (Amazon's facts), risk, max }. */
 function lrTitleFix(row, ctx, o) {
   o = o || {};
@@ -1526,17 +1397,8 @@ function lrTitleFix(row, ctx, o) {
   const probs = lrTitleProblems(r, ctx);
   // 1 a misspelt word, a shape the size contradicts: that word only
   probs.filter(p => p.k === 'spell' || p.k === 'shape').forEach(p => { t = t.replace(new RegExp(`\\b${lrRx(p.from)}\\b`), p.to); fixes.push(p.what); });
-  // 2 the size: our format, the family's way, the bigger number first (length × breadth), "Inch" after it; a round product's: one number ("110 Inch")
+  // 2 (2 Dec 2026) the size is never rewritten — its order, "x" / "×", spaces and unit stay as written
   const round = lrIsRound(r, before);
-  const size = hTitleSizes(t, round)[0];
-  if (size) {
-    const ex = ((cfg.issues || []).find(i => i.detector === 'size_format') || {}).params || {};
-    const wrong = !lrSizeOurs(size.text, cfg, t, ex.example) || lrSizeOffFamily(size, r, ctx, t) || lrDimWrong(size) || !LR_UNIT_RE.test(size.text) || lrRoundTwo(size);
-    if (wrong) {
-      const want = lrSizeWant(size, r, ctx, t);
-      if (want !== size.text) { t = t.replace(size.text, want); fixes.push(LR_UNIT_RE.test(size.text) ? `Size: ${size.text} → ${want}` : 'Missing "Inch" after the size'); }
-    }
-  }
   // 3 a missing part, only that part, in its place in our order (Brand · Colour · Print · Shape · Product · Size)
   const has = w => lrHas(t, w);
   probs.filter(p => p.k === 'missing').forEach(p => {
@@ -1555,11 +1417,12 @@ function lrTitleFix(row, ctx, o) {
       // a round product's size is its one number ("110 Inch") — also when the facts give two equal ones
       const roundOne = round && (nums.length === 1 || (nums.length === 2 && +nums[0] === +nums[1]));
       if (nums.length >= 2 || roundOne) {
-        const sz = nums.slice(0, 3).map(Number);
-        const txt = roundOne ? sz[0] + ' Inch' : (sz.length === 2 ? lrDimPair(sz[0], sz[1]) : sz).join(lrSizeSep(r, ctx)) + ' Inch';
+        // the listing's own size EXACTLY as written (its order, "x" / "×", spaces); "Inch" only when it names no unit at all
+        const own = String(p.value).replace(/\s+/g, ' ').trim();
+        const txt = roundOne ? nums[0] + ' Inch' : LR_UNIT_RE.test(own) ? own : own + ' Inch';
         const prod = (f.product || []).map(pw => { const m = t.match(new RegExp(`\\b${lrRx(pw)}\\b`, 'i')); return m ? m.index + m[0].length : -1; }).filter(i => i >= 0).sort((a, b) => b - a)[0];
         t = prod != null ? t.slice(0, prod) + ' ' + txt + t.slice(prod) : t + ' ' + txt;
-        fixes.push('Missing size');
+        fixes.push('Size missing');
       }
     }
   });
@@ -1594,8 +1457,9 @@ function lrTitleFix(row, ctx, o) {
     const own = lrSwFacts(r, cfg, null, { title: t }).colour;
     const fl = Object.assign({}, f, { colour: [f.colour, own].find(c => c && String(c).split(/\s+/).some(w => w.length > 2 && lrHas(t, w))) || f.colour });
     if (LR_TF_GUARD) {
-      /* 7 THE REMOVE-ALLOWLIST (22 Nov 2026): ONLY the material, the approved filler (whole phrases), the 74–75 short forms and — last — the
-       * shape word may go (lrShortenTitle). Every other word stays: brand, colour, product (any product, known or not), size, "Inch". */
+      /* 7 THE REMOVE-ALLOWLIST (22 Nov 2026; 2 Dec 2026: the shape is an identity word — never dropped): ONLY the low-value filler (whole
+       * phrases), a word said a second time, the material and the 74–75 short forms may go (lrShortenTitle). Every other word stays: brand,
+       * colour, product (any product, known or not), shape, size, "Inch". Still too long: held, "Only important words left — edit by hand". */
       t = lrShortenTitle(t, { max, min: lenRule && +(lenRule.params || {}).min || 0, shortFrom: lrAllow(cfg).shortFrom,
         names: f.names || [], keep: [fl.colour].concat(lrBrandWords(r, cfg)).filter(Boolean) }).after;
     } else {
@@ -1609,27 +1473,28 @@ function lrTitleFix(row, ctx, o) {
   // the rule before 22 Nov (debugTitleFix's "before"): whatever the suggestion-words rule left, held only when still too long
   if (!LR_TF_GUARD) return { before, after: t, fixes, held: t.length > max ? `${LR_SW_IMPORTANT} (${t.length} characters, over ${max})` : '', probs };
   // 8 NOTHING PROTECTED IS LOST (22 Nov 2026): the brand, the product's own name, the colour the title had, and the size it now carries
-  // must all still be there, within the length — else no suggestion at all: "Can't fit: needs a manual title".
+  // must all still be there, within the length — else no suggestion at all: "Only important words left — edit by hand".
   const lost = lrTitleLost(before, t, r, cfg, f, fixes);
   // THE SAFETY CHECK (22 Nov 2026): every word of the corrected title that is not on the remove-allowlist is still in the new one
   const missing = lrTitleMissing(pre, t, { names: f.names || [], keep: [f.colour].concat(lrBrandWords(r, cfg)).filter(Boolean) });
   if (t.length > max || lost.length || missing.length) {
     held = lost.length || missing.length
       ? `${LR_BLOCKED} — it would lose ${lost.concat(missing.map(w => `"${w}"`)).join(', ')}`
-      : `${LR_CANT_FIT} (${t.length} characters, over ${max})`;
+      : `${LR_SW_IMPORTANT} (${t.length} characters, over ${max})`;
     return { before, after: before, fixes: [], held, probs };
   }
   return { before, after: t, fixes, held, probs };
 }
-const LR_CANT_FIT = 'Can\'t fit: needs a manual title';
 const LR_BLOCKED = 'Blocked by the safety check';
 
 /* ================= THE TITLE REMOVE-ALLOWLIST (22 Nov 2026) — the ONE place that says what a title suggestion may take out =================
- * When a title is too long, ONLY these may go, in this order: (a) the material ("100% Cotton", "Pure Cotton", "Cotton", "Linen" and the
- * comma each leaves — lrDropMaterial), (b) the approved filler below, whole phrases, the last one first (a joining word it leaves dangling —
- * "for", "with", "and", "&" — goes with it), (c) the 74–75 short forms (lrSwShortForms), (d) last, the shape word (Square, Round, Rectangle,
- * Oval). Every other word stays — brand, colour, product (any product, even one Sellora has never seen), size, "Inch" — and the word order
- * never changes. Still too long: no suggestion ("Can't fit: needs a manual title"). lrTitleMissing is the safety check every suggestion
+ * When a title is too long, ONLY these may go, in this order (2 Dec 2026): (a) the low-value filler below — gift, Indian, decorative,
+ * vintage, the uses — whole phrases, the last one first (a joining word it leaves dangling — "for", "with", "and", "&" — goes with it),
+ * (b) a word said a second time (its second time), (c) the material ("100% Cotton", "Pure Cotton", "Cotton", "Linen" and the comma each
+ * leaves — lrDropMaterial), (d) the 74–75 short forms (lrSwShortForms — never a size's). NEVER the shape word (Square, Round, Rectangle,
+ * Oval — an identity word in our rules). Every other word stays — brand, colour, product (any product, even one Sellora has never seen),
+ * shape, size, "Inch" — and the word order never changes. Still too long: no suggestion, held — "Only important words left — edit by hand".
+ * lrTitleMissing is the safety check every suggestion
  * passes (Fix, Fix all, Fix all titles, ✨ AI title): every word of the old title that is not on this list must be in the new one.
  * A filler phrase never cuts a product phrase in half ("Dining Table Cover": only "Dining" may go, "Table Cover" stays whole); it may take
  * a word off a product phrase only when what is left is itself a product ("Dinner Napkins" → "Napkins"). To allow another filler: add it
@@ -1645,10 +1510,11 @@ const LR_TITLE_FILLER = [
   // praise and low-value words (the suggestion-words rule's low-value list; "Light" and "Neutral" left out — they can be a colour)
   'Gift Ideas', 'Indian', 'India', 'Colorful', 'Colourful', 'Beautiful', 'Elegant', 'Stylish', 'Cute', 'Lovely', 'Pretty', 'Nice', 'Perfect', 'Unique',
   'Best', 'Great', 'Amazing', 'Awesome', 'Fancy', 'Trendy', 'Attractive', 'Gorgeous', 'Premium', 'Luxury',
+  // vintage fillers (2 Dec 2026)
+  'Vintage Style', 'Vintage Look', 'Vintage', 'Retro',
 ];
 const LR_TITLE_JOINERS = new Set(['for', 'with', 'and', '&']);
 const LR_TITLE_MATERIAL_RE = /(?:\b100\s*%\s*)?(?:\b(?:pure|organic)\s+)?\b(?:cotton|linen)\b|\b100\s*%(?=[\s,]|$)/gi;
-const LR_TITLE_SHAPE_RE = /\b(?:square|rectangle|rectangular|oblong|round|circle|circular|oval)\b/gi;
 // A phrase as a whole-word pattern, plural-tolerant ("Dinner Napkin" finds "Dinner Napkins"): built once per phrase.
 const lrPhraseRe = p => new RegExp('(^|[^\\p{L}\\p{N}])(' + String(p).trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:s|es)?').join('\\s+') + ')(?=$|[^\\p{L}\\p{N}])', 'giu');
 const LR_TITLE_FILLER_RE = LR_TITLE_FILLER.slice().sort((a, b) => b.length - a.length).map(p => ({ p, re: lrPhraseRe(p) }));
@@ -1688,28 +1554,48 @@ function lrShortenTitle(text, o) {
   o = o || {};
   const max = +o.max || 75, min = +o.min || 0;
   const fits = x => x.length <= max;
-  let t = String(text || '');
-  if (fits(t)) return { after: t, fits: true };
-  // (a) the material
-  t = lrDropMaterial(t, { names: o.names || [], product: [], colour: (o.keep || [])[0] || '' }, fits, min);
-  // (b) the approved filler, whole phrases, the last one first — never under the length rule's minimum
+  const t0 = String(text || '');
+  if (fits(t0)) return { after: t0, fits: true };
+  const material = x => lrDropMaterial(x, { names: o.names || [], product: [], colour: (o.keep || [])[0] || '' }, fits, min);
+  // low-value words first; only when that order cannot fit within the length rule (its minimum), the material first — never the shape
+  const a = lrShortenSteps(t0, o, fits, min, material, false);
+  if (a.fits) return a;
+  const b = lrShortenSteps(t0, o, fits, min, material, true);
+  return b.fits ? b : a;
+}
+// The steps of lrShortenTitle, in order: (a) the low-value filler, (b) a word said a second time, (c) the material, (d) the short forms.
+// materialFirst: the material before (a) — tried only when the usual order cannot fit.
+function lrShortenSteps(t0, o, fits, min, material, materialFirst) {
+  let t = t0;
+  if (materialFirst) t = material(t);
+  // (a) the low-value filler (gift, Indian, decorative, vintage, the uses), whole phrases, the last one first — never under the minimum
   for (let k = 0; k < 30 && !fits(t); k++) {
     const next = lrTitleFillerHits(t, o).reverse().map(h => lrTitleCut(t, h.s, h.e)).find(x => x.length >= min);
     if (!next) break;
     t = next;
   }
-  // (c) the short forms, only at 74–75
-  const short = () => { if (!fits(t)) { const sh = lrSwShortForms(t, fits, +o.shortFrom || lrAllow((typeof LR !== 'undefined' && LR) || LR_DEFAULT).shortFrom); if (sh) t = sh.text; } };
-  short();
-  // (d) last, the shape word — the last one first, never inside the product's own name
-  for (let k = 0; k < 3 && !fits(t); k++) {
-    const keepSp = [].concat(o.names || []).filter(Boolean).flatMap(p => lrSpans(t, lrPhraseRe(p)));
-    const hits = [...t.matchAll(LR_TITLE_SHAPE_RE)].filter(m => !keepSp.some(g => g.s < m.index + m[0].length && m.index < g.e));
-    if (!hits.length) break;
-    const h = hits[hits.length - 1];
-    t = lrTitleCut(t, h.index, h.index + h[0].length);
-    short();
+  // (b) a word said a second time: its LAST repeat goes (never a number or size, "Inch", a joining word, the colour or the brand, and never
+  // a word inside a longer product phrase — "Napkins Set", "Table Cover" stay whole)
+  for (let k = 0; k < 10 && !fits(t); k++) {
+    const guard = [].concat(o.keep || []).filter(p => p && String(p).trim().length > 1).flatMap(p => lrSpans(t, lrPhraseRe(p)))
+      .concat(LR_TITLE_PRODUCT_RE.flatMap(({ p, re }) => (/\s/.test(String(p).trim()) ? lrSpans(t, re) : [])));
+    const seen = new Set();
+    let cut = null;
+    for (const m of t.matchAll(/(^|[^\p{L}\p{N}])(\p{L}{3,})(?=$|[^\p{L}\p{N}])/gu)) {
+      const st = m.index + m[1].length, en = st + m[2].length, key = lrSwKey(m[2]);
+      if (!key || /^inch(es)?$/i.test(m[2]) || LR_TITLE_JOINERS.has(m[2].toLowerCase()) || guard.some(g => g.s < en && st < g.e)) continue;
+      if (seen.has(key)) cut = { s: st, e: en }; else seen.add(key);
+    }
+    if (!cut) break;
+    const next = lrTitleCut(t, cut.s, cut.e);
+    if (next.length < min) break;
+    t = next;
   }
+  // (c) the material
+  if (!materialFirst) t = material(t);
+  // (d) the short forms, only at 74–75 (never a size's)
+  if (!fits(t)) { const sh = lrSwShortForms(t, fits, +o.shortFrom || lrAllow((typeof LR !== 'undefined' && LR) || LR_DEFAULT).shortFrom); if (sh) t = sh.text; }
+  // NEVER the shape word (2 Dec 2026): still too long → the caller holds it ("Only important words left — edit by hand")
   return { after: t, fits: fits(t) };
 }
 // A title's words as the safety check compares them: case aside; "18x18" = "18 x 18"; Inch = Inches = In = "; Set of 4 = 4 Pack; Pcs = Pieces.
@@ -1727,7 +1613,7 @@ function lrTitleMissing(oldT, newT, o) {
   o = o || {};
   let t = String(oldT || '').replace(LR_TITLE_MATERIAL_RE, ' ');
   lrTitleFillerHits(t, o).sort((a, b) => b.s - a.s).forEach(h => { t = t.slice(0, h.s) + ' ' + t.slice(h.e); });
-  t = t.replace(LR_TITLE_SHAPE_RE, ' ');
+  // (2 Dec 2026) the shape word stays protected: a suggestion that drops it is blocked
   const allow = new Set([].concat(o.allow || []).flatMap(lrTitleWords));
   const now = new Set(lrTitleWords(newT));
   return [...new Set(lrTitleWords(t).filter(w => !LR_TITLE_JOINERS.has(w) && !allow.has(w) && !now.has(w)))];
@@ -1781,7 +1667,7 @@ function lrTitleLost(before, after, row, cfg, f, fixes) {
   if (gone) lost.push(`the product name "${gone}"`);
   String(f.colour || '').split(/[^A-Za-z]+/).filter(w => w.length > 2 && !LR_SW_STOP_SET.has(w.toLowerCase()))
     .forEach(w => { if (was(w, after)) lost.push(`the colour word "${w}"`); });
-  if ((fixes || []).includes('Missing size') && !hTitleSizes(after, lrIsRound(row, before)).length) lost.push('the size');
+  if ((fixes || []).includes('Size missing') && !hTitleSizes(after, lrIsRound(row, before)).length) lost.push('the size');
   return lost;
 }
 // "amber marigold" → "Amber Marigold" (a value from an attribute put into a title).
@@ -2255,8 +2141,7 @@ function lrPartWords(key, parts) {
 }
 /** The heading a problem shows when "rule name — detail" would read badly. (hit) → text. */
 const LR_WHAT_TEXT = {
-  size_format: hit => (/ — the family writes /.test(hit.detail) ? 'Size written differently from the family: ' : 'Size not in our format: ') + hit.detail,
-  title_template: hit => hit.detail,                // "Spelling: Rectange → Rectangle", "Shape doesn't match size: …", "Missing size"
+  title_template: hit => hit.detail,                // "Spelling: Rectange → Rectangle", "Shape doesn't match size: …", "Size missing"
 };
 /** One sentence per detector: what to do, with the listing's own values. (hit, row, ctx, params) → text. Plain words for a
  *  seller — never a detector id, a field code or a list of rules. */
@@ -2289,24 +2174,9 @@ const LR_FIX_TEXT = {
   main_not_square: () => 'Use a square main picture in Image Manager (for example 2000 × 2000 px).',
   images_duplicate: hit => `Put a different picture in ${String(hit.detail).split(' ')[0]} in Image Manager — it repeats another slot.`,
   main_photo_check: () => 'Replace the main picture in Image Manager: pure white background, no text or logo on it.',
-  size_format: (hit, row, ctx, params) => {
-    const title = hTitleText(row);
-    const bad = hTitleSizes(title, lrIsRound(row, title)).find(size => LR_UNIT_RE.test(size.text) && (!lrSizeOurs(size.text, ctx.cfg, title, params.example) || lrSizeOffFamily(size, row, ctx, title) || lrRoundTwo(size)));
-    return bad ? `Write the size as "${lrSizeWant(bad, row, ctx, title)}" (the family's own way). It says "${bad.text}".` : 'Write the size like "54x54 Inch".';
-  },
-  dimension_order: (hit, row) => {
-    const w = lrDimAll(row)[0];
-    if (!LR_SO_ON) return w ? `Put the smaller number first: "${w.to.replace('x', ' x ')}".` : 'Put the smaller number first.';
-    return w ? `Write the size length × breadth, the bigger number first: "${w.toText}" (it says "${w.text}"${w.field !== 'title' ? ' in the ' + w.field : ''}).` : 'Write sizes length × breadth, the bigger number first (120x80).';
-  },
   variation_value_missing: (hit, row, ctx) => {
     const group = ctx.parents.get(row.parent + '|' + row.brand);
     return `Add the size to the title${group && group.commonExample ? `, as its siblings do ("${group.commonExample}")` : ''}.`;
-  },
-  variation_naming: (hit, row, ctx) => {
-    const group = ctx.parents.get(row.parent + '|' + row.brand);
-    const size = hTitleSizes(hTitleText(row), lrIsRound(row))[0];
-    return `Write the size like its siblings: "${group ? group.commonExample : ''}"${size ? ` (it says "${size.text}")` : ''}.`;
   },
   title_keyword: (hit, row, ctx, params) => {
     const word = lrWords(params.words)[0] || '';
@@ -2474,10 +2344,9 @@ async function lrLoad() {
        * new default would otherwise stay invisible until somebody pressed Save in the Rules tab. */
       /* NO SEASON RULE (14 Nov 2026): season words are the Season planner's alone (Listing Optimiser), never a Listing Health /
        * Workspace problem. The retired out-of-season rule is dropped from a saved list, so it can neither run nor be saved back. */
-      const saved = (data.issues || LR_DEFAULT.issues).filter(issue => issue.detector !== 'seasonal_keyword')
-        // SIZE ORDER (30 Nov 2026): the old "Dimension order inconsistent" (smaller first) is now "Size order" (bigger first)
-        // — and "Can wait": the lowest level (an existing listing is never changed on Amazon; the fix is ready in Fix all titles / the CSV)
-        .map(issue => (issue.detector === 'dimension_order' && LR_SO_ON ? Object.assign({}, issue, { name: LR_DIM_NAME, desc: LR_DIM_DESC, sev: 'review' }) : issue));
+      /* NO SIZE ORDER / SIZE FORMAT RULE (2 Dec 2026): a size is accepted as written (120x80 or 80x120, "x" or "×", 60" x 60", 72x140Inch);
+       * the retired "Size formatting inconsistent" and "Size order" rules are dropped from a saved list too. Only "Size missing" stays. */
+      const saved = (data.issues || LR_DEFAULT.issues).filter(issue => issue.detector !== 'seasonal_keyword' && !LR_SIZE_RETIRED.has(issue.detector));
       const have = new Set(saved.map(issue => issue.id));
       const added = LR_DEFAULT.issues.filter(issue => !have.has(issue.id));
       LR = { issues: added.concat(saved), templates: data.templates || LR_DEFAULT.templates, events: data.events || LR_DEFAULT.events,

@@ -7,9 +7,9 @@
  *   changed    every listing whose findings changed, round or not; nonRound = those that are NOT round (should be none)
  * NEVER writes, sends or reads Amazon: Listing Health's snapshot must already be loaded (open Listing Health first). The rules' cached
  * context is rebuilt for each pass and dropped after, so the screens judge again with the rules as they are now. */
-// The two ways a title with no size is reported: "Missing size" (title_template), or — in a family whose children name sizes —
-// "no size in the title; N sibling(s) name theirs" (variation_value_missing).
-const LR_NOSIZE_RE = /Missing size|no size in the title/;
+// The two ways a title with no size is reported: "Size missing" (title_template), or — in a family whose children name sizes —
+// "Size missing — no size in the title; N sibling(s) name theirs" (variation_value_missing). (Before 2 Dec 2026: "Missing size".)
+const LR_NOSIZE_RE = /Size missing|Missing size|no size in the title/;
 function debugRoundSizes() {
   const say = (title, rows) => { try { console.log(title); if (rows && rows.length) console.table(rows); } catch (e) { /* no console */ } };
   if (typeof H_LOADED === 'undefined' || !H_LOADED || !LR) {

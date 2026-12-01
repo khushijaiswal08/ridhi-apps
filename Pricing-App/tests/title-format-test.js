@@ -74,11 +74,11 @@ console.log('== only real mistakes, the smallest change ==');
   ok('"… Square Tablecloth 90x60 Inch" → "Shape doesn\'t match size: Square → Rectangle"', h.some(x => x.what === "Shape doesn't match size: Square → Rectangle"), h.map(x => x.what || x.detail).join(' | '));
   ok('…the fix: the shape word only', f.after === 'Ridhi Amber Marigold Hand Block Print Rectangle Tablecloth 90x60 Inch' && words(f.before, f.after).join() === 'Square→Rectangle', f.after);
   h = titleHits('SP', 'A4'); f = fix('SP', 'A4');
-  ok('"… Square Tablecloth 54x54" → "Missing "Inch" after the size"', h.some(x => x.what === 'Missing "Inch" after the size'), h.map(x => x.what || x.detail).join(' | '));
-  ok('…the fix adds " Inch" only', f.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch' && f.after === f.before + ' Inch', f.after);
+  ok('(2 Dec 2026) "… Square Tablecloth 54x54" (no unit) → no finding: a size is accepted as written', !h.length, h.map(x => x.what || x.detail).join(' | '));
+  ok('…and nothing to fix ("54x54" stays, no " Inch" added)', f.after === f.before && !f.fixes.length, f.after);
   const r = Object.assign({}, row('SP', 'A1'), { shownTitle: 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54×54 Inch' });
   const fx = C.lrTitleFix(r, ctx());
-  ok('a size written another way ("54×54 Inch") → the family\'s own way ("54x54 Inch"); "Inch" stays', fx.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch', fx.after);
+  ok('a size written another way ("54×54 Inch") → kept exactly as written (no size format rule)', fx.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54×54 Inch' && !fx.fixes.length, fx.after);
   const r2 = Object.assign({}, row('SP', 'A1'), { shownTitle: 'Ridhi Amber Marigold Hand Block Print Square Tablecloth Tablecloth 54x54 Inch' });
   const f2 = C.lrTitleFix(r2, ctx());
   ok('a word said twice → "Repeated word: Tablecloth", the second goes', C.lrTitleProblems(r2, ctx()).some(p => p.what === 'Repeated word: Tablecloth') && f2.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch', f2.after);
@@ -87,8 +87,8 @@ console.log('== only real mistakes, the smallest change ==');
   ok('no colour → "Missing colour", added after the brand only (Brand · Colour · …)', C.lrTitleProblems(r3, ctx()).some(p => p.what === 'Missing colour') && f3.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch', f3.after);
   const r4 = Object.assign({}, row('SP', 'A1'), { parent: '', shownTitle: 'Ridhi Amber Marigold Hand Block Print Square Tablecloth' });
   const f4 = C.lrTitleFix(r4, C.hCtx());
-  ok('no size → "Missing size", added after the product, our way, with Inch', C.lrTitleProblems(r4, ctx()).some(p => p.what === 'Missing size') && f4.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch', f4.after);
-  // rule e: the family writes "90x60 Inch" — a child that writes "90 x 60 Inch" is told so, and only the size changes; "Inch" stays
+  ok('no size → "Size missing", added after the product — the catalogue\'s size as written ("54x54"), with Inch', C.lrTitleProblems(r4, ctx()).some(p => p.what === 'Size missing') && f4.after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch' && f4.fixes.includes('Size missing'), f4.after);
+  // (2 Dec 2026) the family writes "90x60 Inch" — a child that writes "90 x 60 Inch" is NOT told anything: siblings may write sizes their own way
   const t5 = 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90 x 60 Inch', g0 = row('SP', 'G0'), was = g0.title, lv = C.LI_WS.live.SP.G0;
   g0.title = g0.content.title = lv.title = lv.catTitle = t5;
   C.LI_WS.liveV++; C.reset();
@@ -97,10 +97,9 @@ console.log('== only real mistakes, the smallest change ==');
   g0.title = g0.content.title = lv.title = lv.catTitle = was;
   C.LI_WS.liveV++; C.reset();
   const f5 = C.lrTitleFix(r5, ctx());
-  ok('a size written differently from the family → "Size written differently from the family", the size only, the family\'s way, Inch kept',
-    !!h5 && /^Size written differently from the family: "90 x 60 Inch" — the family writes "90x60 Inch"$/.test(h5.what) && f5.after === 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90x60 Inch', (h5 && h5.what) + ' · ' + f5.after);
+  ok('a size written differently from the family → no finding, no fix ("90 x 60 Inch" stays)', !h5 && f5.after === 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90 x 60 Inch' && !f5.fixes.length, (h5 && h5.what) + ' · ' + f5.after);
   const r6 = Object.assign({}, row('SP', 'G0'), { shownTitle: 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90x60 Inches' });
-  ok('…"Inches" → "Inch" (never removed)', C.lrTitleFix(r6, ctx()).after === 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90x60 Inch', C.lrTitleFix(r6, ctx()).after);
+  ok('…"Inches" stays "Inches" (the unit as written)', C.lrTitleFix(r6, ctx()).after === 'Ridhi Indigo Blue Hand Block Print Rectangle Tablecloth 90x60 Inches', C.lrTitleFix(r6, ctx()).after);
 }
 
 console.log('== colour names and our brand words are never "corrected" ==');
@@ -121,8 +120,8 @@ console.log('== CPC: the same checks, the same Fix ==');
   const p = plans.get('C1');
   ok('…Fix all titles has it ready to send (not held for "no title template"), the same minimal fix', !!p && p.ok && p.after === 'CPC Sage Green Hand Block Print Rectangle Tablecloth 90x60 Inch' && p.fixes.includes('Spelling: Tablcloth → Tablecloth'), p && JSON.stringify([p.ok, p.why, p.after, p.fixes]));
   const sp = C.ttPlans('SP', C.ttRows('SP'), ctx());
-  ok('Ridhi\'s Fix all titles: Rectange, the shape and the Inch — each its own smallest fix', sp.get('A2').ok && sp.get('A2').after === 'Ridhi Harbor Blue Hand Block Print Rectangle Tablecloth 108x60 Inch'
-    && sp.get('A3').ok && sp.get('A3').after === 'Ridhi Amber Marigold Hand Block Print Rectangle Tablecloth 90x60 Inch' && sp.get('A4').ok && sp.get('A4').after === 'Ridhi Amber Marigold Hand Block Print Square Tablecloth 54x54 Inch'
+  ok('Ridhi\'s Fix all titles: Rectange and the shape — each its own smallest fix; A4 ("54x54", no unit) has nothing to fix any more', sp.get('A2').ok && sp.get('A2').after === 'Ridhi Harbor Blue Hand Block Print Rectangle Tablecloth 108x60 Inch'
+    && sp.get('A3').ok && sp.get('A3').after === 'Ridhi Amber Marigold Hand Block Print Rectangle Tablecloth 90x60 Inch' && !sp.has('A4')
     && !sp.has('A1') && !sp.has('A5'), JSON.stringify([...sp.values()].map(x => [x.sku, x.ok, x.after, x.why])));
   const hit = C.healthOf(row('CPC', 'C1'), ctx()).found.find(x => x.detector === 'title_template');
   ok('…and its problem row has the same Fix button as Ridhi\'s (Listing Health)', !!hit && /data-lr-det="title_template"/.test(C.lrProblemHtml(hit, { brand: 'CPC', sku: 'C1' }) || ''), hit && C.lrProblemHtml(hit, { brand: 'CPC', sku: 'C1' }));
