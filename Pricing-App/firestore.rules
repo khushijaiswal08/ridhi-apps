@@ -227,6 +227,19 @@ service cloud.firestore {
     match /adsSettings/{brand} {
       allow read, write: if can('st') || can('audit');
     }
+    // Dayparting (1 Dec 2026, ads/daypart.js; the tab inherits Search Term Analysis's right). adsDaypart/{brand}: the saved
+    // hour-of-week schedule, its campaigns, mode, status ('saved' / 'approved' for the hourly job) and trail. adsHourly/{id}:
+    // the uploaded hourly campaign report, chunked ({brand}_{n}; chunk 0 holds how many, when and who). Never deleted: the
+    // extra chunks of a longer earlier upload are read past (chunk 0 says how many). Until deployed, both are kept in each
+    // browser (IndexedDB).
+    match /adsDaypart/{id} {
+      allow read, create, update: if can('st') || can('audit');
+      allow delete: if false;
+    }
+    match /adsHourly/{id} {
+      allow read, create, update: if can('st') || can('audit');
+      allow delete: if false;
+    }
     // Reimbursement (24 Nov 2026): one case record per claim — an inbound shortage, an underpaid payout or a reversal — with
     // its status (draft, in_case, paid, archived), the case ID, the proof ticked and a trail of who did what, from which
     // device. Nobody may delete one, so the list is also the record of every claim. Until this block is deployed the screen

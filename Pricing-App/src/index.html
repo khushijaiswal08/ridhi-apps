@@ -133,18 +133,26 @@
       <button id="tabLhist" class="nav">Listing History</button></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,ppch,deals">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals">
       <span class="caret">&#9656;</span> Advertising</button>
     <div class="navsec" id="secAds">
+      <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
+           numbered like the Sales menu's (class "num": a group with no screen this account can open hides, and the numbers count
+           only the groups on show). Every tab id, address, title and right is as before; PPC &amp; Organic sits with the results. -->
+      <div class="navcol"><div class="navcol-h num">Results</div>
       <button id="tabTrends" class="nav">Overview</button>
       <button id="tabWeekly" class="nav">PPC &amp; Organic</button>
       <button id="tabPpcn" class="nav">Product Performance</button>
-      <button id="tabYoy" class="nav">Live vs Last Year</button>
+      <button id="tabYoy" class="nav">Live vs Last Year</button></div>
+      <div class="navcol"><div class="navcol-h num">Optimise</div>
       <button id="tabSt" class="nav">Search Term Analysis</button>
       <button id="tabNgram" class="nav">N-Gram Analysis</button>
       <button id="tabPlc" class="nav">Placement</button>
-      <button id="tabPpch" class="nav">PPC History</button>
-      <button id="tabDeals" class="nav">Deal Calendar</button>
+      <button id="tabDaypart" class="nav">Dayparting</button></div>
+      <div class="navcol"><div class="navcol-h num">Plan</div>
+      <button id="tabDeals" class="nav">Deal Calendar</button></div>
+      <div class="navcol"><div class="navcol-h num">Records</div>
+      <button id="tabPpch" class="nav">PPC History</button></div>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age">
@@ -153,13 +161,14 @@
       <button id="tabAge" class="nav">Inventory Age</button>
     </div></div>
 
-    <!-- Reimbursement (24 Nov 2026): its own group and its own right ('reimb'). Overview and To Claim (it comes with the
-         same right: TAB_INHERIT in core/nav.js); Paid, Cases, Fee Check later. -->
-    <div class="navwrap"><button class="navgrp" id="grpReimb" type="button" aria-controls="secReimb" data-grp="reimb" data-tabs="reimb,rbclaim">
+    <!-- Reimbursement (24 Nov 2026): its own group and its own right ('reimb'). Overview, To Claim and Shipments (they come
+         with the same right: TAB_INHERIT in core/nav.js); Paid, Cases, Fee Check later. -->
+    <div class="navwrap"><button class="navgrp" id="grpReimb" type="button" aria-controls="secReimb" data-grp="reimb" data-tabs="reimb,rbclaim,reimbShip">
       <span class="caret">&#9656;</span> Reimbursement</button>
     <div class="navsec" id="secReimb">
       <button id="tabReimb" class="nav">Overview</button>
       <button id="tabRbclaim" class="nav">To Claim</button>
+      <button id="tabReimbShip" class="nav">Shipments</button>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpSocial" type="button" aria-controls="secSocial" data-grp="social" data-tabs="tiktok,carousel">
@@ -1349,6 +1358,63 @@
     </div></div>
   </div><!-- /panePlc -->
 
+  <!-- ============ Dayparting: the hour of the week, from the hourly report a person uploads (ads/daypart.js) ============
+       1 Dec 2026. Read: the Sponsored Products campaign report with Time unit Hourly (uploaded here; Firestore adsHourly, else this
+       browser). Shown: the "Data as of" bar, the hourly data's line, the bar (brand, period, Upload, How Sellora decides, Export,
+       mode), four boxes, the 7 × 24 heatmap with its strip, the schedule editor, the hourly proposal, and Apply to Amazon (the
+       increases as schedule bid rules through Search Term Analysis's Apply path; decreases approved for the hourly job; the
+       steps to set them by hand). Everything else is drawn into dpMain by renderDaypart. Hours are US Pacific (Amazon's). -->
+  <div id="paneDaypart" class="hide sta-scope">
+    <!-- The "Data as of" bar (ads/ads-numbers.js): one look on every Ads page; the hourly data's own last day under it. -->
+    <div id="dpAsOf" class="ads-asofs"></div>
+    <div id="dpDataLine" class="ads-asof dp-dataline" role="status"></div>
+    <!-- Demo data (ads/daypart-demo.js): the banner while it is on; nothing is saved or sent then. -->
+    <div id="dpDemoNote" class="dp-demo hide" role="note"></div>
+    <div class="card sta-barcard">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+        <div class="sta-fld"><span class="sta-lab" title="The last 7, 14 or 30 days of the uploaded hourly data, ending on its last day">Period</span>
+          <div class="seg" id="dpPeriod" role="group" aria-label="Period"></div></div>
+        <div class="sta-fld"><span class="sta-lab" title="Observe: look only. Review: save, send to review, apply. Auto: Sellora's hourly job (locked)">Mode</span>
+          <div class="seg" id="dpModeSeg" role="group" aria-label="Mode"></div><small id="dpModeNote" class="sta-dash dp-modenote"></small></div>
+        <div class="sta-acts">
+          <button id="dpDemoBtn" class="ghost" type="button" aria-pressed="false" title="The whole page on made-up figures, to see it without an upload. Nothing is saved or sent while it is on.">Demo data</button>
+          <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
+          <button id="dpLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
+          <button id="dpCsv" class="ghost" type="button" title="Every hour of the week on screen, with the schedule and the proposal, as a CSV">Export</button>
+        </div>
+      </div>
+    </div>
+    <div id="dpMain"></div>
+    <!-- Sales calendar · Amazon (ads/daypart-cal.js): the last section, daily Amazon sales by weekday; needs no hourly upload. -->
+    <div id="dpCal" class="dsc-sec"></div>
+
+    <!-- Upload hourly report: the brand first, then the file read in this browser, summed up, and saved on "Save". -->
+    <div id="dpUpDlg" class="modal sta-modal hide" role="dialog" aria-modal="true" aria-labelledby="dpUpTitle"><div class="modalbox">
+      <div class="sta-mh"><div><b id="dpUpTitle">Upload hourly report</b><small>Uploading again replaces the rows with the same brand, date, hour and campaign — never doubles them.</small></div><button id="dpUpX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div class="sta-mb">
+        <div class="sta-fld"><span class="sta-lab">Brand — first</span>
+          <div class="seg" id="dpUpBrand" role="group" aria-label="Brand of the report"><button class="segbtn" type="button" data-b="SP" aria-pressed="false">Ridhi</button><button class="segbtn" type="button" data-b="CPC" aria-pressed="false">Cotton Print Club</button></div></div>
+        <div id="dpUpBody"></div>
+      </div>
+      <div class="sta-mf"><small id="dpUpNote"></small><div class="btns"><button id="dpUpClose" class="ghost" type="button">Close</button></div></div>
+    </div></div>
+
+    <!-- Apply to Amazon: every increase rule, the campaigns Amazon may refuse, the dry run first, then for real. -->
+    <div id="dpApDlg" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-labelledby="dpApTitle"><div class="modalbox">
+      <div class="sta-mh"><div><b id="dpApTitle">Apply to Amazon · schedule bid rules</b><small>Only the increases of the saved schedule. Each rule goes into the review list and PPC History, with an Undo that pauses it.</small></div><button id="dpApX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div class="sta-mb" id="dpApBody"></div>
+      <div class="sta-mf"><small id="dpApNote"></small><div class="btns"><button id="dpApClose" class="ghost" type="button">Close</button><button id="dpApDry" class="ghost" type="button">Dry run</button><button id="dpApReal" type="button">Apply for real</button></div></div>
+    </div></div>
+
+    <!-- How Sellora decides: the rules, the time zone, the data, and what reaches Amazon and when (dpLegendOpen). -->
+    <div id="dpLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides dayparting"><div class="modalbox">
+      <div class="sta-mh"><div><b>How Sellora decides dayparting</b><small>Every rule on this page. Nothing here changes anything at Amazon by itself.</small></div><button id="dpLegendX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div class="sta-mb sta-legend" id="dpLegendBody"></div>
+    </div></div>
+  </div><!-- /paneDaypart -->
+
   <!-- ============ PPC History: who changed what in the ads from Sellora, from which device, and when (ads/ppc-history.js) ============ -->
   <div id="panePpch" class="hide sta-scope">
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
@@ -1414,7 +1480,8 @@
         <div class="sta-acts" id="rbBarInfo">
           <span id="rbAsOf" class="rb-asof"></span>
           <span id="rbSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
-          <button id="rbUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report and Inventory Ledger, downloaded from Seller Central">Upload Amazon reports</button>
+          <button id="rbDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
+          <button id="rbUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report, Inventory Ledger and shipment contents, downloaded from Seller Central">Upload Amazon reports</button>
           <button id="rbLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora counts</button>
           <button id="rbCsv" class="ghost" type="button" title="The action list below, every row under its choices, as a CSV">Export</button>
         </div>
@@ -1477,7 +1544,8 @@
         <div class="sta-acts" id="rbqBarInfo">
           <span id="rbqAsOf" class="rb-asof"></span>
           <span id="rbqSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
-          <button id="rbqUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report and Inventory Ledger, downloaded from Seller Central">Upload Amazon reports</button>
+          <button id="rbqDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
+          <button id="rbqUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report, Inventory Ledger and shipment contents, downloaded from Seller Central">Upload Amazon reports</button>
           <button id="rbqLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora counts</button>
           <button id="rbqCsv" class="ghost" type="button" title="Every row of the table under its choices (not only the first 50), as a CSV">Export</button>
         </div>
@@ -1504,6 +1572,70 @@
     </div>
     <div id="rbqSel" class="sta-selbar rbq-selbar hide" role="region" aria-label="Ticked items" aria-live="polite"></div>
   </div><!-- /paneRbclaim -->
+
+  <!-- ============ Reimbursement · Shipments: shipped vs received per SKU, Find missing units, the case drawer (reimb/reimb-ship.js) ============
+       Overview's and To Claim's look (sta-scope, rb- boxes, pills and notes); rbsh- only for what they lack (styles.css:
+       REIMBURSEMENT · SHIPMENTS): the find bar, the difference colours, the sortable headers, the case drawer. The same data
+       (rbLoad: the backend's reimbInbound, else the uploaded shipment contents) and the same case records (reimbCases) as
+       Overview and To Claim. The sample only with ?sample=1. Nothing here is sent to Amazon. -->
+  <div id="paneReimbShip" class="hide sta-scope rb-scope">
+    <div class="card sta-barcard">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="rbshBrand" class="sta-brandsel" aria-label="Brand">
+            <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
+          </select></div>
+        <div class="sta-fld"><span class="sta-lab" title="Shipments created in the last 3, 6 or 12 months (one with no created date always shows)">Created in</span>
+          <div class="seg" id="rbshPeriod" role="group" aria-label="Created in the last">
+            <button class="segbtn" type="button" data-p="3" aria-pressed="false">3 months</button><button class="segbtn on" type="button" data-p="6" aria-pressed="true">6 months</button><button class="segbtn" type="button" data-p="12" aria-pressed="false">12 months</button>
+          </div></div>
+        <div class="sta-acts" id="rbshBarInfo">
+          <span id="rbshSampleBadge" class="rb-sample hide" title="Opened with ?sample=1: every number on this page is made up">Sample data</span>
+          <button id="rbshDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
+          <button id="rbshUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The shipment contents, the Inventory Ledger and the Reimbursements report, downloaded from Seller Central">Upload</button>
+          <button id="rbshLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
+          <button id="rbshCsv" class="ghost" type="button" title="The shipments under the choices, one line per SKU, as a CSV">Export</button>
+        </div>
+      </div>
+      <div class="toolbar sta-row2">
+        <button id="rbshFindBtn" class="rbsh-findbtn" type="button" aria-pressed="false" title="Only the shipment SKUs Amazon owes for: received below shipped, Amazon done counting, the window open, not reimbursed, in no case">Find missing units</button>
+        <div class="sta-fld"><span class="sta-lab" title="Amazon's shipment status, in four groups; none ticked: every shipment">Status</span>
+          <div class="sta-chips rbq-chips" id="rbshSt" role="group" aria-label="Shipment status"></div></div>
+        <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
+          <input id="rbshQ" type="search" placeholder="Shipment ID, name, SKU, ASIN or FNSKU" aria-label="Search the shipments" autocomplete="off"></label>
+      </div>
+      <div id="rbshAsOf" class="rbsh-asof"></div>
+      <div id="rbshSampleNote" class="rb-banner rb-banner-rev hide" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+        <div><b>Sample data</b> — Amazon's shipment data isn't connected yet. The numbers are made up to show the page.</div></div>
+      <div id="rbshMsg" class="sta-msg"></div>
+    </div>
+    <!-- Nothing uploaded yet: "Connect shipment data" (rbshDrawConnect), in place of everything below. -->
+    <div id="rbshConnect" class="card rb-connect hide"></div>
+    <div id="rbshMain">
+      <div id="rbshBoxes" class="rb-boxes rbsh-boxes"></div>
+      <div id="rbshFind" class="hide" aria-live="polite"></div>
+      <div class="card sta-tcard" id="rbshCard">
+        <div class="sta-thead">
+          <div class="tt"><b><span id="rbshTitle">Shipments</span> <span class="rb-count" id="rbshN"></span></b><small id="rbshSub"></small></div>
+        </div>
+        <div id="rbshBody"><div class="sta-wrap"><table id="rbshTable" class="xl"></table></div></div>
+        <div id="rbshFoot" class="sta-more"></div>
+      </div>
+    </div>
+    <!-- The case drawer: one shipment (one of its cases when split), filled by rbshDrDraw. -->
+    <div id="rbshDrawer" class="rbsh-drawer hide" role="dialog" aria-modal="true" aria-labelledby="rbshDrTitle">
+      <div class="rbsh-shade" data-rbshshade="1"></div>
+      <aside class="rbsh-panel">
+        <div class="sta-mh"><div><b id="rbshDrTitle"></b><small id="rbshDrSub"></small></div><button id="rbshDrX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+        <div id="rbshDrBody" class="sta-mb rbsh-dbody"></div>
+        <div class="sta-mf"><small id="rbshDrNote"></small><div class="btns"><button id="rbshDrClose" class="ghost" type="button">Close drawer</button><button id="rbshDrSave" class="ghost" type="button">Save draft</button><button id="rbshDrFile" type="button">Mark as filed</button></div></div>
+      </aside>
+    </div>
+    <div id="rbshLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides"><div class="modalbox">
+      <div class="sta-mh"><div><b>How Sellora decides</b><small>Every rule on this page, with its numbers. Nothing here is sent to Amazon.</small></div><button id="rbshLegendX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div id="rbshLegendBody" class="sta-mb sta-legend"></div>
+    </div></div>
+  </div><!-- /paneReimbShip -->
 
   <!-- Reimbursement's dialogs, shared by Overview and To Claim (reimb/reimb-overview.js opens and fills them). Outside both
        panes, so either page can open them while the other is hidden; sta-scope / rb-scope give them the same look. -->

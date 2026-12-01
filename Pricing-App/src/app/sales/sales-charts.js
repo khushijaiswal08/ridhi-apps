@@ -82,6 +82,17 @@ function sdcValueOf(metric) {
     return s;
   };
 }
+/* ----- THE SALES CALENDAR, shared (1 Dec 2026): this page's "Sales calendar" heatmap and Dayparting's "Sales calendar · Amazon"
+ * (ads/daypart-cal.js) lay out the same weeks and say a day the same way. Its colour rule is the heatmap's: a value's share of the
+ * way from 0 (the chip colour) to the most on show (blue). ----- */
+// n rows of Sun–Sat, the last the week holding today: [{ start, days: [7 × 'YYYY-MM-DD'] }].
+function sdcCalWeeks(today, n) {
+  const start = sdShift(today, -sdcDowOf(today) - 7 * (n - 1));
+  return Array.from({ length: n }, (_, w) => ({ start: sdShift(start, w * 7), days: Array.from({ length: 7 }, (_, k) => sdShift(start, w * 7 + k)) }));
+}
+// A day as both calendars say it: "Wed, Sep 30", then "$14,855 · 376 units" ("(so far)" on today).
+const sdcCalHead = d => `${SDC_DOW[sdcDowOf(d)]}, ${sdcDay(d)}`;
+const sdcCalLine = (sales, units, d, today) => `${sdcMoney(sales)} · ${units == null ? '—' : SDC_NF.format(units)} units${d === today ? ' (so far)' : ''}`;
 const sdcFmt = (metric, v, short) => {
   if (v == null) return '—';
   if (metric === 'units') return SDC_NF.format(Math.round(v));
@@ -215,22 +226,21 @@ const SDC_MAKERS = {
   },
   heat(c, today) {
     const val = sdcValueOf('sales'), units = sdcValueOf('units');
-    const start = sdShift(today, -sdcDowOf(today) - 7 * 12);
     const data = [], rows = [];
     let max = 1;
-    for (let w = 0; w < 13; w++) {
-      rows.push(sdcDay(sdShift(start, w * 7)));
-      for (let k = 0; k < 7; k++) {
-        const d = sdShift(start, w * 7 + k), v = d > today ? null : val(d);
-        if (v == null) continue;
+    sdcCalWeeks(today, 13).forEach((wk, w) => {
+      rows.push(sdcDay(wk.start));
+      wk.days.forEach((d, k) => {
+        const v = d > today ? null : val(d);
+        if (v == null) return;
         max = Math.max(max, v);
         data.push({ value: [k, w, Math.round(v * 100) / 100], units: units(d), date: d });
-      }
-    }
+      });
+    });
     if (!data.length) return { empty: 'No data yet.' };
     return Object.assign(sdcBase(c), {
       grid: { left: 52, right: 8, top: 26, bottom: 8 },
-      tooltip: Object.assign(sdcBase(c).tooltip, { formatter: p => `<b>${SDC_DOW[p.value[0]]}, ${sdcDay(p.data.date)}</b><br>${sdcMoney(p.value[2])} · ${p.data.units == null ? '—' : SDC_NF.format(p.data.units)} units${p.data.date === today ? ' (so far)' : ''}` }),
+      tooltip: Object.assign(sdcBase(c).tooltip, { formatter: p => `<b>${sdcCalHead(p.data.date)}</b><br>${sdcCalLine(p.value[2], p.data.units, p.data.date, today)}` }),
       xAxis: { type: 'category', data: SDC_DOW, position: 'top', axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: c.muted }, splitArea: { show: false } },
       yAxis: { type: 'category', data: rows, inverse: true, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: c.muted, fontSize: 11 } },
       visualMap: { show: false, min: 0, max, inRange: { color: [c.chip, c.blue] } },

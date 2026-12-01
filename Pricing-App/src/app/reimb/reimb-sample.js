@@ -11,7 +11,8 @@
  *   1 with no cost on one SKU, 1 with a landed cost only; one SKU of one shipment part paid by Amazon itself (4 of its 6
  *   units); one whose received counts are not in the cache (read from the ledger's Receipts: FBA19SAMPLE13); one with no
  *   delivery or close date (started at its first check-in: FBA19SAMPLE14); two carrying the carrier and tracking; one
- *   with its proof filled in (FBA19SAMPLE01) and one with the invoice but no tracking (FBA19SAMPLE04).
+ *   with its proof filled in (FBA19SAMPLE01) and one with the invoice but no tracking (FBA19SAMPLE04), whose runner was
+ *   received 2 over (an overage: shown on Shipments, never claimed).
  *   46 payouts over 12 months, 13 of them through a case; 3 underpaid (one archived as too small to claim); 1 reversal with no
  *   unit found near it. Ledger rows for 13 products: lost, found, damaged and destroyed. Old events carry Amazon's
  *   "Unreconciled Quantity" 0 (reconciled), so one warehouse item is expired (FNSKU X0SAMPLE04, 80 days ago); others are paid,
@@ -44,7 +45,7 @@ const RB_SAMPLE_SHIP = [
   [1, 'SP', 'CLOSED', 57, [['P1', 120, 112], ['P3', 60, 60]]],      // Claim now, 3 days left
   [2, 'SP', 'CLOSED', 51, [['P5', 80, 74], ['P6', 100, 96]]],       // Claim now, 9 days left (P5 already paid by Amazon itself)
   [3, 'CPC', 'CLOSED', 40, [['P9', 90, 84]]],                       // Claim now, 20 days left
-  [4, 'SP', 'CLOSED', 20, [['P2', 60, 57], ['P4', 50, 50]]],        // Claim now, 40 days left
+  [4, 'SP', 'CLOSED', 20, [['P2', 60, 57], ['P4', 50, 52]]],        // Claim now, 40 days left; P4 2 over (an overage: never claimed)
   [5, 'CPC', 'CLOSED', 15, [['P11', 70, 66], ['P12', 120, 117]]],   // Claim now, 45 days left (opened today)
   [6, 'SP', 'CLOSED', 30, [['P8', 40, 37], ['P6', 60, 58]]],        // Claim now; P8 has no cost
   [7, 'SP', 'CLOSED', 35, [['P7', 30, 27]]],                        // Claim now; landed cost only

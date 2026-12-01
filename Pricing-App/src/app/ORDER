@@ -22,6 +22,7 @@ reimb/reimb-sample.js
 reimb/reimb-data.js
 reimb/reimb-overview.js
 reimb/reimb-claim.js
+reimb/reimb-ship.js
 listing/listing-health.js
 listing/listing-rules.js
 listing/listing-match.js
@@ -75,6 +76,9 @@ ads/search-terms.js
 ads/ngram.js
 ads/placement.js
 ads/placement-decide.js
+ads/daypart.js
+ads/daypart-cal.js
+ads/daypart-demo.js
 ads/ppc-history.js
 ads/ads-charts.js
 ads/ads-health.js
