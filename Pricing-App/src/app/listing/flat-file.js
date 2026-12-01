@@ -577,6 +577,8 @@ function ffContent(row) {
         base = { title: t.text, bullets: b.value, desc: d.value, kw: w.value, hl: h.value, fixed: [...new Set(t.fixed.concat(b.fixed, d.fixed, w.fixed, h.fixed))], left: [...new Set(b.left.concat(d.left, w.left, h.left))] };
       } catch (e) { /* the chosen text as it is; the checks say so */ }
     }
+    // its seating follows its own size when the family's format is followed (family-format.js)
+    if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
     FF.cmemo.set(k, base);
     if (FF.cmemo.size > 2000) FF.cmemo.delete(FF.cmemo.keys().next().value);
   }

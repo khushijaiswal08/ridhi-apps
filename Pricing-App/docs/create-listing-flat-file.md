@@ -362,7 +362,14 @@ when different) change.
   "Family format ✓" or "⚠ differs: bullet 3 heading 'Includes:' vs family 'INCLUDES:'", and "Compare with siblings" (the row next to the
   model and one more sibling, headings aligned, facts marked). Check rows warns (never blocks): another heading / order / count, a
   missing heading, another child's colour or size in the row.
-- Not changed by the swap: sentences whose meaning depends on the size but name no size ("fits six to eight people") stay as the model
-  writes them — read them for a much smaller or bigger size.
-- Tests: `tests/family-format-test.js` (53); `listing-ai-newlisting-test.js` sets the follow_family blocks aside when it compares
+- **The switch "Follow the family format"** (step 2, the family card): ON by default only when the parent has live children (buyable,
+  stock > 0); OFF = exactly the old behaviour — the copied SKU's own text, no family checks or seating changes in step 3.
+- **Seating (tablecloths):** a sentence that names seating ("six to eight people", "seats 6-8", "a 6-seater") gets the number for the new
+  size from the seating table, in the text's own style; no rule for the size → kept and flagged "Check seating line". The table is in the
+  card (Sizes · Seats, Add a row, Save, Back to the default), shared at history/fyseats. Default: 60x60 / 54x54 → 2–4 · 70x52 / 90x60 → 4–6
+  · 102–108 → 6–8 · 120x60 / 120x80 → 8–10 · 132+ → 10–12 · 90 Round → 4–6 · 120 Round → 8–10.
+- **Fix the whole family:** under the house-style flag ("The family writes 80x120 Inch (2 of 7 children) …") a button prepares every
+  child's fixed text (title, bullets, description, search terms — sizes bigger first), old vs new, nothing sent; the ticked ones go
+  through the one send path (Amazon checks first, then you approve).
+- Tests: `tests/family-format-test.js` (73); `listing-ai-newlisting-test.js` sets the follow_family blocks aside when it compares
   ListingAI.gs with its baseline.

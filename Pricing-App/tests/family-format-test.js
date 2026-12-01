@@ -56,11 +56,15 @@ const aiFetch = async url => {
   if (res && res.__fail) return { text: async () => JSON.stringify({ ok: false, reason: res.__fail }) };
   return { text: async () => JSON.stringify({ ok: true, task: q.task, result: res, why: 'x', model: 'claude-sonnet-5-5', costUsd: 0.01, monthUsd: 1, limitUsd: 80, style: null }) };
 };
-function cacheOf(at) {
+// o.noLive: no child is live (not buyable, no stock); o.small: RTC305-12080 and RTC306-12080 write their size smaller-first (80x120)
+const SMALL = ['RTC305-12080', 'RTC306-12080'];
+const smallOf = (o, k, v) => (o.small && SMALL.includes(k.sku) ? (Array.isArray(v) ? v.map(x => x.replace(/120x80/g, '80x120')) : String(v).replace(/120x80/g, '80x120')) : v);
+function cacheOf(at, o) {
+  o = o || {};
   const items = {}, cat = {};
   KIDS.forEach(k => {
-    items[k.sku] = { sku: k.sku, asin: A(k.sku), b: 'SP', as: 'BUYABLE,DISCOVERABLE', pt: 'TABLECLOTH', t: k.t, bl: k.bl, d: k.d, hl: [], kw: k.kw, lvl: 'child', psku: PARENT, theme: 'COLOR/SIZE', itk: 'tablecloths',
-      va: k.va, img: {}, iss: [], readAt: at, rs: 'Active', price: 40, ch: 'AMAZON_NA', rAt: at, fba: 5, fyp: null, inSupReport: false, sup: null };
+    items[k.sku] = { sku: k.sku, asin: A(k.sku), b: 'SP', as: o.noLive ? 'DISCOVERABLE' : 'BUYABLE,DISCOVERABLE', pt: 'TABLECLOTH', t: smallOf(o, k, k.t), bl: smallOf(o, k, k.bl), d: smallOf(o, k, k.d), hl: [], kw: k.kw, lvl: 'child', psku: PARENT, theme: 'COLOR/SIZE', itk: 'tablecloths',
+      va: k.va, img: {}, iss: [], readAt: at, rs: 'Active', price: 40, ch: 'AMAZON_NA', rAt: at, fba: o.noLive ? 0 : 5, fyp: null, inSupReport: false, sup: null };
     cat[A(k.sku)] = { asin: A(k.sku), t: k.t, brand: '', img: {}, pa: [A(PARENT)], kids: [], theme: 'COLOR/SIZE', tattrs: [], vals: {}, bc: 'Home & Kitchen', rk: { main: null, sub: null }, aplus: null, readAt: at };
   });
   const meta = { v: 2, kind: 'full', startedAt: IST(at), finishedAt: IST(at), upTo: IST(at), lastFull: { finishedAt: IST(at), brands: ['SP', 'CPC'], gaveUp: [] }, hash: 'h9',
@@ -68,9 +72,11 @@ function cacheOf(at) {
   return { lmMeta: meta, lmListings_SP_1_0: { b: 'SP', items }, lmCatalog_SP_1_0: { b: 'SP', items: cat }, lmListings_CPC_1_0: { b: 'CPC', items: {} }, lmCatalog_CPC_1_0: { b: 'CPC', items: {} } };
 }
 const memStore = () => { let v = null; return { get: async () => (v ? JSON.parse(JSON.stringify(v)) : null), put: async x => { v = JSON.parse(JSON.stringify(x)); }, del: async () => { v = null; } }; };
-async function setup() {
-  const now = Date.now(), tabs = cacheOf(now - H);
+async function setup(o) {
+  o = o || {};
+  const now = Date.now(), tabs = cacheOf(now - H, o);
   let C;
+  const posts = [], saved = {};
   const baCall = async q => {
     C.asked.push(q);
     if (q.cache) { const d = tabs[q.cache]; if (!d) throw new Error('nothing cached'); return { ok: true, name: q.cache, data: JSON.parse(JSON.stringify(d)) }; }
@@ -78,14 +84,16 @@ async function setup() {
     if (q.lfix === 'schema') return { ok: true, productType: 'TABLECLOTH', attrs: { _required: ['item_name'] } };
     return {};
   };
-  C = load({ lm: true, ws: true, sp: true, fa: true, lh: true, ai: true, pr: true, cl: true, baCall, setDoc: async () => {},
+  C = load({ lm: true, ws: true, sp: true, fa: true, lh: true, ai: true, pr: true, cl: true, baCall,
+    post: body => { posts.push(JSON.parse(JSON.stringify(body))); return { ok: true, previewOnly: !body.apply, submissionId: 'sub-' + body.sku }; },
+    setDoc: async (ref, v) => { saved[ref.path] = JSON.parse(JSON.stringify(v)); }, getDoc: async ref => ({ exists: () => !!saved[ref.path], data: () => JSON.parse(JSON.stringify(saved[ref.path])) }),
     ctx: { imOnly() {}, leOnly() {}, leShow() {}, leListEnsure() {}, imListRender() {}, ME: { email: 'v@example.com' }, parentName: (b, asin, f) => f,
       fetch: aiFetch, API: { url: 'https://backend.test/exec', key: 'k' }, sessionStorage: { getItem: () => null, setItem() {} } } });
-  C.asked = [];
+  C.asked = []; C.posts = posts; C.saved = saved;
   C.setHealthLoaded(true);
   C.LI_WS.stored = true;
   C.SP.log = []; C.FA.log = [];
-  C.HEALTH.SP = { at: new Date(), rows: KIDS.map(k => ({ brand: 'SP', sku: k.sku, asin: A(k.sku), parent: A(PARENT), title: k.t, qty: 5, status: 'Active', channel: 'AMAZON_NA', price: 40, aplus: true, aplusAt: now, checked: now,
+  C.HEALTH.SP = { at: new Date(), rows: KIDS.map(k => ({ brand: 'SP', sku: k.sku, asin: A(k.sku), parent: A(PARENT), title: k.t, qty: o.noLive ? 0 : 5, status: o.noLive ? 'Inactive' : 'Active', channel: 'AMAZON_NA', price: 40, aplus: true, aplusAt: now, checked: now,
     content: { titleLen: k.t.length, images: 8, bullets: 5, descLen: 300, title: k.t } })) };
   C.HEALTH.CPC = { at: new Date(), rows: [] };
   C.setCat('SP', Object.fromEntries(KIDS.map(k => [k.sku, { subcat: 'Tablecloth', color: k.va.color, size: k.va.size }])));
@@ -140,13 +148,14 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
       (strip(h).match(/Bullet 1[^]*?Bullet 2/) || [''])[0]);
     ok('…the copied SKU writes differently: said ("Prepare writes the new child from the family\'s model …")', /data-fy-src/.test(h) && /The SKU you copied \(RTC308-12080\) writes its bullets differently/.test(strip(h)));
     ok('…the options side by side: "6 of 7 children" ✓ the model · "1 of 7 children" with "Use RTC308-12080 as the model"', /data-fy-opts/.test(h) && /✓ the model/.test(h) && /data-fy="model" data-fy-v="RTC308-12080">Use RTC308-12080 as the model/.test(h));
-    ok('…"Change family format" offered (unticked)', /data-fy-free(?! checked)/.test(h) && /Change family format/.test(strip(h)));
+    ok('…the switch "Follow the family format": ON by default (the parent has 7 live children)', /<input type="checkbox" data-fy-on checked> <b>Follow the family format<\/b>/.test(h) && /7 live children — on by default/.test(strip(h)) && C.fyOn() === true);
     C.setClWizard && C.setClWizard(false);
     await C.clPrepare();
     const L = C.getCL();
     const bl = L.ai.bullets.text;
     ok('Prepare: the same 5 headings, in the same order, the same style (CAPS + colon)', headsOf(C, bl).join(' ') === FAM.join(' ') && bl.length === 5, headsOf(C, bl).join(' '));
     ok('…its own colour and size: SIZE: 90x60 Inch Rectangle, INCLUDES: 1 Tablecloth 90x60 Inch, DESIGN: … in Rust Orange', /^SIZE: 90x60 Inch Rectangle — fits a dining table/.test(bl[0]) && /^INCLUDES: 1 Tablecloth 90x60 Inch — folded/.test(bl[2]) && /^DESIGN: Marigold print in Rust Orange — goes with/.test(bl[4]), bl.join(' | '));
+    ok('…seating follows the size: the model (120x80) says "for six to eight people" → 90x60 "for four to six people" (the seating table), said under Fixed', /fits a dining table for four to six people, with an even drop/.test(bl[0]) && (L.ai.bullets.fixed || []).some(f => f === 'seating "six to eight" → "four to six" (90x60)'), (L.ai.bullets.fixed || []).join(' | '));
     ok('…every other word as the model: MATERIAL and CARE word for word', bl[1] === CAPS('x', 'x', 'x')[1] && bl[3] === CAPS('x', 'x', 'x')[3]);
     ok('…the title in the family\'s order with its own facts: "Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch"', L.ai.title.text === 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch', L.ai.title.text);
     ok('…the description: the same 3 paragraphs, its own colour and size', L.ai.desc.text.split(/\n\s*\n/).length === 3 && /^A Rust Orange tablecloth, 90 ?x ?60 inches/.test(L.ai.desc.text), L.ai.desc.text);
@@ -164,6 +173,8 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     const rows = C.ffRows().filter(r => !r.parent);
     const chk = rows.map(r => C.fyRowCheck(r, C.ffRows()));
     ok('step 3 (Existing listing): both rows "Family format ✓" — 90x60 and 120x80 each with only their own size', chk.length === 2 && chk.every(x => x && x.ok), JSON.stringify(chk));
+    const r120 = rows.find(r => /120x80/.test(r.size));
+    ok('…each row\'s seating its own: the 120x80 row "for eight to ten people", the 90x60 row "four to six"', /for eight to ten people/.test(C.ffContent(r120).bullets[0]) && /for four to six people/.test(C.ffContent(rows.find(r => r !== r120)).bullets[0]), C.ffContent(r120).bullets[0]);
     ok('…the line: "All 2 rows follow the family\'s format (…, 5 headings) ✓"', /All 2 rows follow the family's format \(RTC30[5-7]-[0-9R]+, 5 headings\) ✓/.test(strip(C.fyRowsLine(C.ffRows()))), strip(C.fyRowsLine(C.ffRows())));
     // the compare view: the new row next to the model and one more sibling, headings aligned, the facts marked
     const cmp = C.fyCompareHtml(rows[0], C.ffRows());
@@ -181,12 +192,13 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     ok('Prepare again: written in that format — "Size – 90x60 Inch Rectangle, …", "Design – Marigold print in Rust Orange."', C.fyHeadsOf(bl).join(' ') === 'Size – Material – Includes – Care – Design –' && /^Size – 90x60 Inch Rectangle, fits/.test(bl[0]) && bl[4] === 'Design – Marigold print in Rust Orange.', bl.join(' | '));
     C.getCL().fyModel = ''; C.FY.memo.k = '';
     ok('…the pick undone → the majority again', C.fyFamily().heads.join(' ') === FAM.join(' '));
-    C.getCL().fyFree = true;
-    ok('"Change family format" ticked → the family is not forced (Prepare as before)', !C.fyActive());
-    C.getCL().fyFree = false;
+    C.fySetOn(false);
+    ok('the switch turned OFF → the family is not followed (Prepare as before), and it stays so ("set by you")', !C.fyActive() && C.getCL().fyOn === false);
+    C.fySetOn(true);
     // a family that breaks a house-style rule: kept, but said
     const f2 = C.fySkeleton([{ sku: 'X1', t: T('Plum', 'Rectangle', '80x120'), bl: CAPS('Plum', 'Rectangle', '80x120'), d: 'd', kw: '', va: { color: 'Plum', size: '80x120' } }], '');
     ok('a family that writes "80x120": kept, flagged "house style says 120x80 … fix the whole family?"', f2.flags.some(f => /The family writes "80x120 Inch" — house style says 120x80 Inch \(bigger first\)\. Kept as the family writes it; fix the whole family\?/.test(f)), f2.flags.join(' | '));
+    C.getCL().fyModel = ''; C.FY.memo.k = '';
   }
 
   console.log('== 3 · ✨ AI: follow_family — a changed heading is rejected; an older backend\'s bullets kept to the family ==');
@@ -269,6 +281,94 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     ok(`another child's colour in a row ("${other.colour}" in ${r3.colour}'s description) → "Another child's fact" warning`, x3.leaks.some(l => l === `the description names ${other.colour} (another child's colour)`) && N.ffCheck().warns.some(w => w.key === r3.key && /^Another child's fact: the description names/.test(w.msg)), x3.leaks.join(' | '));
     const cmpN = N.fyCompareHtml(rows()[0], N.ffRows());
     ok('Compare with siblings (New listing): the row next to two other rows', /Compare with siblings/.test(cmpN) && (cmpN.match(/<th>[A-Z0-9-]+<\/th>/g) || []).length === 2, cmpN.slice(0, 300));
+  }
+
+  console.log('== 6 · the switch: OFF by default when no child is live; OFF = exactly the old behaviour ==');
+  {
+    AIR.status = 'off';
+    const D = await setup({ noLive: true });
+    await D.clClone('RTC308-12080');
+    Object.assign(D.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
+    const h = (D.setClWizard(true), D.getCL().step = 2, html(D));
+    ok('no live child → the switch OFF by default: "no live child — off by default"; the card says Off (no skeleton)', D.fyOn() === false && !D.fyActive() && /<input type="checkbox" data-fy-on> <b>Follow the family format<\/b>/.test(h) && /no live child — off by default/.test(strip(h)) && /data-fy-off/.test(h) && !/data-fy-skel/.test(h), strip(h).slice(strip(h).indexOf('Follow the family'), strip(h).indexOf('Follow the family') + 260));
+    D.setClWizard(false);
+    await D.clPrepare();
+    const L = D.getCL();
+    // the old behaviour: the copied SKU's own text, fixed by our rules (exactly clAiWrite({ prep: true }) as before)
+    const E = await setup({ noLive: true });
+    await E.clClone('RTC308-12080');
+    Object.assign(E.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
+    await E.clAiWrite({ prep: true });
+    ok('OFF: Prepare is the old one — the copied SKU\'s own text ("Size – …"), word for word what the old Prepare gives; no family note', !L.fy && JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => L.ai[f].text)) === JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => E.getCL().ai[f].text)) && /^Size – 90x60 Inch Rectangle/.test(L.ai.bullets.text[0]) && /^Prepared: 4 of 4 texts suggested/.test(L.msg), L.ai.bullets.text.join(' | '));
+    Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309' });
+    ok('OFF: step 3 has no family checks (no line, no mark, no warning) and the rows\' text is not changed by seating', D.fyRowsLine(D.ffRows()) === '' && D.ffRows().filter(r => !r.parent).every(r => D.fyRowCheck(r, D.ffRows()) === null) && D.fyBase() === null);
+    D.fySetOn(true);
+    ok('switched ON by the person → the family is followed', D.fyActive() && D.fyOn());
+  }
+
+  console.log('== 7 · seating by size (tablecloths): the table, the rewrite, "check seating line", editing it ==');
+  {
+    AIR.status = 'off';
+    const D = await setup();
+    const t = { '60x60': '2–4', '54x54': '2–4', '70x52': '4–6', '52x70': '4–6', '90x60': '4–6', '108x60': '6–8', '102x70': '6–8', '120x60': '8–10', '120x80': '8–10', '132x70': '10–12', '144x60': '10–12', '90 Inch Round': '4–6', '90 Round': '4–6', '120 Round': '8–10', '84x60': '', '70 Round': '' };
+    const got = Object.fromEntries(Object.keys(t).map(z => [z, D.fySeatsFor(z)]));
+    ok('the default table: 60x60 / 54x54 → 2–4 · 70x52 / 90x60 → 4–6 · 102–108 → 6–8 · 120x60 / 120x80 → 8–10 · 132+ → 10–12 · 90 Round → 4–6 · 120 Round → 8–10; no rule for 84x60, 70 Round', JSON.stringify(got) === JSON.stringify(t), JSON.stringify(got));
+    const sw = (s, z) => D.fySeatSwap(s, z, 'the description');
+    ok('only the number part, in the text\'s own style: "Six to eight people" → "Four to six people" · "seats 6-8" → "seats 8-10" · "6–8 guests" → "2–4 guests" · "a 6-seater" → "a 4–6-seater"',
+      sw('Fits Six to eight people.', '90x60').value === 'Fits Four to six people.' && sw('It seats 6-8 at dinner.', '120x80').value === 'It seats 8-10 at dinner.' && sw('For 6–8 guests.', '60x60').value === 'For 2–4 guests.' && sw('A 6-seater table.', '90x60').value === 'A 4–6-seater table.',
+      [sw('Fits Six to eight people.', '90x60').value, sw('It seats 6-8 at dinner.', '120x80').value, sw('For 6–8 guests.', '60x60').value, sw('A 6-seater table.', '90x60').value].join(' | '));
+    ok('no seating words → nothing changed, nothing flagged', sw('Machine wash cold; 2 to 4 times a month.', '90x60').value === 'Machine wash cold; 2 to 4 times a month.' && !sw('Machine wash cold.', '84x60').left.length);
+    const no = sw('Fits six to eight people.', '84x60');
+    ok('no rule for the size → kept and flagged "Check seating line: the description says "six to eight" — no seating rule for 84x60"', no.value === 'Fits six to eight people.' && no.left[0] === 'Check seating line: the description says "six to eight" — no seating rule for 84x60', no.left.join(' | '));
+    L0: {
+      const L = await newChild(D, 'RTC305-12080', 'Rust Orange', '84x60');
+      ok('Prepare for 84x60 (no rule): bullet 1 keeps "six to eight", flagged with its checks', /for six to eight people/.test(L.ai.bullets.text[0]) && (L.ai.bullets.left || []).includes('Check seating line: bullet 1 says "six to eight" — no seating rule for 84x60') && D.clAiCheck('bullets').fails.some(f => /^Check seating line/.test(f)), (L.ai.bullets.left || []).join(' | '));
+    }
+    // step 3: a row with no rule → Check rows says it (a warning)
+    D.clAiUseAll();
+    Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '84x60\n90x60', prefix: 'RTC', design: '309' });
+    const w = D.ffCheck().warns.filter(x => /^Check seating line/.test(x.msg));
+    ok('step 3: the 84x60 row is flagged "Check seating line" (a warning, not an error); the 90x60 row gets "four to six"', w.length >= 1 && w.every(x => /84x60/.test(x.msg)) && /four to six/.test(D.ffContent(D.ffRows().find(r => r.size === '90x60')).bullets[0]), w.map(x => x.sku + ' ' + x.msg).join(' | '));
+    // the table in the card, edited and saved for the team
+    D.setClWizard(true); D.getCL().step = 2;
+    let h = html(D);
+    ok('the card shows the table (Sizes · Seats), each row editable, Add a row / Save / Back to the default', /data-fy-seats/.test(h) && (h.match(/data-fy-seat="\d+\|0"/g) || []).length === 7 && /data-fy="seatadd"/.test(h) && /data-fy="seatsave"/.test(h) && /data-fy="seatdef"/.test(h) && /84x60: no rule — check the seating line/.test(strip(h)));
+    D.fyClick({ dataset: { fy: 'seatadd' } });
+    D.fySeatInput({ dataset: { fySeat: '7|0' }, value: '84x60 / 80x60' });
+    D.fySeatInput({ dataset: { fySeat: '7|1' }, value: '4–6' });
+    await D.fyClick({ dataset: { fy: 'seatsave' } });
+    ok('a row added (84x60 / 80x60 → 4–6) and saved: shared for the team (history/fyseats), used at once', D.fySeatsFor('84x60') === '4–6' && D.saved['history/fyseats'] && D.saved['history/fyseats'].rows.length === 8 && D.saved['history/fyseats'].rows[7].sizes === '84x60 / 80x60'
+      && /four to six/.test(D.ffContent(D.ffRows().find(r => r.size === '84x60')).bullets[0]), JSON.stringify(D.saved['history/fyseats']));
+    const D2 = await setup();
+    D2.saved['history/fyseats'] = D.saved['history/fyseats'];
+    await D2.clClone('RTC305-12080'); await wait(5);
+    ok('…another person\'s page reads the saved table', D2.fySeatsFor('84x60') === '4–6');
+    D.setClWizard(false);
+  }
+
+  console.log('== 8 · "fix the whole family?" — every child\'s fixed text (old vs new), nothing sent; the ticked ones through Amazon\'s check ==');
+  {
+    AIR.status = 'off';
+    const D = await setup({ small: true });
+    await D.clClone('RTC305-9060');
+    Object.assign(D.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
+    D.setClWizard(true); D.getCL().step = 2;
+    let h = html(D);
+    ok('the flag: "The family writes "80x120 Inch" (2 of 7 children) — house style says 120x80 Inch … fix the whole family?" + the button', /The family writes "80x120 Inch" \(2 of 7 children\) — house style says 120x80 Inch \(bigger first\)/.test(strip(h)) && /data-fy="fixprep">Fix the whole family — prepare it \(nothing is sent\)/.test(h), (strip(h).match(/The family writes[^?]*\?/) || [''])[0]);
+    D.fyClick({ dataset: { fy: 'fixprep' } });
+    const items = D.FY.fix.items;
+    h = html(D);
+    ok('prepared: the 2 children that write 80x120, each field old vs new (title, bullets, description) — and NOTHING sent', items.map(x => x.sku).join() === SMALL.join() && items.every(x => x.changes.map(c => c.field).join() === 'Title,Bullet points,Description') && D.posts.length === 0
+      && /data-fy-fix/.test(h) && /prepared only — nothing is sent; tick the ones to apply/.test(strip(h)), JSON.stringify(items.map(x => [x.sku, x.changes.map(c => c.field)])));
+    const t0 = items[0].changes.find(c => c.k === 't');
+    ok('…old vs new: "Ridhi Natural Sage Hand Block Print Rectangle Tablecloth 80x120 Inch" → "… 120x80 Inch"; nothing else in it changes', t0.old === T('Natural Sage', 'Rectangle', '80x120') && t0.new === T('Natural Sage', 'Rectangle', '120x80'), t0.old + ' → ' + t0.new);
+    ok('…nothing ticked yet: "Apply to the 0 ticked" is disabled', /data-fy="fixsend"[^>]*disabled>Apply to the 0 ticked — Amazon checks first/.test(h));
+    items[1].tick = true;
+    const jobs = D.fyFamSend();
+    await (D.SQ.run && D.SQ.run.checked);
+    ok('one ticked → THE ONE SEND PATH for that child only: Amazon checks first (apply: false), nothing sent yet; patches item_name / bullet_point / product_description', jobs.length === 1 && jobs[0].sku === 'RTC306-12080' && jobs[0].body.patches.map(p => p.path).join() === '/attributes/item_name,/attributes/bullet_point,/attributes/product_description'
+      && jobs[0].body.patches[1].value.length === 5 && D.SQ.run && D.SQ.run.jobs.length === 1 && D.posts.every(p => !p.apply) && D.posts.some(p => p.sku === 'RTC306-12080' && p.apply === false), JSON.stringify(D.posts.map(p => [p.sku, p.apply])));
+    D.setClWizard(false);
   }
 
   console.log('== 5 · ListingAI.gs: the follow_family task (deployed by Umesh) ==');
