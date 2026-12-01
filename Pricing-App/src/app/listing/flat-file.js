@@ -219,13 +219,17 @@ async function ffParseTemplate(bytes, name) {
   }
   // 3 the "Valid Values" sheet: a row naming the field (its label "Parentage Level - [ tablecloth ]", or its code), its values beside it
   const vv = book.sheets.find(s => /^valid values$/i.test(s.name.trim()));
+  // A label names every column of that field ("Dangerous Goods Regulations" #1…#5): the row's values belong to each of them that has no
+  // list of its own yet (before: only the last one — #5, a dependent list — so #1 had none)
+  const allByLabel = new Map();
+  attr.forEach((n, i) => { if (String(n || '').trim() && labels[i]) { const k = ffLabelKey(labels[i]); allByLabel.set(k, (allByLabel.get(k) || []).concat(i)); } });
   if (vv) sheetRows(vv).forEach(r => {
     const at = r.cells.findIndex((c, j) => j <= 2 && colOf(c) >= 0);
     if (at < 0) return;
-    const i = colOf(r.cells[at]);
-    if (valid[i]) return;
+    const t = String(r.cells[at]).trim();
+    const cols = FF_ATTR_RE.test(t) ? [colOf(t)] : allByLabel.get(ffLabelKey(t)) || [colOf(t)];
     const list = r.cells.slice(at + 1).map(v => String(v == null ? '' : v).trim()).filter(Boolean);
-    if (list.length) valid[i] = { list: [...new Set(list)] };
+    if (list.length) cols.forEach(i => { if (!valid[i]) valid[i] = { list: [...new Set(list)] }; });
   });
   const cols = [];
   attr.forEach((n, i) => {
@@ -359,6 +363,15 @@ function ffSizeText(z) {
   if (ffRoundSize(t) && (n.length === 1 || n[0] === n[1])) return `${ffNum(n[0])} Inch Round`;
   if (n.length === 2) { const [L, B] = ffLB(t); return `${ffNum(L)}x${ffNum(B)} Inch`; }
   return t;
+}
+// A value as the template's list words it, by whole words: "100% Cotton" → "Cotton" (Amazon's Material list), never "Cotton Blend"; the longest
+// list value whose every word is in ours. None: ours as it is (Check rows says so).
+function ffWordsPick(col, v) {
+  const p = ffPick(col, [v]);
+  if (!col || !col.valid || !v || col.valid.includes(p)) return p;
+  const words = String(v).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const hits = col.valid.filter(x => { const w = String(x).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); return w.length && w.every(k => words.includes(k)); });
+  return hits.sort((a, b) => b.length - a.length)[0] || p;
 }
 // The material: the one used for the text, else the family's, else our basics (step 2).
 const ffMaterial = (plain, col) => (CL.fields || {}).material || plain[ffConcept(col.name).base] || plain[String(col.name).split(/[#.[]/)[0]] || plain.material || (typeof cwWb === 'function' && CL.wb ? cwWb().material : '') || '';
@@ -631,7 +644,7 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'colour') v = row.colour;
     else if (cc.k === 'size') v = row.parent ? '' : ffSizeText(row.size);
     else if (cc.k === 'shape') v = row.parent ? '' : ffPick(col, [row.shape]);
-    else if (cc.k === 'material') v = row.parent ? '' : ffMaterial(plain, col);
+    else if (cc.k === 'material') v = row.parent ? '' : ffWordsPick(col, ffMaterial(plain, col));
     else if (cc.k === 'fabric') v = row.parent || !ffTextile() ? '' : ffMaterial(plain, col);
     else if (cc.k === 'price') v = row.parent ? '' : row.price;
     else if (cc.k === 'qty') v = row.parent ? '' : row.qty;
@@ -647,7 +660,9 @@ function ffCells(row, tpl, plain, parentSku) {
     // a new listing is a full create / update: "Update" (older templates), "Create or Replace (Full Update)" (newer ones) — the template's own words
     else if (cc.k === 'action') v = col.valid ? (col.valid.find(x => /^(update|full[_ ]?update)$/i.test(x)) || col.valid.find(x => /full update|create or replace/i.test(x)) || ffPick(col, ['Update', 'full_update', 'update'])) : '';
     else if (cc.k === 'condition') v = row.parent ? '' : ffPick(col, ['New', 'new_new']);
-    else if (!row.parent) v = s.fills[col.name] != null && s.fills[col.name] !== '' ? s.fills[col.name] : plain[cc.base] || '';
+    // the template's other columns: a value typed for the file (fill all / a cell), else the family's — its first column only (#1), in the
+    // template's own spelling (Dangerous Goods "not_applicable" → "Not Applicable")
+    else if (!row.parent) v = s.fills[col.name] != null && s.fills[col.name] !== '' ? s.fills[col.name] : (cc.first || 1) > 1 || !plain[cc.base] ? '' : ffPick(col, [plain[cc.base]]);
     if (row.imp && !(own != null && own !== '')) v = ffImpCell(row, cc, col, v, now, pSku, t);
     out.push(v == null ? '' : String(v));
   });
@@ -1040,6 +1055,9 @@ function ffRedraw() {
   const a = document.activeElement, sel = a && a.dataset ? ['ffIn', 'ffFill', 'ffPrice', 'ffOver'].map(k => (a.dataset[k] !== undefined ? `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${a.dataset[k]}"]` : '')).find(Boolean) : '';
   const pos = a && a.selectionStart;
   box.outerHTML = html;
+  // the wizard's "Step 1 ✓ · Step 2 ✓ · Step 3 …" line sits outside the card: it follows Check rows too
+  const stl = wizard && document.querySelector && typeof cwStatusHtml === 'function' && typeof cwStepState === 'function' ? document.querySelector('[data-cw-status]') : null;
+  if (stl) stl.outerHTML = cwStatusHtml(cwStepState());
   ffAfterDraw();
   if (sel) { const n = document.querySelector(sel); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* not text */ } } }
   return true;

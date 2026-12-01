@@ -198,3 +198,18 @@ Tests: `tests/create-new-test.js` (phase 1) and `tests/flat-file-test.js` (phase
 - A row with **no ASIN** is a new listing (Create or Replace (Full Update)) with its file SKU.
 - Tests: `tests/stock-import-test.js` (a stock file of that structure: Need Listing families, a 72x140 under Square, a SKU twice, no colour,
   a napkin, no ASIN, Listed siblings; one SKU in the cache with title / bullets / attributes / pictures / price).
+
+## The real template, checked end to end (1 Dec 2026)
+
+- Confirmed on the user's own `TABLECLOTH.xlsm` (Seller Central, 30 Nov) in real Chrome, and in `tests/flat-file-fullrun-test.js` on its
+  rebuilt structure: product type from **AttributePTDMAP B1**; label / field-code / data rows from **row 1's settings** (4 / 5 / 7); row 6 =
+  Amazon's example (ABC123), never ours; the download keeps **every other part byte for byte** (44 of 44 parts; only the Template sheet
+  changes), rows 1–6 identical, our rows **7–12**, nothing after; it re-opens as the same template. An .xlsm stays an .xlsm. Note: the real
+  TABLECLOTH.xlsm has **no macros** (no vbaProject.bin) — it is macro-enabled by type only; a template with macros keeps them (tested).
+- **Valid Values for every column of a field:** a "Valid Values" row names a field by its label ("Dangerous Goods Regulations - [ TABLECLOTH ]")
+  and the sheet has five columns of it; the list now goes to each of them that has none (before: only the last — #5, a dependent list — so #1
+  had none). The real file: 71 → 105 lists (Dangerous Goods, Material, Seasons, Care Instructions …).
+- **The template's own words:** Material by whole words ("100% Cotton" → "Cotton", never "Cotton Blend"; Fabric Type keeps "100% Cotton");
+  the family's other values in its spelling (Dangerous Goods "not_applicable" → "Not Applicable") and in the first column only (it went into
+  #1…#5).
+- The "Step 1 ✓ · Step 2 ✓ · Step 3 …" line follows Check rows (it sits outside the redrawn card).

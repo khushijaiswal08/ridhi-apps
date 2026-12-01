@@ -123,7 +123,8 @@ const fam = (C, re) => C.sfFamilies().find(f => re.test(f.name));
 const cellsOf = (C, sku) => { const tpl = C.getFF().tpl.TABLECLOTH, rows = C.ffRows(), r = rows.find(x => x.sku === sku), cells = C.ffCells(r, tpl, {}, ''); return code => cells[tpl.cols.findIndex(c => c.name === code)]; };
 const STOCK = new Uint8Array(stockFile(ROWS));
 
-(async () => {
+module.exports = { stockFile, ROWS, HEAD, setup };
+if (require.main === module) (async () => {
   console.log('== the stock file: only Need Listing rows, grouped into families, flags in plain words ==');
   const C = await setup({ tab: 'new' });
   let h = draw(C);
@@ -269,4 +270,3 @@ const STOCK = new Uint8Array(stockFile(ROWS));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e && e.stack || e); process.exit(1); });
-module.exports = { stockFile, ROWS, HEAD };
