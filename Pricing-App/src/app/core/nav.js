@@ -65,7 +65,8 @@ function setGroupOpen(g, open) {
  * edge under the Sales button (styles.css #secSales.open uses --nav-left). When that would run past the right edge of the screen
  * it moves left just enough, and never past the left edge. Only the panels named here: every other menu places itself as before.
  * Nothing to do in the phone drawer, where the panel is a plain list. */
-const NAV_FIT = ['secSales'];
+// Advertising (1 Dec 2026) opens the same way, under its own button.
+const NAV_FIT = ['secSales', 'secAds'];
 function fitNavPanel(sec) {
   if (!NAV_FIT.includes(sec.id)) return;
   sec.style.removeProperty('--nav-left');

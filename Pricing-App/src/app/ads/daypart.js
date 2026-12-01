@@ -530,6 +530,8 @@ const dpMode = b => dpSched(b).mode || 'review';
 
 async function ensureDaypart() {
   dpWire();
+  dscEnsure();   // the Sales calendar · Amazon (ads/daypart-cal.js): its own data, never waits for the hourly upload
+  dscPaint();
   if (!DPX.loaded) {
     $('dpMain').innerHTML = '<div class="sta-msg">Loading the hourly data and the schedules…</div>';
     try { await dpLoad(); } catch (e) { DPX.err = String(e.message || e); }
@@ -549,6 +551,7 @@ function renderDaypart() {
   const last = dpLast(b), up = DPX.hourly[b];
   $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> <span>${staBrandName(b)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
+  dscPaint();
   if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
   const sched = dpSched(b), only = dpTicked(b, { cids: dpCidsNow(b) });
   const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, only), L = dpLines(b, only);
@@ -771,7 +774,7 @@ function dpLegendOpen() {
     ['Weak hours', `A slot (weekday × hour, last 30 days) with at least $${DPX.minSpend} of spend and ACoS above break-even → −20%; with no sales at all → Paused. Without a break-even, only ACoS over ${DP.LOSS}% (or no sales). At most ${DP.WEAK_MAX} a weekday, highest ACoS first.`],
     ['Strong hours', `At least $${DPX.minSpend} of spend, CVR at least ${DPX.lift}% above that weekday's CVR, and ACoS within the target → +10%. At most ${DP.STRONG_MAX} a weekday. Only hours Normal in the saved schedule are proposed.`],
     ['What reaches Amazon', 'Nothing, until Search Term Analysis\'s Apply switches allow it (the Apply switch and your Apply right). Then only the INCREASES of the saved schedule, as Amazon\'s schedule bid rules — a dry run first, then for real, each rule recorded in PPC History with an Undo that pauses it. Decreases and pauses cannot be set by Amazon\'s rules: they wait, approved, for Sellora\'s hourly job on the new server. "Set it in Amazon" lists the same rules as steps to make by hand, today.'],
-  ].map(([t, x]) => `<h4>${t}</h4><p>${dpEsc(x)}</p>`).join('');
+  ].concat(dscLegendHtml()).map(([t, x]) => `<h4>${t}</h4><p>${dpEsc(x)}</p>`).join('');
   $('dpLegend').classList.remove('hide');
 }
 // Export: every slot of the heatmap, with the schedule and the proposal.

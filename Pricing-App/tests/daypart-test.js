@@ -11,7 +11,8 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); } };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
-const FILES = ['sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/search-terms.js', 'ads/ppc-history.js', 'ads/daypart.js', 'reimb/reimb-core.js'];
+const FILES = ['sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
+  'ads/ppc-history.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'sales/sales-charts.js', 'reimb/reimb-core.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 const tick = () => new Promise(r => setImmediate(r));
 
@@ -282,6 +283,86 @@ if (require.main === module) (async () => {
     ok('firestore.rules: adsDaypart and adsHourly, read and write with st or audit, never deleted', /match \/adsDaypart\/\{id\} \{\s*allow read, create, update: if can\('st'\) \|\| can\('audit'\);\s*allow delete: if false;/.test(RULES)
       && /match \/adsHourly\/\{id\} \{\s*allow read, create, update: if can\('st'\) \|\| can\('audit'\);\s*allow delete: if false;/.test(RULES));
     ok('daypart.js is LF', !/\r/.test(fs.readFileSync(path.join(APP, 'ads', 'daypart.js'), 'utf8')));
+  }
+
+  console.log('== 8. Sales calendar · Amazon (ads/daypart-cal.js) ==');
+  {
+    // TREND as the Overview holds it: per brand, per day [sales, units, orders, impr, clicks, spend, adOrders, adSales].
+    // Today is Tue 1 Dec 2026 (Amazon's day). Ridhi: Sun $2,000, Thu $500, other days $1,000; CPC: $300 every day.
+    const C = app();
+    const day = i => new Date(Date.parse('2026-08-02T00:00:00Z') + i * 864e5).toISOString().slice(0, 10);
+    const sp = {}, cpc = {};
+    for (let i = 0; ; i++) {
+      const d = day(i);
+      if (d > '2026-11-30') break;
+      const w = new Date(d + 'T00:00:00Z').getUTCDay();
+      const s = w === 0 ? 2000 : w === 4 ? 500 : 1000;
+      sp[d] = [s, s / 25, Math.round(s / 30), 5000, 100, s * 0.1, 3, s * 0.3];
+      cpc[d] = [300, 12, 10, 900, 20, 30, 1, 90];
+    }
+    sp['2026-11-18'][0] = 3500; sp['2026-11-18'][1] = 140;              // a Wednesday spike (3.5× the usual Wednesday)
+    delete sp['2026-11-10'];                                              // a gap: no data, never zero
+    delete cpc['2026-11-24'];                                             // CPC missing a day: Both has no data that day
+    const T = { d: { SP: sp, CPC: cpc }, at: '2026-11-30 06:00', adAt: '', adFrom: '2026-09-01', adTo: '2026-11-30', pending: [], adDone: {} };
+    C.run(`TREND = ${JSON.stringify(T)}; D_EVENTS = { 'Black Friday and Cyber Monday': { start: '2026-11-27', end: '2026-11-30' } }; D_PLAN = {};`);
+    const model = o => C.run('dscModel')(Object.assign({ T: C.run('TREND'), brand: 'SP', metric: 'sales', weeks: 13, today: '2026-12-01', events: new Map() }, o));
+    const M = model({});
+    const flat = M.rows.flatMap(r => r.days), at = d => flat.find(x => x.d === d);
+    ok('13 weeks of Sun–Sat, the last holding today (Tue 1 Dec); 26 and 52 weeks too', M.rows.length === 13 && M.rows[12].start === '2026-11-29' && M.rows[0].start === '2026-09-06'
+      && M.rows.every(r => new Date(r.start + 'T00:00:00Z').getUTCDay() === 0 && r.days.length === 7) && model({ weeks: 26 }).rows.length === 26 && model({ weeks: 52 }).rows.length === 52);
+    ok('future days are empty, today is today', at('2026-12-02').future && at('2026-12-02').v === null && at('2026-12-01').today);
+    const r = M.rows[10];   // 15–21 Nov: the spike week
+    ok('a week\'s total is its days\' sum ($10,000 with the $3,500 Wednesday), against the week before ($6,500: the week with the gap): ▲ 54%',
+      r.start === '2026-11-15' && r.tot === 2000 + 1000 + 1000 + 3500 + 500 + 1000 + 1000 && r.prev === 6500 && Math.round(r.chg) === 54, [r.start, r.tot, r.prev, r.chg]);
+    ok('a missing day is "no data", never zero: no value, left out of its week\'s total', at('2026-11-10').x === null && at('2026-11-10').v === null && M.rows[9].tot === 6500
+      && /no data — Amazon's sales for this day are not in Sellora \(never read as zero\)/.test(C.run('dscTipText')(at('2026-11-10'), M, 'SP', 'sales', '2026-12-01')));
+    ok('weekday averages over the finished days: Sun $2,000, Thu $500, Mon $1,000 (today and the future left out)', M.avg[0] === 2000 && M.avg[4] === 500 && M.avg[1] === 1000, M.avg);
+    ok('…best weekday Sun (green), weakest Thu (amber)', M.best === 0 && M.weak === 4);
+    ok('…the weekend share: Sat + Sun over every day', Math.round(M.share) === Math.round((2000 + 1000) / (2000 + 1000 * 5 + 500) * 100), M.share);
+    ok('the weakest-weekday line: "Thu sells about 75% less than Sun: check Thu\'s hours in the heatmap above"', C.run('dscWeakText')(M.weakLine) === 'Thu sells about 75% less than Sun: check Thu\'s hours in the heatmap above', M.weakLine);
+    ok('…no line when the weakest is at least 70% of the best', model({ brand: 'CPC' }).weakLine === null);
+    const wedAvg = M.avg[3];
+    ok('a spike: the Wednesday above 2× its weekday\'s average gets ★, said in the tooltip', at('2026-11-18').spike && !at('2026-11-11').spike
+      && /★ spike: above 2× the usual Wednesday/.test(C.run('dscTipText')(at('2026-11-18'), M, 'SP', 'sales', '2026-12-01')));
+    ok('"vs usual Wednesday": the day against its weekday\'s average', Math.round(at('2026-11-11').vs) === Math.round((1000 - wedAvg) / wedAvg * 100)
+      && /vs usual Wednesday: −\d+% \(Sales \$\)/.test(C.run('dscTipText')(at('2026-11-11'), M, 'SP', 'sales', '2026-12-01')));
+    ok('the legend: five steps with their real values, the top one the biggest day', M.steps.length === 5 && M.steps[4].v === M.max && M.max === 3500 && M.steps[0].v === 700);
+    const B = model({ brand: 'ALL' }), bat = d => B.rows.flatMap(x => x.days).find(x => x.d === d);
+    ok('Both adds the brands: Ridhi $1,000 + CPC $300 = $1,300 on a Monday', bat('2026-11-23').v === 1300 && model({ brand: 'CPC' }).rows.flatMap(x => x.days).find(x => x.d === '2026-11-23').v === 300);
+    ok('…a day one brand is missing is "no data" for Both, naming who has it', bat('2026-11-24').x === null
+      && /Ridhi: \$1,000 · CPC: no data/.test(C.run('dscTipText')(bat('2026-11-24'), B, 'ALL', 'sales', '2026-12-01')));
+    const tip = C.run('dscTipText')(at('2026-11-23'), M, 'SP', 'sales', '2026-12-01');
+    ok('the tooltip: full date, brand, sales / units / orders, average price, ad spend, ad sales, ACoS, TACoS (the Sales page\'s day line reused)',
+      /^Monday, 23 Nov 2026 · Ridhi\nMon, Nov 23 · \$1,000 · 40 units · 33 orders\nAverage price \$25\.00\nAd spend \$100 · ad sales \$300 · ACoS 33\.3% · TACoS 10\.0%/.test(tip), tip);
+    ok('…ad figures only inside the ad window', /Ad figures: not held/.test(C.run('dscTipText')(at('2026-08-31') || model({ weeks: 26 }).rows.flatMap(x => x.days).find(x => x.d === '2026-08-31'), M, 'SP', 'sales', '2026-12-01')));
+    const tac = model({ metric: 'tacos' });
+    ok('TACoS = ad spend ÷ total Amazon sales (10% every day here)', Math.round(tac.rows[11].days[1].v) === 10 && Math.round(tac.avg[1]) === 10);
+    const ev = C.run('dscEvents')('2026-11-01', '2026-12-05', 'SP', C.run('dscEventSrc()'));
+    ok('Deal Calendar events: Black Friday and Cyber Monday on 27–30 Nov', ev.get('2026-11-28').join() === 'Black Friday and Cyber Monday' && !ev.has('2026-11-26'));
+    const late = model({ T: Object.assign({}, T, { d: { SP: Object.fromEntries(Object.entries(sp).filter(([d]) => d <= '2026-11-23')), CPC: cpc } }) });
+    ok('the newest days missing: "behind", the last day with data named', late.behind && late.last === '2026-11-23' && !M.behind);
+    // The section on the page: with no hourly upload at all.
+    C.run(`$('paneDaypart').classList.remove('hide'); DPX.brand = 'SP'; DSC.ready = true; renderDaypart();`);
+    const H = C.els.dpCal.innerHTML, S = strip(H);
+    ok('drawn with no hourly upload: "Sales calendar · Amazon" and its subtitle, below "Connect hourly data"', /Connect hourly data/.test(C.els.dpMain.innerHTML) && /Sales calendar · Amazon/.test(S)
+      && /Daily Amazon sales by weekday: the day-level pattern next to the hourly one above\./.test(S));
+    ok('controls: Ridhi · CPC · Both, Sales $ · Units · Orders · Ad sales · Ad spend · TACoS, 13 · 26 · 52 weeks, Export', ['data-dscb="ALL"', 'data-dscm="tacos"', 'data-dscm="adSales"', 'data-dscw="52"', 'data-dsccsv'].every(k => H.includes(k)));
+    ok('labels: day numbers, the month where it starts (a line), week rows, Week total, Weekday average, the summary line',
+      /class="dsc-n">1</.test(H) && /dsc-mo">Nov</.test(H) && /is-m1/.test(H) && /Week total/.test(H) && /Weekday average/.test(H) && /Best day: Sun \(avg \$2,000\) · Weakest: Thu \(avg \$500\) · Weekend share \d+%/.test(S));
+    ok('no data hatched, today outlined, a spike starred, an event dotted, the legend in five steps', /dsc-c is-na/.test(H) && /is-today/.test(H) && /dsc-star/.test(H) && /dsc-ev/.test(H) && (H.match(/class="dsc-step"/g) || []).length === 5);
+    ok('the weakest-weekday link scrolls to the heatmap on that weekday', /data-dscgo="4"/.test(H));
+    C.run(`dscGoHours(4)`);
+    ok('…and sets the heatmap to Thursday (Mon = 0 there)', C.run('DPX.sel.d') === 3);
+    C.run(`DSC.sel = '2026-11-23'; dscPaint();`);
+    ok('a day clicked: the strip shows it per brand', /Monday, 23 Nov 2026/.test(strip(C.els.dpCal.innerHTML)) && /Ridhi \$1,000/.test(strip(C.els.dpCal.innerHTML)) && /CPC \$300/.test(strip(C.els.dpCal.innerHTML)));
+    ok('"How Sellora decides" names the source, the brands, "no data", the spike rule and the weekday average',
+      C.run('dscLegendHtml()').map(x => x.join(' ')).join(' ').match(/audit\/trends|Both|never read as zero|★|average/g).length >= 5);
+    // The Sales page's calendar still lays out and says a day as before (the shared pieces).
+    ok('the shared pieces: sdcCalWeeks (Sun–Sat, ending this week) and the day line "Wed, Sep 30 · $14,855 · 376 units"',
+      C.run('sdcCalWeeks')('2026-12-01', 2).map(w => w.start).join() === '2026-11-22,2026-11-29' && C.run('sdcCalHead')('2026-09-30') === 'Wed, Sep 30'
+      && C.run('sdcCalLine')(14855, 376, '2026-09-30', '2026-12-01') === '$14,855 · 376 units');
+    ok('daypart-cal.js is LF and reads TREND (never the Sales page\'s sdDays)', !/\r/.test(fs.readFileSync(path.join(APP, 'ads', 'daypart-cal.js'), 'utf8'))
+      && !/sdDays\(/.test(fs.readFileSync(path.join(APP, 'ads', 'daypart-cal.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')));
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

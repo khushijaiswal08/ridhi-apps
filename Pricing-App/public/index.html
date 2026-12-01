@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ================================================================================================
-     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 100 files of src/ joined into one page.
+     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 101 files of src/ joined into one page.
      The real, grouped source: Pricing-App/src/   (map and workflow: src/README.md)
        src/index.html   page markup        src/styles.css   stylesheet        src/app/ORDER   join order
        src/app/<group>/ the code, by group: core, research, sales, inventory, reimb, listing, ads
@@ -544,10 +544,11 @@
   /* THE LISTING DROP-DOWN (13 Nov 2026): a wide panel of four columns — 1 Fix & improve · 2 Check · 3 Rules & ideas · 4 Records —
      each screen with a small line icon. Scoped to #secListing: every other menu is untouched. The buttons, their ids, clicks and
      access are the same (a hidden screen stays hidden; a column with none left hides). In the phone drawer it stays the plain list.
-     SALES (21 Nov 2026) is the second menu on these same rules — :is(#secListing,#secSales); another menu joins by adding its id. */
-  :is(#secListing,#secSales) .nav::before{content:"";flex:none;width:16px;height:16px;background:var(--muted);mask:var(--ic) center/contain no-repeat;-webkit-mask:var(--ic) center/contain no-repeat}
-  :is(#secListing,#secSales) .nav:hover::before{background:var(--ink)}
-  :is(#secListing,#secSales) .nav.on::before{background:var(--brand-ink)}
+     SALES (21 Nov 2026) is the second menu on these same rules, ADVERTISING (1 Dec 2026) the third — :is(#secListing,#secSales,#secAds);
+     another menu joins by adding its id. */
+  :is(#secListing,#secSales,#secAds) .nav::before{content:"";flex:none;width:16px;height:16px;background:var(--muted);mask:var(--ic) center/contain no-repeat;-webkit-mask:var(--ic) center/contain no-repeat}
+  :is(#secListing,#secSales,#secAds) .nav:hover::before{background:var(--ink)}
+  :is(#secListing,#secSales,#secAds) .nav.on::before{background:var(--brand-ink)}
   #tabOpt{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5'/%3E%3C/svg%3E")}
   #tabLerr{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E")}
   #tabImg{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-5-5L5 21'/%3E%3C/svg%3E")}
@@ -570,29 +571,40 @@
   #tabSalert{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E")}
   #tabFcast{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18'/%3E%3Cpath d='M7 15l4-4 3 3 3-4'/%3E%3Cpath d='M17 10l3-3' stroke-dasharray='2 2'/%3E%3C/svg%3E")}
   #tabAtrack{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M7.5 13l3 3 6-6'/%3E%3C/svg%3E")}
-  :is(#secListing,#secSales) .navcol:not(:has(> .nav:not(.hide))){display:none}
-  :is(#secListing,#secSales) .navcol-h{padding:6px 12px 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+  /* The Advertising drop-down (1 Dec 2026) uses these same rules: 1 Results · 2 Optimise · 3 Plan · 4 Records. */
+  #tabTrends{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E")}
+  #tabWeekly{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v18M7 21h10M5 7h14'/%3E%3Cpath d='M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z'/%3E%3C/svg%3E")}
+  #tabPpcn{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='M3 8l9 5 9-5M12 13v8'/%3E%3C/svg%3E")}
+  #tabYoy{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 7l-8.5 8.5-5-5L2 17'/%3E%3Cpath d='M16 7h6v6'/%3E%3C/svg%3E")}
+  #tabSt{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E")}
+  #tabNgram{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7V4h16v3M9 20h6M12 4v16'/%3E%3C/svg%3E")}
+  #tabPlc{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M3 9h18M9 21V9'/%3E%3C/svg%3E")}
+  #tabDaypart{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
+  #tabDeals{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E")}
+  #tabPpch{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
+  :is(#secListing,#secSales,#secAds) .navcol:not(:has(> .nav:not(.hide))){display:none}
+  :is(#secListing,#secSales,#secAds) .navcol-h{padding:6px 12px 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
   /* A heading marked .num is numbered by the browser: a hidden group (no screen this account can open) is not counted, so the
      numbers on show never skip — 1 · Overview, 2 · Analyse. The Listing headings carry their numbers in the text, as before. */
-  :is(#secListing,#secSales){counter-reset:navcol}
-  :is(#secListing,#secSales) .navcol{counter-increment:navcol}
-  :is(#secListing,#secSales) .navcol-h.num::before{content:counter(navcol) " · "}
+  :is(#secListing,#secSales,#secAds){counter-reset:navcol}
+  :is(#secListing,#secSales,#secAds) .navcol{counter-increment:navcol}
+  :is(#secListing,#secSales,#secAds) .navcol-h.num::before{content:counter(navcol) " · "}
   @media (min-width:861px){
-    .navwrap:has(> :is(#secListing,#secSales)){position:static}        /* the wide panel hangs from the whole bar, so it never runs off the screen */
-    :is(#secListing,#secSales).open{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,220px);top:calc(100% + 6px);right:auto;
+    .navwrap:has(> :is(#secListing,#secSales,#secAds)){position:static}        /* the wide panel hangs from the whole bar, so it never runs off the screen */
+    :is(#secListing,#secSales,#secAds).open{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,220px);top:calc(100% + 6px);right:auto;
       width:max-content;max-width:calc(100vw - 32px);padding:12px;overflow-x:auto}
     #secListing.open{left:50%;transform:translateX(-50%);animation:navInX .12s ease-out}
     /* SALES opens just under the bar like Listing, but left-aligned with its own button: nav.js (fitNavPanel) sets --nav-left from
        the button, moved left just enough when the panel would pass the right edge of the screen (never past the left edge). */
-    #secSales.open{left:var(--nav-left,0px)}
-    :is(#secListing,#secSales) .navcol{min-width:0;padding:0 6px}
+    :is(#secSales,#secAds).open{left:var(--nav-left,0px)}
+    :is(#secListing,#secSales,#secAds) .navcol{min-width:0;padding:0 6px}
     /* the line goes between groups ON SHOW: a hidden group never leaves a line before the first one */
-    :is(#secListing,#secSales) .navcol:has(> .nav:not(.hide)) ~ .navcol{border-left:1px solid var(--line)}
-    :is(#secListing,#secSales) .nav{white-space:nowrap}
+    :is(#secListing,#secSales,#secAds) .navcol:has(> .nav:not(.hide)) ~ .navcol{border-left:1px solid var(--line)}
+    :is(#secListing,#secSales,#secAds) .nav{white-space:nowrap}
   }
   @keyframes navInX{from{opacity:0;transform:translate(-50%,-4px)}}
-  @media (max-width:860px){ :is(#secListing,#secSales) .navcol-h{display:none} }
-  @media (prefers-reduced-motion:reduce){ :is(#secListing,#secSales).open{animation:none} }
+  @media (max-width:860px){ :is(#secListing,#secSales,#secAds) .navcol-h{display:none} }
+  @media (prefers-reduced-motion:reduce){ :is(#secListing,#secSales,#secAds).open{animation:none} }
   /* The TEST tag on a menu row: a small amber pill with a dot. */
   .navtag{display:inline-flex;align-items:center;gap:5px;margin-left:4px;padding:1px 7px 1px 6px;
     border-radius:var(--r-pill);background:var(--act-bg);color:var(--act-ink);font-size:10px;font-weight:700;
@@ -6769,6 +6781,62 @@
   #paneDaypart .dp-elig ul{margin:4px 0 0;padding-left:18px}
   @media (max-width:1100px){#paneDaypart .dp-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}#paneDaypart .dp-amz,#paneDaypart .dp-edrow{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:620px){#paneDaypart .dp-boxes{grid-template-columns:minmax(0,1fr)}}
+  /* ----- DAYPARTING · SALES CALENDAR · AMAZON (1 Dec 2026, #dpCal, ads/daypart-cal.js): week rows × Sun–Sat, the Sales page's
+     colour rule (a day's share of the most on show, chip → blue, --h) on the app's tokens; day numbers, month lines, week totals,
+     the weekday average row, hatched "no data", today outlined, ★ spikes, event dots. Tokens only, light and dark. ----- */
+  #paneDaypart .dsc-sec{margin-top:14px}
+  #paneDaypart .dsc-ctl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px;padding:0 16px 12px}
+  #paneDaypart .dsc-ctl .dsc-csv{margin-left:auto}
+  #paneDaypart .dsc-behind{margin:0 16px 10px}
+  #paneDaypart .dsc-wrap{overflow-x:auto;padding:0 16px}
+  #paneDaypart table.dsc-cal{border-collapse:separate;border-spacing:4px;width:100%;min-width:640px;table-layout:fixed;font-variant-numeric:tabular-nums}
+  #paneDaypart table.dsc-cal th{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;white-space:nowrap;background:none}
+  #paneDaypart table.dsc-cal th.dsc-wk{width:110px;text-align:left;font-weight:600}
+  #paneDaypart table.dsc-cal th.dsc-tot,#paneDaypart table.dsc-cal td.dsc-tot{width:110px;text-align:right}
+  #paneDaypart button.dsc-dh{padding:3px 8px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;font:inherit;font-weight:700;color:var(--muted);cursor:pointer}
+  #paneDaypart button.dsc-dh:hover,#paneDaypart button.dsc-dh.on{background:var(--brand-bg);color:var(--brand-ink)}
+  #paneDaypart td.dsc-c{position:relative;height:50px;padding:0;border-radius:7px;vertical-align:bottom;text-align:center;cursor:pointer;color:var(--ink);
+    background:color-mix(in srgb,var(--brand) calc(var(--h,0) * 100%),var(--chip))}
+  #paneDaypart td.dsc-c.is-hi{color:#fff}
+  #paneDaypart td.dsc-c.is-na{background:repeating-linear-gradient(135deg,var(--chip) 0 5px,transparent 5px 10px);color:var(--faint);box-shadow:inset 0 0 0 1px var(--line)}
+  #paneDaypart td.dsc-c.is-fut{background:transparent;box-shadow:inset 0 0 0 1px var(--line);cursor:default}
+  #paneDaypart td.dsc-c.is-m1{box-shadow:inset 2px 0 0 var(--muted)}
+  #paneDaypart td.dsc-c.is-na.is-m1{box-shadow:inset 2px 0 0 var(--muted),inset 0 0 0 1px var(--line)}
+  #paneDaypart td.dsc-c.is-today{outline:2px solid var(--ink);outline-offset:-2px}
+  #paneDaypart td.dsc-c.is-col{box-shadow:inset 0 0 0 2px var(--brand-ink)}
+  #paneDaypart td.dsc-c.on{outline:2.5px solid var(--brand-ink);outline-offset:1px}
+  #paneDaypart td.dsc-c:focus-visible{outline:2.5px solid var(--brand);outline-offset:1px}
+  #paneDaypart .dsc-n{position:absolute;top:3px;left:6px;font-size:10px;font-weight:600;opacity:.75}
+  #paneDaypart .dsc-mo{position:absolute;top:3px;right:6px;font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+  #paneDaypart .dsc-v{display:block;padding:0 2px 5px;font-size:11.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #paneDaypart td.is-na .dsc-v{font-weight:500;font-size:10.5px}
+  #paneDaypart .dsc-star{font-size:11px;color:var(--act-ink)}
+  #paneDaypart td .dsc-star{position:absolute;top:2px;right:22px}
+  #paneDaypart td.is-hi .dsc-star{color:#ffd166}
+  #paneDaypart .dsc-ev{position:absolute;bottom:5px;left:6px;width:7px;height:7px;border-radius:50%;background:var(--violet-ink);box-shadow:0 0 0 1.5px var(--card)}
+  #paneDaypart td.dsc-tot b{display:block;font-size:12.5px;color:var(--ink)}
+  #paneDaypart td.dsc-tot small{font-size:11px;font-weight:700}
+  #paneDaypart .dsc-up{color:var(--accent-ink)}
+  #paneDaypart .dsc-dn{color:var(--bad-ink)}
+  #paneDaypart tr.dsc-avg td{padding:7px 4px;border-radius:7px;text-align:center;font-size:12px;font-weight:700;color:var(--ink);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+  #paneDaypart tr.dsc-avg td.dsc-tot{background:none;box-shadow:none}
+  #paneDaypart tr.dsc-avg td.is-best{background:var(--accent-bg);color:var(--accent-ink)}
+  #paneDaypart tr.dsc-avg td.is-weak{background:var(--act-bg);color:var(--act-ink)}
+  #paneDaypart tr.dsc-avg td.is-col{box-shadow:inset 0 0 0 2px var(--brand-ink)}
+  #paneDaypart .dsc-sum{margin:8px 16px 0;font-size:12.5px;color:var(--ink)}
+  #paneDaypart .dsc-link{margin:4px 16px 0;font-size:12.5px}
+  #paneDaypart .dsc-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:10px 16px 0;font-size:11.5px;color:var(--muted)}
+  #paneDaypart .dsc-legend>span{display:inline-flex;align-items:center;gap:6px}
+  #paneDaypart .dsc-scale{gap:2px}
+  #paneDaypart .dsc-step{display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+  #paneDaypart .dsc-step i{display:block;width:44px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--brand) calc(var(--h,0) * 100%),var(--chip))}
+  #paneDaypart .dsc-step small{font-size:10.5px;font-weight:600;color:var(--muted)}
+  #paneDaypart i.dsc-k{display:inline-block;width:14px;height:12px;border-radius:3px}
+  #paneDaypart i.dsc-k.is-na{background:repeating-linear-gradient(135deg,var(--chip) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--line)}
+  #paneDaypart i.dsc-k.is-today{box-shadow:inset 0 0 0 2px var(--ink)}
+  #paneDaypart i.dsc-k.dsc-evk{width:8px;height:8px;border-radius:50%;background:var(--violet-ink)}
+  #paneDaypart .dsc-strip{margin:10px 16px 14px}
+  @media (max-width:760px){#paneDaypart .dsc-ctl .dsc-csv{margin-left:0}#paneDaypart td.dsc-c{height:44px}}
   .sta-sellwarn{display:none;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--act-ink);white-space:normal}
   tr.sta-sellon .sta-sellwarn{display:block}
   tr.sta-sellon td{background:color-mix(in srgb,var(--act) 7%,var(--card))}
@@ -7649,16 +7717,23 @@
     <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals">
       <span class="caret">&#9656;</span> Advertising</button>
     <div class="navsec" id="secAds">
+      <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
+           numbered like the Sales menu's (class "num": a group with no screen this account can open hides, and the numbers count
+           only the groups on show). Every tab id, address, title and right is as before; PPC &amp; Organic sits with the results. -->
+      <div class="navcol"><div class="navcol-h num">Results</div>
       <button id="tabTrends" class="nav">Overview</button>
       <button id="tabWeekly" class="nav">PPC &amp; Organic</button>
       <button id="tabPpcn" class="nav">Product Performance</button>
-      <button id="tabYoy" class="nav">Live vs Last Year</button>
+      <button id="tabYoy" class="nav">Live vs Last Year</button></div>
+      <div class="navcol"><div class="navcol-h num">Optimise</div>
       <button id="tabSt" class="nav">Search Term Analysis</button>
       <button id="tabNgram" class="nav">N-Gram Analysis</button>
       <button id="tabPlc" class="nav">Placement</button>
-      <button id="tabDaypart" class="nav">Dayparting</button>
-      <button id="tabPpch" class="nav">PPC History</button>
-      <button id="tabDeals" class="nav">Deal Calendar</button>
+      <button id="tabDaypart" class="nav">Dayparting</button></div>
+      <div class="navcol"><div class="navcol-h num">Plan</div>
+      <button id="tabDeals" class="nav">Deal Calendar</button></div>
+      <div class="navcol"><div class="navcol-h num">Records</div>
+      <button id="tabPpch" class="nav">PPC History</button></div>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age">
@@ -8890,6 +8965,8 @@
       </div>
     </div>
     <div id="dpMain"></div>
+    <!-- Sales calendar · Amazon (ads/daypart-cal.js): the last section, daily Amazon sales by weekday; needs no hourly upload. -->
+    <div id="dpCal" class="dsc-sec"></div>
 
     <!-- Upload hourly report: the brand first, then the file read in this browser, summed up, and saved on "Save". -->
     <div id="dpUpDlg" class="modal sta-modal hide" role="dialog" aria-modal="true" aria-labelledby="dpUpTitle"><div class="modalbox">
@@ -13307,7 +13384,8 @@ function setGroupOpen(g, open) {
  * edge under the Sales button (styles.css #secSales.open uses --nav-left). When that would run past the right edge of the screen
  * it moves left just enough, and never past the left edge. Only the panels named here: every other menu places itself as before.
  * Nothing to do in the phone drawer, where the panel is a plain list. */
-const NAV_FIT = ['secSales'];
+// Advertising (1 Dec 2026) opens the same way, under its own button.
+const NAV_FIT = ['secSales', 'secAds'];
 function fitNavPanel(sec) {
   if (!NAV_FIT.includes(sec.id)) return;
   sec.style.removeProperty('--nav-left');
@@ -58482,6 +58560,8 @@ const dpMode = b => dpSched(b).mode || 'review';
 
 async function ensureDaypart() {
   dpWire();
+  dscEnsure();   // the Sales calendar · Amazon (ads/daypart-cal.js): its own data, never waits for the hourly upload
+  dscPaint();
   if (!DPX.loaded) {
     $('dpMain').innerHTML = '<div class="sta-msg">Loading the hourly data and the schedules…</div>';
     try { await dpLoad(); } catch (e) { DPX.err = String(e.message || e); }
@@ -58501,6 +58581,7 @@ function renderDaypart() {
   const last = dpLast(b), up = DPX.hourly[b];
   $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> <span>${staBrandName(b)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
+  dscPaint();
   if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
   const sched = dpSched(b), only = dpTicked(b, { cids: dpCidsNow(b) });
   const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, only), L = dpLines(b, only);
@@ -58723,7 +58804,7 @@ function dpLegendOpen() {
     ['Weak hours', `A slot (weekday × hour, last 30 days) with at least $${DPX.minSpend} of spend and ACoS above break-even → −20%; with no sales at all → Paused. Without a break-even, only ACoS over ${DP.LOSS}% (or no sales). At most ${DP.WEAK_MAX} a weekday, highest ACoS first.`],
     ['Strong hours', `At least $${DPX.minSpend} of spend, CVR at least ${DPX.lift}% above that weekday's CVR, and ACoS within the target → +10%. At most ${DP.STRONG_MAX} a weekday. Only hours Normal in the saved schedule are proposed.`],
     ['What reaches Amazon', 'Nothing, until Search Term Analysis\'s Apply switches allow it (the Apply switch and your Apply right). Then only the INCREASES of the saved schedule, as Amazon\'s schedule bid rules — a dry run first, then for real, each rule recorded in PPC History with an Undo that pauses it. Decreases and pauses cannot be set by Amazon\'s rules: they wait, approved, for Sellora\'s hourly job on the new server. "Set it in Amazon" lists the same rules as steps to make by hand, today.'],
-  ].map(([t, x]) => `<h4>${t}</h4><p>${dpEsc(x)}</p>`).join('');
+  ].concat(dscLegendHtml()).map(([t, x]) => `<h4>${t}</h4><p>${dpEsc(x)}</p>`).join('');
   $('dpLegend').classList.remove('hide');
 }
 // Export: every slot of the heatmap, with the schedule and the proposal.
@@ -58882,6 +58963,351 @@ function dpFocusSel() {
   const el = document.querySelector(`#paneDaypart .dp-heatcard [data-dpd="${DPX.sel.d}"][data-dph="${DPX.sel.h}"]`);
   if (el && el.focus) el.focus();
 }
+/* ============================== FILE: src/app/ads/daypart-cal.js ============================== */
+/* ================= ADVERTISING · DAYPARTING · SALES CALENDAR · AMAZON (1 Dec 2026) =================
+ * The last section of the Dayparting page (#dpCal in paneDaypart): Amazon's daily sales by weekday, next to the hourly
+ * pattern above. It needs no hourly upload. Nothing here changes a bid.
+ *
+ * THE DATA: TREND (ads/account-trends.js, Firestore audit/trends) — the per-brand Amazon store the Advertising Overview reads:
+ *   per brand (SP = Ridhi, CPC), per day [sales, units, orders, impressions, clicks, ad spend, ad orders, ad sales], filled by
+ *   tNightly from the backend's nightly caches 'daily' (Amazon orders per brand) and 'ads' — the same two caches the "data as
+ *   of" bar reads — the last five days read live, and Amazon's own totals laid over wherever Amazon has published them. NOT the
+ *   Sales page's sdDays (that adds Shopify and is the Sales Dashboard's own sum). Loaded as the Overview loads it (loadTrends,
+ *   then last night's run at most every ten minutes).
+ *   NO DATA is never zero: a brand's day counts only between its first and last day with Amazon sales in TREND and only when
+ *   TREND holds that day; ad figures only inside TREND's ad window (adFrom – adTo). "Both" needs both brands' day.
+ * REUSED, NOT COPIED: the Sales page's calendar (sales/sales-charts.js): its weeks (sdcCalWeeks: rows of Sun–Sat ending with this
+ *   week), its way of saying a day (sdcCalHead "Wed, Sep 30", sdcCalLine "$14,855 · 376 units") and its colour rule (a value's
+ *   share of the way from 0 to the most on show, chip → blue — here with the app's own tokens, the Sales page's being scoped to
+ *   its pane). Drawn as a table, not ECharts: it carries day numbers, month lines, totals, an average row, hatching and the
+ *   keyboard, which the chart cannot.
+ * EVENTS: the Deal Calendar's named events (D_EVENTS: Prime Big Deal Days, Black Friday and Cyber Monday… with their dates) and
+ *   its planned deals (D_PLAN, per parent, with dPlanSpan; the brand from dBrandOf), read with loadDeals when not loaded yet.
+ * Main functions: dscModel (pure), dscPaint, dscEnsure, dscTipText, dscCsv, dscLegendHtml. */
+
+const DSC = { brand: '', metric: 'sales', weeks: 13, sel: '', col: -1, focus: '', loading: null, ready: false, deals: false, err: '' };
+const DSC_METRICS = [['sales', 'Sales $'], ['units', 'Units'], ['orders', 'Orders'], ['adSales', 'Ad sales'], ['spend', 'Ad spend'], ['tacos', 'TACoS']];
+const DSC_WEEKS = [13, 26, 52];
+const DSC_SPIKE = 2;        // a day above this many times its weekday's average is a spike (★)
+const DSC_WEAK = 0.7;       // the weakest weekday under this share of the best: say so, with a link to its hours above
+const DSC_DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DSC_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dscBrands = b => (b === 'ALL' ? ['SP', 'CPC'] : [b]);
+const dscBrandTxt = b => (b === 'ALL' ? 'Ridhi + CPC' : b === 'SP' ? 'Ridhi' : 'CPC');
+const dscDow = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const dscDate = d => `${DSC_DOW_LONG[dscDow(d)]}, ${+d.slice(8, 10)} ${DSC_MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+const dscShort = d => `${+d.slice(8, 10)} ${DSC_MON[+d.slice(5, 7) - 1]}`;
+
+/* ---------- the numbers (pure: TREND-shaped data in, no clock) ---------- */
+// A brand's first and last day with Amazon sales (sales, units or orders above zero): outside them nothing is known.
+function dscSpan(T, b) {
+  let a = '', z = '';
+  Object.entries(((T && T.d) || {})[b] || {}).forEach(([d, v]) => {
+    if (v && ((v[T_I.sales] || 0) > 0 || (v[T_I.units] || 0) > 0 || (v[T_I.orders] || 0) > 0)) { if (!a || d < a) a = d; if (d > z) z = d; }
+  });
+  return { a, z };
+}
+// One brand's day, or null when Sellora does not hold Amazon's sales for it: { sales, units, orders, spend, adSales } (ad
+// figures null outside the ad window).
+function dscBrandDay(T, b, d, span) {
+  const v = (((T && T.d) || {})[b] || {})[d];
+  if (!v || !span.a || d < span.a || d > span.z) return null;
+  const ad = !!(T.adFrom && T.adTo && d >= T.adFrom && d <= T.adTo);
+  return { sales: v[T_I.sales] || 0, units: v[T_I.units] || 0, orders: v[T_I.orders] || 0, spend: ad ? v[T_I.spend] || 0 : null, adSales: ad ? v[T_I.adSales] || 0 : null };
+}
+// The picked brand(s)' day: the sum, or null when any of them has no data that day (Both is never half a day).
+function dscDay(T, brand, d, spans) {
+  const per = {};
+  let out = { sales: 0, units: 0, orders: 0, spend: 0, adSales: 0 };
+  for (const b of dscBrands(brand)) {
+    const x = dscBrandDay(T, b, d, spans[b]);
+    per[b] = x;
+    if (!x) return { x: null, per };
+    ['sales', 'units', 'orders'].forEach(k => { out[k] += x[k]; });
+    ['spend', 'adSales'].forEach(k => { out[k] = out[k] == null || x[k] == null ? null : out[k] + x[k]; });
+  }
+  return { x: out, per };
+}
+// A day's value for the metric (null: not known). TACoS = ad spend ÷ total Amazon sales, in %.
+function dscVal(x, m) {
+  if (!x) return null;
+  if (m === 'tacos') return x.spend == null || !(x.sales > 0) ? null : x.spend / x.sales * 100;
+  return x[m] == null ? null : x[m];
+}
+// A set of days' total for the metric: TACoS from the sums, never an average of percentages.
+function dscTotal(xs, m) {
+  const k = xs.filter(Boolean);
+  if (!k.length) return null;
+  if (m === 'tacos') {
+    const a = k.filter(x => x.spend != null);
+    const s = a.reduce((t, x) => t + x.sales, 0), sp = a.reduce((t, x) => t + x.spend, 0);
+    return a.length && s > 0 ? sp / s * 100 : null;
+  }
+  if (k.some(x => x[m] == null)) { const kk = k.filter(x => x[m] != null); return kk.length ? kk.reduce((t, x) => t + x[m], 0) : null; }
+  return k.reduce((t, x) => t + x[m], 0);
+}
+// The Deal Calendar's events on each day from..to for the brand(s): Map day → [names]. Named events for every brand; planned
+// deals only for their own brand (a parent whose brand Sellora cannot tell shows under Both only).
+function dscEvents(from, to, brand, src) {
+  const m = new Map(), add = (d, t) => { if (d < from || d > to) return; const l = m.get(d) || m.set(d, []).get(d); if (!l.includes(t)) l.push(t); };
+  const each = (a, z, t) => { if (!a) return; for (let d = a < from ? from : a; d <= (z || a) && d <= to; d = sdShift(d, 1)) add(d, t); };
+  Object.entries(src.events || {}).forEach(([name, e]) => { if (e && e.start) each(e.start, e.end || e.start, name); });
+  Object.entries(src.plan || {}).forEach(([key, p]) => {
+    if (!p || !p.t) return;
+    const at = key.lastIndexOf('|');
+    if (at < 0) return;
+    const parent = key.slice(0, at), span = dPlanSpan(key.slice(at + 1), p), b = src.brandOf ? src.brandOf(parent) : '';
+    if (brand !== 'ALL' && b !== brand) return;
+    const type = String(p.t).charAt(0) + String(p.t).slice(1).toLowerCase();
+    each(span.start, span.end, `${type}${p.v ? ' ' + p.v + '%' : ''} · ${src.nameOf ? src.nameOf(b, parent) : parent}`);
+  });
+  return m;
+}
+/**
+ * The calendar: o = { T (TREND), brand ('SP' | 'CPC' | 'ALL'), metric, weeks, today ('YYYY-MM-DD', Amazon's day), events (Map) }.
+ * → { rows: [{ start, days: [{ d, dow, future, today, x, per, v, event, spike, vs }], tot, prev, chg }], avg[7], best, weak,
+ *     max, steps (5: { t, v }), last (the newest day with data), behind (it ends before yesterday), share (weekend %),
+ *     weakLine ({ weak, best, pct } or null — from Sales $ always) }.
+ * Weekday averages over the range's known, finished days (not today, never the future); a spike is a day above DSC_SPIKE × its
+ * weekday's average. Week totals and their change against the week before (worked out from one more week than is shown).
+ */
+function dscModel(o) {
+  const T = o.T, m = o.metric, today = o.today, spans = { SP: dscSpan(T, 'SP'), CPC: dscSpan(T, 'CPC') };
+  const all = sdcCalWeeks(today, o.weeks + 1);
+  const ev = o.events || new Map();
+  const dayOf = d => {
+    const future = d > today, r = future ? { x: null, per: {} } : dscDay(T, o.brand, d, spans);
+    return { d, dow: dscDow(d), future, today: d === today, x: r.x, per: r.per, v: future ? null : dscVal(r.x, m), event: ev.get(d) || null };
+  };
+  const rowsAll = all.map(w => ({ start: w.start, days: w.days.map(dayOf) }));
+  rowsAll.forEach(r => { r.tot = dscTotal(r.days.map(x => x.x), m); });
+  rowsAll.forEach((r, i) => { r.prev = i ? rowsAll[i - 1].tot : null; r.chg = r.prev > 0 && r.tot != null ? (r.tot - r.prev) / r.prev * 100 : null; });
+  const rows = rowsAll.slice(1);
+  // Weekday averages: finished days with data only. TACoS from the sums.
+  const done = rows.flatMap(r => r.days).filter(x => !x.future && !x.today && x.x);
+  const avgOf = (mm, dow) => {
+    const xs = done.filter(x => x.dow === dow).map(x => x.x);
+    if (!xs.length) return null;
+    const t = dscTotal(xs, mm);
+    return t == null ? null : mm === 'tacos' ? t : t / xs.filter(x => x[mm] != null).length;
+  };
+  const avg = [0, 1, 2, 3, 4, 5, 6].map(k => avgOf(m, k));
+  const ranked = avg.map((v, k) => [v, k]).filter(([v]) => v != null);
+  const hi = m === 'tacos' ? (a, b) => a < b : (a, b) => a > b;   // TACoS: lower is better
+  const best = ranked.length ? ranked.reduce((a, b) => (hi(b[0], a[0]) ? b : a))[1] : -1;
+  const weak = ranked.length > 1 ? ranked.reduce((a, b) => (hi(a[0], b[0]) ? b : a))[1] : -1;
+  rows.forEach(r => r.days.forEach(x => {
+    const a = avg[x.dow];
+    x.vs = x.v != null && a > 0 ? (x.v - a) / a * 100 : null;
+    x.spike = x.v != null && a > 0 && x.v > DSC_SPIKE * a;
+  }));
+  let max = 0;
+  rows.forEach(r => r.days.forEach(x => { if (x.v != null && x.v > max) max = x.v; }));
+  const steps = max > 0 ? [0.2, 0.4, 0.6, 0.8, 1].map(t => ({ t, v: max * t })) : [];
+  const known = rows.flatMap(r => r.days).filter(x => x.x && !x.future).map(x => x.d);
+  const last = known.length ? known[known.length - 1] : '';
+  const yday = sdShift(today, -1);
+  const behind = !!last && last < yday;
+  const wk = done.filter(x => x.dow === 0 || x.dow === 6), sum = l => l.reduce((t, x) => t + (dscVal(x.x, m) || 0), 0);
+  const share = m === 'tacos' || !done.length || !(sum(done) > 0) ? null : sum(wk) / sum(done) * 100;
+  // The weakest-weekday line, from Sales $ (whatever the metric on show): about selling.
+  const sAvg = [0, 1, 2, 3, 4, 5, 6].map(k => avgOf('sales', k)), sr = sAvg.map((v, k) => [v, k]).filter(([v]) => v != null);
+  let weakLine = null;
+  if (sr.length > 1) {
+    const b = sr.reduce((a, c) => (c[0] > a[0] ? c : a)), w = sr.reduce((a, c) => (c[0] < a[0] ? c : a));
+    if (b[0] > 0 && w[0] < DSC_WEAK * b[0]) weakLine = { weak: w[1], best: b[1], pct: Math.round((1 - w[0] / b[0]) * 100) };
+  }
+  return { rows, avg, best, weak, max, steps, last, behind, share, weakLine };
+}
+// The line under the weekday row: "Thu sells about 40% less than Sun: check Thu's hours in the heatmap above".
+const dscWeakText = w => (w ? `${SDC_DOW[w.weak]} sells about ${w.pct}% less than ${SDC_DOW[w.best]}: check ${SDC_DOW[w.weak]}'s hours in the heatmap above` : '');
+// A value as the metric says it; short: for the legend and the cells ("$2.1k").
+function dscFmt(v, m, short) {
+  if (v == null) return '—';
+  if (m === 'tacos') return v.toFixed(1) + '%';
+  if (m === 'units' || m === 'orders') return SDC_NF.format(Math.round(v));
+  return short ? sdcK(v).replace('k', 'K') : sdcMoney(v);
+}
+const dscPct = p => (p == null ? '' : `${p > 0 ? '+' : p < 0 ? '−' : '±'}${Math.abs(Math.round(p))}%`);
+// The tooltip of a day: the full date, the brand(s), every figure there is, against the usual weekday, the spike, the event.
+function dscTipText(x, M, brand, m, today) {
+  if (x.future) return `${dscDate(x.d)} · not yet`;
+  const head = `${dscDate(x.d)} · ${dscBrandTxt(brand)}`;
+  if (!x.x) {
+    const per = dscBrands(brand).map(b => `${dscBrandTxt(b)}: ${x.per[b] ? sdcMoney(x.per[b].sales) : 'no data'}`).join(' · ');
+    return `${head}\nno data — Amazon's sales for this day are not in Sellora (never read as zero)${brand === 'ALL' ? '\n' + per : ''}${x.event ? '\nEvent: ' + x.event.join('; ') : ''}`;
+  }
+  const s = x.x, L = [head, `${sdcCalHead(x.d)} · ${sdcCalLine(s.sales, s.units, x.d, today)} · ${SDC_NF.format(s.orders)} orders`];
+  if (s.units > 0) L.push(`Average price $${(s.sales / s.units).toFixed(2)}`);
+  if (s.spend != null) {
+    L.push(`Ad spend ${sdcMoney(s.spend)} · ad sales ${sdcMoney(s.adSales)} · ACoS ${s.adSales > 0 ? (s.spend / s.adSales * 100).toFixed(1) + '%' : '—'} · TACoS ${s.sales > 0 ? (s.spend / s.sales * 100).toFixed(1) + '%' : '—'}`);
+  } else L.push('Ad figures: not held for this day');
+  if (x.vs != null) L.push(`vs usual ${DSC_DOW_LONG[x.dow]}: ${dscPct(x.vs)} (${DSC_METRICS.find(k => k[0] === m)[1]})`);
+  if (x.spike) L.push(`★ spike: above ${DSC_SPIKE}× the usual ${DSC_DOW_LONG[x.dow]}`);
+  if (x.event) L.push(`Event: ${x.event.join('; ')}`);
+  return L.join('\n');
+}
+
+/* ---------- loading: TREND as the Overview loads it, and the Deal Calendar ---------- */
+function dscEnsure() {
+  if (DSC.loading) return DSC.loading;
+  DSC.loading = (async () => {
+    if (!TREND.at && !Object.keys(TREND.d.SP || {}).length && !Object.keys(TREND.d.CPC || {}).length) { try { await loadTrends(); } catch (e) { /* none stored, or no read */ } }
+    DSC.ready = true;
+    dscPaint();
+    // Last night's run, at most every ten minutes (the Overview's throttle): the newest days and Amazon's own totals.
+    if (Date.now() - T_NIGHT_RUN > 600000) { try { await tNightly(); DSC.err = ''; } catch (e) { DSC.err = String((e && e.message) || e); } }
+    if (!DSC.deals) {
+      try { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); } catch (e) { /* no Deal Calendar: no markers */ }
+      DSC.deals = true;
+    }
+    dscPaint();
+  })().finally(() => { DSC.loading = null; });
+  return DSC.loading;
+}
+// The events source: the Deal Calendar's stores, a parent's brand and name when Sellora knows them.
+function dscEventSrc() {
+  let bmap = new Map();
+  try { bmap = dBrandOf(); } catch (e) { /* Listing Health / BSR not read: brand not known */ }
+  return { events: typeof D_EVENTS !== 'undefined' ? D_EVENTS : {}, plan: typeof D_PLAN !== 'undefined' ? D_PLAN : {},
+    brandOf: p => bmap.get(String(p).toUpperCase()) || '', nameOf: (b, p) => { try { return (b && parentName(b, p, '')) || p; } catch (e) { return p; } } };
+}
+
+/* ---------- drawing ---------- */
+const dscPick = () => DSC.brand || DPX.brand;
+function dscModelNow() {
+  const today = sdToday(), brand = dscPick();
+  const from = sdShift(today, -sdcDowOf(today) - 7 * DSC.weeks), to = sdShift(today, 6 - sdcDowOf(today));
+  return dscModel({ T: TREND, brand, metric: DSC.metric, weeks: DSC.weeks, today, events: dscEvents(from, to, brand, dscEventSrc()) });
+}
+function dscPaint() {
+  const el = $('dpCal');
+  if (!el || !$('paneDaypart') || $('paneDaypart').classList.contains('hide')) return;
+  const brand = dscPick(), m = DSC.metric, today = sdToday();
+  const seg = (attr, list, cur) => `<div class="seg" role="group">${list.map(([k, t]) => `<button class="segbtn${String(cur) === String(k) ? ' on' : ''}" type="button" ${attr}="${k}" aria-pressed="${String(cur) === String(k)}">${t}</button>`).join('')}</div>`;
+  const head = '<div class="sta-thead"><div class="tt"><b>Sales calendar · Amazon</b><small>Daily Amazon sales by weekday: the day-level pattern next to the hourly one above.</small></div></div>'
+    + `<div class="dsc-ctl"><div class="sta-fld"><span class="sta-lab">Brand</span>${seg('data-dscb', [['SP', 'Ridhi'], ['CPC', 'CPC'], ['ALL', 'Both']], brand)}</div>`
+    + `<div class="sta-fld"><span class="sta-lab">Metric</span>${seg('data-dscm', DSC_METRICS, m)}</div>`
+    + `<div class="sta-fld"><span class="sta-lab">Range</span>${seg('data-dscw', DSC_WEEKS.map(n => [n, n + ' weeks']), DSC.weeks)}</div>`
+    + '<button type="button" class="ghost dsc-csv" data-dsccsv="1" title="Every day on show, with each figure, as a CSV">Export</button></div>';
+  if (!DSC.ready) { el.innerHTML = `<div class="card sta-tcard dsc-card">${head}<div class="sta-msg">Reading Amazon's daily sales…</div></div>`; return; }
+  const M = dscModelNow();
+  DSC.model = M;
+  if (!M.last) {
+    el.innerHTML = `<div class="card sta-tcard dsc-card">${head}<div class="sta-msg">No Amazon sales for ${dscBrandTxt(brand)} in Sellora yet: they come from the backend's nightly run (the Advertising Overview shows the same).${DSC.err ? ' ' + dpEsc(DSC.err) : ''}</div></div>`;
+    return;
+  }
+  const max = M.max, sh = v => (v == null || !(max > 0) ? 0 : Math.max(0, Math.min(1, v / max)));
+  if (!DSC.focus || !M.rows.some(r => r.days.some(x => x.d === DSC.focus))) DSC.focus = M.last;
+  const th = `<tr><th class="dsc-wk" scope="col">Week of</th>${SDC_DOW.map((t, k) => `<th scope="col"><button type="button" class="dsc-dh${DSC.col === k ? ' on' : ''}" data-dscc="${k}" aria-pressed="${DSC.col === k}" title="Highlight every ${DSC_DOW_LONG[k]}">${t}</button></th>`).join('')}<th class="dsc-tot" scope="col">Week total</th></tr>`;
+  const body = M.rows.map(r => `<tr><th scope="row" class="dsc-wk">${dscShort(r.start)}</th>` + r.days.map(x => {
+    const first = x.d.slice(8, 10) === '01';
+    const cls = ['dsc-c', x.future ? 'is-fut' : !x.x ? 'is-na' : 'is-v', x.x && !x.future && sh(x.v) > 0.55 ? 'is-hi' : '', x.today ? 'is-today' : '', first ? 'is-m1' : '', DSC.col === x.dow ? 'is-col' : '', DSC.sel === x.d ? 'on' : ''].filter(Boolean).join(' ');
+    const tip = dscTipText(x, M, brand, m, today);
+    return `<td class="${cls}"${x.x && !x.future ? ` style="--h:${sh(x.v).toFixed(3)}"` : ''} role="gridcell" tabindex="${x.d === DSC.focus ? 0 : -1}" data-dscd="${x.d}" aria-selected="${DSC.sel === x.d}" title="${dpEsc(tip)}" aria-label="${dpEsc(tip.split('\n').slice(0, 2).join(', '))}">`
+      + `<span class="dsc-n">${+x.d.slice(8, 10)}</span>${first ? `<span class="dsc-mo">${DSC_MON[+x.d.slice(5, 7) - 1]}</span>` : ''}`
+      + (x.future ? '' : `<span class="dsc-v">${x.x ? dscFmt(x.v, m, true) : 'no data'}</span>`)
+      + (x.spike ? '<span class="dsc-star" aria-hidden="true">★</span>' : '') + (x.event ? '<span class="dsc-ev" aria-hidden="true"></span>' : '') + '</td>';
+  }).join('') + `<td class="dsc-tot"><b>${dscFmt(r.tot, m, true)}</b>${r.chg != null ? `<small class="${(m === 'tacos' ? -r.chg : r.chg) >= 0 ? 'dsc-up' : 'dsc-dn'}">${r.chg >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(r.chg))}%</small>` : '<small class="sta-dash">—</small>'}</td></tr>`).join('');
+  const avgRow = `<tr class="dsc-avg"><th scope="row" class="dsc-wk">Weekday average</th>${M.avg.map((v, k) => `<td class="${k === M.best ? 'is-best' : k === M.weak ? 'is-weak' : ''}${DSC.col === k ? ' is-col' : ''}">${dscFmt(v, m, true)}</td>`).join('')}<td class="dsc-tot"></td></tr>`;
+  const sum = M.best >= 0 ? `Best day: ${SDC_DOW[M.best]} (avg ${dscFmt(M.avg[M.best], m)})${M.weak >= 0 ? ` · Weakest: ${SDC_DOW[M.weak]} (avg ${dscFmt(M.avg[M.weak], m)})` : ''}${M.share != null ? ` · Weekend share ${Math.round(M.share)}%` : ''}` : '';
+  const link = M.weakLine ? `<p class="dsc-link"><button type="button" class="sta-linkbtn" data-dscgo="${M.weakLine.weak}">${dpEsc(dscWeakText(M.weakLine))}</button></p>` : '';
+  const legend = `<div class="dsc-legend"><span class="dsc-scale">${M.steps.map(s => `<span class="dsc-step"><i style="--h:${s.t}"></i><small>${dscFmt(s.v, m, true)}</small></span>`).join('')}</span>`
+    + '<span><i class="dsc-k is-na"></i>no data</span><span><i class="dsc-k is-today"></i>today</span><span><b class="dsc-star">★</b> spike (over 2× the usual weekday)</span><span><i class="dsc-k dsc-evk"></i>Deal Calendar event</span>'
+    + '<span class="sta-dash">click a day or use the arrow keys</span></div>';
+  const note = M.behind ? `<div class="sta-msg dsc-behind"><span class="sta-bad">Amazon sales end on ${dscShort(M.last)}: the nightly run hasn't brought newer days.</span></div>` : '';
+  el.innerHTML = `<div class="card sta-tcard dsc-card">${head}${note}`
+    + `<div class="dsc-wrap"><table class="dsc-cal" role="grid" aria-label="Sales calendar, ${dpEsc(DSC_METRICS.find(k => k[0] === m)[1])}, ${dscBrandTxt(brand)}"><thead>${th}</thead><tbody>${body}</tbody><tfoot>${avgRow}</tfoot></table></div>`
+    + `<p class="dsc-sum">${dpEsc(sum)}</p>${link}${legend}${dscStripHtml(M, brand)}</div>`;
+}
+// The strip under the calendar: the day picked, per brand.
+function dscStripHtml(M, brand) {
+  const x = DSC.sel && M.rows.flatMap(r => r.days).find(y => y.d === DSC.sel);
+  if (!x) return '<div class="dp-strip sta-msg dsc-strip">Pick a day to see it per brand.</div>';
+  const line = (b, s) => (!s ? `<span><b>${dscBrandTxt(b)}</b> no data</span>`
+    : `<span><b>${dscBrandTxt(b)}</b> ${sdcMoney(s.sales)} · ${SDC_NF.format(s.units)} units · ${SDC_NF.format(s.orders)} orders${s.units > 0 ? ` · avg price $${(s.sales / s.units).toFixed(2)}` : ''}`
+      + `${s.spend != null ? ` · ad spend ${sdcMoney(s.spend)} · ad sales ${sdcMoney(s.adSales)} · TACoS ${s.sales > 0 ? (s.spend / s.sales * 100).toFixed(1) + '%' : '—'}` : ' · no ad figures'}</span>`);
+  const per = ['SP', 'CPC'].map(b => line(b, x.future ? null : dscBrandDay(TREND, b, x.d, dscSpan(TREND, b))));
+  return `<div class="dp-strip dsc-strip" role="status"><b>${dscDate(x.d)}</b>${per.join('')}${x.event ? `<span>Event: ${dpEsc(x.event.join('; '))}</span>` : ''}</div>`;
+}
+// Export: the days on show.
+function dscCsv() {
+  const M = DSC.model;
+  if (!M) return;
+  const brand = dscPick(), cell = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [['Date', 'Weekday', 'Brand', 'Sales $', 'Units', 'Orders', 'Ad spend $', 'Ad sales $', 'TACoS %', DSC_METRICS.find(k => k[0] === DSC.metric)[1], 'vs usual weekday %', 'No data', 'Spike', 'Event'].map(cell).join(',')];
+  M.rows.forEach(r => r.days.forEach(x => {
+    if (x.future) return;
+    const s = x.x || {};
+    lines.push([x.d, SDC_DOW[x.dow], dscBrandTxt(brand), x.x ? s.sales.toFixed(2) : '', x.x ? s.units : '', x.x ? s.orders : '', s.spend != null && x.x ? s.spend.toFixed(2) : '',
+      s.adSales != null && x.x ? s.adSales.toFixed(2) : '', x.x ? (dscVal(s, 'tacos') == null ? '' : dscVal(s, 'tacos').toFixed(1)) : '', x.v == null ? '' : Math.round(x.v * 100) / 100,
+      x.vs == null ? '' : Math.round(x.vs), x.x ? '' : 'no data', x.spike ? 'spike' : '', x.event ? x.event.join('; ') : ''].map(cell).join(','));
+  }));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `sales-calendar-amazon-${brand}-${DSC.metric}-${DSC.weeks}w-${sdToday()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+// "How Sellora decides" for this section.
+function dscLegendHtml() {
+  return [
+    ['Sales calendar · the data', 'Amazon\'s daily sales per brand as the Advertising Overview holds them (Firestore audit/trends): the backend\'s nightly caches of Amazon orders and ad figures per brand — the same the "data as of" bar reads — the last five days read live, and Amazon\'s own totals where Amazon has published them. Not the Sales page\'s figures, which add Shopify. Days are Amazon\'s marketplace day (US Pacific).'],
+    ['Sales calendar · brands', 'Ridhi or CPC alone, or Both added together. A day counts for Both only when both brands have it.'],
+    ['Sales calendar · "no data"', 'A day Sellora does not hold Amazon\'s sales for — before a brand\'s first or after its last day in the store, or a gap in it — is hatched grey and never read as zero. Ad sales, ad spend and TACoS (ad spend ÷ total Amazon sales) only inside the window the ad figures cover. When the newest days are missing the section says where the sales end.'],
+    ['Sales calendar · weekday average and spikes', `Each weekday's average over the finished days with data in the range (today and the future left out; TACoS from the sums). Best weekday in green, weakest in amber; "vs usual Wednesday" is a day against that average. A spike (★) is a day above ${DSC_SPIKE}× its weekday's average. When the weakest weekday's Sales $ is under ${Math.round(DSC_WEAK * 100)}% of the best, a link opens that weekday's hours in the heatmap. Nothing here changes a bid.`],
+    ['Sales calendar · events', 'Dots mark the Deal Calendar\'s named events (Prime Big Deal Days, Black Friday and Cyber Monday… with the dates typed there) and its planned deals for the brand (a deal whose parent Sellora cannot place under a brand shows under Both only). The calendar\'s colours: a day\'s share of the way from nothing to the biggest day on show, as on the Sales page.'],
+  ];
+}
+// The weakest weekday's hours: the heatmap above, on that weekday (Mon = 0 there), the same hour as picked, else noon.
+function dscGoHours(dow) {
+  const d = (Number(dow) + 6) % 7;
+  DPX.sel = { d, h: DPX.sel ? DPX.sel.h : 12 };
+  renderDaypart();
+  const card = document.querySelector('#paneDaypart .dp-heatcard') || $('dpMain');
+  try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* */ }
+  try { dpFocusSel(); } catch (e) { /* no heatmap without an hourly upload */ }
+}
+
+/* ---------- wiring ---------- */
+(function dscWire() {
+  const el = $('dpCal');
+  if (!el || el.dataset.wired) return;
+  el.dataset.wired = '1';
+  el.addEventListener('click', e => {
+    const t = e.target.closest('[data-dscb],[data-dscm],[data-dscw],[data-dscc],[data-dscd],[data-dscgo],[data-dsccsv]');
+    if (!t) return;
+    const ds = t.dataset;
+    if (ds.dscb) DSC.brand = ds.dscb === DPX.brand ? '' : ds.dscb;
+    else if (ds.dscm) DSC.metric = ds.dscm;
+    else if (ds.dscw) DSC.weeks = Number(ds.dscw) || 13;
+    else if (ds.dscc != null) DSC.col = DSC.col === Number(ds.dscc) ? -1 : Number(ds.dscc);
+    else if (ds.dscd) { DSC.sel = ds.dscd; DSC.focus = ds.dscd; }
+    else if (ds.dscgo != null) { dscGoHours(ds.dscgo); return; }
+    else if (ds.dsccsv) { dscCsv(); return; }
+    dscPaint();
+    if (ds.dscd) { const c = el.querySelector(`[data-dscd="${ds.dscd}"]`); if (c) c.focus(); }
+  });
+  // Arrow keys move a day (left / right) or a week (up / down); Enter or Space opens the day in the strip.
+  el.addEventListener('keydown', e => {
+    const c = e.target.closest('[data-dscd]');
+    if (!c) return;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (step) {
+      e.preventDefault();
+      const next = el.querySelector(`[data-dscd="${sdShift(c.dataset.dscd, step)}"]`);
+      if (next) { c.tabIndex = -1; next.tabIndex = 0; next.focus(); DSC.focus = next.dataset.dscd; }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      DSC.sel = c.dataset.dscd;
+      DSC.focus = c.dataset.dscd;
+      dscPaint();
+      const n = el.querySelector(`[data-dscd="${DSC.sel}"]`);
+      if (n) n.focus();
+    }
+  });
+})();
 /* ============================== FILE: src/app/ads/ppc-history.js ============================== */
 /* ================= ADS · PPC HISTORY: who changed what in the ads from Sellora, from which device, and when (20 Nov 2026) =================
  * Screen: PPC History (tab 'ppch', pane panePpch; core/nav.js calls ensurePpch when it opens). Whoever has Search Term
@@ -77363,6 +77789,17 @@ function sdcValueOf(metric) {
     return s;
   };
 }
+/* ----- THE SALES CALENDAR, shared (1 Dec 2026): this page's "Sales calendar" heatmap and Dayparting's "Sales calendar · Amazon"
+ * (ads/daypart-cal.js) lay out the same weeks and say a day the same way. Its colour rule is the heatmap's: a value's share of the
+ * way from 0 (the chip colour) to the most on show (blue). ----- */
+// n rows of Sun–Sat, the last the week holding today: [{ start, days: [7 × 'YYYY-MM-DD'] }].
+function sdcCalWeeks(today, n) {
+  const start = sdShift(today, -sdcDowOf(today) - 7 * (n - 1));
+  return Array.from({ length: n }, (_, w) => ({ start: sdShift(start, w * 7), days: Array.from({ length: 7 }, (_, k) => sdShift(start, w * 7 + k)) }));
+}
+// A day as both calendars say it: "Wed, Sep 30", then "$14,855 · 376 units" ("(so far)" on today).
+const sdcCalHead = d => `${SDC_DOW[sdcDowOf(d)]}, ${sdcDay(d)}`;
+const sdcCalLine = (sales, units, d, today) => `${sdcMoney(sales)} · ${units == null ? '—' : SDC_NF.format(units)} units${d === today ? ' (so far)' : ''}`;
 const sdcFmt = (metric, v, short) => {
   if (v == null) return '—';
   if (metric === 'units') return SDC_NF.format(Math.round(v));
@@ -77496,22 +77933,21 @@ const SDC_MAKERS = {
   },
   heat(c, today) {
     const val = sdcValueOf('sales'), units = sdcValueOf('units');
-    const start = sdShift(today, -sdcDowOf(today) - 7 * 12);
     const data = [], rows = [];
     let max = 1;
-    for (let w = 0; w < 13; w++) {
-      rows.push(sdcDay(sdShift(start, w * 7)));
-      for (let k = 0; k < 7; k++) {
-        const d = sdShift(start, w * 7 + k), v = d > today ? null : val(d);
-        if (v == null) continue;
+    sdcCalWeeks(today, 13).forEach((wk, w) => {
+      rows.push(sdcDay(wk.start));
+      wk.days.forEach((d, k) => {
+        const v = d > today ? null : val(d);
+        if (v == null) return;
         max = Math.max(max, v);
         data.push({ value: [k, w, Math.round(v * 100) / 100], units: units(d), date: d });
-      }
-    }
+      });
+    });
     if (!data.length) return { empty: 'No data yet.' };
     return Object.assign(sdcBase(c), {
       grid: { left: 52, right: 8, top: 26, bottom: 8 },
-      tooltip: Object.assign(sdcBase(c).tooltip, { formatter: p => `<b>${SDC_DOW[p.value[0]]}, ${sdcDay(p.data.date)}</b><br>${sdcMoney(p.value[2])} · ${p.data.units == null ? '—' : SDC_NF.format(p.data.units)} units${p.data.date === today ? ' (so far)' : ''}` }),
+      tooltip: Object.assign(sdcBase(c).tooltip, { formatter: p => `<b>${sdcCalHead(p.data.date)}</b><br>${sdcCalLine(p.value[2], p.data.units, p.data.date, today)}` }),
       xAxis: { type: 'category', data: SDC_DOW, position: 'top', axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: c.muted }, splitArea: { show: false } },
       yAxis: { type: 'category', data: rows, inverse: true, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: c.muted, fontSize: 11 } },
       visualMap: { show: false, min: 0, max, inRange: { color: [c.chip, c.blue] } },

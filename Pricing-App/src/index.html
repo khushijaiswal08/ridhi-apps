@@ -136,16 +136,23 @@
     <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals">
       <span class="caret">&#9656;</span> Advertising</button>
     <div class="navsec" id="secAds">
+      <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
+           numbered like the Sales menu's (class "num": a group with no screen this account can open hides, and the numbers count
+           only the groups on show). Every tab id, address, title and right is as before; PPC &amp; Organic sits with the results. -->
+      <div class="navcol"><div class="navcol-h num">Results</div>
       <button id="tabTrends" class="nav">Overview</button>
       <button id="tabWeekly" class="nav">PPC &amp; Organic</button>
       <button id="tabPpcn" class="nav">Product Performance</button>
-      <button id="tabYoy" class="nav">Live vs Last Year</button>
+      <button id="tabYoy" class="nav">Live vs Last Year</button></div>
+      <div class="navcol"><div class="navcol-h num">Optimise</div>
       <button id="tabSt" class="nav">Search Term Analysis</button>
       <button id="tabNgram" class="nav">N-Gram Analysis</button>
       <button id="tabPlc" class="nav">Placement</button>
-      <button id="tabDaypart" class="nav">Dayparting</button>
-      <button id="tabPpch" class="nav">PPC History</button>
-      <button id="tabDeals" class="nav">Deal Calendar</button>
+      <button id="tabDaypart" class="nav">Dayparting</button></div>
+      <div class="navcol"><div class="navcol-h num">Plan</div>
+      <button id="tabDeals" class="nav">Deal Calendar</button></div>
+      <div class="navcol"><div class="navcol-h num">Records</div>
+      <button id="tabPpch" class="nav">PPC History</button></div>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age">
@@ -1377,6 +1384,8 @@
       </div>
     </div>
     <div id="dpMain"></div>
+    <!-- Sales calendar · Amazon (ads/daypart-cal.js): the last section, daily Amazon sales by weekday; needs no hourly upload. -->
+    <div id="dpCal" class="dsc-sec"></div>
 
     <!-- Upload hourly report: the brand first, then the file read in this browser, summed up, and saved on "Save". -->
     <div id="dpUpDlg" class="modal sta-modal hide" role="dialog" aria-modal="true" aria-labelledby="dpUpTitle"><div class="modalbox">
