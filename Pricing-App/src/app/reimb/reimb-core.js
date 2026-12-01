@@ -14,9 +14,10 @@
  *                per unit of the latest payout that is not a reversal, in the last 12 months, for the same SKU, else the same
  *                ASIN, of the same brand (rbRates); else the units only, tagged "no cost", left out of every $ total.
  *                Amazon's-rate values count in the $ totals. UNDERPAID never uses Amazon's rate (it is judged against it).
- *   INBOUND      (shipped only from the backend cache reimbInbound: no report a person can download holds it)
- *                received: the cache's own; when it has none, the ledger's Receipts rows whose Reference ID is the
- *                shipment ID, summed per FNSKU (else SKU); neither → that SKU is not judged (never read as 0).
+ *   INBOUND      (shipped from the backend cache reimbInbound, else the shipment contents a person uploads: reimb-data.js)
+ *                received: the cache's (or the export's) own; when it has none, the ledger's Receipts rows whose Reference ID
+ *                is the shipment ID, summed per FNSKU (else SKU); neither → that SKU is not judged (never read as 0). When
+ *                both are there, rbLoad hands over the larger (rbInboundRecv: Amazon may have received more since).
  *                start: deliveredAt, else closedAt, else the shipment's first ledger Receipt ("first check-in").
  *                missing per SKU = shipped − received − the units Amazon already paid for it: payouts whose reason matches
  *                RB.PAY_REASON.inbound, same FNSKU, dated on or after the start, given to that FNSKU's shipments oldest
@@ -773,7 +774,8 @@ function rbParseDate(v) {
 const rbNum = v => { const n = Number(String(v == null ? '' : v).replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1')); return isFinite(n) ? n : 0; };
 // The key a row is kept under: a payout by reimbursement ID and SKU, a ledger row by date, FNSKU, event, reference ID,
 // quantity and reason. Uploading again replaces rows with the same key, never adds them twice.
-const rbRowKey = (kind, x) => (kind === 'payouts' ? x.reimbId + '|' + x.sku : [x.date, x.fnsku, x.event, x.txnId, x.qty, x.reason].join('|'));
+const rbRowKey = (kind, x) => (kind === 'payouts' ? x.reimbId + '|' + x.sku : kind === 'inbound' ? x.shipmentId + '|' + (x.fnsku || x.sku)
+  : [x.date, x.fnsku, x.event, x.txnId, x.qty, x.reason].join('|'));
 /**
  * One uploaded report → { ok: true, rows (in the data contract's shape), kept, read, skipped, dupes, from, to, other,
  * otherCodes, notUsd, badDate, otherBrand } or { ok: false, err, missing }. kind 'payouts' (the Reimbursements report) or
@@ -822,17 +824,19 @@ function rbParseReport(kind, text, brand, known) {
     out.set(rbRowKey(kind, x), x);
   });
   const rows = [...out.values()], dates = rows.map(x => x.date).sort();
-  // Most of its SKUs known as the other brand's: say so before it is saved under this one.
-  let otherBrand = null;
-  if (known) {
-    const look = k => (!k ? '' : typeof known.get === 'function' ? known.get(k) || '' : known[k] || '');
-    const seen = new Map();
-    rows.forEach(x => { const id = x.sku || x.asin; if (id && !seen.has(id)) seen.set(id, look(x.sku) || look(x.asin)); });
-    const knownIds = [...seen.values()].filter(Boolean), theirs = knownIds.filter(b => b !== brand);
-    if (knownIds.length && theirs.length / knownIds.length > 0.5) otherBrand = { n: theirs.length, of: knownIds.length, brand: theirs[0] };
-  }
+  const otherBrand = rbOtherBrand(rows, brand, known);
   return { ok: true, kind, brand, rows, kept: rows.length, read: T.rows.length, skipped, dupes: T.rows.length - skipped - badDate - rows.length,
     from: dates[0] || '', to: dates[dates.length - 1] || '', other, otherCodes: Object.fromEntries(codes), notUsd, badDate, otherBrand };
+}
+// Most of a file's SKUs known as the other brand's (known: sku or asin → brand): { n, of, brand }, said before it is saved
+// under this one; else null. Every upload uses it (the shipment contents too: reimb-data.js).
+function rbOtherBrand(rows, brand, known) {
+  if (!known) return null;
+  const look = k => (!k ? '' : typeof known.get === 'function' ? known.get(k) || '' : known[k] || '');
+  const seen = new Map();
+  rows.forEach(x => { const id = x.sku || x.asin; if (id && !seen.has(id)) seen.set(id, look(x.sku) || look(x.asin)); });
+  const knownIds = [...seen.values()].filter(Boolean), theirs = knownIds.filter(b => b !== brand);
+  return knownIds.length && theirs.length / knownIds.length > 0.5 ? { n: theirs.length, of: knownIds.length, brand: theirs[0] } : null;
 }
 // The rows kept so far and a new upload of the same report and brand → { rows, added, replaced }: the same key is replaced.
 function rbMerge(kind, old, fresh) {

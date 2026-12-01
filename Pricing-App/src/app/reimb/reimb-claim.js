@@ -21,7 +21,7 @@
  *                "Show more". An inbound row opens to one line per SKU. Lost and Damaged rows are ticked together into one
  *                case (the selection bar: "N selected · $X · Make case (N)"); a tick that would break a case's rules
  *                (rbBatchCheck: one brand, one type, at most 10) is refused, and the bar says why.
- *   empty        per type, saying what is missing: the backend's shipment data, the Inventory Ledger, the Reimbursements
+ *   empty        per type, saying what is missing: the shipment contents, the Inventory Ledger, the Reimbursements
  *                report — else "Nothing to claim right now".
  * Main functions: ensureRbclaim, renderRbclaim, rbqRows, rbqGo, rbqTick, rbqCsv. */
 
@@ -173,7 +173,7 @@ function rbqDrawLater(items) {
   const und = items.filter(i => i.type === 'underpaid' && i.status === 'claim' && (RBQ.brand === 'ALL' || i.brand === RBQ.brand));
   const H = RBD.have || {}, bits = [];
   if (und.length) bits.push(`${staInt(und.length)} underpaid payout${und.length === 1 ? '' : 's'} (${rbM0(und.reduce((t, i) => t + i.value, 0))}) are re-checked from Overview, not listed here`);
-  if (!H.inbound) bits.push('inbound shortages need Amazon\'s shipment data from the backend');
+  if (!H.inbound) bits.push('inbound shortages need the shipment contents (Upload Amazon reports, or the backend once it reads them)');
   bits.push(`Not counted yet: ${RB.LATER.join(', ')}`);
   $('rbqLater').textContent = bits.join(' · ') + '.';
 }
@@ -287,7 +287,7 @@ function rbqRow(it) {
 function rbqEmptyHtml(items) {
   const t = RBQ.type, H = RBD.have || {};
   const up = (what, why) => `<b>Upload the ${what}.</b> ${why} <button type="button" class="sta-btn sm" data-rbqup="1">Upload Amazon reports</button>`;
-  if (t === 'inbound' && !H.inbound) return '<b>Needs Amazon\'s shipment data from the backend (reimbInbound).</b> No report you can download holds the units shipped per shipment, so there is no upload for it.';
+  if (t === 'inbound' && !H.inbound) return up('shipment contents', 'The units shipped per shipment come from it (Reimbursement › Shipments shows them shipment by shipment), until the backend reads them.');
   if ((t === 'lost' || t === 'damaged') && !rbqHave('ledger')) return up('Inventory Ledger', `Lost and damaged units are read from its Adjustments${RBQ.brand !== 'ALL' ? ` for ${rbEsc(RB_BRANDS[RBQ.brand])}` : ''}.`);
   if (!rbqHave('payouts')) return up('Reimbursements report', t === 'reversal' ? 'Reversals are payouts with a negative amount.' : 'Without it Sellora cannot tell what Amazon already paid for.');
   if (t === 'reversal' && !rbqHave('ledger')) return up('Inventory Ledger', 'A reversal is judged only against the ledger (was the unit really found?).');

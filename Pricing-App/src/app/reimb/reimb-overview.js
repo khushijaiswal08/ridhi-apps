@@ -201,7 +201,7 @@ function renderReimb() {
   rbCard('rbBoxes', () => rbDrawBoxes(rbOverview(items, RBD, RBC.recs, P, today, RBS.brand), P));
   rbCard('rbLater', () => {
     const H = RBD.have || {}, extra = [];
-    if (!H.inbound) extra.push('inbound shortages — needs Amazon\'s shipment data from the backend');
+    if (!H.inbound) extra.push('inbound shortages — need the shipment contents (Upload Amazon reports, or the backend once it reads them)');
     if (!H.ledger) extra.push('lost and damaged in the warehouse, reversal checks and most-lost products — need the Inventory Ledger (Upload Amazon reports)');
     else if (!H.payouts) extra.push('lost and damaged in the warehouse — need the Reimbursements report too (what Amazon already paid)');
     $('rbLater').textContent = 'Not counted yet: ' + extra.concat(RB.LATER.join(', ')).join(' · ') + '.';
@@ -455,23 +455,27 @@ function rbDrawConnect() {
   const row = (n, t, where, unlocks, state) => `<li><span class="rb-cn">${n}</span><div><b>${t}</b><small>${rbEsc(where)}</small><small>Unlocks: ${rbEsc(unlocks)}</small></div>${state}</li>`;
   const P = RB.REPORTS.payouts, L = RB.REPORTS.ledger;
   $('rbConnect').innerHTML = '<div class="adx-ch-head"><div class="adx-ch-tt"><h3 class="ui-card-title">Connect Amazon\'s data</h3>'
-    + '<div class="ui-note">Sellora shows no made-up numbers. Upload two of Amazon\'s reports (a few minutes in Seller Central), or wait for the backend to read them every night.</div></div>'
+    + '<div class="ui-note">Sellora shows no made-up numbers. Upload Amazon\'s reports (a few minutes in Seller Central), or wait for the backend to read them every night.</div></div>'
     + '<button type="button" data-rbup="1">Upload Amazon reports</button></div>'
     + '<ol class="rb-conn">'
     + row(1, rbEsc(P.t), P.where, P.unlocks, '<span class="rb-st rb-st-wait">Not uploaded</span>')
     + row(2, rbEsc(L.t), L.where, L.unlocks, '<span class="rb-st rb-st-wait">Not uploaded</span>')
-    + row(3, 'Inbound shipments', 'From the backend: no report you can download holds the units shipped per shipment', 'Inbound shortages', '<span class="rb-st rb-st-archived">Needs the backend</span>')
+    + row(3, rbEsc(RB.REPORTS.inbound.t), RB.REPORTS.inbound.where, RB.REPORTS.inbound.unlocks, '<span class="rb-st rb-st-wait">Not uploaded</span>')
     + '</ol>'
     + `<p class="rb-muted">${RBD.costNote ? rbEsc(RBD.costNote) + ': the values will show as units only. ' : ''}Want to see the page first? <a href="?sample=1#reimb">Open it with sample data</a>.</p>`;
 }
 
 /* ---------- Upload Amazon reports ---------- */
 // The dialog: the brand first, then each report — read in this browser, checked, summed up, and saved only on "Save".
-const RB_UP = { brand: '', res: {} };
-// brand: the brand of the page it was opened from ('ALL' leaves the choice to the person).
-function rbUpOpen(brand) {
+// kinds: the reports it lists, in order (RB.REPORTS: the Reimbursements report, the Inventory Ledger, the shipment contents).
+const RB_UP_KINDS = ['payouts', 'ledger', 'inbound'];
+const RB_UP = { brand: '', res: {}, kinds: RB_UP_KINDS };
+// brand: the brand of the page it was opened from ('ALL' leaves the choice to the person); kinds: the page's own order
+// (Shipments puts the shipment contents first).
+function rbUpOpen(brand, kinds) {
   const b = typeof brand === 'string' ? brand : RBS.brand;
   if (!RB_UP.brand && b !== 'ALL') RB_UP.brand = b;
+  RB_UP.kinds = Array.isArray(kinds) && kinds.length ? kinds.filter(k => RB.REPORTS[k]) : RB_UP_KINDS;
   RB_UP.res = {};
   rbUpDraw();
   $('rbUpDlg').classList.remove('hide');
@@ -479,7 +483,7 @@ function rbUpOpen(brand) {
 function rbUpDraw() {
   $('rbUpBrand').querySelectorAll('[data-b]').forEach(b => { const on = b.dataset.b === RB_UP.brand; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   const b = RB_UP.brand;
-  $('rbUpBody').innerHTML = ['payouts', 'ledger'].map((k, i) => {
+  $('rbUpBody').innerHTML = RB_UP.kinds.map((k, i) => {
     const R = RB.REPORTS[k], up = b && RBX.uploads[b + '_' + k], r = RB_UP.res[k];
     const last = up ? `Kept now: ${staInt((up.rows || []).length)} rows${up.meta && up.meta.from ? `, ${rbDate(rbDay(up.meta.from))} – ${rbDate(rbDay(up.meta.to))}` : ''}`
       + `, uploaded ${RB_ASOF.format(up.uploadedAt)}${(up.trail || []).length ? ' by ' + rbEsc(up.trail[up.trail.length - 1].person || up.trail[up.trail.length - 1].email || '') : ''}.` : 'Nothing uploaded yet for this brand.';
@@ -493,7 +497,14 @@ function rbUpDraw() {
       if (r.notUsd) warn.push(`${staInt(r.notUsd)} row${r.notUsd === 1 ? ' is' : 's are'} not in US dollars: shown as they are.`);
       if (r.badDate) warn.push(`${staInt(r.badDate)} row${r.badDate === 1 ? '' : 's'} without a readable date left out.`);
       const m = rbMerge(k, up ? up.rows : [], r.rows);
-      res = `<div class="rb-note">Read <b>${staInt(r.kept)} rows</b>, ${rbDate(rbDay(r.from))} – ${rbDate(rbDay(r.to))}, for <b>${rbEsc(RB_BRANDS[b])}</b>`
+      // The shipment contents: how many shipments, the columns found, and where received comes from without its column.
+      if (k === 'inbound') {
+        warn.unshift(`Columns found: ${rbEsc(r.found.join(', '))}.`);
+        if (r.noReceived) warn.push('No units-received column: received comes from the Inventory Ledger\'s Receipts for each shipment (upload the ledger too).');
+        if (r.skipped) warn.push(`${staInt(r.skipped)} row${r.skipped === 1 ? '' : 's'} without a Shipment ID or a SKU left out.`);
+      }
+      res = `<div class="rb-note">Read <b>${staInt(r.kept)} rows</b>${k === 'inbound' ? ` in <b>${staInt(r.shipments)} shipment${r.shipments === 1 ? '' : 's'}</b>` : ''}`
+        + `${r.from ? `, ${rbDate(rbDay(r.from))} – ${rbDate(rbDay(r.to))}` : ''}, for <b>${rbEsc(RB_BRANDS[b])}</b>`
         + (k === 'ledger' && r.skipped ? ` · ${staInt(r.skipped)} row${r.skipped === 1 ? '' : 's'} of other event types left out (only Adjustments and Receipts are used)` : '')
         + (r.dupes > 0 ? ` · ${staInt(r.dupes)} repeated in the file, kept once` : '')
         + `. Saving ${up ? `replaces ${staInt(m.replaced)} and adds ${staInt(m.added)}` : `adds ${staInt(m.added)}`}.</div>`
@@ -503,14 +514,14 @@ function rbUpDraw() {
     return `<section class="rb-upsec"><h4 class="rb-h4">${i + 1}. ${rbEsc(R.t)}</h4><p class="rb-muted">${rbEsc(R.where)}.<br>Unlocks: ${rbEsc(R.unlocks)}.</p>`
       + `<p class="rb-muted">${last}</p>`
       + `<label class="sta-btn dim rb-file${b ? '' : ' is-off'}"><input type="file" accept=".txt,.csv,.tsv,text/plain,text/csv" data-upk="${k}"${b ? '' : ' disabled'}> Choose the file…</label>${res}</section>`;
-  }).join('') + '<p class="rb-muted">Inbound shortages need the units shipped per shipment, which no report holds: they come from the backend.</p>';
+  }).join('');
   $('rbUpNote').innerHTML = !b ? '<b>Pick the brand first.</b>' : RBX.where === 'fs' ? 'Saved to the shared copy, with who and when.' : 'Kept in this browser only until the shared copy is switched on (reimbData in firestore.rules).';
 }
 async function rbUpFile(k, file) {
   if (!file || !RB_UP.brand) return;
   let text = '';
   try { text = await file.text(); } catch (e) { RB_UP.res[k] = { err: 'This browser could not read the file.' }; rbUpDraw(); return; }
-  const r = rbParseReport(k, text, RB_UP.brand, rbKnownBrands());
+  const r = k === 'inbound' ? rbParseInbound(text, RB_UP.brand, rbKnownBrands()) : rbParseReport(k, text, RB_UP.brand, rbKnownBrands());
   r.file = file.name;
   RB_UP.res[k] = r;
   rbUpDraw();
@@ -775,7 +786,7 @@ function rbFixOpen() {
 function rbLegendHtml() {
   const dl = k => `${RB.DEADLINE[k].t} <span class="rb-tag">not confirmed yet — check in Seller Central</span>`;
   return '<h4>What is counted</h4><ul>'
-    + `<li><b>Inbound shortage</b> (shipped comes only from Amazon's shipment data, read by the backend: <i>reimbInbound</i>). Per SKU, missing = shipped − received − the units Amazon already paid for it by itself (Inbound payouts of that FNSKU dated on or after the start, given to its shipments oldest first). Received: Amazon's shipment data; without it, the Inventory Ledger's Receipts for that shipment (the row's tooltip says which); without either, the SKU is not judged. The start: the delivery date, else the close date, else the first check-in in the ledger. One shipment is one case. <b>Wait</b> while the shipment is not closed and until ${RB.WAIT.inbound} days after the start (Amazon may still be counting); then <b>Claim now</b>. Deadline: ${dl('inbound')}.</li>`
+    + `<li><b>Inbound shortage</b> (shipped comes from Amazon's shipment data: the backend's <i>reimbInbound</i>, else the shipment contents uploaded). Per SKU, missing = shipped − received − the units Amazon already paid for it by itself (Inbound payouts of that FNSKU dated on or after the start, given to its shipments oldest first). Received: Amazon's shipment data; without it, the Inventory Ledger's Receipts for that shipment (the row's tooltip says which); with both, the larger (Amazon may have received more since); without either, the SKU is not judged. The start: the delivery date, else the close date, else the first check-in in the ledger. One shipment is one case. <b>Wait</b> while the shipment is not closed and until ${RB.WAIT.inbound} days after the start (Amazon may still be counting); then <b>Claim now</b>. Deadline: ${dl('inbound')}.</li>`
     + `<li><b>Lost in the warehouse</b>: one item per ledger event (its transaction ID), units = |quantity|. Still owed per FNSKU = lost − found again − units Amazon paid as lost in the warehouse, those covering the oldest event first (each only an event on or before its own date). When the ledger row has Amazon's own <b>Unreconciled Quantity</b>, that is what is still owed. <b>Wait</b> ${RB.WAIT.warehouse} days after the event (Amazon usually pays these itself), then <b>Claim now</b>. Deadline: ${dl('warehouse')}.</li>`
     + `<li><b>Damaged / destroyed in the warehouse</b>: the same, covered by Amazon's damaged (or destroyed) payouts of that FNSKU, with the same wait and deadline.</li>`
     + `<li><b>Underpaid</b>: a payout below our <b>sourcing</b> cost per unit (never the landed cost, never Amazon's own rate). Gap = (cost − paid per unit) × units. Re-check window: ${dl('recheck')}. Re-checked from Overview.</li>`

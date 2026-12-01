@@ -219,7 +219,7 @@ console.log('== the sample ==');
   ok('every element the page reaches for is in src/index.html (or drawn by the page itself, inside a dialog)', ids.length > 30 && !missing.length, missing.join(', '));
   const iInv = html.indexOf('id="grpInv"'), iR = html.indexOf('id="grpReimb"'), iSoc = html.indexOf('id="grpSocial"');
   ok('the menu group after Inventory and before Social, its Overview button, the pane in the sta-scope look',
-    iInv > 0 && iR > iInv && iSoc > iR && /data-grp="reimb" data-tabs="reimb,rbclaim"/.test(html) && /<button id="tabReimb" class="nav">Overview<\/button>/.test(html)
+    iInv > 0 && iR > iInv && iSoc > iR && /data-grp="reimb" data-tabs="reimb,rbclaim,reimbShip"/.test(html) && /<button id="tabReimb" class="nav">Overview<\/button>/.test(html)
     && /<div id="paneReimb" class="hide sta-scope rb-scope">/.test(html) && /data-accg="reimb"/.test(html));
   const order = read('ORDER').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
   const oi = f => order.indexOf(f);
@@ -423,7 +423,7 @@ console.log('== the sample ==');
     const nav = read('core/nav.js');
     const inherit = new Function('return ' + /const TAB_INHERIT = (\{[^}]*\});/.exec(nav)[1])();
     const T2 = TABS_T.concat('rbclaim');
-    ok('To Claim is in the Reimbursement menu group read off the menu', grp.tabs.join() === 'reimb,rbclaim');
+    ok('To Claim is in the Reimbursement menu group read off the menu', grp.tabs.join() === 'reimb,rbclaim,reimbShip');
     ok('localhost, no rights: To Claim is allowed by the local menu rule, and nothing else is', run('localhost', {}, [grp], T2, inherit).allowed('rbclaim') === true
       && others.every(t => run('localhost', {}, [grp], T2, inherit).allowed(t) === false));
     ok('another host: To Claim comes with the Reimbursement right (TAB_INHERIT rbclaim: reimb), and not without it',
