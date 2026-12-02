@@ -43,16 +43,16 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
   ok('…it is the children\'s Parent SKU in the file', par().sku === 'CPCMG-PARENT' && kids().every(r => cellOf(r, /^child_parent_sku_relationship.*parent_sku$/) === 'CPCMG-PARENT'), kids().map(r => cellOf(r, /^child_parent_sku_relationship.*parent_sku$/)));
   ok('the box is in the SKUs step (Parent SKU), no parent pattern box any more', /data-ff-in="parentSku" value="CPCMG-PARENT"/.test(html()) && !/data-ff-in="parentPattern"/.test(html()));
 
-  console.log('== 2 · Child SKUs = the SKUs typed ==');
-  ok('nothing typed → every child has no SKU (the pattern does not run by itself)', kids().every(r => r.sku === ''), kids().map(r => r.sku));
+  console.log('== 2 · Child SKUs: made by themselves ({PREFIX}-{COLOR_CODE}-{SMALL}{BIG}), a typed one wins ==');
+  ok('nothing typed → every child gets its automatic SKU: CPC-043-12R, CPC-043-6090 … (the parent never in them)', kids().map(r => r.sku).join() === 'CPC-043-12R,CPC-043-6090,CPC-040-12R,CPC-040-6090' && kids().every(r => r.auto && !r.sku.includes('CPCMG')), kids().map(r => r.sku));
   chk = C.ffCheck();
-  ok('…Check rows: "No SKU — type it under Child SKUs" on each, never "is in the file more than once"', chk.errs.filter(e => /^No SKU — type it under Child SKUs/.test(e.msg)).length === 4 && !chk.errs.some(e => /more than once/.test(e.msg)), chk.errs.map(e => e.msg).slice(0, 6).join(' | '));
+  ok('…Check rows: no SKU error, never "is in the file more than once"', !chk.errs.some(e => e.col === 'SKU'), chk.errs.filter(e => e.col === 'SKU').map(e => e.msg).slice(0, 4).join(' | '));
   const order = kids().map(r => r.colour + ' ' + r.size);
   C.ffInput({ dataset: { ffIn: 'skus' }, value: 'AV-132\nAV-9060\nRB-132\nRB-9060', type: 'textarea' });
-  ok('one per line → row N gets line N (the rows\' order: ' + order.join(', ') + ')', kids().map(r => r.sku).join() === 'AV-132,AV-9060,RB-132,RB-9060', kids().map(r => r.sku));
+  ok('typed, one per line → row N gets line N (the rows\' order: ' + order.join(', ') + ')', kids().map(r => r.sku).join() === 'AV-132,AV-9060,RB-132,RB-9060' && kids().every(r => !r.auto), kids().map(r => r.sku));
   ok('the SKU is the file\'s SKU', kids().every(r => cellOf(r, /^contribution_sku/) === r.sku));
   C.ffInput({ dataset: { ffIn: 'skus' }, value: 'X1\tAutumn 132\r\nX2\t\r\n\r\nX4\n', type: 'textarea' });
-  ok('a list pasted from a spreadsheet (tabs, Windows line ends, a blank line keeps its place, last newline ignored)', kids().map(r => r.sku).join() === 'X1,X2,,X4', kids().map(r => r.sku));
+  ok('a list pasted from a spreadsheet (tabs, Windows line ends; a blank line → that row stays automatic)', kids().map(r => r.sku).join() === 'X1,X2,CPC-040-12R,X4' && kids()[2].auto, kids().map(r => r.sku));
   C.ffInput({ dataset: { ffIn: 'skus' }, value: 'A1\nA2\nA3\nA4\nA5\nA6', type: 'textarea' });
   chk = C.ffCheck();
   ok('more SKUs than rows → a warning: the last 2 are not used', chk.warns.some(w => /6 child SKUs typed for 4 rows — the last 2 are not used/.test(w.msg)), chk.warns.map(w => w.msg).join(' | '));
@@ -61,13 +61,12 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
   ok('a SKU typed in a row → its line of Child SKUs (one place for each SKU)', C.ffSkuLines(s.skus)[2] === 'RB-OWN' && kids()[2].sku === 'RB-OWN' && !(s.over[kids()[2].key] || {}).sku, s.skus);
   C.ffInput({ dataset: { ffCell: 'parent', ffF: 'sku' }, value: 'CPCMG-P2' });
   ok('…the parent row\'s SKU → Parent SKU', s.parentSku === 'CPCMG-P2' && par().sku === 'CPCMG-P2');
-  // the old pattern: only on the button
+  C.ffInput({ dataset: { ffIn: 'skus' }, value: '', type: 'textarea' });
+  ok('the typed list emptied → every child automatic again; the parent stays the one typed', kids().every(r => r.auto) && par().sku === 'CPCMG-P2');
+  // the later blocks were written for these SKUs: the old pattern, as typed lines
+  C.ffMakeSkus(); C.getFF().memo.k = '';
+  ok('(typed lines from the old pattern: CPC043-12R … — typed wins)', kids().map(r => r.sku).join() === 'CPC043-12R,CPC043-9060,CPC040-12R,CPC040-9060' && kids().every(r => !r.auto), kids().map(r => r.sku));
   let h = html();
-  ok('"Make SKUs for me" is an optional button (Prefix / Design / pattern / Round sizes folded under it)', /<details class="ff-mk" data-ff-mk[^>]*><summary>Make SKUs for me/.test(h) && /data-ff="mkskus"/.test(h) && /data-ff-in="prefix"/.test(h));
-  C.ffClick({ dataset: { ff: 'mkskus' } }); await wait(5);
-  ok('clicked → the Child SKUs list is written from the pattern (CPC043-12R …), each line changeable', kids().map(r => r.sku).join() === 'CPC043-12R,CPC043-9060,CPC040-12R,CPC040-9060' && s.skus === 'CPC043-12R\nCPC043-9060\nCPC040-12R\nCPC040-9060', kids().map(r => r.sku));
-  ok('…the parent SKU stays the one typed (never made)', par().sku === 'CPCMG-P2');
-  ok('…the list is in the textarea', /data-ff-in="skus"[^>]*>CPC043-12R\nCPC043-9060/.test(html()));
   C.ffInput({ dataset: { ffIn: 'parentSku' }, value: 'CPC043-P', type: 'text' });
 
   console.log('== 3 · Model Number = Part Number = the row\'s SKU ==');
