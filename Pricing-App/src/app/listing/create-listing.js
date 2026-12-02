@@ -627,8 +627,6 @@ function clClose() {
 const CL_AI_NOT_LISTED = 'AI comes after the backend update';
 const CL_AI_LATE = "AI didn't answer";
 const CL_AI_FIELDS = [['title', 'title'], ['bullets', 'bullets'], ['description', 'desc'], ['kw', 'kw']];
-// (2 Dec 2026) bullets, description and search terms hidden for now (flat-file.js FF_TEXT): Prepare writes the Title only
-const clAiFields = () => (typeof ffTextOff === 'function' && ffTextOff() ? CL_AI_FIELDS.filter(([, f]) => f === 'title') : CL_AI_FIELDS);
 // The clone's text of a field, with the new colour / size / shape swapped in (what the AI is asked to CORRECT, not rewrite).
 function clNowOf(field, F) {
   const v = field === 'bullets' ? CL.bullets.map(s => String(s).trim()).filter(Boolean) : String(CL[field] || '');
@@ -673,8 +671,8 @@ async function clAiWrite(o) {
   let off = !ai;
   // (2 Dec 2026) only the tasks the backend lists are asked; an answer later than 25 s is not waited for — our rules write the rest
   CL.aiNote = '';
-  if (!off && typeof aiHas === 'function' && !clAiFields().every(([t]) => aiHas(t))) { off = true; CL.aiNote = CL_AI_NOT_LISTED; }
-  for (const [task, field] of clAiFields()) {
+  if (!off && typeof aiHas === 'function' && !CL_AI_FIELDS.every(([t]) => aiHas(t))) { off = true; CL.aiNote = CL_AI_NOT_LISTED; }
+  for (const [task, field] of CL_AI_FIELDS) {
     let r = null;
     if (!off) {
       // search terms: the winning words of its product type go with the question (kw-win.js — our ads, the bestseller scout; none without data)
@@ -726,7 +724,7 @@ function clAiUse(field, quiet) {
 }
 /** Use all: every suggestion into its box. */
 function clAiUseAll() {
-  const n = clAiFields().filter(([, f]) => clAiUse(f, true)).length;
+  const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length;
   if (typeof fyUseHl === 'function') fyUseHl();                  // a family's Item Highlights too (family-format.js)
   CL.msg = n ? `${n} suggestion${n === 1 ? '' : 's'} put in the boxes — the checks below follow them.` : CL.msg;
   clDraftSoon();

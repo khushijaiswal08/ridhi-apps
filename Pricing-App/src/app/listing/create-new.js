@@ -603,14 +603,12 @@ function cnGenHtml() {
       + `<span class="cn-mv"><button type="button" class="ghost im-b" data-cn="up" data-cn-i="${pos}" aria-label="Move up"${pos ? '' : ' disabled'}>↑</button><button type="button" class="ghost im-b" data-cn="down" data-cn-i="${pos}" aria-label="Move down"${pos < g.order.length - 1 ? '' : ' disabled'}>↓</button></span></div>`; }).join('');
   const one = (label, key, o, extra) => `<div class="cn-sec"><b>${label}</b> ${extra || ''}<div class="tt-new ai-txt">${cnEsc(o.text || '—')}</div>${cnFixed(o)}${cnChk(cnJudge(key, o.text || ''), key)}</div>`;
   const kwBytes = typeof lrKwBytes === 'function' ? lrKwBytes(g.kw.text || '') : (g.kw.text || '').length;
-  // (2 Dec 2026) bullets, Item Highlights, description and keywords hidden for now (flat-file.js FF_TEXT): the Title only
-  const tOff = typeof ffTextOff === 'function' && ffTextOff();
   return `<div class="cn-gen" id="cnGen"><div class="cn-sec"><b>Title</b> <span class="muted">pick one</span>${titles || '<div class="muted">No title written.</div>'}</div>`
-    + (tOff ? '' : `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${bullets}</div>`
+    + `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${bullets}</div>`
     + one('Item Highlights', 'hl', g.hl, `<span class="muted">${(g.hl.text || '').length} of ${CN_HL_MAX} characters</span>`)
     + one('Description', 'desc', g.desc, `<span class="muted">${(g.desc.text || '').length} characters</span>`)
-    + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} bytes of words</span>`))
-    + `<div class="cn-use"><button type="button" class="sp-main" data-cn="use" style="width:auto;padding:6px 16px">Use selected</button> <span class="muted">${tOff ? 'Puts the picked title in the listing. Nothing is sent.' : 'Puts the picked title, the ticked bullets in this order, Item Highlights, the description and keywords in the listing. Nothing is sent.'}</span></div>`
+    + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} bytes of words</span>`)
+    + `<div class="cn-use"><button type="button" class="sp-main" data-cn="use" style="width:auto;padding:6px 16px">Use selected</button> <span class="muted">Puts the picked title, the ticked bullets in this order, Item Highlights, the description and keywords in the listing. Nothing is sent.</span></div>`
     + `<div class="ai-foot muted">${g.by === 'ai' ? `✨ Written by the AI from our facts — the competitors only as inspiration${g.cost ? ` · $${Number(g.cost).toFixed(3)}` : ''}` : 'Prepared by our rules from the facts you typed'}</div></div>`;
 }
 /** Mode B's whole start (inside "1 · Start"). */

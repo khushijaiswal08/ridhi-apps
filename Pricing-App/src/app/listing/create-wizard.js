@@ -257,8 +257,7 @@ function cwWriteHtml() {
       + (typeof cnGenHtml === 'function' ? cnGenHtml() : '') + (s.used && CL.title ? '<div class="cw-found">✓ In the listing — Next for the rows</div>' : '') + '</div>';
   }
   // Existing: the clone's own text with the new colour / size, by our rules (and the AI when set up)
-  // (2 Dec 2026) bullets, description and search terms hidden for now (flat-file.js FF_TEXT): the Title only
-  const fields = [['title', 'Title'], ['bullets', 'Bullet points'], ['desc', 'Description'], ['kw', 'Search terms']].filter(([f]) => f === 'title' || !(typeof ffTextOff === 'function' && ffTextOff()));
+  const fields = [['title', 'Title'], ['bullets', 'Bullet points'], ['desc', 'Description'], ['kw', 'Search terms']];
   const has = Object.values(CL.ai || {}).some(x => x && !x.err);
   return `<div class="cw-card"><div class="cw-h">The text <small class="muted">from ${cwEsc(CL.src || 'the SKU')}, with the new colour and size — checked by our rules</small></div>`
     + `<button type="button" class="${CL.cloned && CL.colour && CL.size ? 'sp-main' : 'ghost im-b'} ai-btn" data-cl="prep" style="width:auto;padding:5px 14px"${CL.cloned && CL.colour && CL.size && !CL.busy ? '' : ' disabled'}${CL.cloned ? '' : ' title="Copy a SKU first"'}>${CL.busy === 'prep' ? '✨ Preparing…' : has ? 'Prepare again' : '✨ Prepare the text'}</button>`
@@ -316,7 +315,7 @@ function cwDraw() {
   let body = '';
   if (n === 1) body = cwStep1Html();
   else if (n === 2) body = (typeof sfHtml === 'function' ? sfHtml() : '') + (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml()
-    + (CL.mode !== 'new' && typeof fyCardHtml === 'function' && !(typeof ffTextOff === 'function' && ffTextOff()) ? fyCardHtml() : '') + cwWriteHtml();       // Follow the family (family-format.js)
+    + (CL.mode !== 'new' && typeof fyCardHtml === 'function' ? fyCardHtml() : '') + cwWriteHtml();       // Follow the family (family-format.js)
   else body = cwStep3Html();
   const how = CW_HOW[n] ? `<details class="cw-howto" data-cw-howto><summary>How it works — step ${n}</summary><ol>${CW_HOW[n].map(l => `<li>${cwEsc(l)}</li>`).join('')}</ol></details>` : '';
   // why Next is disabled — under it in words, each with its button; the same words when Next is hovered (a disabled button shows no title in
