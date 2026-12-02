@@ -70324,7 +70324,14 @@ async function fgiBulkEditSave() {
   return '';
 }
 
-/** The confirmation for anything more than one row: what goes, what it does, and what cannot go.
+/** THE WORD TYPED TO CONFIRM A DELETE (Ravi, 2 Dec: 23 receive rows were deleted by mistake from one click on Delete, and there is
+ *  no undo). One SKU going: its own name, so a wrong tick cannot be confirmed by habit. Several SKUs: DELETE. */
+const FGI_DELETE_WORD = 'DELETE';
+const fgiDeleteWord = plan => (plan.skus.length === 1 ? plan.skus[0].sku : FGI_DELETE_WORD);
+const fgiDeleteTyped = (plan, typed) => String(typed || '').trim().toUpperCase() === fgiDeleteWord(plan).toUpperCase();
+
+/** The confirmation for anything more than one row: what goes, what it does, and what cannot go. Nothing is deleted until the
+ *  word above is typed (a loud refusal, nothing written).
  *  `cleared` lets go of the ticks — only once the delete has gone through. Cancel keeps them. */
 function fgiDeleteConfirm(plan, title, cleared) {
   const neg = plan.skus.filter(s => s.after < 0 && s.after < s.before);
@@ -70346,8 +70353,11 @@ function fgiDeleteConfirm(plan, title, cleared) {
         ${list.map(s => `<tr><td style="font-family:ui-monospace,monospace;text-align:left">${esc(s.sku)}</td>`
           + `<td class="num">${nf(s.before)}</td><td class="num" style="font-weight:700;color:${s.after < 0 ? 'var(--bad)' : 'inherit'}">${nf(s.after)}</td></tr>`).join('')}
         </tbody></table>${plan.skus.length > list.length ? `<div class="muted">…and ${nf(plan.skus.length - list.length)} more</div>` : ''}
+        <label style="display:block;margin-top:10px">To delete, type <b>${esc(fgiDeleteWord(plan))}</b> here
+          <input id="fgiDelWord" type="text" autocomplete="off" placeholder="${esc(fgiDeleteWord(plan))}"></label>
       </div>`,
     onSave: async () => {
+      if (!fgiDeleteTyped(plan, ($('fgiDelWord') || {}).value)) return `Nothing was deleted — type ${fgiDeleteWord(plan)} in the box to confirm.`;
       const why = await fgiDeleteRun(plan);
       if (why) return why;
       if (cleared) cleared();

@@ -13079,6 +13079,9 @@ console.log('\n== finished goods: deleting one or many ==');
   A.fgiBulkDeleteAsk();
   ok('ticking and pressing delete asks first', /Delete the ticked movements/.test(A.PTD_().title) && NET.calls.length === 0);
   ok('…and the question names the movements and the SKUs', /4 movement\(s\) · 2 SKU\(s\)/.test(A.PTD_().subtitle), A.PTD_().subtitle);
+  els.fgiDelWord = mkEl('fgiDelWord');   // the box that asks for the word (several SKUs: DELETE)
+  ok('…and it will not go through until DELETE is typed', /type DELETE/.test(await A.PTD_().onSave()) && NET.calls.length === 0);
+  els.fgiDelWord.value = 'DELETE';
   ok('the bulk delete goes through', (await A.PTD_().onSave()) === '');
   const pts = NET.calls.filter(c => c.method === 'PATCH');
   ok('in ONE write — all of it or none of it', pts.length === 1);
@@ -13093,6 +13096,9 @@ console.log('\n== finished goods: deleting one or many ==');
   NET.calls = [];
   A.fgiSkuDeleteAsk([SKU]);
   ok('deleting a SKU asks first, by name', new RegExp('Delete ' + SKU.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' from the store').test(A.PTD_().title));
+  els.fgiDelWord = mkEl('fgiDelWord');   // a fresh box: the dialog was opened again
+  ok('it will not delete until the SKU name is typed', /^Nothing was deleted — type /.test(await A.PTD_().onSave()) && NET.calls.length === 0);
+  els.fgiDelWord.value = SKU;
   ok('it deletes', (await A.PTD_().onSave()) === '');
   ok('every movement of that SKU is gone, and nothing of any other',
     !A.FGI().rows.some(r => A.obUC(r.sku) === SKU) && A.FGI().rows.some(r => r._id === 'o2'));
