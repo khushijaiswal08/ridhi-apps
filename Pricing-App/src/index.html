@@ -133,7 +133,7 @@
       <button id="tabLhist" class="nav">Listing History</button></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals,invguard">
       <span class="caret">&#9656;</span> Advertising</button>
     <div class="navsec" id="secAds">
       <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
@@ -150,6 +150,7 @@
       <button id="tabPlc" class="nav">Placement</button>
       <button id="tabDaypart" class="nav">Dayparting</button></div>
       <div class="navcol"><div class="navcol-h num">Plan</div>
+      <button id="tabInvguard" class="nav">Inventory Guard</button>
       <button id="tabDeals" class="nav">Deal Calendar</button></div>
       <div class="navcol"><div class="navcol-h num">Records</div>
       <button id="tabPpch" class="nav">PPC History</button></div>
@@ -1414,6 +1415,48 @@
       <div class="sta-mb sta-legend" id="dpLegendBody"></div>
     </div></div>
   </div><!-- /paneDaypart -->
+
+  <!-- ============ Advertising · Inventory Guard: ad actions from stock (ads/inv-guard.js) ============
+       Search Term Analysis's look (sta-scope): boxes that filter, recommendation cards with ticked rows that end in Apply /
+       Send to review / the bulk file, the product table, the 14-day forecast and a drawer per product. Every number from a store
+       another page already uses (stock: the Forecast's viLoad; units and ad figures: Product Performance's WDAY sums; product
+       ads and campaigns: Search Term Analysis's caches). Nothing reaches Amazon unless Search Term Analysis's Apply switches
+       allow it. Demo data: nothing saved, sent or applied. -->
+  <div id="paneInvguard" class="hide sta-scope">
+    <div id="igAsOf" class="ads-asofs"></div>
+    <div id="igDemoNote" class="dp-demo hide" role="note"></div>
+    <div class="card sta-barcard">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+        <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
+          <input id="igQ" type="search" placeholder="SKU, ASIN, title or campaign" aria-label="Search the products" autocomplete="off"></label>
+        <div class="sta-acts">
+          <button id="igDemoBtn" class="ghost" type="button" aria-pressed="false" title="The page on made-up figures. Nothing is saved, sent or applied while it is on.">Demo data</button>
+          <button id="igBulkBtn" class="ghost" type="button" title="Amazon's bulk file for the ticked rows: works today, with no switch">Download bulk file</button>
+          <button id="igLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
+          <button id="igCsv" class="ghost" type="button" title="Every product on this page, as a CSV">Export</button>
+        </div>
+      </div>
+    </div>
+    <div id="igMain"></div>
+    <div id="igSel" class="sta-selbar ig-selbar hide" role="region" aria-label="Ticked changes" aria-live="polite"></div>
+    <!-- Apply: every change listed, the stock's age, the dry run first. -->
+    <div id="igConf" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-labelledby="igConfTitle"><div class="modalbox">
+      <div class="sta-mh"><div><b id="igConfTitle">Apply at Amazon</b><small>Each change becomes a review item (reason: stock) with an undo; PPC History records it.</small></div><button id="igConfX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div id="igConfBody" class="sta-mb"></div>
+      <div class="sta-mf"><small id="igConfNote"></small><div class="btns"><button id="igConfClose" class="ghost" type="button">Close</button><button id="igConfDry" class="ghost" type="button">Dry run</button><button id="igConfReal" type="button" disabled>Apply for real</button></div></div>
+    </div></div>
+    <div id="igLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides: Inventory Guard"><div class="modalbox">
+      <div class="sta-mh"><div><b>How Sellora decides</b><small>Every rule, threshold and source of Inventory Guard. Nothing changes at Amazon by itself.</small></div><button id="igLegendX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div id="igLegendBody" class="sta-mb sta-legend"></div>
+    </div></div>
+    <!-- One product: stock, the last days of units, every product ad, its history, the card's why. -->
+    <div id="igDrawer" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-labelledby="igDrTitle"><div class="modalbox">
+      <div class="sta-mh"><div><b id="igDrTitle"></b><small id="igDrSub"></small></div><button id="igDrX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div id="igDrBody" class="sta-mb"></div>
+    </div></div>
+  </div><!-- /paneInvguard -->
 
   <!-- ============ PPC History: who changed what in the ads from Sellora, from which device, and when (ads/ppc-history.js) ============ -->
   <div id="panePpch" class="hide sta-scope">

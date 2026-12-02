@@ -3582,6 +3582,10 @@ function staKindName(x) {
   if (x.kind === 'bid') return x.bid.dir === 'up' ? 'Raise bid' : 'Lower bid';
   if (x.kind === 'pause') return 'Pause';
   if (x.kind === 'exact') return 'Add as exact';
+  // Inventory Guard's stock changes (ads/inv-guard.js) and Dayparting's schedule rules (ads/daypart.js).
+  if (x.kind === 'stock') return ({ 'pause-ad': 'Pause product ad (stock)', 'enable-ad': 'Enable product ad (stock)', 'pause-cp': 'Pause campaign (stock)',
+    'enable-cp': 'Enable campaign (stock)', bid: 'Bid (stock)', create: 'Create auto campaign (stock)' })[(x.stock || {}).act] || 'Stock change';
+  if (x.kind === 'daypart') return 'Dayparting rule';
   return 'Target this ASIN';
 }
 // The default change for a ticked row (the selection bar): items, or { skip } with why.
@@ -3810,6 +3814,10 @@ async function staRlSet(status) {
 /* ================= THE BULK FILE ================= */
 // { row: { column → value } } for one item, or { skip: why it cannot go into a file yet }.
 function staBulkRow(x) {
+  if (x.kind === 'stock') {   // Inventory Guard's rows (ads/inv-guard.js); a new campaign is three rows: downloaded from that page
+    const r = typeof igBulkRow === 'function' ? igBulkRow(x) : { skip: 'Inventory Guard is not loaded.' };
+    return r.rows ? { skip: 'A new campaign is three rows: download it from Inventory Guard.' } : r;
+  }
   const base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   if (!x.cid) return { skip: 'No campaign ID on record.' };
   if (x.kind === 'plc') {
@@ -4089,6 +4097,7 @@ const staApplyOn = () => ADS_CFG.on && (ME.admin || ME.adsApply === true);
 const staApplyWhy = () => { const left = staApplySteps().filter(s => !s.ok); return left.length ? 'Waiting for: ' + left.map(s => s.t + ' — ' + s.who).join('; ') : ''; };
 // The Amazon Ads API call for one item (Sponsored Products v3), or null when an ID it needs is not on record.
 function staApiCall(x) {
+  if (x.kind === 'stock') return typeof igApiCall === 'function' ? igApiCall(x) : null;   // Inventory Guard's own calls (ads/inv-guard.js)
   const hit = x.kind === 'bid' || x.kind === 'pause' ? (staEntOf(x.brand, x.ag, x.kw, x.mt) || (x.kid ? { id: x.kid, kind: staKwMt(x.mt) ? 'kw' : 'tg' } : null)) : null;
   const kw = ct => 'application/vnd.' + ct + '.v3+json';
   if (x.kind === 'bid' || x.kind === 'pause') {
@@ -4469,7 +4478,8 @@ function staSetDraw() {
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)}">
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for products without a unit cost.</small>
-    <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`;
+    <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
+    + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
   $('stSetNote').textContent = STS.where === 'local' ? 'Kept in this browser until the lists are switched on for everyone (adsSettings in firestore.rules).' : 'Shared with everyone who has this tab.';
 }
 async function staSetOk() {
@@ -4478,7 +4488,9 @@ async function staSetOk() {
   if (tgt > 0 && be > 0 && be <= tgt) { $('stSetBeErr').classList.remove('hide'); $('stSetBe').focus(); return; }
   try {
     await staSetSave(STS_B, { brandTerms: lines('stSetBrand'), productWords: lines('stSetProd'), blocked: lines('stSetBlock'),
-    competitors: lines('stSetComp'), fallbackTgt: tgt > 0 ? tgt : null, fallbackBe: be > 0 ? be : null });
+    competitors: lines('stSetComp'), fallbackTgt: tgt > 0 ? tgt : null, fallbackBe: be > 0 ? be : null,
+    // kept on every save (the whole document is written): Inventory Guard's thresholds from their fields
+    ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) });
   } catch (e) {
     $('stSetNote').innerHTML = `<span class="sta-bad">Not saved: ${staEsc(String((e && (e.code || e.message)) || e))}. Nothing changed; try again, or tell Ravi if it keeps failing.</span>`;
     return;
