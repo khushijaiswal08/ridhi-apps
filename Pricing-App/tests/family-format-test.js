@@ -188,7 +188,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     C.clAiUseAll();
     ok('Use all: the boxes hold the family-format text', C.fyHeadsOf(L.bullets).join(' ') === FAM.join(' ') && L.title === 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch');
     // the rows of this new child (step 3): each against the family
-    Object.assign(C.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309' });
+    Object.assign(C.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309', parentSku: 'RTC309-P' }); C.ffMakeSkus();
     const rows = C.ffRows().filter(r => !r.parent);
     const chk = rows.map(r => C.fyRowCheck(r, C.ffRows()));
     ok('step 3 (Existing listing): both rows "Family format ✓" — 90x60 and 120x80 each with only their own size', chk.length === 2 && chk.every(x => x && x.ok), JSON.stringify(chk));
@@ -269,7 +269,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     Object.assign(N.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043\nRustic Brown = 040', sizes: '90x60\n120x80', price: '39.99', design: 'Marigold' });
     N.cwSync(); await N.cnGenerate(); await N.cnUse();
     N.getCL().step = 3;
-    Object.assign(N.ffS(), { prefix: 'CPC', exempt: true, fulfil: 'FBA' }); N.ffChanged(); await wait(10);
+    Object.assign(N.ffS(), { prefix: 'CPC', parentSku: 'CPC-P', exempt: true, fulfil: 'FBA' }); N.ffMakeSkus(); N.ffChanged(); await wait(10);
     const base = N.fyBase();
     const rows = () => N.ffRows().filter(r => !r.parent);
     ok('the first child\'s chosen text is the format: its headings', base && base.from === 'first' && base.heads.filter(Boolean).length >= 3, base && base.heads.join(' | '));
@@ -325,7 +325,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     Object.assign(E.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
     await E.clAiWrite({ prep: true });
     ok('OFF: Prepare is the old one — the copied SKU\'s own text ("Size – …"), word for word what the old Prepare gives; no family note', !L.fy && JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => L.ai[f].text)) === JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => E.getCL().ai[f].text)) && /^Size – 90x60 Inch Rectangle/.test(L.ai.bullets.text[0]) && /^Prepared: 4 of 4 texts suggested/.test(L.msg), L.ai.bullets.text.join(' | '));
-    Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309' });
+    Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309', parentSku: 'RTC309-P' }); D.ffMakeSkus();
     ok('OFF: step 3 has no family checks (no line, no mark, no warning) and the rows\' text is not changed by seating', D.fyRowsLine(D.ffRows()) === '' && D.ffRows().filter(r => !r.parent).every(r => D.fyRowCheck(r, D.ffRows()) === null) && D.fyBase() === null);
     D.fySetOn(true);
     ok('switched ON by the person → the family is followed', D.fyActive() && D.fyOn());
@@ -351,7 +351,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     }
     // step 3: a row with no rule → Check rows says it (a warning)
     D.clAiUseAll();
-    Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '84x60\n90x60', prefix: 'RTC', design: '309' });
+    Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '84x60\n90x60', prefix: 'RTC', design: '309', parentSku: 'RTC309-P' }); D.ffMakeSkus();
     const w = D.ffCheck().warns.filter(x => /^Check seating line/.test(x.msg));
     ok('step 3: the 84x60 row is flagged "Check seating line" (a warning, not an error); the 90x60 row gets "four to six"', w.length >= 1 && w.every(x => /84x60/.test(x.msg)) && /four to six/.test(D.ffContent(D.ffRows().find(r => r.size === '90x60')).bullets[0]), w.map(x => x.sku + ' ' + x.msg).join(' | '));
     // the table in the card, edited and saved for the team
@@ -436,7 +436,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     // step 3: a row whose text still talks about another product → per row, Check rows (a warning), Replace there too
     D.clAiUseAll();
     D.getCL().bullets[3] = 'CARE: Machine wash the pillow cover cold.';
-    Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309' });
+    Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309', parentSku: 'RTC309-P' }); D.ffMakeSkus();
     const rows = () => D.ffRows().filter(r => !r.parent);
     const x = D.fyRowCheck(rows()[0], D.ffRows());
     const warns = D.ffCheck().warns.filter(w => /^Wrong product: /.test(w.msg));

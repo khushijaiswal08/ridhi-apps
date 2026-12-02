@@ -93,7 +93,7 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
 
     // the real template's columns (Amazon's own field codes)
     const s = N.ffS();
-    Object.assign(s, { prefix: 'CPC', design: '', exempt: true, qty: '5', fulfil: 'FBA' });
+    Object.assign(s, { prefix: 'CPC', design: '', parentSku: 'CPC-P', exempt: true, qty: '5', fulfil: 'FBA' }); N.ffMakeSkus();     // SKUs typed (2 Dec 2026)
     const tpl = N.getFF().tpl.TABLECLOTH;
     // FBA: the template's own rules then ask the package's dimensions and weight (facts the person types; the units are our default)
     const pk = re => tpl.cols.find(c => re.test(c.name)).name;
@@ -124,8 +124,8 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
     const defs = Object.fromEntries(N.ffDefaultCols(tpl).map(c => [c.label, N.ffDefaultOf(c)]));
     ok('our defaults, each EXACTLY a value of the template\'s list: Country of Origin India · batteries required / included No · Dangerous Goods Not Applicable · Safety Attestation Yes · Is Handmade Yes · Printing method "Other Hand Printed" (the closest to hand block — Amazon\'s only other hand-printed value is Batik) · Weave Woven',
       Object.entries({ 'Country of Origin': 'India', 'Are batteries required?': 'No', 'Are batteries included?': 'No', 'Dangerous Goods Regulations': 'Not Applicable', 'Safety Attestation': 'Yes', 'Compliance - Is Handmade': 'Yes', 'Compliance - Printing method': 'Other Hand Printed', 'Compliance Weave Type': 'Woven', 'Package Length Unit': 'Inches', 'Package Weight Unit': 'Pounds' }).every(([k, v]) => defs[k] === v)
-      && Object.keys(defs).every(k => /^(Country of Origin|Are batteries (required|included)\?|Dangerous Goods Regulations|Safety Attestation|Compliance - Is Handmade|Compliance - Printing method|Compliance Weave Type|Package (Length|Width|Height|Weight) Unit|Item (Length|Width) Unit|Width Unit)$/.test(k))
-      && N.ffDefaultCols(tpl).every(c => c.valid.includes(N.ffDefaultOf(c))), JSON.stringify(defs));
+      && Object.keys(defs).every(k => /^(Special Features|Occasion|Minimum Seller Allowed Price \(Sell on Amazon, US\)|Country of Origin|Are batteries (required|included)\?|Dangerous Goods Regulations|Safety Attestation|Compliance - Is Handmade|Compliance - Printing method|Compliance Weave Type|Package (Length|Width|Height|Weight) Unit|Item (Length|Width) Unit|Width Unit)$/.test(k))
+      && N.ffDefaultCols(tpl).every(c => c.valid.includes(N.ffDefaultOf(c)) || N.ffCmdOnly(c)), JSON.stringify(defs));     // (a price: its list holds only "Delete …")
     ok('…written in the file (first column only): India, No, No, Not Applicable (#1, never #2–#5), Yes, Yes, Other Hand Printed, Woven; Fabric Type from our basics', at(1, `country_of_origin${MP}#1.value`) === 'India' && at(1, `batteries_required${MP}#1.value`) === 'No' && at(1, `batteries_included${MP}#1.value`) === 'No'
       && at(1, `supplier_declared_dg_hz_regulation${MP}#1.value`) === 'Not Applicable' && !at(1, `supplier_declared_dg_hz_regulation${MP}#2.value`) && at(1, `gpsr_safety_attestation${MP}#1.value`) === 'Yes' && at(1, `compliance_is_handmade${MP}#1.value`) === 'Yes'
       && at(1, `compliance_printing_method${MP}#1.value`) === 'Other Hand Printed' && at(1, `compliance_weave_type${MP}#1.value`) === 'Woven' && at(1, `fabric_type${MP}${LT}#1.value`) === '100% Cotton');

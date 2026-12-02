@@ -20,7 +20,7 @@ async function tablecloths(o) {
   Object.assign(C.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043', sizes: '132 Round\n90 Round', price: '39.99' });
   C.cwSync(); await C.cnGenerate(); await C.cnUse();
   C.getCL().step = 3;
-  Object.assign(C.ffS(), { prefix: 'CPC', exempt: true, fulfil: 'FBA' });
+  Object.assign(C.ffS(), { prefix: 'CPC', parentSku: 'CPC-P', exempt: true, fulfil: 'FBA' }); C.ffMakeSkus();     // SKUs typed (2 Dec 2026)
   C.ffChanged(); await wait(10);
   return C;
 }
@@ -48,7 +48,7 @@ const set = async (C, re, v) => { const c = colOf(C, re); if (v == null) delete 
 
   console.log('== Conditionally Required, WHEN the template says (TABLECLOTH, our textile, FBA) ==');
   const C = await tablecloths();
-  ok('FBA, nothing else typed: Style, Occasion, Pattern (suggested only) and the package\'s length, width, height and weight are asked (their units are our default: Inches / Pounds)', missing(C).join() === 'Style,Occasion,Pattern,Item Package Length,Item Package Width,Item Package Height,Package Weight', missing(C).join());
+  ok('FBA, nothing else typed: Style, Pattern (suggested only) and the package\'s length, width, height and weight are asked (their units are our default: Inches / Pounds); Occasion is filled by default (2 Dec 2026)', missing(C).join() === 'Style,Pattern,Item Package Length,Item Package Width,Item Package Height,Package Weight', missing(C).join());
   await set(C, /^style\[/, 'Farmhouse'); await set(C, /^occasion_type.*#1\.value$/, 'Party'); await set(C, /^pattern\[/, 'Floral');
   await set(C, /^item_package_dimensions.*length\.value$/, '18'); await set(C, /^item_package_dimensions.*width\.value$/, '12'); await set(C, /^item_package_dimensions.*height\.value$/, '2'); await set(C, /^item_package_weight.*#1\.value$/, '1.6');
   ok('…typed (for the whole file): "Required 9/9 · Conditionally required 31/31 ✓" (every cell Excel would show red when empty)', C.ffNeedWords(need(C)) === 'Required 9/9 · Conditionally required 31/31 ✓', C.ffNeedWords(need(C)));
@@ -116,7 +116,7 @@ const set = async (C, re, v) => { const c = colOf(C, re); if (v == null) delete 
     ok('step 2 asks "Batteries?" and "Dangerous goods?" (fill this) — and no "Print words" / pattern', /<span>Batteries\?<\/span><select data-cw-in="batt">/.test(h) && /<span>Dangerous goods\?<\/span><select data-cw-in="dg">/.test(h) && (h.match(/data-cw-in="(batt|dg)"[\s\S]*?cw-fill/g) || []).length >= 2 && !/data-cw-in="print"/.test(h));
     Object.assign(D.cwWb(), { brandName: 'CPC', product: 'Moisture Absorber', material: 'Activated Charcoal', sizes: '10.5 oz', price: '19.99', pack: 'Pack of 10', batt: 'No', dg: 'Not Applicable' });
     D.cwSync(); await D.cnGenerate(); await D.cnUse();
-    D.getCL().step = 3; Object.assign(D.ffS(), { exempt: true, fulfil: 'FBA', prefix: 'MA' }); D.ffChanged(); await wait(10);
+    D.getCL().step = 3; Object.assign(D.ffS(), { exempt: true, fulfil: 'FBA', prefix: 'MA', parentSku: 'MA-P' }); D.ffMakeSkus(); D.ffChanged(); await wait(10);
     const tpl = D.getFF().tpl.DEHUMIDIFIER, row = D.ffRows()[0], cells = D.ffMatrix(tpl)[0], val = re => cells[tpl.cols.findIndex(c => re.test(c.name))];
     ok('our textile defaults NOT used (no weave, handmade, printing method); batteries "No" and Dangerous Goods "Not Applicable" from step 2; Country of Origin India', !val(/^compliance_weave_type/) && !val(/^compliance_is_handmade/) && !val(/^compliance_printing_method/) && val(/^batteries_required/) === 'No' && val(/^supplier_declared_dg_hz_regulation.*#1\.value$/) === 'Not Applicable' && val(/^country_of_origin/) === 'India',
       [val(/^compliance_weave_type/), val(/^batteries_required/), val(/^supplier_declared_dg_hz_regulation.*#1\.value$/)].join('|'));
