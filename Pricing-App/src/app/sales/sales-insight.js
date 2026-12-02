@@ -310,6 +310,9 @@ async function viAskAi(res) {
 }
 
 /* ----- the data, read only ----- */
+// The stock document's time as an ISO string, whatever form it arrives in: a Firestore Timestamp, { seconds }, ms or a string
+// (a time this browser just wrote reads as null until the server confirms it: then '' — unknown, never now).
+const viStockAt = v => { try { return v && v.toDate ? v.toDate().toISOString() : v && typeof v.seconds === 'number' ? new Date(v.seconds * 1000).toISOString() : typeof v === 'number' && isFinite(v) ? new Date(v).toISOString() : typeof v === 'string' ? v : ''; } catch (e) { return ''; } };
 const viCan = t => typeof ME !== 'undefined' && ME && (ME.admin || (ME.tabs || []).includes(t));
 /** Load once per visit (force: read again — Refresh): the weekly store, the per-day cache, stock and the parents. */
 function viLoad(force) {
@@ -346,7 +349,7 @@ function viLoad(force) {
           // in: units on the way per SKU when the document carries them (the Forecast adds them to the cover; absent = unknown)
           // rsv: { sku: [fcTransfer, fcProcessing] } when the document carries it (Inventory Guard's FC transfer; absent = not stored)
           data.stock[b] = { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, rsv: s.rsv && typeof s.rsv === 'object' ? s.rsv : null,
-            at: s.at && s.at.toDate ? s.at.toDate().toISOString() : '', skuOf };
+            at: viStockAt(s.at), skuOf };
         } catch (e) { /* no stock: "out of stock" is never claimed */ }
       }));
     }

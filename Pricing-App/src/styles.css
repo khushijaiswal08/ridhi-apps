@@ -7076,6 +7076,51 @@
   #paneInvguard ul.rbsh-tl li{padding:4px 0 8px 6px;font-size:12.5px}
   #paneInvguard ul.rbsh-tl b{display:block;font-weight:600;color:var(--ink)}
   #paneInvguard ul.rbsh-tl small{display:block;font-size:11.5px;color:var(--muted)}
+  /* Inventory Guard's recommendations (2 Dec 2026, redesign): each one a row — picture, title on one line, its figures as chips,
+     the why, its changes folded — with its own buttons on the right; the filter row above; a card's banner when it offers no action. */
+  #paneInvguard .ig-filters:empty{display:none}
+  #paneInvguard .ig-filters{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  #paneInvguard .ig-frow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}
+  #paneInvguard .ig-frow>.sta-lab{align-self:center;margin:0}
+  #paneInvguard .ig-show{flex-wrap:wrap}
+  #paneInvguard label.ig-tog{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);margin:0;font-size:12.5px;font-weight:600;color:var(--ink);text-transform:none;letter-spacing:0;cursor:pointer}
+  #paneInvguard .ig-frow select{height:var(--ctl)}
+  #paneInvguard .ig-chead{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  #paneInvguard .ig-chead .tt b{font-size:14px;color:var(--ink)}
+  #paneInvguard .ig-chead .tt small{display:block;margin-top:2px;max-width:780px;font-size:12px;color:var(--muted)}
+  #paneInvguard .ig-cact{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  #paneInvguard .ig-cact small{font-size:12px;color:var(--muted)}
+  #paneInvguard .ig-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 16px 0;padding:9px 12px;border-radius:var(--r-row);background:var(--act-bg);color:var(--act-ink);
+    font-size:12.5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--act) 40%,var(--card))}
+  #paneInvguard .ig-banner b{color:inherit}
+  #paneInvguard .ig-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+  #paneInvguard .ig-body>.ig-item:first-child{border-top:0}
+  #paneInvguard .ig-item:not(:has(.ig-ipic)){grid-template-columns:minmax(0,1fr) auto}
+  #paneInvguard .ig-ipic .px-pic{width:44px;height:44px}
+  #paneInvguard .ig-ititle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink)}
+  #paneInvguard .ig-ititle b{font-weight:600}
+  #paneInvguard .ig-isub{margin-top:1px;font-size:11.5px;color:var(--muted)}
+  #paneInvguard .ig-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  #paneInvguard .ig-chip{display:inline-flex;align-items:baseline;gap:5px;padding:2px 8px;border-radius:var(--r-pill);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);
+    font-size:12px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+  #paneInvguard .ig-chip small{font-size:10.5px;font-weight:600;color:var(--muted)}
+  #paneInvguard .ig-chip.is-na{color:var(--faint)}
+  #paneInvguard .ig-chip.is-deal{background:var(--act-bg);color:var(--act-ink);box-shadow:none}
+  #paneInvguard .ig-chip.is-deal small{color:inherit}
+  #paneInvguard .ig-item .ig-why{margin:6px 0 0;font-size:12.5px;color:var(--ink)}
+  #paneInvguard details.ig-dd{margin-top:6px}
+  #paneInvguard details.ig-dd>summary{display:inline-block;cursor:pointer;font-size:12px;font-weight:600;color:var(--brand-ink);list-style:none}
+  #paneInvguard details.ig-dd>summary::-webkit-details-marker{display:none}
+  #paneInvguard details.ig-dd[open]>summary .sta-dash{display:none}
+  #paneInvguard .ig-iact{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:150px}
+  #paneInvguard button.ig-do{padding:7px 14px;font-size:12.5px;font-weight:650;border-radius:var(--r-sm)}
+  #paneInvguard .ig-dowhat{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.3}
+  #paneInvguard .ig-iact button.sm{padding:5px 10px;font-size:12px}
+  #paneInvguard .ig-more{padding:8px 0 4px;text-align:center}
+  #paneInvguard details.ig-idle{margin:4px 0 8px;padding-top:8px;border-top:1px dashed var(--line)}
+  #paneInvguard details.ig-idle>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted)}
+  #paneInvguard details.ig-idle[open]>summary .sta-dash{display:none}
+  @media (max-width:760px){#paneInvguard .ig-item{grid-template-columns:minmax(0,1fr)}#paneInvguard .ig-ipic{display:none}#paneInvguard .ig-iact{flex-direction:row;flex-wrap:wrap;min-width:0}}
   .sta-sellwarn{display:none;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--act-ink);white-space:normal}
   tr.sta-sellon .sta-sellwarn{display:block}
   tr.sta-sellon td{background:color-mix(in srgb,var(--act) 7%,var(--card))}

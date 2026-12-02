@@ -248,6 +248,51 @@ if (require.main === module) (async () => {
   const H = R.els.igMain.innerHTML;
   ok('boxes, the seven cards, the forecast, the product table', ['Out of stock &amp; advertised', 'Low cover', 'In FC transfer', 'Ready to advertise', 'Back in stock', 'Overstock', 'Spend at risk'].every(w => H.includes(w))
     && /Campaign safety/.test(H) && /Next 14 days/.test(H) && /data-igsort="cover"/.test(H));
+  // (redesign) each recommendation carries its own buttons; the selection bar only after the person ticks something
+  ok('each recommendation has its own buttons: Send to review, 🔒 Apply (locked, saying why), Bulk file, with what they do ("Pause 1 ad")',
+    /data-igdo="review" data-igk="oos" data-igid="B0A1"/.test(H) && /data-igdo="apply" data-igk="oos" data-igid="B0A1" disabled title="Apply is locked — waiting for:/.test(H)
+    && /data-igdo="bulk" data-igk="oos" data-igid="B0A1"/.test(H) && /ig-dowhat">Pause 1 ad</.test(H));
+  ok('changes there but none ticked (S10: a deal in 3 days): "Choose changes" opens them, saying why', /data-igchoose="oos\|B0A10"/.test(H) && /Deal starts 5 Dec: check stock before pausing/.test(H));
+  R.run(`IG.open['oos|B0A10'] = true; renderInvGuard();`);
+  ok('…its change list opens (and stays open when the page draws again)', /<details class="ig-dd" open data-igdd="oos\|B0A10"/.test(R.els.igMain.innerHTML));
+  ok('the selection bar stays hidden with the default ticks (no "820 ticked")', R.els.igSel.classList.contains('hide'));
+  R.run(`IG.ticks['stk:pause-ad:AG1:S1'] = false; IG.touched = true; renderInvGuard();`);
+  ok('…and shows once the person ticks or unticks a change', !R.els.igSel.classList.contains('hide') && /ticked/.test(R.els.igSel.innerHTML));
+  ok('a recommendation\'s buttons act on its own ticked changes only; a card\'s on that card', R.run(`igTicked('oos', 'B0A1').length`) === 0
+    && R.run(`igTicked('fc', 'B0A3').length`) === 1 && R.run(`igTicked('fc').length`) === R.run(`igTicked('fc', 'B0A3').length`));
+  R.run(`IG.ticks = {}; IG.touched = false;`);
+  const vis = () => R.run(`(() => { const V = igVisible(IG_M); return Object.values(V).flatMap(v => v.items.concat(v.idle)).map(c => c.p ? c.p.asin : c.cid); })()`);
+  R.run(`IG.f.ads = 'none'; renderInvGuard();`);
+  ok('filter Ads "In no campaign": only the product in no campaign (S5)', vis().join() === 'B0A5', vis());
+  R.run(`IG.f.ads = ''; IG.f.cover = 'over'; renderInvGuard();`);
+  ok('filter Cover "> 90 d": only the overstock (S6)', vis().filter(x => /^B0/.test(x)).join() === 'B0A6', vis());
+  R.run(`IG.f.cover = ''; IG.f.deal = true; renderInvGuard();`);
+  ok('filter "Deal in 7 days": only S10', vis().filter(x => /^B0/.test(x)).join() === 'B0A10', vis());
+  R.run(`IG.f = Object.assign({}, IG_F_DEF); IG.box = 'watch'; renderInvGuard();`);
+  ok('Show "Watch": no cards, the table on the watch list (S8)', !/data-igcard=/.test(R.els.igMain.innerHTML) && /data-igopen="B0A8"/.test(R.els.igMain.innerHTML) && !/data-igopen="B0A2"/.test(R.els.igMain.innerHTML));
+  R.run(`IG.box = ''; renderInvGuard();`);
+  ok('the filter row: Show chips with counts, Ads, Cover, Selling, Actionable only, Deal in 7 days, Sort', ['data-igshow="oos"', 'data-igfads="none"', 'data-igfcover="over"', 'data-igfsell="no"', 'data-igfact', 'data-igfdeal', 'data-igfsort'].every(k => R.els.igFilters.innerHTML.includes(k)));
+  const C5 = app();
+  fixture(C5, { stockH: 30 });
+  C5.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  ok('a card offering no action: one banner saying why and what fixes it ("Refresh the stock in Listing Health"), its products folded', /No action offered here now:<\/b> Stock data is 30 h old/.test(C5.els.igMain.innerHTML)
+    && /data-iggo="health"/.test(C5.els.igMain.innerHTML) && /waiting for the fix above/.test(C5.els.igMain.innerHTML));
+  const C6 = app();
+  fixture(C6);
+  C6.run(`VI.data.stock.SP.at = ''; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  ok('stock read but its time unknown: said so ("read · its time unknown"), and no pause until it is known', /read · its time unknown/.test(C6.els.igAsOf.innerHTML) && /time is unknown: no pause until it is known/.test(C6.els.igMain.innerHTML));
+  ok('the stock time is read in any form it arrives (Timestamp, { seconds }, ms, ISO); none → unknown, never now', C6.run(`viStockAt({ toDate: () => new Date(Date.UTC(2026, 11, 2)) })`) === '2026-12-02T00:00:00.000Z'
+    && C6.run(`viStockAt({ seconds: 1764633600 })`) === new Date(1764633600 * 1000).toISOString() && C6.run(`viStockAt(1764633600000)`) === new Date(1764633600000).toISOString() && C6.run(`viStockAt(null)`) === '');
+  const many = app();
+  fixture(many);
+  many.run(`for (let i = 0; i < 12; i++) IG_M = null; const base = ST.ag.SP.rows.find(r => r.a === 'B0A1');
+    for (let i = 0; i < 12; i++) { const a = 'B0Z' + i, s = 'SZ' + i; VI.data.stock.SP.m[s] = 0; VI.data.stock.SP.rsv[s] = [0, 0]; VI.data.stock.SP.skuOf[a] = [s]; WDAY.rows[a] = WDAY.rows.B0A1; WEEKLY.rows[a] = { brand: 'SP', weeks: {} };
+      ST.ag.SP.rows.push(Object.assign({}, base, { a, sku: s, ag: 'AGZ' + i, cid: 'CPZ' + i })); ST.ent.d.SP.cp['CPZ' + i] = ['Ridhi · Z' + i, 'ENABLED', 10]; ST.ent.d.SP.ag['AGZ' + i] = ['CPZ' + i, 'g', 0.5, 'ENABLED']; }
+    for (const k in STA_ENTX) delete STA_ENTX[k]; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  ok('a long card shows 8, then "Show more" (paged, never 600 at once)', ((many.els.igMain.innerHTML.match(/data-igdo="bulk" data-igk="oos"/g) || []).length + (many.els.igMain.innerHTML.match(/data-igchoose="oos\|/g) || []).length) === 8 && /data-igmore="oos"/.test(many.els.igMain.innerHTML));
+  const Q = app();
+  Q.run(`location.search = '?demo=1'; $('paneInvguard').classList.remove('hide'); ensureInvGuard();`);
+  ok('the test link ?demo=1 opens the page on its demo data', Q.run('IG.demo') === true);
   ok('the page\'s markup is balanced (every card closes: none nests in the one before)', (H.match(/<div\b/g) || []).length === (H.match(/<\/div>/g) || []).length,
     `${(H.match(/<div\b/g) || []).length} opened, ${(H.match(/<\/div>/g) || []).length} closed`);
   ok('…and a campaign pause is flagged, not pre-ticked, when one of its products has a deal in 7 days (CP10)', model(R).cards.camp.some(c => c.cid === 'CP10' && !c.rows[0].tick && /Deal starts 5 Dec/.test(c.rows[0].note)));
