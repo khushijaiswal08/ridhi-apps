@@ -263,7 +263,7 @@ function cwWriteHtml() {
       + (typeof cnGenHtml === 'function' ? cnGenHtml() : '') + (s.used && CL.title ? '<div class="cw-found">✓ In the listing — Next for the rows</div>' : '') + '</div>';
   }
   // Existing: the clone's own text with the new colour / size, by our rules (and the AI when set up)
-  const fields = [['title', 'Title'], ['bullets', 'Bullet points'], ['desc', 'Description'], ['kw', 'Search terms']];
+  const fields = [['title', 'Title'], ['bullets', 'Bullet points'], ['hl', 'Item Highlights'], ['desc', 'Description'], ['kw', 'Search terms']];
   const has = Object.values(CL.ai || {}).some(x => x && !x.err);
   return `<div class="cw-card"><div class="cw-h">The text <small class="muted">from ${cwEsc(CL.src || 'the SKU')}, with the new colour and size — checked by our rules</small></div>`
     + `<button type="button" class="${CL.cloned && CL.colour && CL.size ? 'sp-main' : 'ghost im-b'} ai-btn" data-cl="prep" style="width:auto;padding:5px 14px"${CL.cloned && CL.colour && CL.size && !CL.busy ? '' : ' disabled'}${CL.cloned ? '' : ' title="Copy a SKU first"'}>${CL.busy === 'prep' ? '✨ Preparing…' : has ? 'Prepare again' : '✨ Prepare the text'}</button>`

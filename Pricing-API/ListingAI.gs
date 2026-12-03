@@ -120,10 +120,12 @@ AI_TASKS.change_result = { fast: true, effort: 'low', page: true, schema: aiObj_
 AI_TASKS.bundle_ideas = { fast: true, effort: 'low', page: true, schema: aiObj_({ pairs: { type: 'array', items: aiObj_({ a: AI_STR, b: AI_STR, why: AI_STR }) }, others: { type: 'array', items: aiObj_({ asin: AI_STR, why: AI_STR }) }, why: AI_STR }) };
 // Create Listing "B · New — from competitors" (30 Nov 2026): a NEW product of ours written from scratch — 3 titles, 7 bullets, Item Highlights,
 // a description and search terms in one answer; the competitors' text (&d=) is inspiration only. Sellora checks and fixes every option.
-AI_TASKS.new_listing = { fast: false, effort: 'medium', page: true, style: true, schema: aiObj_({ titles: { type: 'array', items: AI_STR }, bullets: { type: 'array', items: AI_STR },
-  highlights: AI_STR, description: AI_STR, kw: AI_STR, why: AI_STR }) };
+// (3 Dec 2026) THE WRITING: options for Sellora to judge — 3 Item Highlights, 2 options per bullet, 2 descriptions, 1 keyword set
+AI_TASKS.new_listing = { fast: false, effort: 'medium', page: true, style: true, schema: aiObj_({ titles: { type: 'array', items: AI_STR }, bullets: { type: 'array', items: { type: 'array', items: AI_STR } },
+  highlights: { type: 'array', items: AI_STR }, descriptions: { type: 'array', items: AI_STR }, kw: AI_STR, why: AI_STR }) };
 // Create Listing "Follow the family" (2 Dec 2026): a new child in its family's format — the model sibling's text with only this child's facts
-AI_TASKS.follow_family = { fast: false, effort: 'medium', page: true, schema: aiObj_({ title: AI_STR, bullets: { type: 'array', items: AI_STR }, description: AI_STR, kw: AI_STR, highlights: AI_STR, why: AI_STR }) };
+AI_TASKS.follow_family = { fast: false, effort: 'medium', page: true, schema: aiObj_({ title: AI_STR, bullets: { type: 'array', items: { type: 'array', items: AI_STR } }, descriptions: { type: 'array', items: AI_STR }, kw: AI_STR,
+  highlights: { type: 'array', items: AI_STR }, why: AI_STR }) };
 // the writing tasks that follow an approved house style guide
 ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite'].forEach(function (t) { AI_TASKS[t].style = true; });
 var AI_LEARN = {
@@ -231,21 +233,54 @@ var AI_SYSTEM = [
 '   Both: our brand names and never another brand\'s name, exactly as in the absolute rules.',
 '   titles = exactly 3 different titles, each in the order FACTS.titleOrder (the order above for this product), at most FACTS.max',
 '   characters; the 3 may differ only by one useful extra word from FACTS.ours or FACTS.common (the',
-'   material, the design name, a use) — never another order. bullets = exactly 7 bullets as in BULLETS (lead phrase and colon,',
-'   150–250 characters, each a different point), best first. highlights = Item Highlights: one text of at most FACTS.hlMax characters,',
-'   our own words, the key facts. description = as DESCRIPTION. kw = as SEARCH TERMS with no current ones: our brand once, the',
-'   important words (for our textiles only), the product words, the true words of FACTS.common and FACTS.win, at most FACTS.kwMax',
-'   bytes, no season word.',
+'   material, the design name, a use) — never another order. highlights, bullets, descriptions and kw: as THE WRITING below —',
+'   bullets with our headings FACTS.heads (CAPS + " - ", e.g. "SIZE & FIT - …"), one per purpose, up to 7.',
+'',
+'THE WRITING (tasks new_listing and follow_family, 3 Dec 2026) — Item Highlights, bullet points, description and search keywords',
+'   written like a top Amazon copywriter talking to a real buyer: warm, vivid, sensory ("soft, breathable cotton that drapes',
+'   beautifully"), specific (sizes, seating, care), confident — never childish, never repetitive, no filler ("this product is",',
+'   "it is very good"). Natural English, US spelling, no ALL CAPS except the headings.',
+'   SOURCES, in this order, FACTS ONLY — never invent: 1 FACTS.ours / FACTS.facts (material, size, shape, colour, pattern, print, care',
+'   only when given, pack, seats = the seating for this size, handBlock, madeInIndia, brandName); 2 FACTS.ppc = our PPC winning',
+'   words (searches with 2+ orders); 3 FACTS.scout = the bestseller scout\'s words (no brands); 4 FACTS.competitors / FACTS.themes =',
+'   what shoppers care about — learn the THEMES only, never copy their wording (Sellora flags 8 or more words in a row of theirs).',
+'   ITEM HIGHLIGHTS (highlights = exactly 3 options): never a copy or near-copy of the title; at most FACTS.hlMax (125) characters;',
+'   3–5 short, punchy benefit phrases joined with " | " (or ", " when the family writes so), e.g. "Hand Block Printed | Soft 100%',
+'   Cotton | Machine Washable | Seats 6–8 | Lovely Hostess Gift" — each phrase TRUE for this product (Machine Washable only when the',
+'   care says so, a material only when given, seats only from FACTS.facts.seats).',
+'   BULLETS (bullets = one entry per bullet, each with exactly 2 options): keep the format exactly — the headings, their order and',
+'   style. Only the sentence after the heading is written. Each bullet 180–250 characters (never over 500): BENEFIT first, then the',
+'   proof (the fact), then who / where it is for. Every bullet a different purpose: what is included / size & fit · the design and',
+'   the hand block printing story (only when handBlock) · material & feel · easy care (only when the care is given) · occasions &',
+'   decor styles · gift · our brand (only when true: madeInIndia). Talk to the buyer: hosts, families, gift-givers, farmhouse / boho',
+'   decor lovers; everyday dining, holidays, parties, weddings, housewarmings; it dresses up the table, fits it, is easy to care for,',
+'   has a unique handmade look. Weave in FACTS.ppc and FACTS.scout words naturally, once each, no stuffing — at least 2 of FACTS.ppc',
+'   across the bullets when they fit the product. A seating line uses FACTS.facts.seats exactly.',
+'   DESCRIPTION (descriptions = exactly 2 options): 2–4 short paragraphs, 800–1,500 characters, plain text with line breaks (no HTML',
+'   unless the family uses it): story → craftsmanship (hand block printing by artisans in India, only when handBlock and',
+'   madeInIndia) → material & care → sizes & fit → occasions & gifting → a closing line with the brand ("From Cotton Print Club",',
+'   "From Ridhi" — FACTS.facts.brandName). The same tone as the bullets; never a bullet repeated word for word.',
+'   SEARCH KEYWORDS (kw = one set): at most FACTS.kwMax bytes, lowercase, spaces only. Order: FACTS.ppc first → FACTS.scout →',
+'   synonyms and long-tail buyer phrases ("table cover", "dining table cloth", "rectangular oblong") → occasion / style words. NEVER:',
+'   a word already in the title, a word twice, another brand, our brands more than once, filler (enhances, charm, decor or design',
+'   alone, best, #1, cheap), care-label words, subjective claims, misspellings on purpose, ASINs, a season word.',
+'   EVERY FIELD: no prohibited or unsupported claim — no "best", "#1", "eco-friendly", "organic", "antibacterial", "non-toxic",',
+'   "100% satisfaction", prices, shipping promises, competitor names, emojis (unless the family already uses them); no other',
+'   product\'s words (pillow, zipper in a tablecloth); no other child\'s colour or size; the title format and our identity words',
+'   (Hand Block Print …) unchanged; sizes exactly as written. Sellora checks every option (headings, lengths, bytes, banned words,',
+'   the copy guard) and uses our own rules\' text for any option that fails.',
 '',
 'FOLLOW THE FAMILY (task follow_family, 2 Dec 2026): a NEW child of one of our families, written in the family\'s own format.',
 '   FACTS.model is the text of one child of the family (the model); FACTS.heads are its bullet headings in order ("" = a bullet',
 '   with no heading); FACTS.ours are the new child\'s facts (colour, size, shape, product, pattern, pack); FACTS.was are the model\'s',
-'   own colour, size and shape. Write the new child\'s title, bullets, description, search terms (kw) and Item Highlights (highlights)',
-'   by changing ONLY the facts: the model\'s colour → FACTS.ours.colour, its size → FACTS.ours.size written exactly so (never turned round), its shape →',
-'   FACTS.ours.shape, its pattern or pack only when FACTS.ours gives another one. Everything else stays word for word: the same number',
-'   of bullets, each starting with exactly its heading from FACTS.heads in the same order (the same capitals, punctuation and emoji),',
-'   the same sentences, the same description paragraphs and line breaks. Never add, remove, rename or reorder a heading; never write',
-'   a FACTS.was value; never invent a fact. The title at most FACTS.max characters, the search terms at most FACTS.kwMax bytes.',
+'   own colour, size and shape. The TITLE: the model\'s with ONLY the facts changed — its colour → FACTS.ours.colour, its size →',
+'   FACTS.ours.size written exactly so (never turned round), its shape → FACTS.ours.shape, its pattern or pack only when FACTS.ours',
+'   gives another one — at most FACTS.max characters. The bullets, descriptions, search terms (kw) and Item Highlights (highlights):',
+'   as THE WRITING above (3 Dec 2026) — the same number of bullets, each starting with exactly its heading from FACTS.heads in the',
+'   same order (the same capitals, punctuation and emoji); ONLY the sentence after the heading is written; a heading whose purpose',
+'   is not one THE WRITING names keeps the model\'s sentence with only the facts changed. The model\'s text tells you the family\'s',
+'   own facts (its care line, its material); FACTS.facts adds the seating, the PPC and scout words. Never add, remove, rename or',
+'   reorder a heading; never write a FACTS.was value; never invent a fact. The search terms at most FACTS.kwMax bytes.',
 '',
 'READ-ONLY ANSWERS (only from FACTS — when a fact is missing, say which one is missing; never guess a number or a cause):',
 'FIX FIRST (task fix_first): from FACTS.items pick the best 10 to fix today (Critical before Important, then the most sales or stock)',
@@ -631,7 +666,9 @@ function aiPageFacts_(task, brand, p) {
     return { ok: true, pt: our.productType, facts: { ours: our, titleOrder: aiCut_(d.order, 200), max: Math.min(200, Math.max(60, Number(d.max) || 75)),
       hlMax: Math.min(500, Math.max(40, Number(d.hlMax) || 125)), kwMax: Math.min(500, Math.max(50, Number(d.kwMax) || 249)),
       words: (d.words || []).slice(0, 20).map(function (w) { return aiCut_(w, 40); }), avoid: (d.avoid || []).slice(0, 30).map(function (w) { return aiCut_(w, 40); }),
-      common: (d.common || []).slice(0, 30).map(function (w) { return aiCut_(w, 30); }), win: (d.win || []).slice(0, 25).map(function (w) { return aiCut_(w, 40); }), competitors: comps } };
+      common: (d.common || []).slice(0, 30).map(function (w) { return aiCut_(w, 30); }), win: (d.win || []).slice(0, 25).map(function (w) { return aiCut_(w, 40); }), competitors: comps,
+      facts: aiwFacts_(d.facts), ppc: aiwWords_(d.ppc), scout: aiwWords_(d.scout), themes: aiwWords_(d.themes),
+      heads: (d.heads || []).slice(0, 10).map(function (h) { return aiCut_(h, 40); }) } };
   }
   if (task === 'follow_family') {
     var fm = d.model || {}, fo = d.ours || {}, fw = d.was || {};
@@ -643,7 +680,8 @@ function aiPageFacts_(task, brand, p) {
       model: { title: aiCut_(fm.title, 220), bullets: fbl, description: keep(fm.description, 1800), kw: aiCut_(fm.kw, 300), highlights: aiCut_(fm.highlights, 300) },
       ours: { colour: aiCut_(fo.colour, 60), size: aiCut_(fo.size, 40), shape: aiCut_(fo.shape, 30), product: aiCut_(fo.product, 60), pattern: aiCut_(fo.pattern, 60), pack: aiCut_(fo.pack, 40) },
       was: { colour: aiCut_(fw.colour, 60), size: aiCut_(fw.size, 40), shape: aiCut_(fw.shape, 30) },
-      max: Math.min(200, Math.max(60, Number(d.max) || 200)), kwMax: Math.min(500, Math.max(50, Number(d.kwMax) || 249)) } };
+      max: Math.min(200, Math.max(60, Number(d.max) || 200)), kwMax: Math.min(500, Math.max(50, Number(d.kwMax) || 249)),
+      facts: aiwFacts_(d.facts), ppc: aiwWords_(d.ppc), scout: aiwWords_(d.scout), hlMax: 125 } };
   }
   return { ok: false, reason: 'Unknown AI task' };
 }
@@ -677,20 +715,37 @@ function aiShapePage_(task, j, facts) {
   }
   if (task === 'new_listing') {
     var titles = (j.titles || []).map(function (x) { return line(x, 200); }).filter(Boolean).slice(0, 3);
-    var bl = (j.bullets || []).map(function (x) { return line(x, 600); }).filter(Boolean).slice(0, 7);
+    var bl = aiwOptions_(j.bullets, 600).slice(0, 7);
     if (!titles.length || !bl.length) return { ok: false, reason: 'The AI gave no titles or no bullets' };
-    return { ok: true, result: { titles: titles, bullets: bl, highlights: line(j.highlights, 600), description: String(j.description || '').replace(/\s+$/, '').slice(0, 2200).trim(),
+    // (3 Dec 2026) options: Sellora judges each and uses its own rules' text for any that fails
+    return { ok: true, result: { titles: titles, bullets: bl, highlights: aiwList_(j.highlights, 600).slice(0, 3), descriptions: aiwTexts_(j.descriptions || j.description).slice(0, 2),
       kw: line(j.kw, 600).replace(/[,;]+/g, ' ').replace(/\s+/g, ' ') } };
   }
   if (task === 'follow_family') {
-    var fb = (j.bullets || []).map(function (x) { return line(x, 600); }).filter(Boolean), hs = f.heads || [];
+    var hs = f.heads || [];
+    // each bullet's options that keep its heading exactly; a bullet with none is left empty (Sellora writes it by its rules)
+    var fb = aiwOptions_(j.bullets, 600).slice(0, hs.length || 10).map(function (opts, i) { return opts.filter(function (x) { return !hs[i] || x.indexOf(hs[i]) === 0; }); });
     if (!line(j.title, 200) || !fb.length) return { ok: false, reason: 'The AI gave no title or no bullets' };
-    if (fb.length !== hs.length || hs.some(function (h, i) { return h && fb[i].indexOf(h) !== 0; })) return { ok: false, reason: 'The AI changed the family\'s headings' };
-    return { ok: true, result: { title: line(j.title, 200), bullets: fb, description: String(j.description || '').replace(/\s+$/, '').slice(0, 2200).trim(),
-      kw: line(j.kw, 600).replace(/[,;]+/g, ' ').replace(/\s+/g, ' '), highlights: line(j.highlights, 600) } };
+    if (fb.length !== hs.length || !fb.some(function (o) { return o.length; })) return { ok: false, reason: 'The AI changed the family\'s headings' };
+    return { ok: true, result: { title: line(j.title, 200), bullets: fb, descriptions: aiwTexts_(j.descriptions || j.description).slice(0, 2),
+      kw: line(j.kw, 600).replace(/[,;]+/g, ' ').replace(/\s+/g, ' '), highlights: aiwList_(j.highlights, 600).slice(0, 3) } };
   }
   return { ok: false, reason: 'Unknown AI task' };
 }
+
+/* (3 Dec 2026) THE WRITING's helpers (new_listing / follow_family): the facts it may state, a list of words, the options of an answer */
+function aiwFacts_(x) {
+  x = x || {};
+  return { material: aiCut_(x.material, 60), care: aiCut_(x.care, 160), seats: aiCut_(x.seats, 12), handBlock: !!x.handBlock, madeInIndia: !!x.madeInIndia,
+    pattern: aiCut_(x.pattern, 30), brandName: aiCut_(x.brandName, 40) };
+}
+function aiwWords_(l) { return (Array.isArray(l) ? l : []).slice(0, 15).map(function (w) { return aiCut_(w, 40); }).filter(Boolean); }
+// a list of short texts (an older answer: one text → a list of one)
+function aiwList_(v, n) { return (Array.isArray(v) ? v : [v]).map(function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n); }).filter(Boolean); }
+// descriptions keep their line breaks
+function aiwTexts_(v) { return (Array.isArray(v) ? v : [v]).map(function (x) { return String(x == null ? '' : x).replace(/\s+$/, '').slice(0, 2200).trim(); }).filter(Boolean); }
+// bullets: one entry per bullet, each a list of options (an older answer: one text per bullet → one option each)
+function aiwOptions_(v, n) { return (Array.isArray(v) ? v : []).map(function (x) { return aiwList_(x, n); }).filter(function (o) { return o.length; }); }
 
 /* ============================== PART 2: the house style ============================== */
 

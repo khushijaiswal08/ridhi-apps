@@ -52,18 +52,18 @@ const COMPS = [
   await C.cnGenerate();
   const g = C.cnS().gen, d = g.desc.text, kw = g.kw.text, title = g.titles[0].text;
   ok('a. the description reaches 200+ characters (it was 102)', d.length >= 200, d.length + ': ' + d);
-  ok('…from the facts we have: colour, pattern, print, size and shape, material, the category\'s use, a brand line', /^Autumn Vine Tablecloth in the Marigold pattern, hand block print\./.test(d) && /Size 90 inches, round; made of 100% cotton\./.test(d) && /printed by hand with carved wooden blocks/.test(d) && /for the dining table, the kitchen table, everyday meals, dinner parties and holiday gatherings/.test(d) && /From Ridhi/.test(d), d);
+  ok('…from the facts we have: colour, pattern, print, size and shape, material, the category\'s use, a brand line', /This Autumn Vine tablecloth in the Marigold floral pattern/.test(d) && /It measures 90 inches across/.test(d) && /Made from 100% cotton/.test(d) && /carve the pattern into wooden blocks/.test(d) && /family dinners, holiday feasts/.test(d) && /From Ridhi/.test(d), d);
   ok('…nothing invented: no care (none known — the competitors\' "machine wash" is theirs), no other material, no other brand', !/wash|bleach|tumble|iron|polyester|linen|Maison|Folkulture|Encasa/i.test(d), d);
   const C2 = await setup({ tab: 'new' });
   Object.assign(C2.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });
   C2.cwSync(); await C2.cnGenerate();
   const d2 = C2.cnS().gen.desc.text;
-  ok('…with fewer facts (no material, no pattern) still 200+ and still nothing invented (no "made of", no pattern)', d2.length >= 200 && !/made of|pattern/i.test(d2), d2.length + ': ' + d2);
-  ok('b. the pattern in title case: "MariGold" → "Marigold" (description and bullet), never "MariGold"', /Marigold pattern/.test(d) && g.bullets.some(b => /the Marigold pattern/.test(b.text)) && !/MariGold/.test(JSON.stringify(g)));
+  ok('…with fewer facts (no material, no pattern) still 200+ and still nothing invented (no "made of", no pattern)', d2.length >= 200 && !/made (of|from)|in the \w+ (\w+ )?pattern/i.test(d2), d2.length + ': ' + d2);
+  ok('b. the pattern in title case: "MariGold" → "Marigold" (description and bullet), never "MariGold"', /Marigold floral pattern/.test(d) && g.bullets.some(b => /The Marigold floral pattern/.test(b.text)) && !/MariGold/.test(JSON.stringify(g)));
   const words = kw.split(/\s+/);
   ok('c. search words: no care-label / filler word (bleach, care, dry, low, machine, wash, iron, 100%, a number alone)', !words.some(w => /^(bleach|care|dry|low|machine|wash|washable|iron|tumble|100%|\d+)$/i.test(w)), kw);
   ok('…no word the title already has (ridhi, autumn, vine, hand, block, print, round, tablecloth, 90, inch)', !words.some(w => /^(ridhi|autumn|vine|hand|block|print|round|tablecloth|90|inch)$/i.test(w)), kw);
-  ok('…use / occasion / style words first (table cover, dining, kitchen, party, farmhouse)', /^table cover dining kitchen/.test(kw) && /\bparty\b/.test(kw) && /\bfarmhouse\b/.test(kw), kw);
+  ok('…synonyms and buyer phrases first (no PPC / scout words here), then occasion / style words (table cover, dining, kitchen, party, farmhouse)', /^table cover/.test(kw) && ['dining', 'kitchen', 'party', 'farmhouse'].every(w => new RegExp(`\\b${w}\\b`).test(kw)), kw);
   ok('…no other brand (Maison d Hermine, Folkulture, Encasa); our brand at most once; within Amazon\'s byte limit', !/maison|hermine|folkulture|encasa/i.test(kw) && (kw.match(/\bridhi\b/gi) || []).length <= 1 && Buffer.byteLength(kw) <= 249, `${Buffer.byteLength(kw)} bytes: ${kw}`);
   ok('…the pattern is a search word (Marigold is not in the title)', /\bmarigold\b/.test(kw), kw);
 

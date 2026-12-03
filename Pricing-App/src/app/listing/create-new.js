@@ -392,6 +392,14 @@ function cnAiFacts(fx) {
     order: F.order, max: 75, hlMax: CN_HL_MAX, kwMax: typeof lrKwMax === 'function' ? lrKwMax(fx.c.cfg) : 249, words: fx.keep.map(p => p.text).slice(0, 20), avoid: avoid.slice(0, 30),
     common: cnCommon(s.comps).map(x => x.w).slice(0, 30), win, competitors: [] };
   const attrsOf = c => Object.entries(c.attrs || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
+  // (3 Dec 2026) the writing's sources (listing-copy.js): the facts it may state, our PPC winning words, the scout's words, the competitors' themes
+  if (typeof cpyCtxNew === 'function') {
+    try {
+      const x = cpyCtxNew(fx), f = x.f;
+      Object.assign(d, { facts: { care: f.care, seats: f.seats, handBlock: f.block, madeInIndia: f.india, pattern: f.kind, brandName: f.brandFull },
+        ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: Object.values(CPY_HOUSE_HEADS) });
+    } catch (e) { /* asked without them */ }
+  }
   for (const c of s.comps) {
     d.competitors.push({ t: c.title.slice(0, 160), b: (c.bullets || []).slice(0, 5).map(x => x.slice(0, 170)), a: attrsOf(c).slice(0, 240) });
     if (JSON.stringify(d).length > 7600) { d.competitors.pop(); break; }
@@ -421,6 +429,11 @@ function cnRulesDraft(fx) {
     care && `Care: ${care.replace(/\.$/, '')}.`,
     pack && `In the box: ${pack.charAt(0).toLowerCase() + pack.slice(1)}.`,
   ].filter(Boolean);
+  // (3 Dec 2026) the writing (listing-copy.js): Item Highlights, bullets, description and search keywords like a top copywriter — from the
+  // facts, our PPC / scout words and the competitors' themes; the titles above unchanged. The old plain text only if that cannot run.
+  if (typeof cpyWrite === 'function') {
+    try { const w = cpyWrite(cpyCtxNew(fx)); if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw }; } catch (e) { console.error('Create Listing: the writing could not run', e); }
+  }
   const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care });
   // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
   const kw = cnRulesKw(fx, prod, [mat, design], titles[0]);
@@ -475,15 +488,27 @@ async function cnGenerate() {
   else if (ai) {
     if (typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without the winning words */ } }
     const r = await aiAsk('new_listing', CL.brand, '', { d: cnAiFacts(fx), style: typeof aiStyleParam === 'function' ? aiStyleParam(String(b.pt).toUpperCase()) : '' });
-    if (r && r.ok && r.result) { const v = r.result; raw = { titles: v.titles || [], bullets: v.bullets || [], hl: v.highlights || '', desc: v.description || '', kw: v.kw || '' }; by = 'ai'; cost = r.costUsd || 0; }
+    if (r && r.ok && r.result) { const v = r.result; raw = { titles: v.titles || [], bullets: v.bullets || [], hl: v.highlights || '', desc: v.descriptions || v.description || '', kw: v.kw || '' }; by = 'ai'; cost = r.costUsd || 0; }
     else if (r && r.timeout) note = "AI didn't answer";
     else why = (r && r.reason) || 'the AI gave no answer';
   }
+  // (3 Dec 2026) the AI's options judged field by field (listing-copy.js cpyCheck): Item Highlights (3 options), each bullet (2 options),
+  // the description (2), the keywords — a field that fails is written by our rules instead, and said so
+  const picked = {};
+  if (raw && typeof cpyPick === 'function') {
+    try {
+      const rules = cnRulesDraft(fx), ctx = cpyCtxNew(fx);
+      const B = cpyPickBullets(raw.bullets, rules.bullets, ctx);
+      const H = cpyPick('hl', raw.hl, rules.hl, ctx), D = cpyPick('desc', raw.desc, rules.desc, Object.assign({}, ctx, { bullets: B.text })), K = cpyPick('kw', raw.kw, rules.kw, ctx);
+      raw = { titles: raw.titles, bullets: B.text, hl: H.text, desc: D.text, kw: K.text };
+      Object.assign(picked, { bullets: B.ai === B.n ? 'ai' : B.ai ? 'mixed' : 'rules', hl: H.by, desc: D.by, kw: K.by });
+    } catch (e) { /* the answer as it is; every option is still checked below */ }
+  } else if (raw) raw = Object.assign({}, raw, { hl: Array.isArray(raw.hl) ? raw.hl[0] || '' : raw.hl, desc: Array.isArray(raw.desc) ? raw.desc[0] || '' : raw.desc, bullets: (raw.bullets || []).map(x => (Array.isArray(x) ? x[0] : x)) });
   if (!raw) raw = cnRulesDraft(fx);
   const titles = (raw.titles || []).slice(0, CN_TITLES).map(t => Object.assign({ was: t }, cnFix('title', cnLine(t), fx)));
   const bullets = (raw.bullets || []).slice(0, CN_BULLETS).map(t => Object.assign({ was: t }, cnFix('bullet', cnLine(t), fx)));
   s.gen = { by, why, cost, at: Date.now(), titles, pick: 0, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
-    hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx) };
+    hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
   s.bmax = bmax;
   CN_MEMO.clear();
   CL.busy = '';
@@ -601,13 +626,19 @@ function cnGenHtml() {
       + `<input type="checkbox" data-cn-tick="${i}" aria-label="Use bullet ${pos + 1}"${g.on[i] ? ' checked' : ''}${off ? ' disabled title="The maximum is ticked — untick one first"' : ''}>`
       + `<span class="cn-opt-b"><span>${cnEsc(x.text)}</span> <span class="muted">${x.text.length} characters</span>${cnFixed(x)}${cnChk(cnJudge('bullet', x.text), 'bullet')}</span>`
       + `<span class="cn-mv"><button type="button" class="ghost im-b" data-cn="up" data-cn-i="${pos}" aria-label="Move up"${pos ? '' : ' disabled'}>↑</button><button type="button" class="ghost im-b" data-cn="down" data-cn-i="${pos}" aria-label="Move down"${pos < g.order.length - 1 ? '' : ' disabled'}>↓</button></span></div>`; }).join('');
-  const one = (label, key, o, extra) => `<div class="cn-sec"><b>${label}</b> ${extra || ''}<div class="tt-new ai-txt">${cnEsc(o.text || '—')}</div>${cnFixed(o)}${cnChk(cnJudge(key, o.text || ''), key)}</div>`;
+  // (3 Dec 2026) the quality score of each field and why it is better (listing-copy.js); a field the AI failed: written by our rules, said
+  let cx = null;
+  if (typeof cpyCtxNew === 'function') { try { cx = cpyCtxNew(cnFacts()); cx.bullets = cnPicked(g); } catch (e) { cx = null; } }
+  const score = (key, v) => (cx && typeof cpyScoreHtml === 'function' ? cpyScoreHtml(key, v, cx) : '');
+  const fell = key => (g.by === 'ai' && g.picked && /rules|mixed/.test(g.picked[key] || '') ? `<div class="muted cpy-fell" data-cpy-fell="${key}">${g.picked[key] === 'mixed' ? 'Some bullets' : 'This'} failed our checks in the AI's answer — written by our rules instead.</div>` : '');
+  const one = (label, key, o, extra) => `<div class="cn-sec"><b>${label}</b> ${extra || ''}<div class="tt-new ai-txt">${cnEsc(o.text || '—')}</div>${cnFixed(o)}${cnChk(cnJudge(key, o.text || ''), key)}${score(key, o.text || '')}${fell(key)}</div>`;
   const kwBytes = typeof lrKwBytes === 'function' ? lrKwBytes(g.kw.text || '') : (g.kw.text || '').length;
+  const kwMax = typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249;
   return `<div class="cn-gen" id="cnGen"><div class="cn-sec"><b>Title</b> <span class="muted">pick one</span>${titles || '<div class="muted">No title written.</div>'}</div>`
-    + `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${bullets}</div>`
+    + `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${score('bullets', cnPicked(g))}${fell('bullets')}${bullets}</div>`
     + one('Item Highlights', 'hl', g.hl, `<span class="muted">${(g.hl.text || '').length} of ${CN_HL_MAX} characters</span>`)
     + one('Description', 'desc', g.desc, `<span class="muted">${(g.desc.text || '').length} characters</span>`)
-    + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} bytes of words</span>`)
+    + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} / ${kwMax} bytes</span>`)
     + `<div class="cn-use"><button type="button" class="sp-main" data-cn="use" style="width:auto;padding:6px 16px">Use selected</button> <span class="muted">Puts the picked title, the ticked bullets in this order, Item Highlights, the description and keywords in the listing. Nothing is sent.</span></div>`
     + `<div class="ai-foot muted">${g.by === 'ai' ? `✨ Written by the AI from our facts — the competitors only as inspiration${g.cost ? ` · $${Number(g.cost).toFixed(3)}` : ''}` : 'Prepared by our rules from the facts you typed'}</div></div>`;
 }

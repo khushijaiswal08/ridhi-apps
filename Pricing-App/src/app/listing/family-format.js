@@ -253,6 +253,7 @@ async function fyPrepare() {
   if (typeof clF === 'function') clF.k = '';
   const heads = fyFamHeads(sk);
   const info = { model: md.sku, by: 'rules', note: '', fixedHeads: [] };
+  CL.fyFell = '';
   const aiFam = typeof aiOn === 'function' && aiOn() && typeof aiHas === 'function' && aiHas('follow_family');
   // the rules' text (always: the fallback, and what a rejected AI answer is replaced by)
   await clAiWrite({ prep: true, rules: true });
@@ -260,7 +261,7 @@ async function fyPrepare() {
   if (aiFam) {
     CL.busy = 'prep';
     const r = await fyAiAsk(sk, heads);
-    if (r.ok) { info.by = 'ai'; }
+    if (r.ok) { info.by = 'ai'; if (CL.fyFell) info.note = CL.fyFell; }
     else { CL.ai = rules; info.note = r.why; }
   } else if (typeof aiOn === 'function' && aiOn()) {
     // the backend without follow_family yet: the usual AI questions; bullets with other headings → our rules' (the family's)
@@ -300,10 +301,14 @@ async function fyPrepare() {
     const leaks = fyLeaks({ [k]: s.text }, me, others);
     if (leaks.length) s.left = [...new Set((s.left || []).concat(leaks))];
   });
-  // Item Highlights: the model's, the facts swapped
+  // Item Highlights: (3 Dec 2026) the writing's (listing-copy.js — true benefit phrases in the family's separator, never the title again;
+  // the AI's when it passed the checks); without it, the model's with the facts swapped
   const hl0 = fyHlOf(md);
   CL.fyHl = '';
-  if (hl0) { try { const F = typeof clF === 'function' ? clF() : null; CL.fyHl = F && typeof aiTextSwap === 'function' ? aiTextSwap(hl0, F, 'Item Highlights').value : hl0; } catch (e) { CL.fyHl = hl0; } }
+  if (CL.ai && CL.ai.hl && CL.ai.hl.text) CL.fyHl = CL.ai.hl.text;
+  else if (CL.ai && rules.hl && rules.hl.text) { CL.ai.hl = rules.hl; CL.fyHl = rules.hl.text; }
+  else if (hl0) { try { const F = typeof clF === 'function' ? clF() : null; CL.fyHl = F && typeof aiTextSwap === 'function' ? aiTextSwap(hl0, F, 'Item Highlights').value : hl0; } catch (e) { CL.fyHl = hl0; } }
+  if (CL.fyHlAi && CL.ai && CL.ai.hl && CL.ai.hl.by !== 'ai') CL.fyHlAi = '';      // an AI highlight that failed the checks is never put in
   CL.fy = Object.assign(info, { at: Date.now(), heads });
   CL.busy = '';
   return CL.ai;
@@ -317,10 +322,39 @@ async function fyAiAsk(sk, heads) {
   const d = { heads, model: { sku: md.sku, title: cut(md.t, 220), bullets: sk.model.bl.slice(0, 10).map(b => cut(b, 450)), description: cut(md.d, 1800), kw: cut(md.kw, 300), highlights: cut(fyHlOf(md), 300) },
     ours: { colour: CL.colour, size: F && F.fmt ? F.fmt : CL.size, shape: F ? F.shape : '', product: (CL.wb && CL.wb.product) || '', pattern: (CL.wb && CL.wb.design) || '', pack: (CL.wb && CL.wb.pack) || '' },
     was: { colour: sk.model.f.colour, size: sk.model.f.size, shape: F && F.old ? F.old.shape : '' }, max: 200, kwMax: typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249 };
+  // (3 Dec 2026) the writing's sources (listing-copy.js): the facts it may state, our PPC / scout words; the answer gives options per field
+  let cx = null, rules = null;
+  if (typeof cpyCtxClone === 'function') {
+    try {
+      const c0 = typeof clWithCat === 'function' ? clWithCat(() => clCtx()) : clCtx();
+      cx = cpyCtxClone(c0, F);
+      rules = CL.ai || null;
+      Object.assign(d, { facts: { material: cx.f.mat, care: cx.f.care, seats: cx.f.seats, handBlock: cx.f.block, madeInIndia: cx.f.india, pattern: cx.f.kind, brandName: cx.f.brandFull },
+        ppc: cx.W.ppc.slice(0, 15).map(e => e.w), scout: cx.W.scout.slice(0, 15).map(e => e.w) });
+    } catch (e) { cx = null; }
+  }
   const r = await aiAsk('follow_family', CL.brand, '', { d });
   if (r && !r.ok && r.timeout) CL.aiNote = "AI didn't answer";     // (2 Dec 2026) no answer in 25 s: said as such on the screen
   if (!r || !r.ok) return { ok: false, why: `✨ follow_family did not answer (${(r && r.reason) || 'no answer'}) — written by our rules from ${md.sku}.` };
-  const v = r.result || {};
+  const v = Object.assign({}, r.result || {});
+  // options → one text per field: each bullet the first of its options that passes our checks (else the rules' bullet), the first passing
+  // description and Item Highlights (else the rules'); an answer of the old shape (one text each) is taken as one option
+  if (cx && typeof cpyPickBullets === 'function') {
+    const rb = rules && rules.bullets && Array.isArray(rules.bullets.text) ? rules.bullets.text : [];
+    const ctx = Object.assign({}, cx, { heads });
+    const PB = cpyPickBullets(v.bullets, rb, ctx);
+    v.bullets = PB.text;
+    if (PB.ai < PB.n) v.fellNote = `✨ ${PB.n - PB.ai} of the AI's ${PB.n} bullets did not pass our checks (the family's heading, a fact we do not have, a claim) — written by our rules.`;
+    const rd = rules && rules.desc ? rules.desc.text : '', rh = rules && rules.hl ? rules.hl.text : '';
+    v.description = cpyPick('desc', v.descriptions || v.description, rd, Object.assign({}, ctx, { bullets: v.bullets })).text;
+    const H = cpyPick('hl', v.highlights, rh, ctx);
+    v.highlights = H.by === 'ai' ? H.text : '';
+    v.hlRules = H.by === 'ai' ? '' : rh;
+  } else {
+    v.bullets = (v.bullets || []).map(x => (Array.isArray(x) ? x[0] : x));
+    v.description = Array.isArray(v.descriptions) ? v.descriptions[0] || v.description : v.description;
+    if (Array.isArray(v.highlights)) v.highlights = v.highlights[0] || '';
+  }
   const bl = fyBl(v.bullets);
   const diff = !String(v.title || '').trim() || !bl.length ? 'no title or no bullets' : fyHeadsDiffer(bl, heads);
   // the model's own colour / size never stays
@@ -330,7 +364,9 @@ async function fyAiAsk(sk, heads) {
   try { c = typeof clWithCat === 'function' ? clWithCat(() => clCtx()) : clCtx(); } catch (e) { c = null; }
   const fix = (f, t) => Object.assign(typeof clFix === 'function' ? clFix(f, t, c, F) : { text: t, fixed: [], left: [] }, { by: 'ai', cost: r.costUsd, style: null });
   CL.ai = { title: fix('title', String(v.title)), bullets: fix('bullets', bl), desc: fix('desc', String(v.description || '')), kw: fix('kw', String(v.kw || '')) };
-  if (v.highlights) CL.fyHlAi = String(v.highlights);
+  if (v.fellNote) CL.fyFell = v.fellNote;
+  if (v.highlights) { CL.fyHlAi = String(v.highlights); CL.ai.hl = { text: CL.fyHlAi, by: 'ai', fixed: [], left: [] }; }
+  else if (v.hlRules) CL.ai.hl = { text: v.hlRules, by: 'rules', written: true, fixed: [], left: [] };
   return { ok: true };
 }
 /** Use all with a family: its Item Highlights too (when the box is empty). */

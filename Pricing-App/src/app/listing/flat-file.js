@@ -1365,8 +1365,11 @@ function ffPatternSuggest(col) {
 function ffSuggestOf(col) {
   if (ffPatternCol(col)) return ffPatternSuggest(col);
   if (!col.valid) return '';
-  const text = ' ' + [CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join(' ').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' ';
-  const hit = col.valid.find(v => { const w = v.toLowerCase(); return text.includes(' ' + w + ' ') || text.includes(' ' + w + 's ') || (w.endsWith('y') && text.includes(' ' + w.slice(0, -1) + 'ies ')); });
+  // (3 Dec 2026) the title first — what it names is THIS listing's (Christmas); the bullets, description and search terms name many
+  // occasions in general ("weddings, birthday parties and housewarmings")
+  const norm = s => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' ';
+  const hitIn = text => col.valid.find(v => { const w = v.toLowerCase(); return text.includes(' ' + w + ' ') || text.includes(' ' + w + 's ') || (w.endsWith('y') && text.includes(' ' + w.slice(0, -1) + 'ies ')); });
+  const hit = hitIn(norm(CL.title)) || hitIn(norm([CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join(' ')));
   return hit || '';
 }
 // FBA / FBM: typed in step 3; else nothing (our listings' own way is offered as a one-click default)

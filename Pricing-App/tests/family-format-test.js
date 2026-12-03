@@ -173,11 +173,11 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     const L = C.getCL();
     const bl = L.ai.bullets.text;
     ok('Prepare: the same 5 headings, in the same order, the same style (CAPS + colon)', headsOf(C, bl).join(' ') === FAM.join(' ') && bl.length === 5, headsOf(C, bl).join(' '));
-    ok('…its own colour and size: SIZE: 90x60 Inch Rectangle, INCLUDES: 1 Tablecloth 90x60 Inch, DESIGN: … in Rust Orange', /^SIZE: 90x60 Inch Rectangle — fits a dining table/.test(bl[0]) && /^INCLUDES: 1 Tablecloth 90x60 Inch — folded/.test(bl[2]) && /^DESIGN: Marigold print in Rust Orange — goes with/.test(bl[4]), bl.join(' | '));
-    ok('…seating follows the size: the model (120x80) says "for six to eight people" → 90x60 "for four to six people" (the seating table), said under Fixed', /fits a dining table for four to six people, with an even drop/.test(bl[0]) && (L.ai.bullets.fixed || []).some(f => f === 'seating "six to eight" → "four to six" (90x60)'), (L.ai.bullets.fixed || []).join(' | '));
-    ok('…every other word as the model: MATERIAL and CARE word for word', bl[1] === CAPS('x', 'x', 'x')[1] && bl[3] === CAPS('x', 'x', 'x')[3]);
+    ok('…its own colour and size: SIZE: "A generous 90x60 inch rectangle tablecloth …", INCLUDES (the family\'s own sentence, its size), DESIGN: … Rust Orange', /^SIZE: A generous 90x60 inch rectangle tablecloth/.test(bl[0]) && /^INCLUDES: 1 Tablecloth 90x60 Inch — folded/.test(bl[2]) && /^DESIGN: This Rust Orange tablecloth/.test(bl[4]), bl.join(' | '));
+    ok('…seating from the seating table for its own size: 90x60 → "seats 4–6 people" (the model\'s 120x80 "six to eight" never stays)', /seats 4–6 people/.test(bl[0]) && !/six to eight/.test(bl.join(' ')), bl[0]);
+    ok('…MATERIAL and CARE: the family\'s headings, the sentence after them written from the facts (cotton; the family\'s care "Machine wash cold …")', /^MATERIAL: Soft, breathable cotton/.test(bl[1]) && /^CARE: .*Machine wash cold with like colours; tumble dry low; iron warm\./.test(bl[3]) && bl.every(b => b.length <= 250), [bl[1], bl[3]].join(' | '));
     ok('…the title in the family\'s order with its own facts: "Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch"', L.ai.title.text === 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch', L.ai.title.text);
-    ok('…the description: the same 3 paragraphs, its own colour and size', L.ai.desc.text.split(/\n\s*\n/).length === 3 && /^A Rust Orange tablecloth, 90 ?x ?60 inches/.test(L.ai.desc.text), L.ai.desc.text);
+    ok('…the description: 2–4 paragraphs, 800–1,500 characters, its own colour and size, the brand line', (() => { const d = L.ai.desc.text, n = d.split(/\n\s*\n/).length; return n >= 2 && n <= 4 && d.length >= 800 && d.length <= 1500 && /Rust Orange tablecloth/.test(d) && /90x60 inches/.test(d) && /From Ridhi/.test(d); })(), L.ai.desc.text);
     const txt = allText(L);
     ok('NO other child\'s colour (Natural Sage, Indigo Blue, Sage Garden, Moss Green) in any field', OTHER_COLOURS.every(c => !new RegExp(c, 'i').test(txt)), OTHER_COLOURS.filter(c => new RegExp(c, 'i').test(txt)));
     ok('NO other child\'s size (120x80, 70) in any field', !/120 ?x ?80|80 ?x ?120|\b70\b/i.test(txt), txt.match(/120 ?x ?80|\b70\b/i));
@@ -193,7 +193,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     const chk = rows.map(r => C.fyRowCheck(r, C.ffRows()));
     ok('step 3 (Existing listing): both rows "Family format ✓" — 90x60 and 120x80 each with only their own size', chk.length === 2 && chk.every(x => x && x.ok), JSON.stringify(chk));
     const r120 = rows.find(r => /120x80/.test(r.size));
-    ok('…each row\'s seating its own: the 120x80 row "for eight to ten people", the 90x60 row "four to six"', /for eight to ten people/.test(C.ffContent(r120).bullets[0]) && /for four to six people/.test(C.ffContent(rows.find(r => r !== r120)).bullets[0]), C.ffContent(r120).bullets[0]);
+    ok('…each row\'s seating its own: the 120x80 row "seats 8–10 people", the 90x60 row "4–6"', /seats 8–10 people/.test(C.ffContent(r120).bullets[0]) && /seats 4–6 people/.test(C.ffContent(rows.find(r => r !== r120)).bullets[0]), C.ffContent(r120).bullets[0]);
     ok('…the line: "All 2 rows follow the family\'s format (…, 5 headings) ✓"', /All 2 rows follow the family's format \(RTC30[5-7]-[0-9R]+, 5 headings\) ✓/.test(strip(C.fyRowsLine(C.ffRows()))), strip(C.fyRowsLine(C.ffRows())));
     // the compare view: the new row next to the model and one more sibling, headings aligned, the facts marked
     const cmp = C.fyCompareHtml(rows[0], C.ffRows());
@@ -208,7 +208,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     ok('"Use RTC308-12080 as the model" → the model is RTC308-12080 (picked), its headings "Size – / Material – …"', sk.model.m.sku === 'RTC308-12080' && sk.picked && sk.heads.join(' ') === 'Size – Material – Includes – Care – Design –', sk.heads.join(' '));
     await C.clPrepare();
     const bl = C.getCL().ai.bullets.text;
-    ok('Prepare again: written in that format — "Size – 90x60 Inch Rectangle, …", "Design – Marigold print in Rust Orange."', C.fyHeadsOf(bl).join(' ') === 'Size – Material – Includes – Care – Design –' && /^Size – 90x60 Inch Rectangle, fits/.test(bl[0]) && bl[4] === 'Design – Marigold print in Rust Orange.', bl.join(' | '));
+    ok('Prepare again: written in that format — "Size – A generous 90x60 inch …", "Design – This Rust Orange tablecloth …"', C.fyHeadsOf(bl).join(' ') === 'Size – Material – Includes – Care – Design –' && /^Size – A generous 90x60 inch rectangle/.test(bl[0]) && /^Design – This Rust Orange tablecloth/.test(bl[4]), bl.join(' | '));
     C.getCL().fyModel = ''; C.FY.memo.k = '';
     ok('…the pick undone → the majority again', C.fyFamily().heads.join(' ') === FAM.join(' '));
     C.fySetOn(false);
@@ -233,7 +233,8 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     const q = AIR.calls.find(x => x.task === 'follow_family');
     const d = q ? JSON.parse(q.d) : {};
     ok('ONE AI question, follow_family, with the skeleton\'s headings, the model\'s text and this child\'s facts (Rust Orange, 90x60 Inch, Rectangle) and the model\'s (was)', AIR.calls.length === 1 && d.heads.join(' ') === FAM.join(' ') && d.model.bullets.length === 5 && d.ours.colour === 'Rust Orange' && d.ours.size === '90x60 Inch' && d.ours.shape === 'Rectangle' && d.was.colour === 'Natural Sage', JSON.stringify(d).slice(0, 400));
-    ok('an answer with bullet 3 "Includes:" (not "INCLUDES:") → REJECTED; written by our rules; said', L.fy.note && /rejected: bullet 3 heading "Includes:" vs family "INCLUDES:"/.test(L.fy.note) && L.ai.bullets.by === 'rules' && C.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' '), L.fy.note);
+    // (3 Dec 2026) the answer is judged bullet by bullet: the one with the wrong heading is written by our rules, the other 4 kept; said
+    ok('an answer with bullet 3 "Includes:" (not "INCLUDES:") → THAT bullet written by our rules (the family\'s "INCLUDES:"), the other 4 the AI\'s; said', /1 of the AI's 5 bullets did not pass our checks/.test(L.fy.note) && /^INCLUDES: /.test(L.ai.bullets.text[2]) && C.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' ') && /a warm colour for autumn/.test(L.ai.bullets.text[4]), L.fy.note);
     AIR.answer.follow_family = good;
     D = await setup();
     L = await newChild(D, 'RTC305-12080', 'Rust Orange', '90x60');
@@ -324,7 +325,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     await E.clClone('RTC308-12080');
     Object.assign(E.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
     await E.clAiWrite({ prep: true });
-    ok('OFF: Prepare is the old one — the copied SKU\'s own text ("Size – …"), word for word what the old Prepare gives; no family note', !L.fy && JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => L.ai[f].text)) === JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => E.getCL().ai[f].text)) && /^Size – 90x60 Inch Rectangle/.test(L.ai.bullets.text[0]) && /^Prepared: 4 of 4 texts suggested/.test(L.msg), L.ai.bullets.text.join(' | '));
+    ok('OFF: Prepare is the old one — no family: the copied SKU\'s own format ("Size – …"), the same as Prepare without a family gives; no family note', !L.fy && JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => L.ai[f].text)) === JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => E.getCL().ai[f].text)) && /^Size – A generous 90x60 inch rectangle/.test(L.ai.bullets.text[0]) && /^Prepared: 4 of 4 texts suggested/.test(L.msg), L.ai.bullets.text.join(' | '));
     Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309', parentSku: 'RTC309-P' }); D.ffMakeSkus();
     ok('OFF: step 3 has no family checks (no line, no mark, no warning) and the rows\' text is not changed by seating', D.fyRowsLine(D.ffRows()) === '' && D.ffRows().filter(r => !r.parent).every(r => D.fyRowCheck(r, D.ffRows()) === null) && D.fyBase() === null);
     D.fySetOn(true);
@@ -347,14 +348,16 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     ok('no rule for the size → kept and flagged "Check seating line: the description says "six to eight" — no seating rule for 84x60"', no.value === 'Fits six to eight people.' && no.left[0] === 'Check seating line: the description says "six to eight" — no seating rule for 84x60', no.left.join(' | '));
     L0: {
       const L = await newChild(D, 'RTC305-12080', 'Rust Orange', '84x60');
-      ok('Prepare for 84x60 (no rule): bullet 1 keeps "six to eight", flagged with its checks', /for six to eight people/.test(L.ai.bullets.text[0]) && (L.ai.bullets.left || []).includes('Check seating line: bullet 1 says "six to eight" — no seating rule for 84x60') && D.clAiCheck('bullets').fails.some(f => /^Check seating line/.test(f)), (L.ai.bullets.left || []).join(' | '));
+      ok('Prepare for 84x60 (no rule): no seating sentence at all — never guessed', !/seats|people|guests/.test(L.ai.bullets.text[0]) && !(L.ai.bullets.left || []).some(x => /seating/.test(x)), L.ai.bullets.text[0]);
     }
-    // step 3: a row with no rule → Check rows says it (a warning)
+    // step 3: prepared at 90x60 ("seats 4–6 people"); a row with no rule → Check rows says it (a warning)
+    await newChild(D, 'RTC305-12080', 'Rust Orange', '90x60');
     D.clAiUseAll();
     Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '84x60\n90x60', prefix: 'RTC', design: '309', parentSku: 'RTC309-P' }); D.ffMakeSkus();
     const w = D.ffCheck().warns.filter(x => /^Check seating line/.test(x.msg));
-    ok('step 3: the 84x60 row is flagged "Check seating line" (a warning, not an error); the 90x60 row gets "four to six"', w.length >= 1 && w.every(x => /84x60/.test(x.msg)) && /four to six/.test(D.ffContent(D.ffRows().find(r => r.size === '90x60')).bullets[0]), w.map(x => x.sku + ' ' + x.msg).join(' | '));
-    // the table in the card, edited and saved for the team
+    ok('step 3: the 84x60 row is flagged "Check seating line" (a warning, not an error); the 90x60 row "seats 4–6 people"', w.length >= 1 && w.every(x => /84x60/.test(x.msg)) && /seats 4–6 people/.test(D.ffContent(D.ffRows().find(r => r.size === '90x60')).bullets[0]), w.map(x => x.sku + ' ' + x.msg).join(' | '));
+    // the table in the card, edited and saved for the team (the new child at 84x60 again: no rule for it)
+    D.getCL().size = '84x60';
     D.setClWizard(true); D.getCL().step = 2;
     let h = html(D);
     ok('the card shows the table (Sizes · Seats), each row editable, Add a row / Save / Back to the default', /data-fy-seats/.test(h) && (h.match(/data-fy-seat="\d+\|0"/g) || []).length === 7 && /data-fy="seatadd"/.test(h) && /data-fy="seatsave"/.test(h) && /data-fy="seatdef"/.test(h) && /84x60: no rule — check the seating line/.test(strip(h)));
@@ -363,7 +366,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     D.fySeatInput({ dataset: { fySeat: '7|1' }, value: '4–6' });
     await D.fyClick({ dataset: { fy: 'seatsave' } });
     ok('a row added (84x60 / 80x60 → 4–6) and saved: shared for the team (history/fyseats), used at once', D.fySeatsFor('84x60') === '4–6' && D.saved['history/fyseats'] && D.saved['history/fyseats'].rows.length === 8 && D.saved['history/fyseats'].rows[7].sizes === '84x60 / 80x60'
-      && /four to six/.test(D.ffContent(D.ffRows().find(r => r.size === '84x60')).bullets[0]), JSON.stringify(D.saved['history/fyseats']));
+      && /seats 4–6 people/.test(D.ffContent(D.ffRows().find(r => r.size === '84x60')).bullets[0]), JSON.stringify(D.saved['history/fyseats']));
     const D2 = await setup();
     D2.saved['history/fyseats'] = D.saved['history/fyseats'];
     await D2.clClone('RTC305-12080'); await wait(5);
@@ -383,9 +386,9 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     D.setClWizard(false);
     await D.clPrepare();
     const L = D.getCL();
-    ok('the new child typed "60x90": its title and bullets keep "60x90" exactly as typed (never turned round to 90x60), no "60x90 → 90x60" under Fixed', /Tablecloth 60x90 Inch$/.test(L.ai.title.text) && /^SIZE: 60x90 Inch Rectangle/.test(L.ai.bullets.text[0]) && /^INCLUDES: 1 Tablecloth 60x90 Inch/.test(L.ai.bullets.text[2])
+    ok('the new child typed "60x90": its title and bullets keep "60x90" exactly as typed (never turned round to 90x60), no "60x90 → 90x60" under Fixed', /Tablecloth 60x90 Inch$/.test(L.ai.title.text) && /^SIZE: A generous 60x90 inch rectangle/.test(L.ai.bullets.text[0]) && /^INCLUDES: 1 Tablecloth 60x90 Inch/.test(L.ai.bullets.text[2])
       && !['title', 'bullets', 'desc', 'kw'].some(f => (L.ai[f].fixed || []).some(x => /→ 90 ?x ?60/.test(x))) && !/90x60/.test(L.ai.bullets.text.join(' ')), L.ai.title.text + ' | ' + L.ai.bullets.text[0]);
-    ok('…seating works with either order: 60x90 = 90x60 → "four to six people"', /for four to six people/.test(L.ai.bullets.text[0]) && D.fySeatsFor('60x90') === D.fySeatsFor('90x60') && D.fySeatsFor('80x120') === D.fySeatsFor('120x80'), L.ai.bullets.text[0]);
+    ok('…seating works with either order: 60x90 = 90x60 → "seats 4–6 people"', /seats 4–6 people/.test(L.ai.bullets.text[0]) && D.fySeatsFor('60x90') === D.fySeatsFor('90x60') && D.fySeatsFor('80x120') === D.fySeatsFor('120x80'), L.ai.bullets.text[0]);
     ok('…the copied sibling\'s own "80x120" text in the family is never changed or flagged', D.fyFamily().rows.filter(r => /80x120/.test(r.m.t)).length === 2 && !D.fyWrongOf({ title: T('Natural Sage', 'Rectangle', '80x120') }).length);
   }
 
@@ -484,13 +487,16 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     const G = new Function(gs + '\n;return { AI_SYSTEM, AI_TASKS, aiPageFacts_, aiShapePage_ };')();
     const one = s => s.replace(/'\s*\n\s*'\s*/g, ' ').replace(/\s+/g, ' ');
     const sys = one(G.AI_SYSTEM);
-    ok('a page task with its answer shape (title, bullets, description, kw, highlights)', G.AI_TASKS.follow_family && G.AI_TASKS.follow_family.page && Object.keys(G.AI_TASKS.follow_family.schema.properties).join() === 'title,bullets,description,kw,highlights,why');
-    ok('the prompt: only the facts change; every heading exactly, in order; never a FACTS.was value', /FOLLOW THE FAMILY \(task follow_family/.test(sys) && /by changing ONLY the facts/.test(sys) && /each starting with exactly its heading from FACTS\.heads in the same order/.test(sys) && /Never add, remove, rename or reorder a heading; never write a FACTS\.was value/.test(sys));
+    // (3 Dec 2026) THE WRITING: options per bullet, 2 descriptions, 3 highlights (Sellora judges each, its rules' text for one that fails)
+    ok('a page task with its answer shape (title, bullets = options per bullet, descriptions, kw, highlights)', G.AI_TASKS.follow_family && G.AI_TASKS.follow_family.page && Object.keys(G.AI_TASKS.follow_family.schema.properties).join() === 'title,bullets,descriptions,kw,highlights,why' && G.AI_TASKS.follow_family.schema.properties.bullets.items.type === 'array');
+    ok('the prompt: the title with only the facts changed; every heading exactly, in order, only the sentence after it written (THE WRITING); never a FACTS.was value', /FOLLOW THE FAMILY \(task follow_family/.test(sys) && /The TITLE: the model's with ONLY the facts changed/.test(sys) && /each starting with exactly its heading from FACTS\.heads in the same order/.test(sys) && /ONLY the sentence after the heading is written/.test(sys) && /Never add, remove, rename or reorder a heading; never write a FACTS\.was value/.test(sys));
     const f = G.aiPageFacts_('follow_family', 'SP', { d: JSON.stringify({ heads: FAM, model: { title: KIDS[0].t, bullets: KIDS[0].bl, description: KIDS[0].d, kw: KIDS[0].kw }, ours: { colour: 'Rust Orange', size: '90x60 Inch', shape: 'Rectangle' }, was: { colour: 'Natural Sage', size: '120x80' } }) });
     ok('its facts: the headings, the model\'s text (description line breaks kept), ours, was', f.ok && f.facts.heads.join(' ') === FAM.join(' ') && f.facts.model.bullets.length === 5 && /\n\n/.test(f.facts.model.description) && f.facts.ours.colour === 'Rust Orange' && f.facts.was.colour === 'Natural Sage', JSON.stringify(f).slice(0, 300));
     ok('…no colour and no size: refused in plain words (no Claude call)', /Type the new colour or size first/.test(G.aiPageFacts_('follow_family', 'SP', { d: JSON.stringify({ heads: FAM, model: { title: 't', bullets: ['SIZE: a b'] }, ours: {} }) }).reason));
     const ans = bl => G.aiShapePage_('follow_family', { title: 'T', bullets: bl, description: 'd', kw: 'k', highlights: 'h' }, f);
-    ok('the answer: a changed heading → refused ("The AI changed the family\'s headings"); the same headings → kept', !ans(['Size: x', 'MATERIAL: x', 'INCLUDES: x', 'CARE: x', 'DESIGN: x']).ok && /changed the family's headings/.test(ans(['Size: x', 'MATERIAL: x', 'INCLUDES: x', 'CARE: x', 'DESIGN: x']).reason)
+    // a bullet whose heading changed loses that option (Sellora then writes it by its rules); every bullet changed or a missing bullet → refused
+    ok('the answer: a changed heading → that option dropped; all changed or one missing → refused ("The AI changed the family\'s headings"); the same headings → kept', JSON.stringify(ans(['Size: x', 'MATERIAL: x', 'INCLUDES: x', 'CARE: x', 'DESIGN: x']).result.bullets[0]) === '[]'
+      && !ans(['Size: x', 'Material: x', 'Includes: x', 'Care: x', 'Design: x']).ok && /changed the family's headings/.test(ans(['Size: x', 'Material: x', 'Includes: x', 'Care: x', 'Design: x']).reason)
       && ans(FAM.map(x => x + ' text')).ok && !ans(FAM.slice(0, 4).map(x => x + ' text')).ok);
     ok('the status answer lists the tasks (Sellora asks follow_family only when it is there)', /limitUsd: st\.limit, tasks: Object\.keys\(AI_TASKS\) \}/.test(gs));
   }

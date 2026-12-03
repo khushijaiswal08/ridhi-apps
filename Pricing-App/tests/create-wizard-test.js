@@ -167,8 +167,9 @@ require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new
     await D.cnGenerate();
     const g = D.cnS().gen;
     ok('(a) an AI title with "Hand Block Print": taken out ("Removed …" under Fixed)', g.by === 'ai' && g.titles[0].text === 'Ridhi Activated Charcoal Moisture Absorber 10.5 oz, Pack of 10' && g.titles[0].fixed.some(f => /Removed "Hand Block Print"/.test(f)), JSON.stringify(g.titles[0]));
-    ok('(a) …"Inch", cotton, a shape: flagged in plain words, never left unsaid', D.cnJudge('title', g.titles[1].text).fails.some(f => /says “Inch” — the size is 10\.5 oz/.test(f)) && D.cnJudge('bullet', g.bullets[0].text).fails.some(f => /says “cotton” — the material is Activated Charcoal/.test(f))
-      && D.cnJudge('bullet', g.bullets[1].text).fails.some(f => /says “Rectangle” — no shape was given/.test(f)), JSON.stringify([D.cnJudge('title', g.titles[1].text).fails, D.cnJudge('bullet', g.bullets[0].text).fails]));
+    ok('(a) …"Inch", cotton, a shape: flagged in plain words, never left unsaid', D.cnJudge('title', g.titles[1].text).fails.some(f => /says “Inch” — the size is 10\.5 oz/.test(f)) 
+      // (3 Dec 2026) an AI bullet that says "cotton" (not this product's material) is not used — our rules' bullet instead; the shape word is still flagged
+      && !/cotton/i.test(g.bullets[0].text) && g.picked.bullets === 'mixed' && D.cnJudge('bullet', g.bullets[1].text).fails.some(f => /says “Rectangle” — no shape was given/.test(f)), JSON.stringify([D.cnJudge('title', g.titles[1].text).fails, D.cnJudge('bullet', g.bullets[0].text).fails]));
     ok('(a) …the AI was told it is not a textile, with the pack and the size in its own unit', (() => { const d = JSON.parse(AIR.calls.find(q => q.task === 'new_listing').d); return d.ours.textile === false && d.ours.pack === 'Pack of 10' && d.ours.size === '10.5 oz' && !/Hand Block Print/.test(d.order); })());
     AIR.answer = null;
   }
