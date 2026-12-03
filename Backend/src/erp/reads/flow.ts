@@ -59,6 +59,9 @@ export function loadFlowPage(htmlPath: string, storage: Record<string, string> =
     fetch: async () => { throw new Error('flow read: no network from the server copy of the page'); },
     dToday: () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10), AUDIT_OFF: true, ME: { email: 'server@rone', admin: true },
     prompt: () => null, confirm: () => false, alert: () => {},
+    // the page's own helpers from core/setup.js (outside the loaded block), exactly as written there; used while working rows out
+    nf: (v: unknown) => (v == null || v === '' ? '' : Number(v).toLocaleString('en-US')),
+    esc: (s: unknown) => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' } as Record<string, string>)[c]),
   };
   const stubbed = new Set<string>(['document', 'window', 'navigator', 'location', 'history', 'auth', 'db', '$']);
   const G = new Proxy({}, {
