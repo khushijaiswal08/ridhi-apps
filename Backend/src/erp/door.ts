@@ -22,6 +22,7 @@ import { acceptPrinterDelivery } from './actions/accept-printer-delivery.ts';
 import { qcPass } from './actions/qc-pass.ts';
 import { jobWorkCorrection } from './actions/job-work-correction.ts';
 import { freezePayout } from './actions/freeze-payout.ts';
+import { jobWorkDeps } from './actions/job-work-deps.ts';
 
 /* actions that need ONE database transaction as the person (the direct link); without it they say they are off */
 const TX_ACTIONS: Record<string, (email: string, p: any, deps: any) => Promise<any>> = {
@@ -158,7 +159,9 @@ export async function erpDoor(d: DoorDeps, action: string, rawBody: string): Pro
         : name === 'approve-vendor-order' ? (txDeps ? () => approveVendorOrder(email, p, txDeps) : off)
         // one database transaction as this person (the direct link); without it the action says it is off
         : name === 'due-receive' ? (d.tx ? () => dueReceive(email, p, { tx: d.tx!, now }) : () => Promise.reject(new Error('Due receive is not switched on on this server.')))
-        : TX_ACTIONS[name] ? (d.tx ? () => TX_ACTIONS[name](email, p, { tx: d.tx!, now, perms: (e: string) => permsOf(d, e) })
+        : TX_ACTIONS[name] ? (d.tx ? () => TX_ACTIONS[name](email, p, { tx: d.tx!, now, perms: (e: string) => permsOf(d, e),
+            // job-work-correction only: the page lookups it reads through its own transaction (skuOf / orderCapErr not ported)
+            ...(name === 'job-work-correction' ? jobWorkDeps(email, now) : {}) })
           : () => Promise.reject(new Error(`"${name}" is not switched on on this server.`)))
         : null;
       if (!go) return { ok: false, error: `The door has no "${action}".` };
