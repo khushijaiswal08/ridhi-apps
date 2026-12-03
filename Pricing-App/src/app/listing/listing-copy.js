@@ -17,7 +17,7 @@
  * Nothing here sends anything. Every name starts with cpy / CPY. */
 
 const CPY_HL_MAX = 125;
-const CPY_B_MIN = 180, CPY_B_MAX = 250, CPY_B_HARD = 500;
+const CPY_B_MIN = 300, CPY_B_MAX = 450, CPY_B_HARD = 500;          // (3 Dec 2026, 2nd) longer, richer bullets
 const CPY_D_MIN = 800, CPY_D_MAX = 1500;
 const CPY_SEP_DEF = ' | ';
 // Claims we never make (Amazon's prohibited / unsupported claims), sale and shipping words, emojis
@@ -34,6 +34,9 @@ const CPY_KW_CLAIM = /^(?:wrinkle|wrinkles|waterproof|water|stain|stains|spill|s
 const CPY_STYLE = ['farmhouse', 'boho', 'bohemian', 'rustic', 'vintage', 'modern', 'cottage', 'country', 'coastal', 'traditional', 'classic', 'minimalist', 'shabby', 'chic', 'french', 'mediterranean', 'indian', 'ethnic'];
 const CPY_OCC = { party: 'parties', parties: 'parties', wedding: 'weddings', weddings: 'weddings', birthday: 'birthdays', birthdays: 'birthdays', picnic: 'picnics', picnics: 'picnics',
   buffet: 'buffets', banquet: 'banquets', brunch: 'brunches', housewarming: 'housewarmings', shower: 'bridal showers', showers: 'bridal showers', reception: 'receptions', receptions: 'receptions' };
+// a PPC / scout word as written (singular) → a phrase that keeps it whole, so the word itself is in the text
+const CPY_OCC_ONE = { party: 'party tables', wedding: 'wedding celebrations', birthday: 'birthday parties', picnic: 'picnic lunches', buffet: 'buffet spreads', banquet: 'banquet tables',
+  brunch: 'brunch with friends', housewarming: 'housewarming parties', shower: 'shower brunches', reception: 'reception tables' };
 const CPY_ROOM = { kitchen: 'the kitchen', dining: 'the dining room', patio: 'the patio', outdoor: 'outdoor tables', garden: 'the garden', restaurant: 'restaurants', cafe: 'cafés' };
 // The competitors' themes we can speak to — only when the fact behind it is ours (learnt as themes, never as wording)
 const CPY_THEMES = [
@@ -145,26 +148,24 @@ function cpyThemes(comps) {
 function cpyKinds(W) {
   const all = (W.ppc || []).concat(W.scout || []).map(x => x.w);
   const styles = [...new Set(all.filter(w => CPY_STYLE.includes(w)))].slice(0, 3);
-  const occ = [...new Set(all.map(w => CPY_OCC[w]).filter(Boolean))];
+  const occ = [...new Set(all.map(w => CPY_OCC_ONE[w] || CPY_OCC[w]).filter(Boolean))];
   const rooms = [...new Set(all.map(w => CPY_ROOM[w]).filter(Boolean))].slice(0, 3);
   return { styles, occ, rooms };
 }
 
-/* ----- ITEM HIGHLIGHTS ----- */
-/** True phrases, in the order the competitors stress them (then ours): → [phrase] */
-function cpyHlPhrases(f, W, themes) {
-  const K = cpyKinds(W);
-  const by = {
-    hand: f.block ? (f.india ? 'Hand Block Printed in India' : 'Hand Block Printed') : f.hand ? 'Hand Printed' : '',
-    soft: f.mat ? (f.natural ? `Soft, Breathable ${cpyCap(f.mat)}` : cpyCap(f.mat)) : '',
-    wash: f.wash ? 'Machine Washable' : '',
-    fit: f.seats ? `Seats ${f.seats}` : '',
-    style: K.styles.length ? `${K.styles.slice(0, 2).map(cpyCap).join(' & ')} Style` : '',
-    occasion: f.table ? 'Everyday to Holiday Dining' : '',
-    gift: f.textile ? 'Lovely Hostess Gift' : '',
-  };
-  const order = ['hand'].concat((themes || []).filter(k => by[k] && k !== 'hand')).concat(['hand', 'soft', 'wash', 'fit', 'style', 'occasion', 'gift'].filter(k => !(themes || []).includes(k)));
-  return [...new Set(order.map(k => by[k]).filter(Boolean))];
+/* ----- ITEM HIGHLIGHTS (3 Dec 2026, 2nd): ONE natural keyword phrase, generic — no colour, size, seats, brand or gift fluff; no "|".
+ * [Decorative + style / pattern / print / material words] + [product phrase] + "for" + [uses / rooms], [occasions] + "Decor", Title Case,
+ * ≤ 125 characters and most of the space used (110–125), e.g. our team's "Decorative Boho Floral Farmhouse Reusable Card Table Cloth for
+ * Dining, Kitchen, Wedding Thanksgiving Christmas Mahjong Decor". Words: PPC + scout words, the competitors' themes, our facts — only true. */
+const CPY_HL_OCC = { weddings: 'Wedding', parties: 'Party', birthdays: 'Birthday', picnics: 'Picnic', buffets: 'Buffet', banquets: 'Banquet', brunches: 'Brunch', housewarmings: 'Housewarming', 'bridal showers': 'Shower', receptions: 'Reception' };
+const CPY_HL_ROOM = { 'the kitchen': 'Kitchen', 'the dining room': 'Dining', 'the patio': 'Patio', 'outdoor tables': 'Outdoor', 'the garden': 'Garden', restaurants: 'Restaurant', 'cafés': 'Cafe' };
+// The table words a product's highlight says it as (a keyword phrase that is not the title's own word)
+const CPY_HL_PROD = [[/tablecloth|table cover/i, f => `${f.round ? 'Round ' : f.shapeLow ? cpyCap(f.shapeLow) + ' ' : ''}Table Cloth`], [/napkin/i, () => 'Cloth Napkins'], [/runner/i, () => 'Table Runner'], [/placemat|place mat/i, () => 'Placemats'], [/pillow|cushion/i, () => 'Throw Pillow Cover']];
+// Style / occasion / room words the competitors' own text uses (a theme — the word, never their sentence)
+function cpyCompWords(comps) {
+  const text = ' ' + (comps || []).map(cp => [cp.title].concat(cp.bullets || [], [cp.hl || '']).join(' ')).join(' ').toLowerCase().replace(/[^a-z ]+/g, ' ') + ' ';
+  const has = w => text.includes(' ' + w + ' ');
+  return { styles: CPY_STYLE.filter(has), occ: Object.keys(CPY_OCC).filter(has).map(w => CPY_OCC[w]), rooms: Object.keys(CPY_ROOM).filter(has).map(w => CPY_ROOM[w]) };
 }
 /** Is a text the title again (or nearly)? Most of its words are the title's. */
 function cpyNearTitle(text, title) {
@@ -173,77 +174,104 @@ function cpyNearTitle(text, title) {
   const same = a.filter(w => t.has(w.replace(/(ed|s)$/, ''))).length;
   return same / a.length >= 0.6 || cpyLine(text).toLowerCase() === cpyLine(title).toLowerCase();
 }
-/** Item Highlights: 3–5 phrases joined as the family / competitors do (" | " or ", "), ≤ 125, never the title again. */
 function cpyHl(f, W, themes, o) {
   o = o || {};
-  const sep = o.sep || CPY_SEP_DEF, max = o.max || CPY_HL_MAX;
-  let ph = cpyHlPhrases(f, W, themes).slice(0, 5);
-  const join = l => l.join(sep);
-  while (ph.length > 3 && join(ph).length > max) ph = ph.slice(0, -1);
-  while (ph.length > 1 && join(ph).length > max) ph = ph.slice(0, -1);
-  // never the title again: the phrase most like the title goes first
-  while (ph.length > 3 && cpyNearTitle(join(ph), o.title)) {
-    const worst = ph.map(p => [p, cpyNearTitle(p, o.title) ? 1 : 0]).sort((a, z) => z[1] - a[1])[0][0];
-    ph = ph.filter(p => p !== worst);
-  }
-  return join(ph);
+  const max = o.max || CPY_HL_MAX, K = cpyKinds(W), C = cpyCompWords(o.comps);
+  const uniq = l => [...new Set(l.filter(Boolean))];
+  const styles = uniq(K.styles.concat(C.styles)).map(cpyCap);
+  const matWord = f.mat ? cpyCap(f.mat.replace(/\d+\s?%/g, '').replace(/\s+/g, ' ').trim()) : '';
+  const print = f.block ? 'Hand Block Printed' : f.hand ? 'Hand Printed' : '';
+  const prodHit = CPY_HL_PROD.find(([re]) => re.test(f.prod) || re.test(f.pt.replace(/_/g, ' ')));
+  const prod = prodHit ? prodHit[1](f) : f.prod;
+  const uses = f.table ? uniq(['Dining', 'Kitchen'].concat(K.rooms.concat(C.rooms).map(r => CPY_HL_ROOM[r]))) : [];
+  const occWord = x => CPY_HL_OCC[x] || cpyCap((Object.keys(CPY_OCC_ONE).find(k => CPY_OCC_ONE[k] === x) || ''));
+  const occ = f.textile ? uniq(K.occ.concat(C.occ).map(occWord).concat(['Party', 'Holiday', 'Birthday', 'Picnic', 'Buffet', 'Everyday'])) : [];
+  // what is in: [kind, words…] per part; the first of each part always, the rest added while the phrase fits
+  const sel = { pre1: ['Decorative', styles[0]], pre2: [], kind: f.kind ? cpyCap(f.kind) : '', print, mat: matWord, reuse: f.table ? 'Reusable' : '', wash: '', uses: uses.slice(0, 2), occ: occ.slice(0, 1) };
+  const make = s => {
+    const pre = uniq(s.pre1.concat([s.kind], s.pre2, [s.print, s.mat, s.wash, s.reuse]));
+    const tail = s.uses.length ? ` for ${s.uses.concat(s.occ.length ? [s.occ.join(' ')] : []).join(', ')}` : s.occ.length ? ` for ${s.occ.join(' ')}` : '';
+    return `${pre.join(' ')} ${prod}${tail}${f.table ? ' Decor' : ''}`.replace(/\s+/g, ' ').trim();
+  };
+  // more words while they fit: the next occasion, the next style, the next use, in turn
+  const more = [];
+  for (let i = 1; i < 8; i++) { if (occ[i]) more.push(['occ', occ[i]]); if (styles[i]) more.push(['pre2', styles[i]]); if (uses[i + 1]) more.push(['uses', uses[i + 1]]); }
+  more.forEach(([k, w]) => { const t = Object.assign({}, sel, { [k]: sel[k].concat([w]) }); if (make(t).length <= max) Object.assign(sel, t); });
+  let hl = make(sel);
+  // over the limit even so: the optional words go, the last first
+  for (const k of ['wash', 'reuse', 'mat', 'kind']) { if (hl.length <= max) break; sel[k] = ''; hl = make(sel); }
+  return hl;
 }
-// The family's / competitors' separator: " | " or ", "
+// (kept for older drafts' family highlights) the separator a text uses
 const cpySepOf = texts => { const t = (texts || []).filter(Boolean).join(' '); return /\s\|\s/.test(t) || !t ? CPY_SEP_DEF : /,\s/.test(t) ? ', ' : CPY_SEP_DEF; };
 
-/* ----- BULLET POINTS: BENEFIT → FACT → USE ----- */
+/* ----- BULLET POINTS (3 Dec 2026, 2nd): 300–450 characters — BENEFIT → 2–3 concrete facts / details → who / where / when → a small
+ * reassurance (fit, care when known). What the buyer sees and feels, how it looks on the table, the tables / rooms / occasions, the decor
+ * styles it pairs with, what is in the pack. PPC / scout words woven in once (each in one bullet only). ----- */
+const CPY_STYLE_DEF = ['boho', 'farmhouse', 'cottage', 'rustic', 'modern'];
 /** The sentences of one purpose, best first (falsy = a fact we do not have: left out). */
 function cpyPieces(purpose, f, K, used) {
-  const L = f.low, col = f.colour, mat = f.matLow || 'fabric', styles = K.styles, occ = K.occ, rooms = K.rooms;
-  const styleTxt = styles.length ? cpyList(styles) : '';
+  const L = f.low, col = f.colour, mat = f.matLow || 'fabric', occ = K.occ, rooms = K.rooms;
+  const styles = [...new Set(K.styles.concat(K.compStyles || [], CPY_STYLE_DEF))].slice(0, 5);
+  const matBase = f.mat ? f.mat.replace(/\d+\s?%/g, '').trim().toLowerCase() : '';
   switch (purpose) {
     case 'fit': return [
-      f.sizeAdj && `A generous ${f.sizeAdj}${f.shapeLow ? ' ' + f.shapeLow : ''} ${L} that drapes neatly over the edges and frames every place setting.`,
-      !f.sizeAdj && `A ${L} that dresses up the table and frames every place setting.`,
-      f.seats && `It seats ${f.seats} people comfortably.`,
+      f.sizeAdj ? `A generous ${f.sizeAdj}${f.shapeLow ? ' ' + f.shapeLow : ''} ${L} that drapes neatly over the edges and frames every place setting.` : `A ${L} that dresses up the table and frames every place setting.`,
+      f.seats && `It seats ${f.seats} people comfortably, with room for plates, glasses and a centerpiece.`,
       `You get ${f.one.charAt(0).toLowerCase() + f.one.slice(1)}${col ? ` in ${col}` : ''}, ready to set the table.`,
-      f.table && 'Measure your table first and allow a 6 to 12 inch drop on each side.',
+      f.table && 'Measure your table first and allow a 6 to 12 inch drop on each side for a tailored look.',
+      f.table && 'Between two sizes? The larger one gives a fuller, more graceful fall at the corners.',
     ];
     case 'design': return [
       f.design ? `The ${f.design}${f.kind && !cpyHas(f.design, f.kind) ? ' ' + f.kind : ''} pattern in ${col || 'its colors'} brings real character to your table.`
         : col ? `This ${col} ${L} brings ${f.hand ? 'the warmth of real handcraft' : 'fresh character'} to your table.` : f.hand ? 'Bring the warmth of real handcraft to your table.' : 'Bring fresh character to your table.',
       f.block && `Every ${L} is hand block printed${f.india ? ' by artisans in India' : ''} with carved wooden blocks, so each piece carries small variations that make it one of a kind.`,
-      'No two pieces are ever exactly the same.',
+      'The print looks crisp across the whole table and adds color without overpowering your plates.',
+      'It sits happily beside plain white dishes, wood and rattan, or bold patterned tableware.',
+      f.hand && 'No two pieces are exactly alike, a sign of real handwork rather than a flaw.',
     ];
     case 'material': return f.mat ? [
       f.natural ? `Soft, breathable ${mat} that drapes beautifully and feels natural to the touch.` : `Smooth ${mat} that lays neatly and is pleasant to the touch.`,
-      `It lays smooth under plates and glasses and gives the table a relaxed, natural texture.`,
-      'Comfortable for everyday meals, yet polished enough for guests.',
+      'It lays smooth under plates and glasses and gives the table a relaxed, natural texture you can see and feel.',
+      'Light enough to fold into a drawer, yet it hangs nicely at the edges once it is on the table.',
+      'Comfortable for family breakfasts, yet polished enough for guests and special dinners.',
+      f.natural && matBase && `${cpyCap(matBase)} is a timeless choice for table linens.`,
     ] : [];
     case 'care': return f.care ? [
       f.wash ? 'Easy care for busy homes.' : 'Simple to look after.',
       `${cpyCap(f.care)}.`,
       `After a long dinner, ${f.wash ? 'put it in the washing machine' : 'follow the care label'} and it is ready for the next gathering.`,
-      'Fold it away after the meal, or leave it on the table for everyday use.',
+      'Fold it away after the meal, or leave it on the table for weekday use.',
+      f.wash ? 'A practical, reusable choice that saves on disposable table covers.' : 'Following the label keeps the colors looking fresh for longer.',
     ] : [];
     case 'occasion': {
-      const list = ['everyday dining', 'family dinners', 'holiday gatherings'].concat(occ, ['birthday parties', 'weddings', 'housewarmings']);
+      const base = p => p.split(' ')[0].replace(/s$/, '');
+      const list = ['everyday dining', 'family dinners', 'holiday gatherings'].concat(occ, ['birthday parties', 'weddings', 'housewarmings'].filter(d => !occ.some(o => base(o) === base(d))));
       return [
         'Set a welcoming table for every occasion.',
         `Lovely for ${cpyList([...new Set(list)].slice(0, 6))}${rooms.length ? `, in ${cpyList(rooms)}` : ''}.`,
-        styleTxt && `Its look fits ${styleTxt} decor.`,
+        `It pairs beautifully with ${cpyList(styles)} decor, from relaxed weekend brunches to dressed-up evenings.`,
         'Dress it up with candles and flowers, or keep it simple for weeknight meals.',
+        f.table && 'It works on dining tables, kitchen islands, buffets and outdoor tables alike.',
       ];
     }
     case 'gift': return [
       'A thoughtful gift for hosts, newlyweds and anyone who loves to entertain.',
-      `The ${col ? col + ' ' : ''}${f.design ? f.design + ' ' : ''}${L} makes a memorable housewarming, wedding or hostess gift that gets used again and again.`,
+      `The ${col ? col + ' ' : ''}${f.design ? f.design + ' ' : ''}${L} makes a memorable housewarming, anniversary or hostess gift that gets used again and again.`,
       f.hand && 'Handmade pieces like this are always a welcome surprise.',
+      'Choose the size that suits their table, and it becomes a piece they reach for at every get-together.',
+      'Beautiful and useful, long after the celebration is over.',
     ];
     case 'brand': return f.india ? [
       `From ${f.brandFull || 'our studio'}: hand block printed home textiles made in India.`,
-      'Each design is printed by hand with carved wooden blocks, a craft passed down through generations, and finished for everyday use at home.',
+      'Each design is printed by hand with carved wooden blocks, a craft passed down through generations, and finished for daily use at home.',
+      'Our patterns and colors are chosen to feel fresh and current while keeping the character of traditional block printing.',
       'A table that feels personal and made with care.',
     ] : [];
     default: return [];
   }
 }
-/** One bullet within 180–250 characters (never over 500): the heading, then the sentences in order while they fit. */
+/** One bullet within 300–450 characters (never over 500): the heading, then the sentences in order while they fit. */
 function cpyFit(head, pieces, min, max) {
   min = min || CPY_B_MIN; max = max || CPY_B_MAX;
   const ps = (pieces || []).filter(Boolean);
@@ -264,7 +292,7 @@ function cpyPurposes(f, max) {
  *  purpose is not one we write), max, house (true: our headings) } → { bullets, purposes, used: Set of PPC / scout words woven in } */
 function cpyBullets(f, W, themes, o) {
   o = o || {};
-  const K = cpyKinds(W), used = new Set(), out = [], purposes = [];
+  const K = Object.assign(cpyKinds(W), { compStyles: cpyCompWords(o.comps).styles }), used = new Set(), out = [], purposes = [];
   const heads = o.heads && o.heads.length ? o.heads : null;
   if (heads) {
     const taken = new Set();
@@ -381,6 +409,13 @@ function cpyCheck(field, value, ctx) {
     if (t.length > CPY_HL_MAX) add(`${t.length} characters, over ${CPY_HL_MAX}`);
     if (cpyNearTitle(t, ctx.title)) add('repeats the title');
     cpyUntrue(t, f).forEach(add);
+    // (3 Dec 2026, 2nd) ONE generic keyword phrase: no separators or bullets, no colour, size, seats, brand or gift line
+    if (/[|•·]/.test(t)) add('one phrase — no "|" separators');
+    if (/\d/.test(t)) add('names a size or a number');
+    if (/\bseats?\b|\bseater|\bpeople\b/i.test(t)) add('names the seating');
+    if (/\bgifts?\b/i.test(t)) add('a gift line — keep it generic');
+    cpyToks(f.colour).filter(w => w.length > 2).forEach(w => { if (cpyHas(t, w)) add(`names the colour (${f.colour})`); });
+    [f.brand, f.brandFull].filter(Boolean).forEach(b => { if (cpyHas(t, b)) add(`names the brand (${b})`); });
   } else if (field === 'bullets') {
     const bl = (Array.isArray(value) ? value : [value]).map(cpyLine).filter(Boolean);
     if (!bl.length) return ['empty'];
@@ -421,9 +456,10 @@ function cpyScore(field, value, ctx) {
   let n = 100 - fails.length * 12;
   let why = '';
   if (field === 'hl') {
-    const t = cpyLine(value), ph = t.split(/\s\|\s/.test(t) ? /\s*\|\s*/ : /,\s+/).filter(Boolean);
-    parts.push(['not the title', !cpyNearTitle(t, ctx.title)], [`${t.length} / ${CPY_HL_MAX}`, t.length <= CPY_HL_MAX], [`${ph.length} benefits`, ph.length >= 3 && ph.length <= 5], ['true', !cpyUntrue(t, f).length]);
-    why = `Why this is better: ${ph.length} buyer benefits at a glance instead of the title again.`;
+    const t = cpyLine(value), generic = !fails.some(x => /colour|size|seating|brand|gift|separators/.test(x));
+    n -= t.length < 100 ? 10 : 0;
+    parts.push(['one phrase', !/[|•·]/.test(t)], ['generic', generic], ['not the title', !cpyNearTitle(t, ctx.title)], [`${t.length} / ${CPY_HL_MAX}`, t.length >= 100 && t.length <= CPY_HL_MAX], ['true', !cpyUntrue(t, f).length]);
+    why = 'Why this is better: one natural search phrase — styles, uses and occasions buyers type — instead of the title again.';
   } else if (field === 'bullets') {
     const bl = (Array.isArray(value) ? value : [value]).filter(Boolean), inLen = bl.filter(b => b.length >= CPY_B_MIN && b.length <= CPY_B_MAX).length;
     const pw = ppcWords.filter(w => bl.some(b => cpyHas(b, w)));
@@ -494,9 +530,9 @@ function cpyCtxClone(c, F) {
 /** The four texts by our rules for a context → { hl, bullets, desc, kw, used }. */
 function cpyWrite(ctx, o) {
   o = o || {};
-  const B = cpyBullets(ctx.f, ctx.W, ctx.themes, { heads: ctx.heads, bodies: ctx.bodies, max: o.max, noHeads: ctx.noHeads });
+  const B = cpyBullets(ctx.f, ctx.W, ctx.themes, { heads: ctx.heads, bodies: ctx.bodies, max: o.max, noHeads: ctx.noHeads, comps: ctx.comps });
   const desc = cpyDesc(ctx.f, ctx.W, { br: ctx.br });
-  return { hl: cpyHl(ctx.f, ctx.W, ctx.themes, { title: ctx.title, sep: ctx.sep }), bullets: B.bullets, purposes: B.purposes, used: B.used, desc,
+  return { hl: cpyHl(ctx.f, ctx.W, ctx.themes, { title: ctx.title, comps: ctx.comps }), bullets: B.bullets, purposes: B.purposes, used: B.used, desc,
     kw: cpyKw(ctx.f, ctx.W, { title: ctx.title, cfg: ctx.cfg, max: ctx.kwMax }) };
 }
 /** The best option of an AI answer for a field (the first that passes cpyCheck), else the rules' text: { text, by }. */

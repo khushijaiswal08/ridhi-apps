@@ -1368,7 +1368,9 @@ function ffSuggestOf(col) {
   // (3 Dec 2026) the title first — what it names is THIS listing's (Christmas); the bullets, description and search terms name many
   // occasions in general ("weddings, birthday parties and housewarmings")
   const norm = s => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' ';
-  const hitIn = text => col.valid.find(v => { const w = v.toLowerCase(); return text.includes(' ' + w + ' ') || text.includes(' ' + w + 's ') || (w.endsWith('y') && text.includes(' ' + w.slice(0, -1) + 'ies ')); });
+  // the value our text names FIRST (our proven words lead the text: "farmhouse, boho, rustic, cottage…" → Farmhouse), not the list's first
+  const at = (text, v) => { const w = v.toLowerCase(); const ps = [' ' + w + ' ', ' ' + w + 's '].concat(w.endsWith('y') ? [' ' + w.slice(0, -1) + 'ies '] : []).map(p => text.indexOf(p)).filter(i => i >= 0); return ps.length ? Math.min(...ps) : -1; };
+  const hitIn = text => col.valid.map(v => [v, at(text, v)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0])[0];
   const hit = hitIn(norm(CL.title)) || hitIn(norm([CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join(' ')));
   return hit || '';
 }

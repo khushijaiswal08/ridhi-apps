@@ -1,7 +1,8 @@
 /* Create Listing — THE WRITING (src/app/listing/listing-copy.js, 3 Dec 2026): Item Highlights, bullet points, description and search keywords
  * written like a top Amazon copywriter, from facts only, in our format, with our PPC winning words and the bestseller scout's words.
- *   Item Highlights: never the title (or nearly), ≤ 125, 3–5 phrases, every phrase true
- *   Bullets: our headings (the family's when it has them — order and style kept, only the sentence after the heading written), 180–250
+ *   Item Highlights (3 Dec 2026, 2nd): ONE generic keyword phrase — no "|", no colour / size / seats / brand / gift line; 100–125, Title Case,
+ *                    [style / pattern / print / material words] + product phrase + "for" + uses, occasions + "Decor"; never the title; only true words
+ *   Bullets: our headings (the family's when it has them — order and style kept, only the sentence after the heading written), 300–450
  *            characters, ≥ 2 PPC winning words across them, no banned claim, no 8-word run of a competitor
  *   Description: 800–1,500 characters, 2–4 paragraphs, no bullet copied word for word, the brand's closing line
  *   Keywords: ≤ the byte limit, no title word, no repeat, our brands at most once, PPC words first
@@ -55,20 +56,24 @@ const COMPS = [
   ok('the competitors\' THEMES (never their words): wash, gift, fit, soft, hand …', ['wash', 'gift', 'fit', 'soft', 'hand'].every(k => ctx.themes.includes(k)), ctx.themes.join(', '));
 
   console.log('== 1 · Item Highlights ==');
-  const phrases = hl.split(' | ');
   ok('never the title (or nearly)', hl.toLowerCase() !== title.toLowerCase() && !C.cpyNearTitle(hl, title), hl);
-  ok('≤ 125 characters', hl.length <= 125, hl.length);
-  ok('3–5 short benefit phrases joined with " | "', phrases.length >= 3 && phrases.length <= 5, hl);
-  ok('every phrase true (hand block printed, cotton, machine washable from the care we have, seating from the table)', !C.cpyCheck('hl', hl, ctx).length && /Hand Block Printed/.test(hl) && /Cotton/.test(hl), C.cpyCheck('hl', hl, ctx).join(' | '));
-  ok('…Hand Block Printed first (our identity), then the competitors\' most stressed themes (soft, occasions, washable, fit), only where true', phrases[0] === 'Hand Block Printed in India' && /Soft, Breathable 100% Cotton/.test(phrases[1]) && /Machine Washable/.test(hl), hl);
+  ok('ONE natural phrase: no "|", no bullets, no emojis', !/[|•·]/.test(hl) && !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(hl), hl);
+  ok('generic: no colour (Natural Sage), no size or number, no seats, no brand (Ridhi), no gift line', !/natural|sage|\d|seats?\b|people|ridhi|gift/i.test(hl), hl);
+  ok('100–125 characters (most of the space used)', hl.length >= 100 && hl.length <= 125, hl.length);
+  ok('Title Case ("for" as the only small word)', hl.split(' ').every(w => w === 'for' || /^[A-Z&]/.test(w)), hl);
+  ok('the pattern: Decorative + style / pattern / print / material words + "Table Cloth" + "for" + uses, occasions + "Decor"', /^Decorative /.test(hl) && / Table Cloth for Dining, Kitchen, /.test(hl) && / Decor$/.test(hl), hl);
+  ok('…its words from our sources, only true ones: Farmhouse (PPC), Floral (the pattern), Hand Block Printed, Cotton, Wedding (PPC)', ['Farmhouse', 'Floral', 'Hand Block Printed', 'Cotton', 'Wedding'].every(w => hl.includes(w)) && !C.cpyCheck('hl', hl, ctx).length, C.cpyCheck('hl', hl, ctx).join(' | '));
   const ctxNoCare = Object.assign({}, ctx, { f: C.cpyFacts(Object.assign({}, { pt: 'TABLECLOTH', product: 'Tablecloth', colour: 'Natural Sage', size: '90x60 Inch', shape: 'Rectangle', material: '100% Cotton', print: 'Hand Block Print', brand: 'Ridhi' })) });
-  ok('a phrase that is not true is refused: "Machine Washable" with no care known, "Linen"', C.cpyCheck('hl', 'Machine Washable | Soft Linen | Seats 4–6', ctxNoCare).some(x => /machine washable/.test(x)) && C.cpyCheck('hl', 'Soft Linen | Seats 4–6 | Gift', ctxNoCare).some(x => /linen/.test(x)));
+  ok('refused: "|" phrases, a colour, a size, seats, the brand, a gift line, an untrue word (Machine Washable with no care known, Linen)', ['Hand Block Printed | Soft Cotton | Seats 4–6', 'Natural Sage Boho Table Cloth for Dining Decor', 'Boho 90x60 Table Cloth for Dining Decor', 'Ridhi Boho Table Cloth for Dining Decor', 'Boho Table Cloth for Dining, Lovely Hostess Gift', 'Machine Washable Boho Table Cloth for Dining Decor', 'Boho Linen Table Cloth for Dining Decor'].every(t => C.cpyCheck('hl', t, ctxNoCare).length));
   ok('the old one (the title\'s words) is refused: "repeats the title"', C.cpyCheck('hl', 'Natural Sage Hand Block Print Rectangle Tablecloth 90x60 Inch', ctx).includes('repeats the title'));
 
   console.log('== 2 · Bullet points ==');
   ok('7 bullets for TABLECLOTH (the category maximum), all ticked', bl.length === 7 && g.on.filter(Boolean).length === 7, bl.length);
   ok('our house headings, CAPS + dash, each a different purpose (size & fit · design · material · care · occasions · gift · brand)', bl.every(b => /^[A-Z][A-Z &]+ - \S/.test(b)) && new Set(bl.map(b => b.split(' - ')[0])).size === 7, bl.map(b => b.split(' - ')[0]).join(' | '));
-  ok('each 180–250 characters (never over 500)', bl.every(b => b.length >= 180 && b.length <= 250), bl.map(b => b.length).join(', '));
+  ok('each 300–450 characters (never over 500)', bl.every(b => b.length >= 300 && b.length <= 450), bl.map(b => b.length).join(', '));
+  ok('richer: what the buyer sees and feels, the tables / rooms / occasions, the decor styles it pairs with, what is in the pack, a small reassurance', /You get 1 tablecloth in Natural Sage/.test(bl[0]) && /Between two sizes\?/.test(bl[0]) && /looks crisp across the whole table/.test(bl[1]) && /pairs beautifully with farmhouse, boho, rustic, cottage and modern decor/.test(bl[4]), bl.join(' | '));
+  const words = ctx.W.ppc.concat(ctx.W.scout).map(x => x.w), inMany = words.filter(w => bl.filter(b => new RegExp(`\\b${w}\\b`, 'i').test(b)).length > 1);
+  ok('each PPC / scout word in one bullet only (no repeats across bullets)', !inMany.length, inMany.join(', '));
   const pw = ppc.filter(w => bl.some(b => new RegExp(`\\b${w}\\b`, 'i').test(b)));
   ok('≥ 2 PPC winning words woven in across the bullets', pw.length >= 2, pw.join(', '));
   ok('BENEFIT first, then the facts: the size (90x60 inch), seating (4–6, the seating table), 100% cotton, hand block printed by artisans in India, the care',
@@ -106,8 +111,8 @@ const COMPS = [
 
   console.log('== the AI: an option that fails our checks goes back to the rules ==');
   const rules = { hl, bullets: bl, desc, kw };
-  const H = C.cpyPick('hl', [title, 'Best Tablecloth | #1 Gift | Soft Cotton', 'Hand Block Printed | Soft 100% Cotton | Seats 4–6 | Lovely Hostess Gift'], rules.hl, ctx);
-  ok('Item Highlights: the 1st option (the title) and the 2nd ("Best", "#1") are refused, the 3rd taken', H.by === 'ai' && /^Hand Block Printed \| Soft 100% Cotton/.test(H.text), JSON.stringify(H));
+  const H = C.cpyPick('hl', [title, 'Best Hand Block Printed | #1 Gift | Soft Cotton', 'Decorative Boho Farmhouse Floral Hand Block Printed Cotton Table Cloth for Dining, Kitchen, Wedding Party Picnic Decor'], rules.hl, ctx);
+  ok('Item Highlights: the 1st option (the title) and the 2nd ("Best", "#1") are refused, the 3rd taken', H.by === 'ai' && /^Decorative Boho Farmhouse Floral/.test(H.text), JSON.stringify(H));
   const H2 = C.cpyPick('hl', [title], rules.hl, ctx);
   ok('…no option passes → our rules\' highlights, with the reason', H2.by === 'rules' && H2.text === hl && /repeats the title/.test(H2.why), JSON.stringify(H2));
   const longB = 'SIZE & FIT - ' + 'x'.repeat(600);
@@ -124,7 +129,7 @@ const COMPS = [
   const FB = C.cpyBullets(ctx.f, ctx.W, ctx.themes, { heads, bodies: model });
   ok('the same 5 headings in the same order, exactly as the family writes them', FB.bullets.length === 5 && FB.bullets.every((b, i) => b.startsWith(heads[i] + ' ')), FB.bullets.map(b => b.slice(0, 22)).join(' | '));
   ok('…each heading\'s purpose: fit · design · material · care · occasion', FB.purposes.join(',') === 'fit,design,material,care,occasion', FB.purposes.join(','));
-  ok('…the new child\'s facts (90x60, never the model\'s 120x80), 180–250 each', FB.bullets.every(b => b.length >= 180 && b.length <= 250) && !/120x80/.test(FB.bullets.join(' ')) && /90x60/.test(FB.bullets[0]), FB.bullets.map(b => b.length).join(', '));
+  ok('…the new child\'s facts (90x60, never the model\'s 120x80), 300–450 each', FB.bullets.every(b => b.length >= 300 && b.length <= 450) && !/120x80/.test(FB.bullets.join(' ')) && /90x60/.test(FB.bullets[0]), FB.bullets.map(b => b.length).join(', '));
   const FB2 = C.cpyBullets(ctx.f, ctx.W, ctx.themes, { heads: ['PACKAGE INCLUDES -', 'OUR STORY -', 'WHY RIDHI?'], bodies: ['PACKAGE INCLUDES - 1 tablecloth.', 'OUR STORY - Founded in a small workshop.', 'WHY RIDHI? Because we care.'] });
   ok('a heading we do not write for ("WHY RIDHI?" when its purpose is taken): the family\'s own sentence stays', FB2.bullets.length === 3 && FB2.bullets[0].startsWith('PACKAGE INCLUDES - A generous'), FB2.bullets.join(' | '));
 
