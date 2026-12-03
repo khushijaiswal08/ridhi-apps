@@ -66,6 +66,9 @@ export function loadPage(htmlPath: string, s: PageSettings = {}): PageApp {
     fetch: async () => { throw new Error('page-code: no network from the server copy of the page'); },
     dToday: today, AUDIT_OFF: true, ME: { email: 'server@rone' },
     prompt: () => null, confirm: () => false, alert: () => {},
+    // the page's own helpers from core/setup.js (outside the loaded block), exactly as written there; used while working rows out
+    nf: (v: unknown) => (v == null || v === '' ? '' : Number(v).toLocaleString('en-US')),
+    esc: (s: unknown) => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' } as Record<string, string>)[c]),
   };
   /* Only names the block uses at load time and does not declare itself become stand-ins. Everything else stays truly absent,
    * so the page's own "typeof X === 'function'" checks for optional features answer exactly as on a page without them. The
