@@ -620,6 +620,42 @@ function payFreezeRec(empType, yr, mo) {
   return r ? JSON.parse(JSON.stringify(r)) : { frozen: {}, periods: {}, meta: {} };
 }
 
+/* NEW BACKEND (off by default): only when localStorage 'erpBackend' is set, the freeze / re-open goes to
+ * POST <erpBackend>/erp/action/freeze-payout, which reads the record fresh and saves with compare-and-set.
+ * Returns '' when saved (HR.freezes updated from the server's record), or a plain error. */
+function payFreezeBackendUrl() {
+  if (typeof flowBackendUrl === 'function') return flowBackendUrl();
+  try { return String(localStorage.getItem('erpBackend') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+}
+async function payFreezeByBackend(base, input) {
+  const requestId = 'frz_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const r = await fetch(base + '/erp/action/freeze-payout', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(Object.assign({ idToken, requestId }, input)) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Not saved: ' + ((out && out.error) || 'the backend did not answer.');
+  const next = Object.assign({}, HR.freezes || {});
+  if (out.record && typeof out.record === 'object') next[out.key] = out.record; else delete next[out.key];
+  HR.freezes = next;
+  return '';
+}
+/** Sends one freeze through the backend when it is switched on; null = switched off, use the old save. */
+async function payFreezeTryBackend(input, okText) {
+  const backend = payFreezeBackendUrl();
+  if (!backend) return null;
+  $('hrFreeze').disabled = true;
+  const err = await payFreezeByBackend(backend, input);
+  $('hrFreeze').disabled = false;
+  if (err) { $('hrMsg').className = 'err'; $('hrMsg').textContent = err; return true; }
+  renderHr();
+  $('hrMsg').className = 'muted'; $('hrMsg').textContent = okText;
+  return true;
+}
+
 async function paySetFreeze(on) {
   const kind = $('hrView').value;
   if (kind === 'vpay') return vpaySetFreeze(on);
@@ -657,6 +693,8 @@ async function paySetFreeze(on) {
     delete rec.periods[per];
     delete rec.meta[per];
   }
+  if (await payFreezeTryBackend({ kind, yr, mo, per, on, ...(on ? { rows: rec.periods[per] } : {}) },
+    on ? `${PER_LBL[per]} of ${payYM()} is frozen — those figures are settled.` : `${PER_LBL[per]} of ${payYM()} is open again and calculating live.`)) return;
 
   $('hrFreeze').disabled = true;
   try {
@@ -717,6 +755,8 @@ async function vpaySetFreeze(on) {
       + 'period goes back to being calculated live, which means it can change.')) return;
     delete rec.frozen[per]; delete rec.periods[per]; delete rec.meta[per];
   }
+  if (await payFreezeTryBackend({ kind: 'vpay', yr, mo, per, on, ...(on ? { rows: rec.periods[per] } : {}) },
+    on ? `${PER_LBL[per]} of ${payYM()} is frozen for vendors.` : `${PER_LBL[per]} of ${payYM()} is live again.`)) return;
   $('hrFreeze').disabled = true;
   try {
     const empty = !Object.keys(rec.frozen).length;
