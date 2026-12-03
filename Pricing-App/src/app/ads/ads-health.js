@@ -317,7 +317,7 @@ const ADSH = (() => {
     // opening the campaign in Campaign performance.
     const campRow = (r, figs) => {
       const s = tight(r);
-      return { c: [esc(r.name || r.cid)].concat(figs, stockCells(s)), t: tint(s), k: r.brand + '|' + r.cid };
+      return { c: [esc(r.name || r.cid)].concat(figs, stockCells(s)), t: tint(s), k: r.brand + '|' + r.cid, d: r };
     };
     const sum = (list, f) => list.reduce((t, r) => t + (f(r) || 0), 0);
     const stockHead = ['FBA stock', 'Days left'];
@@ -403,7 +403,7 @@ const ADSH = (() => {
           per: perMap(list.map(r => [r.brand + '|' + r.cid, r.sp])),
           kv: [['Search terms', cnt(list.length)], ['Spend', dollars(burned)], ['Clicks before judging', String(need)]],
           ev: { head: ['Search term', 'Campaign', 'Clicks', 'Spend'], num: [2, 3],
-            n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.t), esc(cname(r.brand, r.cid)), String(r.c), dollars(r.sp)], k: r.brand + '|' + r.cid })),
+            n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.t), esc(cname(r.brand, r.cid)), String(r.c), dollars(r.sp)], k: r.brand + '|' + r.cid, d: r })),
             tot: ['Total', '', cnt(sum(list, r => r.c)), dollars(burned)] },
           how: `Search terms with no order after ${need} or more clicks in the 30 days: enough for ${BURN_EXPECT} orders at the account's own conversion rate (orders ÷ clicks over every search term in view), and never fewer than ${CP_MIN_CLICKS}.`,
           src: ['ADS', 'DERIVED'], link: { tab: 'St', v: 'burn', t: 'Open Search Term Analysis · Burning money' } });
@@ -444,7 +444,7 @@ const ADSH = (() => {
           kv: [['Their ad sales', dollars(sales)], ['Their ad orders', cnt(oos.reduce((t, r) => t + r.o, 0))], stockKv],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Ad spend', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6],
             n: oos.length, rows: oos.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), esc(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp), cnt(r.o), dollars(r.s)],
-              t: 'adh-k0', k: [...r.ks].join(',') })),
+              t: 'adh-k0', k: [...r.ks].join(','), d: r })),
             tot: ['Total', '', '', '0', dollars(sum(oos, r => r.sp)), cnt(sum(oos, r => r.o)), dollars(sales)] },
           how: 'An ad that is running (ad, ad group and campaign all enabled) and sold in the 30 days, on a SKU whose FBA stock is 0.' + stockHow,
           src: ['ADS', 'STOCK'] });
@@ -466,7 +466,7 @@ const ADSH = (() => {
             n: low.length, rows: low.slice(0, EV_CAP).map(r => {
               const pd = r.a ? (beOf(r.a) || {}).perDay : null;
               return { c: [esc(r.sku), esc([...r.camps].join(', ')), cnt(r.stock), pd ? pd.toFixed(1) : '—', String(r.days), cnt(r.o), dollars(r.s)],
-                t: tint({ st: r.stock, days: r.exact }), k: [...r.ks].join(',') };
+                t: tint({ st: r.stock, days: r.exact }), k: [...r.ks].join(','), d: r };
             }),
             tot: ['Total', '', cnt(sum(low, r => r.stock)), '', '', cnt(sum(low, r => r.o)), dollars(sum(low, r => r.s))] },
           how: `FBA stock ÷ units a day over the product's last four finished weeks (about the last month's pace), under ${LOW_COVER} days, on a running ad that sold in the 30 days.${stockHow}`,
@@ -531,7 +531,7 @@ const ADSH = (() => {
           kv: [['SKUs', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)]].concat(wLast ? [[`Last full week (${wkTxt(wLast)})`, dollars(wk)]] : []).concat([stockKv]),
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Ad spend', 'Last full week', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
             n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), esc(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp),
-              r.wk == null ? '—' : dollars(r.wk), cnt(r.o), dollars(r.s)], t: 'adh-k0', k: Object.keys(r.per).join(',') })),
+              r.wk == null ? '—' : dollars(r.wk), cnt(r.o), dollars(r.s)], t: 'adh-k0', k: Object.keys(r.per).join(','), d: r })),
             tot: ['Total', '', '', '0', dollars(sp), wLast ? dollars(wk) : '—', cnt(sum(list, r => r.o)), dollars(sum(list, r => r.s))] },
           how: 'Ads that are running (ad enabled) and spent in the 30 days, on a SKU whose FBA stock is 0'
             + (wLast ? ` — and, where the weekly figures have the product, that still spent in the last finished week (${wkTxt(wLast)}; "Last full week" is the whole product's (ASIN's) ad spend that week)` : '') + '.' + stockHow,
@@ -564,7 +564,7 @@ const ADSH = (() => {
           kv: [['Listings', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)], ['Status read', saw ? esc(saw) : 'not known']],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'Amazon status', 'Ad spend', 'Last full week', 'Ad orders', 'Ad sales'], num: [4, 5, 6, 7],
             n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), esc(r.a), esc([...r.camps].join(', ')), esc(r.amzSt), dollars(r.sp),
-              r.wk == null ? '—' : dollars(r.wk), cnt(r.o), dollars(r.s)], k: Object.keys(r.per).join(',') })),
+              r.wk == null ? '—' : dollars(r.wk), cnt(r.o), dollars(r.s)], k: Object.keys(r.per).join(','), d: r })),
             tot: ['Total', '', '', '', dollars(sp), wLast ? dollars(sum(list, r => r.wk)) : '—', cnt(sum(list, r => r.o)), dollars(sum(list, r => r.s))] },
           how: `Ads that are running (ad enabled) and spent in the 30 days, on a SKU whose Amazon status is buyable but not discoverable — the rule Listing Health's "Suppressed from search" uses — as the Image Manager last read it${saw ? ` (${saw})` : ''}.`,
           src: ['ADS', 'AMZ'].concat(wLast ? ['WEEKLY'] : []), link: { tab: 'Lerr', t: 'Open Listing Errors' } });
@@ -628,7 +628,7 @@ const ADSH = (() => {
           kv: [['Products', cnt(list.length)], ['Their ad spend', dollars(sp)], ['Their sales', dollars(rev)], ['Their TACoS', rev > 0 ? pct(sp / rev * 100) : '—']],
           ev: { head: ['ASIN', 'Campaigns', 'Ad spend', 'Sales', 'TACoS', 'Above sales'], num: [2, 3, 4, 5], n: list.length,
             rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.a), esc(camps(r)), dollars(r.sp), dollars(r.rev), r.tacos == null ? 'no sales' : pct(r.tacos), dollars(r.ex)],
-              k: r.ks.join(',') || undefined })),
+              k: r.ks.join(',') || undefined, d: r })),
             tot: ['Total', '', dollars(sp), dollars(rev), rev > 0 ? pct(sp / rev * 100) : '—', dollars(ex)] },
           how: `Each product's (ASIN's) ad spend and all its sales — ads and organic — over the four finished weeks ${w4Txt}, from the weekly store; listed when the spend is at least ${dollars(TACOS_MIN_SPEND)} and above the sales. "Above sales" is the spend beyond them. Launch, ranking and seasonal campaigns (by their names) are left out.`,
           src: ['WEEKLY', 'ADS', 'DERIVED'] });
@@ -686,7 +686,7 @@ const ADSH = (() => {
           ev: { head: ['SKU', 'Campaign', 'Status', 'Orders', 'Ad sales', 'ACoS'].concat(stockHead), num: [3, 4, 5, 6, 7],
             n: list.length, rows: list.slice(0, EV_CAP).map(x => {
               const s = { sku: x.sku, st: stockOf(x), days: daysOf(x, stockOf(x)), n: 1 };
-              return { c: [esc(x.sku || x.a), esc(cname(x.brand, x.cid)), esc(where(x)), cnt(x.o), dollars(x.s), pct(x.sp / x.s * 100)].concat(stockCells(s)), t: tint(s), k: x.brand + '|' + x.cid };
+              return { c: [esc(x.sku || x.a), esc(cname(x.brand, x.cid)), esc(where(x)), cnt(x.o), dollars(x.s), pct(x.sp / x.s * 100)].concat(stockCells(s)), t: tint(s), k: x.brand + '|' + x.cid, d: x };
             }),
             tot: ['Total', '', '', cnt(sum(list, x => x.o)), dollars(sales), pct(sum(list, x => x.sp) / sales * 100), '', ''] },
           how: `Paused (not archived) ads with 3 or more orders in the 30 days at an ACoS of ${BAND.high}% or less, stock in hand and at least ${LOW_COVER} days of it.${stockHow}`,
@@ -751,17 +751,19 @@ const ADSH = (() => {
     const open = !!id && HS.exp.has(id);
     const cell = (v, j) => `<td${num.has(j) ? ' class="num"' : ''}>${v}</td>`;
     const th = ev.head.map((h, j) => `<th${num.has(j) ? ' class="num"' : ''}>${esc(h)}</th>`).join('');
+    // Details (3 Dec 2026, the page kit): a row Sellora knows the campaign or product of opens the details drawer.
+    const det = !!id && rows.some(r => r.d);
     const tr = rows.map((r, i) => {
       const cls = [r.t, i >= EV_ROWS ? 'adh-x' : '', r.k ? 'adh-row' : ''].filter(Boolean).join(' ');
       return `<tr${cls ? ` class="${cls}"` : ''}${r.k ? ` data-k="${esc(r.k)}" tabindex="0" title="Show in Campaign performance, with its products and stock"` : ''}>`
-        + r.c.map(cell).join('') + '</tr>';
+        + r.c.map(cell).join('') + (det ? `<td>${r.d ? `<button type="button" class="sta-linkbtn pk-dlink adh-dr" data-adhdr="${esc(id)}|${i}">Details</button>` : ''}</td>` : '') + '</tr>';
     }).join('');
-    const foot = ev.tot && rows.length > 1 ? `<tfoot><tr>${ev.tot.map(cell).join('')}</tr></tfoot>` : '';
+    const foot = ev.tot && rows.length > 1 ? `<tfoot><tr>${ev.tot.map(cell).join('')}${det ? '<td></td>' : ''}</tr></tfoot>` : '';
     const hidden = Math.max(0, rows.length - EV_ROWS), beyond = (ev.n || rows.length) - rows.length;
     const more = hidden ? `<button type="button" class="adh-evmore" data-f="${esc(id || '')}" aria-expanded="${open}">`
       + `<span class="adh-evo">Show ${cnt(hidden)} more</span><span class="adh-evc">Show fewer</span></button>` : '';
     const rest = beyond > 0 ? `<div class="adh-evnote">The first ${cnt(rows.length)} are listed; ${cnt(beyond)} more${link ? ' are in the screen linked below' : ' are left out'}.</div>` : '';
-    return `<div class="adh-ev${open ? ' is-open' : ''}"><table class="adh-t"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody>${foot}</table>${more}${rest}</div>`
+    return `<div class="adh-ev${open ? ' is-open' : ''}"><table class="adh-t"><thead><tr>${th}${det ? '<th><span class="sr-only">Details</span></th>' : ''}</tr></thead><tbody>${tr}</tbody>${foot}</table>${more}${rest}</div>`
       + (rows.some(r => r.t) ? TINT_KEY : '');
   }
 
@@ -776,7 +778,7 @@ const ADSH = (() => {
       + `<span class="adh-fm">${moneyCell(f.money)}</span>${CHEV}</summary>`
       + `<div class="adh-fb"><p class="adh-do"><b>Suggestion:</b> ${f.act}</p><p class="adh-why">${esc(f.why)}</p>`
       + `${kv ? `<div class="adh-kv">${kv}</div>` : ''}${ev}`
-      + `<div class="adh-how"><p><b>How it was checked:</b> ${esc(f.how)}</p><div class="adh-srcs"><span>Sources</span>${tags(f.src)}</div>${linkOf(f.link)}</div></div></details>`;
+      + `<div class="adh-how"><p><b>How it was checked:</b> ${esc(f.how)}</p><div class="adh-srcs"><span>Sources</span>${tags(f.src)}</div>${linkOf(f.link)}${f.ev && f.ev.rows && f.ev.rows.some(r => r.d) ? `<button type="button" class="ghost adh-drall" data-adhdr="${esc(f.id)}|*">Details and actions</button>` : ''}</div></div></details>`;
   }
 
   // A data note: what the suggestions cannot see, with its figures folded away under it.
@@ -996,6 +998,7 @@ const ADSH = (() => {
       if (HS.memo.size > 5) HS.memo.delete(HS.memo.keys().next().value);
       HS.memo.set(mkey, list);
     }
+    HS.list = list;   // the suggestions on screen, for the details drawer
     const found = list.filter(x => x.st === 'found')
       .sort((p, q) => SEV[p.sev].r - SEV[q.sev].r || Math.abs(q.money.v || 0) - Math.abs(p.money.v || 0));
     const passed = list.filter(x => x.st === 'pass'), na = list.filter(x => x.st === 'na'), wait = list.filter(x => x.st === 'wait');
@@ -1038,6 +1041,61 @@ const ADSH = (() => {
   }
 
   // One set of listeners for the whole bar: open / close, the jump to Campaign performance, the screen links, Show all.
+  /* DETAILS (3 Dec 2026, the page kit): a suggestion's row (or the whole suggestion) opens the details drawer — why, the
+     change it suggests (a campaign to pause), every campaign × ad group it runs in with the states, the bid and budget and
+     the ten figures, the right action from the state per row (an out-of-stock product's ads paused, a paused ad of a selling
+     product enabled), the numbers, the product and the history. A row's own click still opens Campaign performance. */
+  const PROD = { oos: 'out', oosSpend: 'out', low: '', sup: '', tacos: '', resume: '' };
+  const cnameOf = (b, cid) => { try { const c = ADSX.state(); return ((c.ag[b] || {}).names || {})[cid] || (((HS.terms || {})[b] || {}).names || {})[cid] || cid; } catch (e) { return cid; } };
+  function drOpen(fid, idx) {
+    const f = (HS.list || []).find(x => x.id === fid && x.st === 'found');
+    if (!f || !f.ev || !f.ev.rows) return null;
+    const all = idx === '*', rows = (all ? f.ev.rows : [f.ev.rows[Number(idx)]]).filter(r => r && r.d);
+    if (!rows.length) return null;
+    const ds = rows.map(r => r.d), d0 = ds[0];
+    const brandOf = d => d.brand || String((d.ks && [...d.ks][0]) || Object.keys(d.per || {})[0] || '').split('|')[0] || 'SP';
+    const b = brandOf(d0), win = fid === 'tacos' ? 'Last 4 finished weeks' : 'Last 30 days';
+    const cidsOf = d => (d.cid ? [String(d.cid)] : [...(d.ks || []), ...Object.keys(d.per || {})].map(k => String(k).split('|').slice(1).join('|')));
+    const cids = [...new Set(ds.flatMap(cidsOf))].filter(Boolean);
+    const isProd = Object.prototype.hasOwnProperty.call(PROD, fid);
+    // the search term of "burning money": Search Term Analysis's own details, with its negative, when its figures are read
+    if (fid === 'burn' && !all && typeof staModel === 'function' && typeof ST !== 'undefined' && ST.loaded) {
+      try {
+        const M = staModel(), x = M.rows.find(y => y.brand === b && String(y.cid) === String(d0.cid) && String(y.term).toLowerCase() === String(d0.t).toLowerCase());
+        if (x) return staDrOpen(x.key);
+      } catch (e) { /* the generic drawer below */ }
+    }
+    const asins = isProd ? [...new Set(ds.map(d => String(d.a || '').toUpperCase()).filter(Boolean))] : [];
+    const E = pkEnt(b) || {};
+    const own = fid === 'pause' ? ds.map(d => {
+      const rec = (E.cp || {})[d.cid], cn = d.name || cnameOf(b, d.cid);
+      return { act: 'pause-cp', item: pkStateItem(b, { cid: d.cid, cn }, 'pause-cp', { reason: 'overview', why: f.title }), what: 'Pause campaign', where: cn,
+        now: 'Campaign ' + (rec ? pkState(rec[1]) || 'not read' : 'not read'), after: 'Campaign paused', on: true };
+    }) : [];
+    const sumOf = k => ds.reduce((t, d) => t + (Number(d[k]) || 0), 0);
+    const m = pkFigs({ i: null, c: ds.some(d => d.cl != null || d.c != null) ? ds.reduce((t, d) => t + (Number(d.cl != null ? d.cl : d.c) || 0), 0) : null, sp: sumOf('sp'), s: fid === 'tacos' ? null : sumOf('s'), o: fid === 'tacos' ? null : sumOf('o') });
+    const p7 = asins.length === 1 ? pkProduct7(asins[0]) : null;
+    const extra = [];
+    if (isProd && d0.stock != null && !all) extra.push(['FBA stock', pkUnits(d0.stock)], ['Days left', d0.stock <= 0 ? 'Out now' : d0.exact != null ? pkDays(d0.exact) : pkNa('Pace not known')]);
+    if (fid === 'tacos') extra.push(['Total sales', pkMoney(sumOf('rev'))], ['TACoS', sumOf('rev') > 0 ? pkPct(sumOf('sp') / sumOf('rev') * 100) : 'no sales']);
+    if (fid === 'sup' && !all) extra.push(['At Amazon', esc(d0.amzSt || '')]);
+    const numbers = pkNumbersHtml({ label: `${win} · ${all ? 'these rows' : 'this row'}`, m },
+      isProd && asins.length === 1 ? { label: 'Last 7 days · the product, all its campaigns (PPC & Organic)', m: p7 ? pkFigs({ sp: p7.sp, s: p7.s, u: p7.u }) : null, why: 'PPC & Organic\'s daily figures are not loaded on this screen' }
+        : { label: 'Last 7 days', m: null, why: 'Per ad group in Where it runs' },
+      extra.length ? Object.assign(extra, { label: win }) : null);
+    const title = typeof staTitle === 'function' ? staTitle : () => '';
+    const product = isProd ? asins.slice(0, 8).map(a => pkProduct(a, (ds.find(d => String(d.a || '').toUpperCase() === a) || {}).sku || '', title(a), '', { small: asins.length > 1 })).join('') : '';
+    const keys = new Set(asins.concat(ds.map(d => d.sku).filter(Boolean)));
+    const history = pkHistoryHtml(x => x.brand === b && ((x.stock && (keys.has(String(x.stock.asin || '').toUpperCase()) || keys.has(x.stock.sku))) || (!isProd && cids.includes(String(x.cid)))),
+      'No change by Sellora here yet.');
+    const why = `<p><b>${esc(f.title)}</b></p><p>${f.act}</p><p class="pk-dim">${esc(f.why)}</p>`
+      + (f.link && f.link.tab === 'St' ? '<p><button type="button" class="sta-linkbtn" data-pkgo="st">Open Search Term Analysis → its keyword bids and negatives</button></p>' : '');
+    const name = all ? f.title : isProd ? (d0.sku || d0.a) : fid === 'burn' ? `"${d0.t}"` : (d0.name || cnameOf(b, d0.cid));
+    return pkRecOpen({ key: `adh:${fid}|${idx}`, brand: b, reason: 'overview', title: name, sub: `${esc(BRAND_NAME[b] || b)} · ${esc(f.cat)} · ${win}`,
+      head: isProd && asins.length === 1 ? pkProduct(asins[0], d0.sku || '', title(asins[0]), '', { small: true }) : '', why, own,
+      where: isProd ? { asins, stock: PROD[fid] } : { cids }, win: `${win} (the advertised-product report's window)`, d7: 'Last 7 days, per ad group',
+      numbers, product, history, advertised: isProd ? null : cids, winShort: '30 d', whyText: f.title, done: () => { HS.sig = ''; paint(); }, reopen: () => drOpen(fid, idx) });
+  }
   function wire() {
     const el = $('tHealth');
     if (el.dataset.wired) return;
@@ -1078,6 +1136,12 @@ const ADSH = (() => {
       }
     });
     el.addEventListener('click', e => {
+      const dr = e.target.closest('[data-adhdr]');
+      if (dr && el.contains(dr)) {
+        const [fid, i] = String(dr.dataset.adhdr).split('|');
+        drOpen(fid, i);
+        return;
+      }
       const tr = e.target.closest('tr[data-k]');
       if (tr && el.contains(tr)) {
         goRow(tr);
@@ -1154,5 +1218,5 @@ const ADSH = (() => {
     });
   }
 
-  return { draw, warmUp, stockInfo, tint, stockReady: () => (HS.src.stock === 'ready' && HS.stock ? 1 : 0) };
+  return { draw, warmUp, stockInfo, tint, drOpen, list: () => HS.list || [], stockReady: () => (HS.src.stock === 'ready' && HS.stock ? 1 : 0) };
 })();

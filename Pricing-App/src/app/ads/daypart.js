@@ -662,7 +662,7 @@ function dpEditorHtml(b) {
 function dpPropHtml(b, P) {
   const lock = dpMode(b) === 'observe';
   const rows = P.list.map(x => `<tr><td>${DP_DAYS[x.d]}</td><td class="num">${dpHH(x.h)}:00</td><td>${staBadge(dpPctTxt(x.ch), x.kind === 'strong' ? 'ok' : 'bad')}</td>`
-    + `<td class="dp-find">${dpEsc(x.finding)}</td><td class="num">${staMoney(x.sp)}</td><td class="num">${staMoney(x.s)}</td><td class="num">${staPct(x.acos)}</td><td class="num">${staPct(x.cvr)}</td><td class="num">${staPct(x.dCvr)}</td></tr>`).join('');
+    + `<td class="dp-find">${dpEsc(x.finding)} <button type="button" class="sta-linkbtn pk-dlink" data-dpdr="${x.d}|${x.h}">Details</button></td><td class="num">${staMoney(x.sp)}</td><td class="num">${staMoney(x.s)}</td><td class="num">${staPct(x.acos)}</td><td class="num">${staPct(x.cvr)}</td><td class="num">${staPct(x.dCvr)}</td></tr>`).join('');
   return `<div class="card sta-tcard dp-propcard"><div class="sta-thead"><div class="tt"><b>Hourly proposal</b><small>last 30 days of the upload (${staShortDay(P.span.from)} – ${staShortDay(P.span.to)}) · the campaigns in the saved schedule · only hours Normal there</small></div>`
     + `<div class="dp-knobs"><label>Min spend a slot $<input id="dpMin" type="number" min="0.5" step="0.5" value="${DPX.minSpend}"></label><label>Strong: CVR above the weekday by <input id="dpLift" type="number" min="5" max="300" step="5" value="${DPX.lift}">%</label></div></div>`
     + (P.why ? `<div class="sta-tgtwarn dp-why" role="note"><div>${dpEsc(P.why)}</div></div>` : '')
@@ -841,6 +841,56 @@ async function dpPropToSchedule() {
   return `${P.list.length} proposed hour${P.list.length === 1 ? '' : 's'} put into the schedule (${n} changed in all).`;
 }
 // The proposal to the review list: one item per rule it makes (kind 'daypart'), like every other review item.
+/* DETAILS (3 Dec 2026, the page kit): a proposal row (one weekday hour) opens the details drawer — the finding, the change
+   (one schedule rule for that hour over the campaigns of the saved schedule) with Apply / review, every campaign it covers
+   with its state, budget and that hour's figures over the 30 days and the last 7, the advertised ASINs and the history.
+   Amazon's bulk sheet has no hour schedule, and Amazon's rules raise bids only: the drawer says both, per change. */
+function dpDrOpen(dh) {
+  const P = DPX.prop, b = DPX.brand;
+  const [d, h] = String(dh).split('|').map(Number);
+  const x = P && P.list.find(y => y.d === d && y.h === h);
+  if (!x) return null;
+  const sched = dpSched(b), ids = dpTicked(b, sched), camps = dpCampaigns(b).filter(c => ids.has(c.id));
+  const rule = dpRules(b, { [dpKey(d, h)]: x.ch }, ids, 'all')[0];
+  if (!rule) return null;
+  const up = rule.v > 0, open = dpItemFor(rule), item = open || dpItem(rule, 'review', 'proposal');
+  const slot = `${DP_DAYS[d]} ${dpHH(h)}:00–${dpHH(h + 1)}:00 (Pacific)`;
+  const own = open ? [] : [{ act: 'dp', rule, item, what: `${dpPctTxt(x.ch)} bids · ${slot}`, where: `${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'} of the saved schedule`,
+    now: 'Bids as set', after: `${dpPctTxt(x.ch)} on ${DP_DAYS[d]}s at ${dpHH(h)}:00`, on: true, note: x.finding,
+    bulkSkip: 'Amazon\'s bulk sheet has no hour schedule',
+    noCall: up ? (rule.cids.length ? '' : 'no campaign id on record') : 'Amazon\'s rules raise bids only: a decrease or pause waits for Sellora\'s hourly job' }];
+  const sp = dpSpan(b, DP.PROPOSE_DAYS), rows = dpRowsOf(b);
+  const at = (from, to, only) => { if (!from) return null; const A = dpAgg(rows, from, to, only); const s0 = A.slot[d][h]; return s0 && (s0.c || s0.sp || s0.i) ? s0 : null; };
+  const from7 = sp ? dpDay(sp.to, -6) : '';
+  const E = pkEnt(b) || {};
+  const where = camps.map(c => {
+    const rec = c.cid ? (E.cp || {})[c.cid] : null, one = new Set([c.id]);
+    return { cid: c.cid || c.id, ag: '', cn: c.cn || c.id, agn: 'Campaign level', level: 'cp', sku: '', asin: '', cpSt: rec ? pkState(rec[1]) : '', agSt: '', budget: rec && pkHas(rec[2]) ? Number(rec[2]) : null,
+      own: { label: 'Campaign', st: '' }, bid: null, w: pkFigs(at(sp && sp.from, sp && sp.to, one)), d7: pkFigs(at(from7, sp && sp.to, one)),
+      d7Why: 'No click in this hour in the last 7 days of the upload', covered: open ? 'In the review list already' : `In the rule: ${dpPctTxt(x.ch)}`,
+      act: { act: 'none', opts: ['none'], now: rec ? 'Campaign ' + pkState(rec[1]) : (c.cid ? 'Campaign not in Amazon\'s record' : 'No campaign id in the upload'), after: dpPctTxt(x.ch) + ' in this hour', note: c.cid ? '' : 'No campaign id: Amazon\'s rule cannot name it' } };
+  });
+  const W = { win: sp ? `${DP.PROPOSE_DAYS} days of the upload, ${pkRange(sp.from, sp.to)} · ${DP_DAYS[d]}s at ${dpHH(h)}:00` : 'Not uploaded', d7: sp ? `Last 7 days of the upload, ${pkRange(from7, sp.to)}` : '' };
+  const all = at(sp && sp.from, sp && sp.to, ids), last7 = at(from7, sp && sp.to, ids);
+  const numbers = pkNumbersHtml({ label: W.win, m: pkFigs(all) }, { label: W.d7, m: pkFigs(last7), why: 'No click in this hour in the last 7 days of the upload' },
+    Object.assign([['CVR this hour', pkPct(x.cvr)], ['CVR, the weekday', pkPct(x.dCvr)], ['ACoS this hour', pkPct(x.acos)]], { label: 'Against the rest of the day' }));
+  const history = pkHistoryHtml(y => y.brand === b && y.kind === 'daypart', 'No dayparting rule sent from Sellora yet.');
+  const why = `<p>${staBadge(dpPctTxt(x.ch), x.kind === 'strong' ? 'ok' : 'bad')} ${dpEsc(x.finding)}</p>` + (open ? `<p class="pk-dim">This rule is already in the review list (${dpEsc(open.status)}).</p>` : '')
+    + (dpMode(b) === 'observe' ? '<p class="pk-dim">The schedule is in Observe mode: nothing is changed from it.</p>' : '');
+  return pkRecOpen({ key: 'dp:' + b + '|' + dh, brand: b, reason: 'dayparting', title: `${DP_DAYS[d]} ${dpHH(h)}:00 · ${dpPctTxt(x.ch)}`, sub: `${staBrandName(b)} · ${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'} · US Pacific`,
+    why, own, rows: where, win: W.win, d7: W.d7, numbers, history, advertised: camps.map(c => String(c.cid)).filter(Boolean), winShort: '30 d',
+    demo: () => !!DPX.demo,
+    apply: async (l, dry) => {
+      const res = await dpApply(l.map(c => c.rule).filter(Boolean), dry);
+      return { msg: res.msg, results: (res.results || []).map(r => ({ ok: r.ok, would: r.would, error: r.error })) };
+    },
+    review: async l => {
+      let n = 0;
+      for (const c of l) { if (!dpItemFor(c.rule)) { await staRlSave(dpItem(c.rule, 'review', 'proposal')); n++; } }
+      return `${n} rule${n === 1 ? '' : 's'} sent to the review list${n < l.length ? ` (${l.length - n} already there)` : ''}.`;
+    },
+    done: () => renderDaypart(), reopen: () => dpDrOpen(dh), whereEmpty: 'No campaign in the saved schedule.' });
+}
 async function dpPropToReview() {
   if (DPX.demo) return dpDemoRefuse('Send to review (the shared review list)');
   const P = DPX.prop, b = DPX.brand;
@@ -876,6 +926,10 @@ function dpWire() {
   $('dpCsv').addEventListener('click', dpCsv);
   $('dpDemoBtn').addEventListener('click', () => dpDemoSet(!DPX.demo));
   pane.addEventListener('click', e => {
+    // a proposal row: its Details link, or a click on the row itself (not on a control)
+    const prow = !e.target.closest('a,button,input,select,label,summary,th') && e.target.closest('table.dp-prop tbody tr');
+    const dr = e.target.closest('[data-dpdr]') || (prow ? prow.querySelector('[data-dpdr]') : null);
+    if (dr) { dpDrOpen(dr.dataset.dpdr); return; }
     const t = e.target.closest('[data-dpp],[data-dpm],[data-dpmode],[data-dpd],[data-dpchip],[data-dped-save],[data-dped-discard],[data-dpprop],[data-dpamz],[data-dpappr],[data-dpcopy],[data-dpundo],[data-dpup],[data-dpdemo]');
     if (!t) return;
     if (t.dataset.dpdemo != null) { dpDemoSet(t.dataset.dpdemo === '1'); return; }

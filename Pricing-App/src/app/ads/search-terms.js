@@ -2573,7 +2573,7 @@ function staVerdictCell(r, long) {
   const main = (r.badges || [])[0];
   const more = (r.badges || []).slice(1).filter(x => x[1] === 'info').map(x => staBadge(x[0], x[1], x[2])).join('');
   const why = r.ev || r.protectNote || r.hold || '';
-  return `<td class="sta-ev${long ? '' : ' sta-ev-s'}">${main ? staBadge(main[0], main[1], main[2]) : ''}${more}${why ? `<div class="sta-why">${why}</div>` : ''}</td>`;
+  return `<td class="sta-ev${long ? '' : ' sta-ev-s'}">${main ? staBadge(main[0], main[1], main[2]) : ''}${more}${why ? `<div class="sta-why">${why}</div>` : ''}${r.key ? staDrLink(r.key) : ''}</td>`;
 }
 // The next-step cell: exactly what the button will do.
 function staNextCell(r) {
@@ -2658,7 +2658,7 @@ function staDrawAll(L) {
     const caret = `<button type="button" class="sta-caret" data-open="${staEsc(g.key)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} the paths of ${staEsc(g.term)}">${open ? '▾' : '▸'}</button>`;
     body += `<tr class="sta-grprow">
       ${staTermCell(Object.assign({}, lead, { term: g.term, act: false, tags: lead.tags }), { caret, noTick: false })}
-      <td class="sta-ev sta-ev-s">${g.nAct ? staBadge(`${g.nAct} to act on`, 'bad') : staBadge('No change', '')}<div class="sta-why">${staInt(g.paths.length)} paths · ${staInt(new Set(g.paths.map(r => r.cid)).size)} campaign${new Set(g.paths.map(r => r.cid)).size === 1 ? '' : 's'}</div></td>
+      <td class="sta-ev sta-ev-s">${g.nAct ? staBadge(`${g.nAct} to act on`, 'bad') : staBadge('No change', '')}${staDrLink(g.key)}<div class="sta-why">${staInt(g.paths.length)} paths · ${staInt(new Set(g.paths.map(r => r.cid)).size)} campaign${new Set(g.paths.map(r => r.cid)).size === 1 ? '' : 's'}</div></td>
       <td class="sta-next"><button type="button" class="sta-btn dim" data-open="${staEsc(g.key)}">${open ? 'Hide paths' : 'Show paths'}</button></td>
       ${staFigCells(g)}<td class="sta-path"><b>${staInt(g.paths.length)} paths</b><small>${staEsc(g.paths.slice(0, 2).map(r => r.cn).join(', '))}${g.paths.length > 2 ? '…' : ''}</small></td>
       <td class="num ui-dim">${staInt(g.i)}</td></tr>`;
@@ -2805,7 +2805,7 @@ function staDrawPaths(L) {
       html += `<tr${ST_SEL.has(r.key) ? ' class="sel"' : ''}>${fine || lead ? `<td class="sta-stick"><span class="sta-cbgap"></span><div class="sta-tc"><small class="sta-s">${lead ? 'Lead' : 'Also fine'}</small></div></td>` : `<td class="sta-stick">${staTick(r)}<div class="sta-tc"><small class="sta-s">Other path</small></div></td>`}
         ${staPathCell(r)}<td class="num">${staMoney(r.sp)}</td><td class="num">${staInt(r.o)}</td><td class="num">${r.acos != null ? staPct(r.acos) : staDash}</td><td class="num">${r.cpc != null ? staMoney(r.cpc) : staDash}</td>
         <td class="num">${lead || fine ? staDash : staMoney(r.excess)}</td>
-        <td class="sta-ev sta-ev-s"><div class="sta-why" style="margin:0">${txt}</div></td>${lead || fine ? '<td class="sta-next"></td>' : staNextCell(r)}</tr>`;
+        <td class="sta-ev sta-ev-s"><div class="sta-why" style="margin:0">${txt}</div>${staDrLink(r.key)}</td>${lead || fine ? '<td class="sta-next"></td>' : staNextCell(r)}</tr>`;
     });
   });
   $('stTable').innerHTML = `<thead><tr><th class="sta-stick">Role</th><th>Path</th><th class="num">Spend</th><th class="num">Orders</th><th class="num">ACoS</th><th class="num">CPC</th>
@@ -2858,6 +2858,108 @@ async function staQuickNeg(key, phrase, btn) {
   STM = null;
   renderSt();
   staAddedFoot(items, `Added a ${phrase ? 'negative phrase' : r.asin ? 'negative ASIN target' : 'negative exact'} for "${staEsc(r.term)}" to the review list.`);
+}
+
+/* DETAILS (3 Dec 2026, the page kit): every recommendation row opens the details drawer (its "Details" link, or a click on
+   the row) — why, the changes Sellora proposes (Act: Apply to Amazon · Send to review · Add to bulk file), every path the
+   term runs on with the states and the ten figures for the window and the last 7 days, the advertised products, and the
+   history. The row's own buttons stay as they were. */
+const staDrLink = key => `<button type="button" class="sta-linkbtn pk-dlink" data-stdr="${staEsc(key)}" aria-label="Details">Details</button>`;
+// A review item as one change of the drawer: what, where, "now → after"; whether the bulk file and Apply can carry it.
+function staDrChange(it, on) {
+  const where = it.dest ? `${it.dest.cn} · ${it.dest.agn}` : `${it.cn || ''}${it.agn ? ' · ' + it.agn : ''}`;
+  const act = it.kind === 'bid' ? (it.bid.dir === 'up' ? 'bid-up' : 'bid-down') : it.wkey ? 'word' : it.kind;
+  const now = it.kind === 'bid' ? (it.bid.from ? 'Bid ' + staMoney(it.bid.from) : 'CPC ' + staMoney(it.bid.cpc)) : it.kind === 'pause' ? `${it.target} enabled`
+    : it.kind === 'neg' ? `"${it.term}" can show ${it.neg.level === 'cp' ? 'in this campaign' : 'in this ad group'}` : `"${it.term}" not there yet`;
+  const after = it.kind === 'bid' ? 'Bid ' + staMoney(it.bid.to) : it.kind === 'pause' ? 'Paused' : it.kind === 'neg' ? it.what : it.what;
+  let b = null, call = null;
+  try { b = staBulkRow(it); } catch (e) { b = { skip: 'not read' }; }
+  try { call = staApiCall(it); } catch (e) { call = null; }
+  return { act, what: `${staKindName(it)}${it.kind === 'bid' || it.kind === 'pause' ? ' · ' + it.target : ` "${it.term}"`}`, where, now, after, item: it, on: on !== false,
+    note: it.why || '', bulkSkip: b && b.skip ? b.skip : '', noCall: call ? '' : 'its ids are not in Amazon\'s record yet' };
+}
+// A row by key, as the screen has it: a term, keyword / target or word; 'a:' an Every-term group (all its paths).
+function staDrRow(M, key) {
+  if (key.startsWith('a:')) {
+    const [b, tk] = [key.slice(2, key.indexOf('|')), key.slice(key.indexOf('|') + 1)];
+    const paths = M.rows.filter(r => r.brand === b && r.tk === tk);
+    return paths.length ? { key, type: 'group', brand: b, term: paths[0].term, tk, paths } : null;
+  }
+  return staByKey(M, key) || ((STV && STV.M === M && STV.words) || M.words).find(w => w.key === key) || M.words.find(w => w.key === key) || null;
+}
+// The window's label with its dates, and the last 7 days' (stRecent's dates).
+function staDrWins(M, b) {
+  const h = (M.have && M.have[b]) || {}, k = M.win || '30';
+  return { win: `${k === '30' && M.settled ? 'Settled 30 days' : staWinDef(k).t}${h.from ? ', ' + pkRange(h.from, h.to) : ''}`, d7: `Last 7 days${pkRecentSpan(b) ? ', ' + pkRecentSpan(b) : ''}` };
+}
+// One where-row per path (campaign × ad group × keyword / target): the states from Amazon's record, the bid, the budget, the
+// path's figures (the window) and the term's last 7 days there. fixed: the change of its own (by path), when there is one.
+function staDrPathRow(p, own, skip) {
+  const E = pkEnt(p.brand) || {}, c = (E.cp || {})[p.cid], g = (E.ag || {})[p.ag];
+  const i = own.findIndex(ch => ch.item && ch.item.pathKey && ch.item.pathKey === p.pathKey);
+  const kwSt = p.ent ? pkState(p.ent.st) : '';
+  const label = `${staKwMt(p.mt) ? 'Keyword' : 'Target'} ${staPathLabel(p.kw, p.mt)}`;
+  return { cid: p.cid, ag: p.ag, cn: p.cn || p.cid, agn: p.agn || p.ag, sku: '', asin: '', cpSt: c ? pkState(c[1]) : '', agSt: g ? pkState(g[3]) : '',
+    budget: c && pkHas(c[2]) ? Number(c[2]) : null, own: { label, st: kwSt }, bid: p.ent && p.ent.bid > 0 ? { label: 'Bid', v: p.ent.bid } : null,
+    w: pkFigs({ i: p.i, c: p.c, sp: p.sp, s: p.s, o: p.o }), d7: pkFigs(p.r7), d7Why: p.r7 ? '' : 'No clicks on it in the last 7 days read',
+    fixed: i >= 0 ? i : null,
+    act: { act: 'none', opts: ['none'], now: `${label} ${kwSt || 'not read'}`, after: 'No change', note: skip || String(p.hold || '').replace(/<[^>]+>/g, '') } };
+}
+// Open one row in the drawer.
+function staDrOpen(key) {
+  const M = staModel(), r = staDrRow(M, key);
+  if (!r) return null;
+  const b = r.brand, W = staDrWins(M, b), all = r.type === 'group';
+  // the paths: a term's every path (same brand and term), a keyword / target alone, a word's campaigns
+  const paths = r.type === 'word' ? [] : all ? r.paths : r.type === 'term' ? M.rows.filter(x => x.brand === b && x.tk === r.tk) : [r];
+  const mine = p => (all ? !!p.act : p.key === r.key);
+  const own = [], skips = new Map();
+  if (r.type === 'word') {
+    const q = staQuick(r);
+    if (q.items) q.items.forEach(it => own.push(staDrChange(it, true)));
+    else skips.set(r.key, q.skip);
+  } else {
+    // the row first, then the other paths of the term (each with Sellora's step there, unticked)
+    paths.slice().sort((p, z) => mine(z) - mine(p)).forEach(p => {
+      const q = p.status === 'In review' ? { skip: 'already in the review list' } : staQuick(p);
+      if (q.items) q.items.forEach(it => { if (!own.some(c => c.item.pathKey === it.pathKey && c.item.kind === it.kind && c.item.term === it.term)) own.push(staDrChange(it, mine(p))); });
+      else skips.set(p.key, q.skip);
+    });
+  }
+  const rows = r.type === 'word'
+    ? r.cps.map(c => {
+      const E = pkEnt(b) || {}, x = (E.cp || {})[c.cid], i = own.findIndex(ch => ch.item && ch.item.cid === c.cid);
+      return { cid: c.cid, ag: '', cn: c.cn || c.cid, agn: 'Campaign level', level: 'cp', sku: '', asin: '', cpSt: x ? pkState(x[1]) : '', agSt: '', budget: x && pkHas(x[2]) ? Number(x[2]) : null,
+        own: { label: 'Ad group', st: '' }, bid: null, w: pkFigs({ i: null, c: c.c, sp: (c.sp || 0) + (c.tsp || 0), s: c.s, o: c.o }), d7: null,
+        d7Why: 'The last 7 days are read per search term, not per word', fixed: i >= 0 ? i : null,
+        act: { act: 'none', opts: ['none'], now: 'Campaign ' + (x ? pkState(x[1]) || 'not read' : 'not read'), after: 'No change', note: c.c === 0 ? 'No click here: nothing to block' : (c.o > 0 ? `Sells here: ${staInt(c.o)} order${c.o === 1 ? '' : 's'} — not proposed` : 'Already negated, or in the review list') } };
+    })
+    : staSorted(paths.slice(), 'sp').sort((p, z) => mine(z) - mine(p)).map(p => staDrPathRow(p, own, skips.get(p.key) && skips.get(p.key) !== 'no change' ? 'No change: ' + skips.get(p.key) : ''));
+  // the figures: the row (or the sum of its paths) for the window, the 7 days where read
+  const sum = list => pkSumFigs(list.map(p => ({ i: p.i, c: p.c, sp: p.sp, s: p.s, o: p.o })));
+  const winM = r.type === 'word' ? pkFigs({ i: null, c: r.c, sp: r.sp, s: r.s, o: r.o }) : pkFigs(all ? sum(paths) : r);
+  const d7s = all ? paths.map(p => p.r7).filter(Boolean) : r.r7 ? [r.r7] : [];
+  const d7M = d7s.length ? pkFigs(pkSumFigs(d7s)) : null;
+  const termAll = r.type === 'term' && paths.length > 1 ? pkFigs(sum(paths)) : null;
+  const numbers = pkNumbersHtml({ label: `${W.win}${all ? ` · all ${paths.length} paths` : r.type === 'word' ? ' · every term holding it' : ' · this path'}`, m: winM },
+    r.type === 'word' ? null : { label: W.d7 + (all ? '' : ' · this path'), m: d7M, why: 'No clicks on it in the last 7 days read' },
+    termAll ? Object.assign([['Spend', pkMoney(termAll.sp)], ['Ad sales', pkMoney(termAll.s)], ['Orders', pkInt(termAll.o)], ['Clicks', pkInt(termAll.c)], ['ACoS', pkPct(termAll.acos)]], { label: `${W.win} · all ${paths.length} paths of this term` }) : null);
+  // the products the ad groups advertise (an ASIN search term: the product targeted, linked, first)
+  const asins = [...new Set((r.type === 'word' ? [] : paths).flatMap(p => p.asins || []).map(a => String(a).toUpperCase()))];
+  const cover = paths.map(p => p.ln && p.ln.cover).find(v => pkHas(v));
+  const product = (r.asin || staIsAsin(r.term) ? `<h5 class="pk-h5">The ASIN this search term is</h5>${pkProduct(String(r.term).toUpperCase(), '', staTitle(r.term), '')}` : '')
+    + (asins.length ? `<h5 class="pk-h5">Advertised in ${paths.length === 1 ? 'this ad group' : 'these ad groups'}</h5>${asins.slice(0, 8).map(a => pkProduct(a, '', staTitle(a), '', { small: true })).join('')}${asins.length > 8 ? `<p class="pk-dim">${asins.length - 8} more.</p>` : ''}` : '')
+    + pkFigTiles([['FBA cover', pkHas(cover) ? pkDays(cover) : pkNa('Not read for this product')]]);
+  const keys = new Set([r.key].concat(paths.map(p => p.key))), pks = new Set(paths.map(p => p.pathKey));
+  const history = pkHistoryHtml(x => x.brand === b && (keys.has(x.key) || pks.has(x.pathKey) || (r.type === 'word' && x.wkey === r.key)), 'No change by Sellora on this term yet.');
+  const main = (r.badges || [])[0];
+  const skipMine = r.type === 'word' ? skips.get(r.key) : all ? '' : skips.get(r.key);
+  const why = `<p>${main ? staBadge(main[0], main[1], main[2]) + ' ' : ''}${r.ev || r.protectNote || r.hold || (all ? `${staInt(paths.filter(p => p.act).length)} of ${staInt(paths.length)} paths to act on` : '')}</p>`
+    + (skipMine ? `<p class="pk-dim">No change to send from this row: ${staEsc(skipMine)}.</p>` : '');
+  const sub = `${staBrandName(b)} · ${r.type === 'word' ? `${staInt(r.cps.length)} campaign${r.cps.length === 1 ? '' : 's'}` : all ? `${staInt(paths.length)} paths` : `${r.cn || ''} · ${r.agn || ''}`}`;
+  return pkRecOpen({ key: 'sta:' + key, brand: b, reason: 'search terms', title: r.type === 'word' ? `"${r.term}"` : r.type === 'target' ? staPathLabel(r.kw, r.mt) : r.term, sub,
+    head: r.asin ? pkProduct(String(r.term).toUpperCase(), '', staTitle(r.term), '', { small: true }) : '', why, own, rows, win: W.win, d7: W.d7, bidH: 'Bid', numbers, product, history,
+    done: () => { STM = null; renderSt(); }, reopen: () => staDrOpen(key), whereEmpty: 'No path read for it.' });
 }
 
 // The selection bar.
@@ -4533,6 +4635,8 @@ $('stSize').addEventListener('change', () => {
 $('stTable').addEventListener('click', e => {
   const cp = e.target.closest('button[data-copy]');
   if (cp) { staCopyText(cp.dataset.copy, cp); return; }
+  const dr = e.target.closest('[data-stdr]');
+  if (dr) { staDrOpen(dr.dataset.stdr); return; }
   const b = e.target.closest('button[data-act]');
   if (b && (b.dataset.act === 'qx' || b.dataset.act === 'qp')) { staQuickNeg(b.dataset.k, b.dataset.act === 'qp', b); return; }
   if (b) { staOpen(b.dataset.act, b.dataset.k); return; }
@@ -4552,7 +4656,13 @@ $('stTable').addEventListener('click', e => {
     return;
   }
   const cb = e.target.closest('input[data-sel],input[data-selall]');
-  if (!cb) return;
+  if (!cb) {
+    // a click on the row itself (not on a control, a link or a copy) opens its details
+    const tr = !e.target.closest('a,button,input,select,label,summary,th') && e.target.closest('tbody tr');
+    const d = tr && tr.querySelector('[data-stdr]');
+    if (d) staDrOpen(d.dataset.stdr);
+    return;
+  }
   const M = staModel();
   const pick = k => {
     const r = staByKey(M, k);

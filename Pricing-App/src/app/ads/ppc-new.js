@@ -2242,9 +2242,47 @@ function pxRecs(ctx) {
   out.sort((a, b) => PX_SEV[a.sev].r - PX_SEV[b.sev].r || Math.abs(b.money.v || 0) - Math.abs(a.money.v || 0));
   return { found: out, checks: 9, plan, dTxt, pTxt, fellBack: !ok, live: live.length };
 }
+/* DETAILS (3 Dec 2026, the page kit): a recommendation's row (or the whole recommendation) opens the details drawer — why,
+   every campaign × ad group its sizes are advertised in with the states, the bid and budget and the ten figures, the right
+   action from the state per row (a size at 0 FBA stock: its ads paused; a paused ad of a size in stock: enabled), the
+   numbers for the dates in view and the last 7 days with total sales, units and TACoS, the stock and the history. The
+   product's name still opens "Why did it move?". */
+const PX_DR_OUT = new Set(['oos']);
+function pxDrOpen(fid, idx) {
+  const R = PX.recLast, f = R && R.found.find(x => x.id === fid);
+  if (!f) return null;
+  const all = idx === '*', list = (all ? f.rows : [f.rows[Number(idx)]]).filter(Boolean).map(r => r.e);
+  if (!list.length) return null;
+  const e0 = list[0], asins = [...new Set(list.flatMap(e => e.asins))];
+  const b = e0.brand || ((PX_LOOK || {})[asins[0]] || {}).brand || (PX.brand !== 'ALL' ? PX.brand : 'SP');
+  // the sizes at 0 FBA stock that sold in 30 days and nothing in the last 5 (the card's own rule): their ads to pause
+  const t = pxToday(), p30 = pxPlan(sdShift(t, -30), sdShift(t, -1)), p5 = pxPlan(sdShift(t, -5), sdShift(t, -1));
+  const outA = new Set(PX_DR_OUT.has(fid) ? asins.filter(a => pxQuickU(a, p30) > 0 && pwQty(a) === 0 && pxQuickU(a, p5) === 0) : []);
+  const rows = pkWhereRows({ brand: b, asins: asins.filter(a => outA.has(a)), stock: 'out' }).concat(pkWhereRows({ brand: b, asins: asins.filter(a => !outA.has(a)) }));
+  const o = pxStats(asins, R.plan), p7 = pxPlan(sdShift(t, -7), sdShift(t, -1)), o7 = pxStats(asins, p7);
+  const figs = x => pkFigs({ i: null, c: x.cl, sp: x.spend, s: x.adSales, o: x.adO, u: x.adU });
+  const st = pxStockOf({ asins });
+  const numbers = pkNumbersHtml({ label: `${R.dTxt} · ${all ? 'these products' : 'this product'}, Sponsored Products`, m: figs(o) },
+    { label: `Last 7 days, ${pxFmtRange(p7.lo, p7.hi)}`, m: o7.spend == null ? null : figs(o7), why: 'No ad report for these days yet' },
+    Object.assign([['Total sales', pkMoney(o.rev)], ['Units (ads + organic)', pkUnits(o.u)], ['TACoS', o.spend != null && o.rev > 0 ? pkPct(o.spend / o.rev * 100) : o.spend > 0 ? 'no sales' : pkNa('No ad spend read')]],
+      { label: `${R.dTxt} · ads + organic` }));
+  const product = (list.length > 1 ? list.slice(0, 8).map(e => pkProduct(e.key, e.sku || '', String(e.title || '').replace(/^~\s*/, ''), '', { small: true })).join('') : '')
+    + pkFigTiles([['FBA stock', st.known ? pkUnits(st.qty) : pkNa('Not in Listing Health\'s snapshot')], ['Units a day, 30 days', pkHas(st.u30) ? (st.u30 / 30).toFixed(1) : PK_NA],
+      ['Days of stock', st.cover != null ? pkDays(st.cover) : pkNa('Pace or stock not known')], ['Sizes at 0 (selling)', `${st.out} of ${st.sold}`]]);
+  const keys = new Set(asins);
+  const history = pkHistoryHtml(x => x.brand === b && x.stock && keys.has(String(x.stock.asin || '').toUpperCase()), 'No change by Sellora for this product yet.');
+  const why = `<p><b>${pxEsc(f.title)}</b></p><p>${pxEsc(f.act)}</p><p class="pk-dim">${pxEsc(f.why)}</p>`
+    + (f.cat === 'Ads' ? '<p><button type="button" class="sta-linkbtn" data-pkgo="st">Open Search Term Analysis → keyword bids and negatives</button></p>' : '');
+  const name = String(e0.title || e0.key).replace(/^~\s*/, '');
+  return pkRecOpen({ key: `px:${fid}|${idx}`, brand: b, reason: 'product performance', title: all ? f.title : name, sub: `${pxEsc(BRAND_NAME[b] || b)} · ${pxEsc(f.cat)} · ${pxEsc(R.dTxt)}`,
+    head: all ? '' : pkProduct(e0.key, e0.sku || '', name, ''), why, rows,
+    win: 'The advertised-product report\'s window (30 days)', d7: 'Last 7 days, per ad group', numbers, product, history, whyText: f.title,
+    done: () => pxRender(), reopen: () => pxDrOpen(fid, idx), whereEmpty: 'Not in any campaign Sellora has read (the advertised-product report loads with Search Term Analysis or the Ad Console).' });
+}
 // The bar.
 function pxRecsCard(ctx) {
   const R = pxRecs(ctx), f0 = R.found[0], n = { crit: 0, high: 0, med: 0, low: 0 };
+  PX.recLast = R;   // the details drawer reads the rows on screen
   R.found.forEach(f => { n[f.sev]++; });
   // Every figure is a positive amount; a loss is red, a gain green, a count plain.
   const money = m => (m.kind === 'count' ? `<b>${pxN(m.v)}</b>` : `<b class="${m.kind === 'loss' ? 'ui-neg' : m.kind === 'gain' ? 'adh-pos' : ''}">${pxMoney(Math.abs(m.v))}</b>`) + `<small>${pxEsc(m.l)}</small>`;
@@ -2268,13 +2306,13 @@ function pxRecsCard(ctx) {
   const top = f0 ? `<div class="adh-urgent adh-${f0.sev}"><div class="adh-ul">${pxPill(f0.sev)}<span>Top suggestion · ${pxEsc(f0.cat)}</span></div><div class="adh-ua">${pxEsc(f0.act)}</div><div class="adh-uw">${pxEsc(f0.title)}. ${pxEsc(f0.why)}</div></div>` : '';
   const list = R.found.map((f, i) => {
     const rows = f.rows.slice(0, PX.recAll.has(f.id) ? 200 : 6);
-    const tbl = `<table class="adh-t px-rt"><thead><tr>${f.cols.map((c, j) => `<th${j ? ' class="num"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>`
-      + rows.map(r => `<tr>${r.cells.map((c, j) => `<td${j ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
+    const tbl = `<table class="adh-t px-rt"><thead><tr>${f.cols.map((c, j) => `<th${j ? ' class="num"' : ''}>${c}</th>`).join('')}<th><span class="sr-only">Details</span></th></tr></thead><tbody>`
+      + rows.map((r, k) => `<tr>${r.cells.map((c, j) => `<td${j ? ' class="num"' : ''}>${c}</td>`).join('')}<td><button type="button" class="sta-linkbtn pk-dlink" data-pxdr="${f.id}|${k}">Details</button></td></tr>`).join('') + '</tbody></table>'
       + (f.rows.length > 6 ? `<button type="button" class="ghost px-recmore" data-pxrecall="${f.id}">${PX.recAll.has(f.id) ? 'Show fewer' : `Show all ${f.rows.length}`}</button>` : '');
     return `<details class="adh-f adh-${f.sev}" data-pxrecf="${f.id}" style="--i:${i}"${PX.recF.has(f.id) ? ' open' : ''}><summary>${pxPill(f.sev)}`
       + `<span class="adh-ft"><b>${pxEsc(f.title)}</b><small>${pxEsc(f.cat)}</small></span><span class="adh-fm">${money(f.money)}</span>${PX_CHEV}</summary>`
       + `<div class="adh-fb"><p class="adh-do"><b>Suggestion:</b> ${pxEsc(f.act)}</p><p class="adh-why">${pxEsc(f.why)}</p>${tbl}`
-      + `<div class="adh-how"><p><b>How it was checked:</b> ${pxEsc(f.how)}</p></div></div></details>`;
+      + `<div class="adh-how"><p><b>How it was checked:</b> ${pxEsc(f.how)}</p><button type="button" class="ghost adh-drall" data-pxdr="${f.id}|*">Details and actions</button></div></div></details>`;
   }).join('');
   const body = `<div class="adh-body"><div class="adh-top">${tiles}${top}</div>${list ? `<div class="adh-list">${list}</div>` : ''}</div>`;
   return `<div class="card adh px-recs"><details class="adh-dd px-recdd"${PX.recOpen ? ' open' : ''}>${sum}${body}</details></div>`;
@@ -2603,6 +2641,12 @@ function pxWire() {
   };
   // --- events: clicks ---
   pane.addEventListener('click', e => {
+    const dr = e.target.closest('[data-pxdr]');
+    if (dr && pane.contains(dr)) {
+      const [fid, i] = String(dr.dataset.pxdr).split('|');
+      pxDrOpen(fid, i);
+      return;
+    }
     const t = e.target.closest('button,[data-pxsort],[data-pxwhy],[data-pwclose],[data-pwback],[data-pxinfo]');
     if (!t || !pane.contains(t)) return;
     const d = t.dataset;

@@ -11,7 +11,7 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); } };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
-const FILES = ['sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
   'ads/ppc-history.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'ads/daypart-demo.js', 'sales/sales-charts.js', 'reimb/reimb-core.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 const tick = () => new Promise(r => setImmediate(r));
@@ -386,6 +386,23 @@ if (require.main === module) (async () => {
       ok('…Send to review and Undo refused (the shared review list untouched)', /Send to review/.test(await D.run('dpPropToReview()')) && /Undo/.test(await D.run('dpUndo("x")')) && !D.run('ST_RL.items.length') && writes === 0);
       D.run('dpUpOpen(); dpApOpen();');
       ok('…the upload and Apply dialogs do not open; the banner says why', D.run("$('dpUpDlg').classList.contains('hide') && $('dpApDlg').classList.contains('hide')") && /Apply to Amazon is off/.test(D.els.dpDemoNote.innerHTML));
+      // DETAILS (3 Dec 2026, the page kit): a proposal row opens the drawer — the rule, the campaigns it covers, the figures.
+      D.run(`DPX.sched.SP.mode = 'review'; renderDaypart();`);
+      const px = D.run('DPX.prop.list[0]');
+      ok('Details: every proposal row has a Details link', !!px && (D.els.dpMain.innerHTML.match(/data-dpdr="\d\|\d+"/g) || []).length === D.run('DPX.prop.list.length'));
+      const did = D.run(`dpDrOpen('${px.d}|${px.h}')`), body = D.els.pkDrBody.innerHTML, dtxt = strip(body);
+      ok('…the drawer opens on that hour: its change, "now → after"', D.run(`pkDrawerIsOpen('dp:SP|${px.d}|${px.h}')`) && D.run(`PK_REC['${did}'].own.length`) === 1
+        && /Bids as set → /.test(dtxt) && D.els.pkDrTitle.textContent.includes(D.run(`DP_DAYS[${px.d}]`)), D.els.pkDrTitle.textContent);
+      const wr = D.run(`PK.where['${did}']`);
+      ok('…Where it runs: every campaign of the saved schedule, each covered by the rule, with that hour\'s figures', wr.length === D.run(`dpTicked('SP', dpSched('SP')).size`) && wr.every(r => r.covered && /In the rule/.test(r.covered))
+        && wr.some(r => r.w && r.w.sp > 0), wr.length);
+      ok('…the ten figures, the window and the last 7 days labelled with their dates', ['Impr.', 'Clicks', 'CTR', 'Spend', 'Ad sales', 'Orders', 'Units', 'ACoS', 'CPC', 'CVR'].every(h => body.includes(`<th class="num">${h}</th>`))
+        && /30 days of the upload, /.test(dtxt) && /Last 7 days of the upload, /.test(dtxt));
+      ok('…the bulk file cannot carry it, and says so', /Amazon&#39;s bulk sheet has no hour schedule|Amazon's bulk sheet has no hour schedule/.test(body) && /data-pkact="bulk"[^>]*disabled/.test(body));
+      ok('…Advertised ASINs listed (the demo campaigns hold none read: said, not blank)', /Advertised ASINs/.test(dtxt));
+      const dmsg = await D.run(`pkRun('${did}', 'review')`);
+      ok('…demo: Send to review is refused, nothing written', /off while the demo is on/.test(dmsg) && !D.run('ST_RL.items.length') && writes === 0, dmsg);
+      D.run('pkDrawerClose()');
       const DM = D.run('dscModelNow()');
       ok('…the Sales calendar on made-up days (a no-data gap, ad figures), the real TREND never written', DM.last && DM.rows.flatMap(r => r.days).some(x => !x.future && !x.x)
         && JSON.stringify(D.run('TREND')) === trendBefore && /Sales calendar · Amazon/.test(D.els.dpCal.innerHTML));

@@ -636,7 +636,7 @@ function ngDraw(rows, f, M, solo) {
     const row = `<tr${NGS.sel.has(g.key) ? ' class="sel"' : ''}>
       <td class="sta-stick">${tick}<div class="sta-tc"><div class="sta-term">${caret}"${staEsc(g.term)}"</div>${same}
         <div class="sta-under">${f.brand === 'ALL' ? staBadge(staBrandName(g.brand), 'brand-' + g.brand) : ''}${tags}</div></div></td>
-      <td class="sta-ev sta-ev-s">${ngClsBadge(g, f.min)}${g.protect ? staBadge('Protected', 'info', NG_TAGS[g.protect] + ': never negated') : ''}<div class="sta-why ng-why" title="${staEsc(why)}">${staEsc(why)}</div></td>
+      <td class="sta-ev sta-ev-s">${ngClsBadge(g, f.min)}${g.protect ? staBadge('Protected', 'info', NG_TAGS[g.protect] + ': never negated') : ''}<div class="sta-why ng-why" title="${staEsc(why)}">${staEsc(why)}</div><button type="button" class="sta-linkbtn pk-dlink" data-ngdr="${staEsc(g.key)}">Details</button></td>
       <td class="num">${staInt(g.n)}</td><td class="num">${staInt(g.c)}</td><td class="num">${staMoney(g.sp)}</td><td class="num">${nos > 0 ? `<b>${staMoney(nos)}</b>` : staMoney(0)}</td><td class="num">${staMoney(g.s)}</td>
       <td class="num">${staInt(g.o)}</td><td class="num"><b>${g.acos != null ? staPct(g.acos) : staDash}</b></td><td class="num">${g.cvr != null ? staPct(g.cvr) : staDash}</td>
       <td class="num">${staInt(g.ncp)}</td><td class="num">${staInt(g.conv)}</td>${nextCell}</tr>`;
@@ -725,6 +725,39 @@ function ngQuick(g, dayUsed) {
     return { items: [staExactItem(r, 'exact', c, r.sugBid)] };
   }
   return { skip: 'no change' };
+}
+/* DETAILS (3 Dec 2026, the page kit): a pattern's row opens the details drawer — why (its class), the changes (one negative
+   phrase per campaign of the plan, or the harvested exact keyword) with Apply / review / bulk file, every campaign it spent
+   in with that campaign's states, budget, figures and what happens there, the advertised ASINs, and the history. */
+function ngDrOpen(key) {
+  const g = ngOf(key);
+  if (!g || !NGX) return null;
+  const M = NGX.M, b = g.brand, W = staDrWins(M, b), nx = ngNext(g, NGS.min);
+  const q = ngQuick(g, {});
+  const own = (q.items || []).map(it => staDrChange(it, true));
+  const plan = ngPlanAll(ngPlan(g, 0));
+  const E = pkEnt(b) || {};
+  // the pattern's last 7 days in one campaign: its listed search terms' (the small ones are not split by campaign)
+  const d7Of = cid => { const r7 = g.terms.filter(r => String(r.cid) === String(cid) && r.r7).map(r => r.r7); return r7.length ? pkFigs(pkSumFigs(r7)) : null; };
+  const rows = plan.map(c => {
+    const x = (E.cp || {})[c.cid], i = own.findIndex(ch => ch.item && String(ch.item.cid) === String(c.cid) && ch.item.kind === 'neg');
+    if (i >= 0) own[i].note = ngCpWhy(c);   // the plan's line for that campaign, on its own change
+    return { cid: c.cid, ag: '', cn: c.cn || c.cid, agn: 'Campaign level', level: 'cp', sku: '', asin: '', cpSt: x ? pkState(x[1]) : '', agSt: '', budget: x && pkHas(x[2]) ? Number(x[2]) : null,
+      own: { label: 'Ad group', st: '' }, bid: null, w: pkFigs({ i: null, c: c.c, sp: (c.sp || 0) + (c.tsp || 0), s: c.s, o: c.o }), d7: d7Of(c.cid),
+      d7Why: 'No click on its search terms here in the last 7 days read', fixed: i >= 0 ? i : null,
+      act: { act: 'none', opts: ['none'], now: 'Campaign ' + (x ? pkState(x[1]) || 'not read' : 'not read'), after: 'No change', note: ngCpWhy(c) } };
+  });
+  const d7s = g.terms.filter(r => r.r7).map(r => r.r7);
+  const numbers = pkNumbersHtml({ label: `${W.win} · every search term holding it`, m: pkFigs({ i: null, c: g.c, sp: g.sp, s: g.s, o: g.o }) },
+    { label: W.d7 + ' · its listed search terms', m: d7s.length ? pkFigs(pkSumFigs(d7s)) : null, why: 'No click on its search terms in the last 7 days read' },
+    Object.assign([['Search terms', pkInt(g.n)], ['No-order spend', pkMoney(ngNos(g))], ['Campaigns', pkInt(g.ncp)]], { label: W.win }));
+  const history = pkHistoryHtml(x => x.brand === b && ((x.kind === 'neg' && staNorm(x.term || '') === g.gram) || x.wkey === g.key || (q.items || []).some(it => it.key && it.key === x.key && x.kind === it.kind)),
+    'No change by Sellora for this pattern yet.');
+  const why = `<p>${ngClsBadge(g, NGS.min)}${g.protect ? ' ' + staBadge('Protected', 'info', NG_TAGS[g.protect] + ': never negated') : ''} ${staEsc(ngWhy(g, NGS.min))}</p>`
+    + `<p class="pk-dim">Next step: ${staEsc(nx.text || nx.short || 'none')}${q.skip && q.skip !== 'no change' ? ` · nothing to send: ${staEsc(q.skip)}` : ''}</p>`;
+  return pkRecOpen({ key: 'ng:' + key, brand: b, reason: 'n-gram', title: `"${g.term}"`, sub: `${staBrandName(b)} · ${staInt(g.n)} search terms · ${staInt(plan.length)} campaign${plan.length === 1 ? '' : 's'}`,
+    why, own, rows, win: W.win, d7: W.d7, numbers, history, advertised: plan.map(c => String(c.cid)), winShort: W.win,
+    done: () => { STM = null; renderNg(); }, reopen: () => ngDrOpen(key), whereEmpty: 'No campaign with spend on it read.' });
 }
 function ngSelBar() {
   const rows = [...NGS.sel.values()];
@@ -965,6 +998,8 @@ $('ngActBar').addEventListener('change', e => {
 try { const z = Number(localStorage.getItem('ngSize')); if ([50, 100, 250].includes(z)) NGS.pgSize = z; } catch (e) { /* no storage */ }
 $('ngTable').addEventListener('click', e => {
   if (e.target.closest('[data-staretry]')) { ensureNgram(); return; }
+  const dr = e.target.closest('[data-ngdr]');
+  if (dr) { ngDrOpen(dr.dataset.ngdr); return; }
   const th = e.target.closest('th[data-sort]');
   if (th && !e.target.closest('input')) {
     const k = th.dataset.sort;
@@ -1001,7 +1036,12 @@ $('ngTable').addEventListener('click', e => {
   if (term) {
     const r = NGX && NGX.M.byKey.get(term.dataset.ngterm);
     if (r) ngToSt(r.brand, r.term);
+    return;
   }
+  // a click on the row itself (not on a control): its details
+  const tr = !e.target.closest('a,button,input,select,label,summary,th,.ng-sub') && e.target.closest('tbody tr');
+  const d = tr && tr.querySelector('[data-ngdr]');
+  if (d) ngDrOpen(d.dataset.ngdr);
 });
 $('ngTable').addEventListener('change', e => {
   const cb = e.target.closest('input[data-ngsel],input[data-ngselall]');

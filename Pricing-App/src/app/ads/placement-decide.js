@@ -496,7 +496,7 @@ function plxDecCell(r) {
     ? `<span class="plx-move">${r.cur == null ? (r.dec === 'raise' ? '+' : '−') + PLX.STEP + ' points' : `${plxPct(r.cur)} → <b>${plxPct(r.to)}</b>`}</span>` : '';
   const link = r.dec === 'keep0' ? `<button type="button" class="sta-btn dim sm" data-gost="${staEsc(r.key)}">Lower keyword bids →</button>`
     : r.pk === 'off' && r.sp > 0 ? `<button type="button" class="sta-btn dim sm" data-gost="${staEsc(r.key)}" data-view="all">Its search terms →</button>` : '';
-  return `<td class="sta-ev plx-dec">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}</td>`;
+  return `<td class="sta-ev plx-dec">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}<button type="button" class="sta-linkbtn pk-dlink" data-plxdr="${staEsc(r.key)}">Details</button></td>`;
 }
 // The action cell: Apply now (off until Sellora may change Amazon), Send to review.
 function plxActCell(r) {
@@ -538,7 +538,7 @@ function plxTable(P) {
     const head = `<tr class="sta-grprow plx-camp">
       <td class="sta-stick"><div class="sta-pl"><b>${staEsc(c.cn)}</b>${staCopy(c.cn, 'campaign')}</div>
         <div class="sta-under">${staBadge(staBrandName(c.brand), 'brand-' + c.brand)}${strat ? staBadge(strat, c.strategy === 'AUTO_FOR_SALES' ? 'warn' : '', c.strategy === 'AUTO_FOR_SALES' ? 'Amazon may raise bids up to 100% on Top of Search, on top of the adjustment' : '') : ''}${c.budget ? `<span class="sta-dash${c.daySp >= PLX.BUDGET_USE * c.budget ? ' sta-bad' : ''}" title="About ${staEsc(staMoney0(c.daySp))} a day spent">$${staInt(c.budget)}/day${c.daySp >= PLX.BUDGET_USE * c.budget ? ' · used up' : ''}</span>` : ''}${c.state && !/enabled/i.test(c.state) ? staBadge(String(c.state).toLowerCase(), 'warn') : ''}</div></td>
-      <td colspan="2" class="plx-ctgt"><span class="sta-dash">${staEsc(tgtTxt)}</span>${nAct ? ` · <b>${nAct} change${nAct === 1 ? '' : 's'}</b>` : ''}</td>
+      <td colspan="2" class="plx-ctgt"><span class="sta-dash">${staEsc(tgtTxt)}</span>${nAct ? ` · <b>${nAct} change${nAct === 1 ? '' : 's'}</b>` : ''} <button type="button" class="sta-linkbtn pk-dlink" data-plxdr="cp:${staEsc(c.key)}">Details</button></td>
       <td class="num"></td><td class="num"></td>
       ${clicks(c)}<td class="num"><b>${staMoney(c.sp)}</b>${plxRecLine(rec[0], rec[1])}</td><td class="num">${staMoney(c.s)}</td><td class="num">${staInt(c.o)}</td>
       <td class="num"><b>${num(c.acos, staPct)}</b></td><td class="num">${c.c > 0 ? staMoney(c.sp / c.c) : staDash}</td><td class="num">${c.c > 0 ? staPct(c.o / c.c * 100) : staDash}</td></tr>`;
@@ -579,6 +579,50 @@ function plxItem(r) {
     status: 'review', by: staWho(ME.email), byEmail: ME.email || '', at: Date.now(),
     trail: [ppchEvent('added')],   // who, which device, when: one step per move from here on (ads/ppc-history.js)
   };
+}
+/* DETAILS (3 Dec 2026, the page kit): a placement row, or a campaign's row, opens the details drawer — why, the change (the
+   placement's new adjustment; a campaign: every one proposed) with Apply / review / bulk file, the campaign's placements
+   with its state, budget, the adjustment now and the figures for the window and the last 7 days, the advertised ASINs and
+   the history. */
+function plxDrOpen(key) {
+  const P = PLX_LAST;
+  if (!P) return null;
+  const camp = key.startsWith('cp:') ? (P.camps || P.shown || []).concat(P.shown || []).find(c => c.key === key.slice(3)) : null;
+  const r0 = camp ? null : plxRowOf(key), c = camp || (r0 && r0.camp);
+  if (!c) return null;
+  const b = c.brand, E = pkEnt(b) || {}, x = (E.cp || {})[c.cid];
+  const own = [];
+  c.rows.forEach(r => {
+    if (!((r.dec === 'raise' || r.dec === 'lower') && r.can)) return;
+    const it = plxItem(r);
+    let bk = null;
+    try { bk = staBulkRow(it); } catch (e) { bk = { skip: 'not read' }; }
+    own.push({ act: 'plc', key: r.key, what: it.what, where: `${c.cn} · ${r.name}`, now: `${r.name} ${plxPct(r.cur)}`, after: `${r.name} ${plxPct(r.to)}`, item: it,
+      on: camp ? true : r.key === key, note: r.why || '', bulkSkip: bk && bk.skip ? bk.skip : '' });
+  });
+  const span = (() => { const p = ST.plcr && ST.plcr.d && ST.plcr.d[b]; return p && (p.from || ST.plcr.from) ? pkRange(p.from || ST.plcr.from, p.to || ST.plcr.to) : ''; })();
+  const W = { win: plxWinTxt(P), d7: `Last 7 days${span ? ', ' + span : ''}` };
+  const sorted = c.rows.slice().sort((p, q) => (q.key === key) - (p.key === key));
+  const rows = sorted.map(r => {
+    const i = own.findIndex(ch => ch.key === r.key);
+    return { cid: c.cid, ag: '', cn: c.cn, agn: r.name, level: 'cp', sku: '', asin: '', cpSt: x ? pkState(x[1]) : '', agSt: '', budget: x && pkHas(x[2]) ? Number(x[2]) : pkHas(c.budget) ? Number(c.budget) : null,
+      own: { label: 'Placement', st: '' }, bid: r.pk === 'off' || r.cur == null ? null : { label: 'Adjustment', v: r.cur, t: 'pct' },
+      w: pkFigs(r), d7: P.win === '7' ? null : pkFigs(r.rec), d7Why: P.win === '7' ? 'The window is the last 7 days' : 'No 7-day placement report read for it',
+      fixed: i >= 0 ? i : null,
+      act: { act: 'none', opts: ['none'], now: r.pk === 'off' ? 'No adjustment here' : `${r.name} ${r.cur == null ? 'not read from Amazon' : plxPct(r.cur)}`, after: 'No change', note: r.why || '' } };
+  });
+  const recs = c.rows.map(r => r.rec).filter(Boolean);
+  const one = camp ? null : r0;
+  const numbers = pkNumbersHtml({ label: `${W.win}${one ? ' · ' + one.name : ' · the campaign'}`, m: pkFigs(one || c) },
+    P.win === '7' ? null : { label: W.d7 + (one ? ' · ' + one.name : ' · the campaign'), m: one ? pkFigs(one.rec) : recs.length ? pkFigs(pkSumFigs(recs)) : null, why: 'No 7-day placement report read' },
+    Object.assign([['Target ACoS', pkHas(c.tgt) ? pkPct(c.tgt) : pkNa('No unit cost: no target')], ['Break-even ACoS', pkHas(c.be) ? pkPct(c.be) : pkNa('No unit cost')], ['Strategy', pkEsc(PLX_STRAT[c.strategy] || c.strategy || '—')]], { label: 'The campaign' }));
+  const clean = h => h.replace(/^<td[^>]*>|<\/td>$/g, '').replace(/<button[\s\S]*?<\/button>/g, '');
+  const n = own.length;
+  const why = one ? clean(plxDecCell(one)) : `<p>${n ? `<b>${n} placement change${n === 1 ? '' : 's'}</b> proposed in this campaign.` : 'No placement change proposed in this campaign.'}</p>`;
+  const history = pkHistoryHtml(h => h.brand === b && h.kind === 'plc' && String(h.cid) === String(c.cid), 'No placement change by Sellora in this campaign yet.');
+  return pkRecOpen({ key: 'plx:' + key, brand: b, reason: 'placement', title: one ? `${c.cn} · ${one.name}` : c.cn, sub: `${staBrandName(b)} · ${staInt(c.rows.length)} placements`,
+    why, own, rows, win: W.win, d7: W.d7, bidH: 'Adjustment', numbers, history, advertised: [String(c.cid)], winShort: P.win === '7' ? '7 d' : (P.win || '30') + ' d',
+    done: () => renderPlx(), reopen: () => plxDrOpen(key), whereEmpty: 'No placement read for this campaign.' });
 }
 // Send rows to the review list. Two changes to the same placement never both wait.
 async function plxSend(rows) {
@@ -711,6 +755,8 @@ $('plxKpis').addEventListener('click', e => {
 $('plxTable').addEventListener('click', async e => {
   const cp = e.target.closest('button[data-copy]');
   if (cp) { staCopyText(cp.dataset.copy, cp); return; }
+  const dr = e.target.closest('[data-plxdr]');
+  if (dr) { plxDrOpen(dr.dataset.plxdr); return; }
   const s = e.target.closest('[data-sort]');
   if (s) {
     const k = s.dataset.sort;
@@ -751,7 +797,12 @@ $('plxTable').addEventListener('click', async e => {
     try { await staRlSave(it); msg = await staApply([it]); } catch (x) { msg = 'Could not save it: ' + (x.message || x); }
     renderPlx();
     $('plxFoot').insertAdjacentHTML('afterbegin', `<span class="plx-note">${staEsc(msg)}</span>`);
+    return;
   }
+  // a click on the row itself (not on a control): its details
+  const tr = !e.target.closest('a,button,input,select,label,summary,th') && e.target.closest('tbody tr');
+  const d = tr && tr.querySelector('[data-plxdr]');
+  if (d) plxDrOpen(d.dataset.plxdr);
 });
 $('plxFoot').addEventListener('click', e => {
   const b = e.target.closest('[data-pg]');

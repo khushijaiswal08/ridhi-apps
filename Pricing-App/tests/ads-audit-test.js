@@ -82,7 +82,7 @@ function stPage(o) {
 }
 
 /* ---------- the Ads files in one sandbox ---------- */
-const FILES = ['sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
   'ads/ppc-history.js', 'ads/ads-charts.js', 'ads/ads-health.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'ads/product-why.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 function makeEl(id, vals) {
@@ -359,6 +359,38 @@ if (require.main === module) (async () => {
     ok('the Overview\'s big figure = Search Term Analysis\'s Money at stake', Math.abs(N2.stake - N.stake) < 0.005 && new RegExp(`Money at stake i ${money0(N.stake).replace('$', '\\$')}`).test(sk), sk.slice(0, 300));
     ok('…named and dated as there: "Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov"', /Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov/.test(sk), sk.slice(0, 300));
     ok('the Recommendation\'s own figure stays, under its own name and dates', /Named by the suggestions below ·/.test(sk));
+    // DETAILS (3 Dec 2026, the page kit): every suggestion row Sellora knows the campaign or product of has "Details", and
+    // the suggestion itself "Details and actions"; each opens the drawer with Where it runs and the action bar.
+    const O = ads();
+    O.run('ST.set = null');
+    stAccount(O.run('ST'), O.run('STS'), O.run('STA_SET_DEF'));
+    // two more campaigns: one spending with no order (pause), one over its ACoS band with orders (lower bids)
+    O.run(`ST.ag.SP.rows.push({ ag: 'a9', cid: 'c9', a: 'B0DEAD0001', sku: 'DEAD-1', c: 90, sp: 70, s: 0, o: 0, st: 'E' }, { ag: 'a8', cid: 'c8', a: 'B0HIGH0001', sku: 'HIGH-1', c: 400, sp: 300, s: 320, o: 8, st: 'E' });
+      ST.ag.SP.names = Object.assign(ST.ag.SP.names || {}, { c9: 'SP - Dead - Auto', c8: 'SP - High - Broad' });
+      ST.ent.d.SP.cp = { c9: ['SP - Dead - Auto', 'ENABLED', 20, 'LEGACY_FOR_SALES', 0, 0, 0, 'AUTO', '20250101'], c8: ['SP - High - Broad', 'ENABLED', 30, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20250101'] };
+      ST.ent.d.SP.ag = { a9: ['c9', 'Dead auto', 0.6, 'ENABLED'], a8: ['c8', 'High broad', 0.9, 'ENABLED'] }; Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);`);
+    trendStore(O, '2026-11-29', '2026-11-28');
+    O.run('STM = null; renderTrends(); ADSH.draw()');
+    for (let i = 0; i < 20; i++) await tick();
+    O.run('ADSH.draw()');
+    for (let i = 0; i < 20; i++) await tick();
+    const found = O.run('ADSH.list()').filter(f => f.st === 'found' && f.ev && f.ev.rows && f.ev.rows.some(r => r.d));
+    const hh = O.els.tHealth.innerHTML;
+    ok('Details: suggestions with rows have a Details link per row and "Details and actions"', found.length > 0 && found.every(f => hh.includes(`data-adhdr="${f.id}|0"`) && hh.includes(`data-adhdr="${f.id}|*"`)),
+      found.map(f => f.id).join(',') + ' / ' + O.run('ADSH.list()').map(f => f.id + ':' + f.st + ':' + !!(f.ev && f.ev.rows)).join(','));
+    for (const f of found) {
+      O.run(`ADSH.drOpen('${f.id}', '0')`);
+      const body = O.els.pkDrBody.innerHTML, t = strip(body);
+      ok(`…${f.id}: its first row opens the drawer — why, Act (Apply locked, its steps), Where it runs, Numbers`, O.run('PK.dr') && /What Sellora recommends/.test(t) && /Apply is locked|🔒 Apply/.test(body) && /Where it runs/.test(t) && /Numbers/.test(t), t.slice(0, 200));
+      O.run(`ADSH.drOpen('${f.id}', '*')`);
+      ok(`…${f.id}: the whole suggestion opens too`, O.run('PK.dr') && O.run('PK.dr.key') === `adh:${f.id}|*` || /sta:/.test(O.run('PK.dr.key')), O.run('PK.dr.key'));
+      O.run('pkDrawerClose()');
+      O.run('pkDrawerClose()');
+    }
+    const pf = found.find(f => f.id === 'pause');
+    ok('…pause: the suggestion’s own change is "Pause campaign", ticked, campaign enabled → paused', !!pf && (() => { O.run("ADSH.drOpen('pause', '0')"); const R = O.run("PK_REC['dr:adh:pause|0']"); return R && R.own.length === 1 && R.own[0].act === 'pause-cp' && R.own[0].on && /enabled/.test(R.own[0].now) && /paused/.test(R.own[0].after); })());
+    ok('…its Where it runs: the campaign’s ad groups with their states and figures, from the Ad Console’s copy of the report', (() => { const W = O.run("PK.where['dr:adh:pause|0']"); return W && W.length === 1 && W[0].cpSt === 'enabled' && W[0].agSt === 'enabled' && W[0].w && W[0].w.sp === 70; })());
+    ok('…and Advertised ASINs, each with its spend', /Advertised ASINs/.test(O.els.pkDrBody.innerHTML) && /B0DEAD0001/.test(O.els.pkDrBody.innerHTML));
   }
 
   /* ================= 12 and 13. Product Performance ================= */
@@ -377,6 +409,17 @@ if (require.main === module) (async () => {
     ok('Today: 784 order items beside the same read\'s 802 units — never more order items than units', m && m[1] === '784' && m[2] === '802', tc);
     ok('…and the line says the two reads differ while the day runs', /same read of the Orders workbooks \(read 11-29 15:40\)[^"]*571 units then/.test(card.slice(0, card.indexOf('</button>'))));
     ok('"Today" stays US Pacific and says so', new RegExp(`Today ${C.run(`pxFmtRange('${today}', '${today}')`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, US Pacific`).test(tc), tc.slice(0, 60));
+    // DETAILS (3 Dec 2026, the page kit): a recommendation's row opens the drawer — its campaigns, the right action, numbers.
+    C.run(`ST.ag = { SP: { rows: [{ ag: 'a1', cid: 'c1', a: 'B0A', sku: 'A-1', sp: 40, s: 0, o: 0, c: 60, st: 'E' }], names: { c1: 'SP - A - Auto', a1: 'A auto' } } };
+      PX.recLast = { plan: pxPlan('${today}', '${today}'), dTxt: 'Today', found: [{ id: 'nosale', sev: 'high', cat: 'Ads', title: '1 product with ad spend and no ad sales',
+        act: 'Pause or rework these ads.', why: 'Ads spent money and Amazon credits no sale to them.', rows: [{ e: { key: 'B0A', brand: 'SP', asins: ['B0A'], title: 'Runner A', sku: 'A-1' }, cells: [] }] }] };`);
+    const pid = C.run(`pxDrOpen('nosale', '0')`), pb = C.els.pkDrBody.innerHTML, pt = strip(pb);
+    ok('Product Performance: a recommendation row opens the drawer with the product (ASIN, SKU) and its campaign', pid === 'dr:px:nosale|0' && /amazon\.com\/dp\/B0A/.test(C.els.pkDrBody.innerHTML + C.run('PK.dr.o.head'))
+      && C.run(`PK.where['${pid}'].length`) === 1 && C.run(`PK.where['${pid}'][0].cn`) === 'SP - A - Auto', pt.slice(0, 200));
+    ok('…Numbers: the dates in view and the last 7 days, with total sales, units and TACoS', /Today · this product/.test(pt) && /Last 7 days, /.test(pt) && /Total sales/.test(pt) && /Units \(ads \+ organic\)/.test(pt) && /TACoS/.test(pt));
+    ok('…Apply locked, its steps said; Act lists nothing pre-ticked for a running ad (the choice is the person\u2019s)', /Apply is locked/.test(pb) && /Nothing ticked/.test(pt));
+    ok('…the card has "Details" per row and "Details and actions"', /data-pxdr="\$\{f\.id\}\|\$\{k\}"/.test(fs.readFileSync(path.join(APP, 'ads', 'ppc-new.js'), 'utf8')) && /data-pxdr="\$\{f\.id\}\|\*"/.test(fs.readFileSync(path.join(APP, 'ads', 'ppc-new.js'), 'utf8')));
+    C.run('pkDrawerClose()');
     // A finished day where both reads agree: unchanged.
     C.run(`PXN.day.B0A['${today}'] = [500, null, 571]; PX_MEMO = new Map();`);
     const same = strip(C.run(`pxCards(['B0A'])`));

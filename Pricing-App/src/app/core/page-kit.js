@@ -127,6 +127,8 @@ function pkDrawerBody(o) {
  */
 function pkDrawerOpen(o) {
   const was = PK.dr;
+  // another recommendation in its place: the one before lets go of its bar and rows
+  if (was && was.key !== (o.key || '') && was.o && typeof was.o.onClose === 'function') was.o.onClose();
   PK.dr = { o, key: o.key || '', opener: was ? was.opener : (typeof document !== 'undefined' ? document.activeElement : null) };
   $('pkDrTitle').textContent = o.title || 'Details';
   $('pkDrSub').innerHTML = o.sub || '';
@@ -201,6 +203,11 @@ const pkAdOwn = l => (l === 'E' ? 'enabled' : l === 'a' ? 'paused' : '');
 function pkEnt(b) {
   try { return (typeof ST !== 'undefined' && ST.ent && ST.ent.d && ST.ent.d[b]) || null; } catch (e) { return null; }
 }
+// The advertised-product report (adGroup cache) of one brand: Search Term Analysis's, else the Ad Console's own copy of it.
+function pkAgPack(b) {
+  try { if (typeof ST !== 'undefined' && ST.ag && ST.ag[b]) return ST.ag[b]; } catch (e) { /* not loaded */ }
+  try { const a = typeof ADSX !== 'undefined' && ADSX.state ? ADSX.state().ag : null; return (a && a[b]) || null; } catch (e) { return null; }
+}
 // Last 7 days per ad group (Search Term Analysis's stRecent, summed by ad group) → Map ag → figures. Empty when not read.
 function pkRecentByAg(b) {
   const m = new Map();
@@ -223,8 +230,7 @@ function pkRecentSpan(b) {
  */
 function pkWhereRows(spec) {
   const b = spec.brand, E = pkEnt(b), cp = (E && E.cp) || {}, agE = (E && E.ag) || {};
-  let pack = null;
-  try { pack = (typeof ST !== 'undefined' && ST.ag && ST.ag[b]) || null; } catch (e) { pack = null; }
+  const pack = pkAgPack(b);
   const rows = (pack && pack.rows) || [], rec = pkRecentByAg(b);
   const agAsins = new Map();
   rows.forEach(r => { const s = agAsins.get(r.ag) || agAsins.set(r.ag, new Set()).get(r.ag); s.add(String(r.a || '').toUpperCase()); });
@@ -279,8 +285,8 @@ function pkRightAction(x) {
   let r;
   if (x.inCampaign === false) r = out('create', 'In no campaign', 'In a new auto campaign (review first)');
   else if (cp === 'archived' || ag === 'archived' || ad === 'archived') r = out('create', `${cap(cp === 'archived' ? 'campaign' : ag === 'archived' ? 'ad group' : 'product ad')} archived`, 'In a new auto campaign (review first)', { note: 'Amazon cannot enable what is archived' });
-  else if (x.stock === 'out' && ad !== 'paused' && (cp === 'enabled' || (cp === 'paused' && ad === 'enabled'))) r = out('pause-ad', nowTxt + ' · out of stock', 'Product ad paused');
-  else if (x.stock === 'out') r = out('none', nowTxt + ' · out of stock', 'Stays paused', { note: 'Out of stock: nothing to enable' });
+  else if ((x.stock === 'out' || x.stock === 'low') && ad !== 'paused' && (cp === 'enabled' || (cp === 'paused' && ad === 'enabled'))) r = out('pause-ad', nowTxt + (x.stock === 'low' ? ' · low cover' : ' · out of stock'), 'Product ad paused');
+  else if (x.stock === 'out' || x.stock === 'low') r = out('none', nowTxt + (x.stock === 'low' ? ' · low cover' : ' · out of stock'), 'Stays as it is', { note: x.stock === 'low' ? 'Low cover: nothing to enable' : 'Out of stock: nothing to enable' });
   else if (ad === 'paused' && cp === 'enabled' && ag !== 'paused') r = out('enable-ad', nowTxt, 'Product ad enabled', x.stock === 'back' && x.byStock ? { note: 'Back in stock: Sellora paused it for stock' } : {});
   else if (cp === 'paused' && ad !== 'paused') r = out('enable-cp', nowTxt, 'Campaign enabled', ad ? {} : { note: 'The ad\'s own state is not read while its campaign is paused' });
   else if (ag === 'paused' && cp === 'enabled') r = out('enable-ag', nowTxt + ' · ad group paused', 'Ad group enabled', { review: true, note: 'Review first: Apply has no ad-group call yet' });
@@ -312,12 +318,23 @@ function pkWhereHtml(rows, o) {
   const figs = (m, why) => PK_FIGS.map(([k, , t]) => `<td class="num">${m ? pkCell(t, m[k], 'Not in this report') : pkNa(why)}</td>`).join('');
   const head = `<thead><tr>${acts ? '<th class="pk-ck"><span class="sr-only">Tick</span></th>' : ''}<th>Campaign · ad group</th><th>States</th><th>${pkEsc(o.bidH || 'Bid')}</th><th class="num">Budget</th><th>Period</th>`
     + PK_FIGS.map(([, h]) => `<th class="num">${h}</th>`).join('') + (acts ? '<th>Right action <small>(state now → after)</small></th>' : '') + '</tr></thead>';
+  const own = (PK_REC[o.id] || {}).own || [];
   const body = rows.map((r, i) => {
+    // a row the page proposes its own change for (a negative, a bid, a placement, an hour): that change, ticked with it
+    if (r.fixed != null && own[r.fixed]) {
+      const c = own[r.fixed];
+      r.act = { act: c.act, now: c.now, after: c.after, note: c.note || '' };
+      r.tick = `<input type="checkbox" data-pkown="${r.fixed}" data-pkid="${pkEsc(o.id)}"${c.on ? ' checked' : ''} aria-label="Tick ${pkEsc(c.what || '')}">`;
+    }
     const a = r.act || {}, on = r.on != null ? r.on : a.act && a.act !== 'none';
-    const sel = acts ? `<select class="pk-wact" data-pkwact="${i}" data-pkid="${pkEsc(o.id)}" aria-label="Action for ${pkEsc(r.cn)}">${(a.opts || ['none']).map(k => `<option value="${k}"${k === (r.pick || a.act) ? ' selected' : ''}>${pkEsc(PK_ACT[k] || k)}</option>`).join('')}</select>` : '';
-    const lead = `${acts ? `<td class="pk-ck" rowspan="2"><input type="checkbox" data-pkwtick="${i}" data-pkid="${pkEsc(o.id)}"${on ? ' checked' : ''}${a.act === 'none' && !r.pick ? ' disabled' : ''} aria-label="Tick ${pkEsc(r.cn)}"></td>` : ''}`
+    const pick = r.pick || a.act;
+    // r.covered: a row one change of the page covers with the others (Dayparting's rule for every campaign ticked)
+    const sel = !acts ? '' : r.fixed != null ? `<b class="pk-fixed">${pkEsc((own[r.fixed] || {}).what || '')}</b>` : r.covered ? `<b class="pk-fixed">${pkEsc(r.covered)}</b>`
+      : `<select class="pk-wact" data-pkwact="${i}" data-pkid="${pkEsc(o.id)}" aria-label="Action for ${pkEsc(r.cn)}">${(a.opts || ['none']).map(k => `<option value="${k}"${k === pick ? ' selected' : ''}>${pkEsc(PK_ACT[k] || k)}</option>`).join('')}</select>`;
+    if (acts && r.fixed == null && !r.covered) r.bulkNote = ['pause-ad', 'enable-ad', 'enable-ag'].includes(pick) ? 'Not in the bulk file: Amazon asks for the Ad ID, which Sellora does not hold — Apply, or review' : '';
+    const lead = `${acts ? `<td class="pk-ck" rowspan="2">${r.covered ? '' : r.tick || `<input type="checkbox" data-pkwtick="${i}" data-pkid="${pkEsc(o.id)}"${on ? ' checked' : ''}${a.act === 'none' && !r.pick ? ' disabled' : ''} aria-label="Tick ${pkEsc(r.cn)}">`}</td>` : ''}`
       + `<td rowspan="2"><div class="pk-cn" title="${pkEsc(r.cn)}">${pkEsc(r.cn)}</div><small class="pk-sub">${pkEsc(r.agn || '—')}${r.sku ? ' · ' + pkEsc(r.sku) : ''}</small></td>`
-      + `<td rowspan="2" class="pk-states"><small>Campaign</small> ${st(r.cpSt)}<br><small>Ad group</small> ${st(r.agSt)}${r.own && r.own.label !== 'Ad group' ? `<br><small>${pkEsc(r.own.label)}</small> ${st(r.own.st)}` : ''}</td>`
+      + `<td rowspan="2" class="pk-states"><small>Campaign</small> ${st(r.cpSt)}${r.level === 'cp' ? '' : `<br><small>Ad group</small> ${st(r.agSt)}`}${r.own && r.own.label !== 'Ad group' && !(r.level === 'cp' && !r.own.st) ? `<br><small>${pkEsc(r.own.label)}</small> ${st(r.own.st)}` : ''}</td>`
       + `<td rowspan="2">${r.bid ? `<small>${pkEsc(r.bid.label)}</small> ${pkFmt(r.bid.t || 'money', r.bid.v)}` : pkNa('No bid on record')}</td>`
       + `<td rowspan="2" class="num">${pkCell('money', r.budget, 'No budget on record')}${pkHas(r.used) ? `<br><small>${pkMoney(r.used)} used</small>` : ''}</td>`;
     const actCell = acts ? `<td rowspan="2" class="pk-ract">${sel}<small class="pk-nowafter">${pkEsc(a.now || '')} → <b>${pkEsc(r.pick && r.pick !== a.act ? PK_ACT[r.pick] : a.after || '')}</b></small>${a.note ? `<small class="pk-rnote">${pkEsc(a.note)}</small>` : ''}${r.bulkNote ? `<small class="pk-rnote pk-bulknote">${pkEsc(r.bulkNote)}</small>` : ''}</td>` : '';
@@ -326,9 +343,87 @@ function pkWhereHtml(rows, o) {
   }).join('');
   return `<div class="pk-wwrap"><table class="xl pk-where">${head}<tbody>${body}</tbody></table></div>`;
 }
-// The rows of a where-table that are ticked, with their chosen action.
+// The rows of a where-table that are ticked, with their chosen action (rows carrying the page's own change are counted there).
 function pkWhereTicked(id) {
-  return (PK.where[id] || []).map((r, i) => Object.assign({}, r, { i, pick: r.pick || (r.act && r.act.act) })).filter(r => (r.on != null ? r.on : r.act && r.act.act !== 'none') && r.pick && r.pick !== 'none');
+  return (PK.where[id] || []).map((r, i) => Object.assign({}, r, { i, pick: r.pick || (r.act && r.act.act) })).filter(r => r.fixed == null && !r.covered && (r.on != null ? r.on : r.act && r.act.act !== 'none') && r.pick && r.pick !== 'none');
+}
+
+/* ---------- one recommendation in the drawer: why, Act, Where it runs, Numbers, Product, History ---------- */
+// Figure tiles: [[label, html]].
+const pkFigTiles = list => `<div class="pk-figrow">${list.map(([l, v]) => `<div><small>${pkEsc(l)}</small><b>${v}</b></div>`).join('')}</div>`;
+// The Numbers section: the window and the last 7 days, the ten figures each; extra tiles after (totals, TACoS…).
+function pkNumbersHtml(win, d7, extra) {
+  const block = (x, why) => `<h5 class="pk-h5">${pkEsc(x.label)}</h5>${pkFigTiles(PK_FIGS.map(([k, l, t]) => [l, x.m ? pkCell(t, x.m[k], 'Not in this report') : pkNa(why)]))}`;
+  return block(win, 'Not read') + (d7 ? block(d7, d7.why || 'No 7-day figures read') : '') + (extra && extra.length ? `<h5 class="pk-h5">${pkEsc(extra.label || 'For the window')}</h5>${pkFigTiles(extra)}` : '');
+}
+// History: the review list's changes that match f (PPC History reads the same list), newest first.
+function pkHistoryHtml(f, emptyText) {
+  let items = [];
+  try { items = (typeof ST_RL !== 'undefined' && ST_RL.items ? ST_RL.items : []).filter(f).sort((a, z) => (z.at || 0) - (a.at || 0)); } catch (e) { items = []; }
+  const when = t => (t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+  return (items.length ? `<ul class="pk-hist">${items.slice(0, 12).map(x => `<li><b>${pkEsc(x.what || x.kind)}</b> · ${pkEsc(x.status || '')}<small>${pkEsc(x.by || '')} · ${when(x.at)}${x.appliedAt ? ' · applied ' + when(x.appliedAt) : ''}</small></li>`).join('')}</ul>${items.length > 12 ? `<p class="pk-dim">${items.length - 12} more in PPC History.</p>` : ''}`
+    : `<p class="pk-dim">${pkEsc(emptyText || 'No change by Sellora yet.')}</p>`) + '<p><button type="button" class="sta-linkbtn" data-pkgo="ppch">Open PPC History →</button></p>';
+}
+// The ASINs some campaigns advertise (the adGroup cache), each with its spend and ad sales there in the window and, from
+// PPC & Organic's daily figures when they are loaded, the product's last 7 days (all its campaigns).
+function pkAdvertised(b, cids) {
+  const rows = ((pkAgPack(b) || {}).rows || []).filter(r => cids.includes(String(r.cid)));
+  const by = new Map();
+  rows.forEach(r => { const a = String(r.a || '').toUpperCase(); const x = by.get(a) || by.set(a, { asin: a, skus: new Set(), sp: 0, s: 0 }).get(a); if (r.sku) x.skus.add(r.sku); x.sp += Number(r.sp) || 0; x.s += Number(r.s) || 0; });
+  return [...by.values()].map(x => Object.assign(x, { skus: [...x.skus], d7: pkProduct7(x.asin) })).sort((p, q) => q.sp - p.sp);
+}
+// A product's last 7 complete days from PPC & Organic's daily store (WDAY): { sp, s, u, rev } or null when not loaded.
+function pkProduct7(a) {
+  try {
+    const r = typeof WDAY !== 'undefined' && WDAY && WDAY.rows ? WDAY.rows[a] : null;
+    if (!r || !r.days) return null;
+    const today = typeof sdToday === 'function' ? sdToday() : new Date().toISOString().slice(0, 10);
+    const out = { sp: 0, s: 0, u: 0, rev: 0, n: 0 };
+    for (let k = 1; k <= 7; k++) { const d = new Date(Date.parse(today + 'T00:00:00Z') - k * 864e5).toISOString().slice(0, 10), x = r.days[d]; if (x) { out.n++; out.sp += Number(x.spend) || 0; out.s += Number(x.adSales) || 0; out.u += Number(x.u) || 0; out.rev += Number(x.rev) || 0; } }
+    return out.n ? out : null;
+  } catch (e) { return null; }
+}
+function pkAdvertisedHtml(b, cids, winLabel) {
+  const list = pkAdvertised(b, cids);
+  if (!list.length) return pkEmpty('No advertised product read for this campaign.', 'The products come from the advertised-product report (Search Term Analysis loads it).');
+  return `<table class="xl pk-adv"><thead><tr><th>Advertised ASIN</th><th class="num">Spend <small>${pkEsc(winLabel || 'window')}</small></th><th class="num">Ad sales <small>${pkEsc(winLabel || 'window')}</small></th><th class="num">Spend <small>7 d, all its campaigns</small></th><th class="num">Ad sales <small>7 d</small></th></tr></thead><tbody>`
+    + list.map(x => `<tr><td>${pkProduct(x.asin, x.skus, typeof staTitle === 'function' ? staTitle(x.asin) : '', '', { small: true })}</td><td class="num">${pkMoney(x.sp)}</td><td class="num">${pkMoney(x.s)}</td>`
+      + `<td class="num">${x.d7 ? pkMoney(x.d7.sp) : pkNa('PPC & Organic\'s daily figures are not loaded on this screen')}</td><td class="num">${x.d7 ? pkMoney(x.d7.s) : pkNa('PPC & Organic\'s daily figures are not loaded on this screen')}</td></tr>`).join('') + '</tbody></table>';
+}
+/**
+ * Open one recommendation in the drawer, with its own action bar. o: { key, brand, title, sub, head, why (html), reason (the
+ * page, for the review items), own: [changes the page proposes, each { act, what, where, now, after, item, on, bulkSkip,
+ * noCall }], where: { asins | cids, stock, paused } or rows: [where-rows, a row's fixed: index of its own change], win, d7,
+ * advertised: [cids] (campaign pages), numbers, product, history, demo: () => bool, apply / review / bulk (own handlers,
+ * else the shared ones on each change's item), done (redraw the page) }.
+ */
+const PK_REC = {};
+function pkRecOpen(o) {
+  const id = 'dr:' + o.key;
+  PK_REC[id] = { o, own: (o.own || []).map(c => Object.assign({}, c, { on: c.on !== false })) };
+  const rows = o.rows || (o.where ? pkWhereRows(Object.assign({ brand: o.brand }, o.where)) : []);
+  const list = () => PK_REC[id].own.filter(c => c.on).concat(pkWhereChanges(id, o.brand, { reason: o.reason || 'details', why: o.whyText || '', stock: o.itemStock }));
+  // after a button: the page redraws, and the drawer opens again on what is now true (a change sent is not offered twice)
+  const done = o.done || o.reopen ? w => { if (o.done) o.done(w); try { if (o.reopen && pkDrawerIsOpen(o.key)) o.reopen(); } catch (e) { /* the page redraws it */ } } : null;
+  pkActions({ id, list, demo: o.demo, done, warn: o.warn,
+    apply: o.apply || ((l, dry) => pkApplyItems(l.map(c => c.item).filter(Boolean), dry)),
+    review: o.review || (l => pkReviewItems(l.map(c => c.item).filter(Boolean))),
+    bulk: o.bulk || (l => pkBulkItems(l.map(c => c.item).filter(Boolean), o.reason)),
+    changed: () => pkDrawerSet('act', pkRecActHtml(id)) });
+  const where = pkWhereHtml(rows, { id, win: o.win, d7: o.d7, bidH: o.bidH, empty: o.whereEmpty }) + (o.advertised ? `<h5 class="pk-h5">Advertised ASINs</h5>${pkAdvertisedHtml(o.brand, o.advertised, o.winShort)}` : '');
+  pkDrawerOpen({ key: o.key, title: o.title, sub: o.sub, head: o.head, why: o.why, act: pkRecActHtml(id), where, numbers: o.numbers, product: o.product, history: o.history,
+    titles: o.titles, onClose: () => { delete PK_REC[id]; delete PK.acts[id]; delete PK.where[id]; } });
+  return id;
+}
+// The Act section: the page's own proposals (ticks), then the action bar over them and the ticked rows below.
+function pkRecActHtml(id) {
+  const R = PK_REC[id];
+  if (!R) return '';
+  const own = R.own.map((c, i) => `<li><label><input type="checkbox" data-pkown="${i}" data-pkid="${pkEsc(id)}"${c.on ? ' checked' : ''}> <b>${pkEsc(c.what || PK_ACT[c.act] || c.act)}</b></label>`
+    + `${c.where ? ` <small class="pk-dim">${pkEsc(c.where)}</small>` : ''}<small class="pk-nowafter">${pkEsc(c.now || '')}${c.now || c.after ? ' → ' : ''}<b>${pkEsc(c.after || '')}</b></small>`
+    + `${c.note ? `<small class="pk-rnote">${pkEsc(c.note)}</small>` : ''}${c.bulkSkip ? `<small class="pk-rnote">Not in the bulk file: ${pkEsc(c.bulkSkip)}</small>` : ''}</li>`).join('');
+  const rows = (PK.where[id] || []).filter(r => r.fixed == null && !r.covered && r.act && (r.act.opts || []).length > 1);
+  return (own ? `<ul class="pk-own">${own}</ul>` : '') + (rows.length ? `<p class="pk-dim pk-rowsnote">${own ? 'Also: ' : ''}tick rows in Where it runs below to change their state there.</p>` : '') + pkActionsHtml(id);
 }
 
 /* ---------- the action bar: Apply to Amazon · Send to review · Add to bulk file ---------- */
@@ -374,7 +469,8 @@ function pkActionsHtml(id) {
     + `<button type="button" class="ghost${sm}" data-pkact="review" data-pkid="${pkEsc(id)}"${dis}>Send to review</button>`
     + `<button type="button" class="ghost${sm}" data-pkact="bulk" data-pkid="${pkEsc(id)}"${n && noBulk < n ? '' : ' disabled'}${noBulk ? ` title="${pkEsc(noBulk + ' of these cannot go in the bulk file: ' + (list.find(x => x.bulkSkip) || {}).bulkSkip)}"` : ''}>Add to bulk file</button></span>`
     + `<small class="pk-what">${n ? pkEsc(pkVerb(list)) : 'Nothing ticked'}${noBulk && noBulk < n ? ` · ${noBulk} not in the bulk file` : ''}</small>`
-    + (locked.length ? `<small class="pk-locked">Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}</small>` : '')
+    + (!locked.length ? '' : s.compact ? `<small class="pk-locked" title="${pkEsc('Waiting for: ' + locked.map(x => x.t + ' — ' + x.who).join('; '))}">🔒 Apply locked: waiting for ${pkEsc(locked[0].s)}${locked.length > 1 ? ` and ${locked.length - 1} more step${locked.length > 2 ? 's' : ''}` : ''}</small>`
+      : `<small class="pk-locked">Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}</small>`)
     + '</div>';
 }
 // Redraw every bar of one id on screen (after a tick).
@@ -412,7 +508,8 @@ function pkConfOpen(id, list) {
   if (locked.length) return pkMsg('Apply is locked — waiting for: ' + locked.map(x => x.s).join(', '), true);
   PK.conf = { id, list, dry: null, busy: false };
   $('pkConfTitle').textContent = `Apply to Amazon — ${pkVerb(list)}`;
-  $('pkConfBody').innerHTML = `<table class="xl pk-conflist"><thead><tr><th>Change</th><th>Where</th><th>Now → after</th><th>Dry run</th></tr></thead><tbody>${list.map((x, i) =>
+  const warn = PK.acts[id] && PK.acts[id].warn ? PK.acts[id].warn(list) : '';
+  $('pkConfBody').innerHTML = (warn ? `<div class="sta-tgtwarn pk-warn">${warn}</div>` : '') + `<table class="xl pk-conflist"><thead><tr><th>Change</th><th>Where</th><th>Now → after</th><th>Dry run</th></tr></thead><tbody>${list.map((x, i) =>
     `<tr><td>${pkEsc(x.what || PK_ACT[x.act] || x.act)}</td><td>${pkEsc(x.where || '')}</td><td><small>${pkEsc(x.now || '')} → <b>${pkEsc(x.after || '')}</b></small></td><td id="pkConfR${i}" class="pk-dim">not run</td></tr>`).join('')}</tbody></table>`;
   $('pkConfNote').textContent = 'Dry run first: Amazon is asked, nothing changes. Then Apply for real — each change keeps an undo in the review list.';
   $('pkConfReal').disabled = true;
@@ -505,7 +602,7 @@ async function pkApplyItems(items, dry) {
  */
 function pkStateItem(b, r, act, o) {
   o = o || {};
-  const sk = { act, card: o.card || o.reason || '', asin: r.asin || '', sku: r.sku || '', ful: o.ful == null ? null : o.ful, resume: '' };
+  const sk = Object.assign({ act, card: o.card || o.reason || '', asin: r.asin || '', sku: r.sku || '', resume: '' }, o.stock || {});
   const cn = act === 'create' ? `Sellora auto · ${typeof staBrandName === 'function' ? staBrandName(b) : b} · ${r.sku || r.asin}` : r.cn || '';
   if (act === 'create') sk.create = { name: cn, budget: o.budget || 10, bid: o.bid || 0.5, sku: r.sku || '' };
   return { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: b, kind: 'stock', reason: o.reason || 'stock',
@@ -730,6 +827,8 @@ function pkClick(e) {
   }
   if (t.closest('[data-pkclose]') || t.closest('#pkDrClose')) { pkDrawerClose(); return; }
   if (t.closest('[data-pktoastx]')) { $('pkToast').classList.add('hide'); return; }
+  const go = t.closest('[data-pkgo]');
+  if (go) { pkDrawerClose(); if (typeof showTab === 'function') showTab(go.dataset.pkgo); return; }
   const cf = t.closest('[data-pkconf]');
   if (cf) { const k = cf.dataset.pkconf; if (k === 'cancel') pkConfClose(); else pkConfGo(k === 'dry'); return; }
   const a = t.closest('[data-pkact]');
@@ -741,9 +840,10 @@ function pkClick(e) {
 function pkChange(e) {
   const t = e.target;
   if (!t || !t.dataset) return;
-  const id = t.dataset.pkid, rows = id ? PK.where[id] : null;
-  if (!rows) return;
-  if (t.dataset.pkwtick != null) { const r = rows[Number(t.dataset.pkwtick)]; if (r) r.on = !!t.checked; }
+  const id = t.dataset.pkid, rows = id ? PK.where[id] || [] : null;
+  if (!id) return;
+  if (t.dataset.pkown != null) { const R = PK_REC[id], c = R && R.own[Number(t.dataset.pkown)]; if (c) c.on = !!t.checked; document.querySelectorAll(`[data-pkown="${t.dataset.pkown}"][data-pkid="${id}"]`).forEach(x => { x.checked = !!t.checked; }); }
+  else if (t.dataset.pkwtick != null) { const r = rows[Number(t.dataset.pkwtick)]; if (r) r.on = !!t.checked; }
   else if (t.dataset.pkwact != null) {
     const r = rows[Number(t.dataset.pkwact)];
     if (r) { r.pick = t.value; r.on = t.value !== 'none'; const ck = document.querySelector(`[data-pkwtick="${t.dataset.pkwact}"][data-pkid="${id}"]`); if (ck) { ck.disabled = t.value === 'none'; ck.checked = r.on; } }

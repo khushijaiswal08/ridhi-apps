@@ -7097,7 +7097,7 @@
   #paneInvguard .ig-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 16px 0;padding:9px 12px;border-radius:var(--r-row);background:var(--act-bg);color:var(--act-ink);
     font-size:12.5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--act) 40%,var(--card))}
   #paneInvguard .ig-banner b{color:inherit}
-  #paneInvguard .ig-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+  #paneInvguard .ig-item{display:grid;grid-template-columns:minmax(0,1fr) auto;cursor:pointer;gap:4px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
   #paneInvguard .ig-body>.ig-item:first-child{border-top:0}
   #paneInvguard .ig-item:not(:has(.ig-ipic)){grid-template-columns:minmax(0,1fr) auto}
   #paneInvguard .ig-ipic .px-pic{width:44px;height:44px}
@@ -7996,6 +7996,21 @@
   .pk-toast.hide{display:none}
   .pk-toast.pk-bad{background:var(--bad);color:#fff}
   .pk-toast .sta-linkbtn{color:inherit;text-decoration:underline}
+  .pk-h5{margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--ink)}
+  .pk-h5 small{font-weight:400;color:var(--muted)}
+  .pk-own{list-style:none;margin:0 0 8px;padding:0}
+  .pk-own li{padding:6px 0;border-bottom:1px dashed var(--line)}
+  .pk-own li:last-child{border-bottom:0}
+  .pk-own label{cursor:pointer}
+  .pk-rowsnote{margin:0 0 8px;font-size:12px}
+  .pk-fixed{display:block;font-size:12px}
+  table.pk-adv{width:100%;font-size:12.5px}
+  table.pk-adv td{vertical-align:middle}
+  .pk-warn{margin-bottom:8px}
+  /* a row that opens its details: the "Details" link, and the row itself */
+  .pk-dlink{display:inline-block;margin-top:4px;font-size:12px}
+  #stTable tbody tr:has([data-stdr]),#ngTable tbody tr:has([data-ngdr]),#plxTable tbody tr:has([data-plxdr]),table.dp-prop tbody tr:has([data-dpdr]){cursor:pointer}
+  #stTable tbody tr:has([data-stdr]):hover>td,#ngTable tbody tr:has([data-ngdr]):hover>td,#plxTable tbody tr:has([data-plxdr]):hover>td,table.dp-prop tbody tr:has([data-dpdr]):hover>td{background:var(--hover,rgba(127,127,127,.06))}
   @media (max-width:760px){
     .pk-dr-panel{width:100vw}
     .pk-dr-head,.pk-dr-body{padding-left:14px;padding-right:14px}

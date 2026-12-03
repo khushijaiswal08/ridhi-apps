@@ -250,8 +250,9 @@ if (require.main === module) (async () => {
     && /Campaign safety/.test(H) && /Next 14 days/.test(H) && /data-igsort="cover"/.test(H));
   // (redesign) each recommendation carries its own buttons; the selection bar only after the person ticks something
   ok('each recommendation has its own buttons: Send to review, 🔒 Apply (locked, saying why), Bulk file, with what they do ("Pause 1 ad")',
-    /data-igdo="review" data-igk="oos" data-igid="B0A1"/.test(H) && /data-igdo="apply" data-igk="oos" data-igid="B0A1" disabled title="Apply is locked — waiting for:/.test(H)
-    && /data-igdo="bulk" data-igk="oos" data-igid="B0A1"/.test(H) && /ig-dowhat">Pause 1 ad</.test(H));
+    // (3 Dec: the page kit's action bar) 🔒 Apply to Amazon · Send to review · Add to bulk file, what it will do, the lock said
+    /data-pkact="review" data-pkid="ig:oos\|B0A1"/.test(H) && /data-pkact="apply" data-pkid="ig:oos\|B0A1" disabled>🔒 Apply to Amazon/.test(H) && /🔒 Apply locked: waiting for/.test(H)
+    && /data-pkact="bulk" data-pkid="ig:oos\|B0A1"/.test(H) && /pk-what">Pause 1 ad/.test(H));
   ok('changes there but none ticked (S10: a deal in 3 days): "Choose changes" opens them, saying why', /data-igchoose="oos\|B0A10"/.test(H) && /Deal starts 5 Dec: check stock before pausing/.test(H));
   R.run(`IG.open['oos|B0A10'] = true; renderInvGuard();`);
   ok('…its change list opens (and stays open when the page draws again)', /<details class="ig-dd" open data-igdd="oos\|B0A10"/.test(R.els.igMain.innerHTML));
@@ -289,7 +290,7 @@ if (require.main === module) (async () => {
     for (let i = 0; i < 12; i++) { const a = 'B0Z' + i, s = 'SZ' + i; VI.data.stock.SP.m[s] = 0; VI.data.stock.SP.rsv[s] = [0, 0]; VI.data.stock.SP.skuOf[a] = [s]; WDAY.rows[a] = WDAY.rows.B0A1; WEEKLY.rows[a] = { brand: 'SP', weeks: {} };
       ST.ag.SP.rows.push(Object.assign({}, base, { a, sku: s, ag: 'AGZ' + i, cid: 'CPZ' + i })); ST.ent.d.SP.cp['CPZ' + i] = ['Ridhi · Z' + i, 'ENABLED', 10]; ST.ent.d.SP.ag['AGZ' + i] = ['CPZ' + i, 'g', 0.5, 'ENABLED']; }
     for (const k in STA_ENTX) delete STA_ENTX[k]; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
-  ok('a long card shows 8, then "Show more" (paged, never 600 at once)', ((many.els.igMain.innerHTML.match(/data-igdo="bulk" data-igk="oos"/g) || []).length + (many.els.igMain.innerHTML.match(/data-igchoose="oos\|/g) || []).length) === 8 && /data-igmore="oos"/.test(many.els.igMain.innerHTML));
+  ok('a long card shows 8, then "Show more" (paged, never 600 at once)', ((many.els.igMain.innerHTML.match(/data-pkact="bulk" data-pkid="ig:oos\|/g) || []).length + (many.els.igMain.innerHTML.match(/data-igchoose="oos\|/g) || []).length) === 8 && /data-igmore="oos"/.test(many.els.igMain.innerHTML));
   const Q = app();
   Q.run(`location.search = '?demo=1'; $('paneInvguard').classList.remove('hide'); ensureInvGuard();`);
   ok('the test link ?demo=1 opens the page on its demo data', Q.run('IG.demo') === true);
@@ -299,8 +300,9 @@ if (require.main === module) (async () => {
   ok('campaign safety never takes a campaign whose product is back in stock (S7\'s CP7: card 5 enables it instead)', !model(R).cards.camp.some(c => c.cid === 'CP7'));
   ok('"data as of": the stock time, the units / ads dates, the Overview\'s brand 7 days', /Stock/.test(R.els.igAsOf.innerHTML) && /Units &amp; ad figures/.test(R.els.igAsOf.innerHTML) && /\(Overview\)/.test(R.els.igAsOf.innerHTML));
   R.run(`igDrawerOpen('B0A2')`);
-  ok('the drawer: the why, the stock breakdown, 60 days of units, the product ads, the history', /Covers 3\.0 days/.test(R.els.igDrBody.innerHTML) && /FC transfer/.test(R.els.igDrBody.innerHTML)
-    && (R.els.igDrBody.innerHTML.match(/<i class="/g) || []).length === 60 && /Pause product ad · S2/.test(R.els.igDrBody.innerHTML));
+  // (3 Dec: the page kit's drawer: pkDrBody)
+  ok('the drawer: the why, the stock breakdown, 60 days of units, the product ads, the history', /Covers 3\.0 days/.test(R.els.pkDrBody.innerHTML) && /FC transfer/.test(R.els.pkDrBody.innerHTML)
+    && (R.els.pkDrBody.innerHTML.match(/<i class="/g) || []).length === 60 && /Pause product ad · S2/.test(R.els.pkDrBody.innerHTML));
   const E2 = app();
   E2.run(`VI.data = { stock: {} }; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
   ok('no stock readable: the empty state, with Demo data', /needs the stock data/.test(E2.els.igMain.innerHTML) && /data-igdemo="1"/.test(E2.els.igMain.innerHTML));
@@ -316,6 +318,47 @@ if (require.main === module) (async () => {
   ok('every element the page reaches for is in src/index.html', !ids.filter(id => !html.includes(`id="${id}"`)).length, ids.filter(id => !html.includes(`id="${id}"`)).join());
   const code = fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   ok('no new backend call and no second parser: no baCall or fetch in the file', !/\bbaCall\(|\bfetch\(/.test(code));
+
+  console.log('== 3 Dec: details and actions on every recommendation (the page kit), and four fixes ==');
+  const K = app();
+  fixture(K);
+  K.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  const KH = K.els.igMain.innerHTML;
+  ok('each recommendation opens its details: a "Details" link, and a click on the item itself (data-igitem)', /data-igitem="B0A2"/.test(KH) && /data-igopen="B0A2">Details</.test(KH) && /data-igitem="cp:CP1"/.test(KH));
+  ok('…and shows its product the one way: ASIN linked to amazon.com/dp, SKU, copy buttons', /href="https:\/\/www\.amazon\.com\/dp\/B0A2" target="_blank"/.test(KH) && /data-pkcopy="S2"/.test(KH));
+  K.run(`igDrawerOpen('B0A2')`);
+  const KD = K.els.pkDrBody.innerHTML;
+  ok('the drawer\'s sections in order: why, Act, Where it runs, Numbers, Product, History', [...KD.matchAll(/data-pksec="(\w+)"/g)].map(m => m[1]).join() === 'why,act,where,numbers,product,history');
+  ok('Where it runs: the campaign table — campaign, ad group and product ad states, bid, budget — and the 10 figures for the window and the last 7 days',
+    /Ridhi · CP2/.test(KD) && /<small>Campaign<\/small> <span class="pk-t pk-good">Enabled/.test(KD) && /<small>Product ad<\/small> <span class="pk-t pk-good">Enabled/.test(KD)
+    && ['Impr.', 'Clicks', 'CTR', 'Spend', 'Ad sales', 'Orders', 'Units', 'ACoS', 'CPC', 'CVR'].every(h => KD.includes(`<th class="num">${h}</th>`)) && /Window \(advertised-product report, 30 d\)/.test(KD) && /Last 7 days/.test(KD));
+  ok('low cover with the ad running → Pause product ad, pre-filled (editable) and ticked; the bar on it, Apply locked with its steps', /<option value="pause-ad" selected>/.test(KD) && /data-pkwtick="0" data-pkid="dr:ig:B0A2" checked/.test(KD)
+    && /data-pkact="apply" data-pkid="dr:ig:B0A2" disabled>🔒 Apply to Amazon/.test(KD) && /Apply is locked — waiting for:/.test(KD));
+  ok('…the bulk file cannot carry a product ad: said on that row and the button off', /Not in the bulk file: Amazon asks for the Ad ID/.test(KD) && /data-pkact="bulk" data-pkid="dr:ig:B0A2" disabled/.test(KD));
+  ok('Numbers: the window and the last 7 days with their dates; total sales, units and TACoS for the window', /Ads · 30 d · 2 Nov–1 Dec/.test(KD) && /Ads · 7 d · 25 Nov–1 Dec/.test(KD) && /Total sales \(ads \+ organic\)/.test(KD) && /TACoS/.test(KD), (KD.match(/Ads · [^<]+/g) || []).join(' | '));
+  const n0 = K.run('ST_RL.items.length');
+  await K.run(`pkRun('dr:ig:B0A2', 'review')`);
+  ok('Send to review from the drawer: one review item (kind stock), as the cards make them', K.run('ST_RL.items.length') === n0 + 1 && K.run(`ST_RL.items.some(x => x.kind === 'stock' && x.stock.act === 'pause-ad' && x.stock.sku === 'S2' && x.key === 'stk:pause-ad:AG2:S2')`));
+  K.run(`igDrawerOpen('B0A7')`);
+  ok('back in stock, paused by Sellora → Enable product ad, saying why', /<option value="enable-ad" selected>/.test(K.els.pkDrBody.innerHTML) && /Sellora paused it for stock/.test(K.els.pkDrBody.innerHTML));
+  K.run(`igDrawerOpen('B0A5')`);
+  ok('in no campaign: said, nothing guessed', /In no campaign that Sellora has read/.test(K.els.pkDrBody.innerHTML));
+  K.run(`igDrawerOpen('cp:CP1')`);
+  ok('a campaign (campaign safety): its ad groups, its own Pause campaign, and its Advertised ASINs', /Advertised ASINs/.test(K.els.pkDrBody.innerHTML) && /dp\/B0A1/.test(K.els.pkDrBody.innerHTML) && /Pause campaign/.test(K.els.pkDrBody.innerHTML));
+  const KM = model(K);
+  ok('out of stock: "Out now" — never a run-out date in the past', prod(KM, 'B0A1').outNow === true && prod(KM, 'B0A1').outDate === '' && /data-igitem="B0A1"[^]*?Out now/.test(KH) && !/data-igitem="B0A1"(?:(?!data-igitem)[^])*Runs out/.test(KH));
+  ok('Ready to advertise shows units a day and organic sales (window sales − ad sales: 30 × ($50 − $10) = $1,200)', /data-igitem="B0A4"(?:(?!data-igitem)[^])*A day<\/small>2\.0(?:(?!data-igitem)[^])*Organic sales 30 d<\/small>\$1,200/.test(KH));
+  const Z = app();
+  fixture(Z);
+  Z.run(`Object.keys(WDAY.rows.B0A9.days).forEach(d => { WDAY.rows.B0A9.days[d].spend = 0; WDAY.rows.B0A9.days[d].adSales = 0; });
+    Object.keys(WDAY.rows.B0A1.days).forEach(d => { WDAY.rows.B0A1.days[d].u = 0; WDAY.rows.B0A1.days[d].rev = 0; });
+    WDAY.rows.B0A10.days[Object.keys(WDAY.rows.B0A10.days).pop()].spend = 50; PX_MEMO = new Map(); $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  const ZH = Z.els.igMain.innerHTML, oosCard = ZH.slice(ZH.indexOf('data-igcard="oos"'), ZH.indexOf('data-igcard=', ZH.indexOf('data-igcard="oos"') + 5));
+  const order = [...oosCard.matchAll(/data-igitem="(B0A\d+)"/g)].map(m => m[1]);
+  ok('card 1 sorted by 7-day ad spend (S10 $64 before S1 $0 spend… S1 has spend, S9 none)', order.indexOf('B0A10') < order.indexOf('B0A1'), order);
+  ok('…a product with no ad spend in 7 days folds at the bottom: "No recent spend: pausing saves nothing now"', /No recent spend: pausing saves nothing now/.test(oosCard) && order[order.length - 1] === 'B0A9'
+    && oosCard.indexOf('ig-nospend') < oosCard.indexOf('data-igitem="B0A9"'), order);
+  ok('velocity 0 is "no sales in 30 d" (dead stock), not a stock-out risk number', /data-igitem="B0A1"(?:(?!data-igitem)[^])*no sales in 30 d/.test(oosCard) && !/data-igitem="B0A1"(?:(?!data-igitem)[^])*A day<\/small>0\.0/.test(oosCard));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
