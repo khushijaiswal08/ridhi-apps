@@ -263,7 +263,10 @@ function aiTitleFacts(c, o) {
   // a size Sellora can write our way: two or three numbers, or a round one ("70", "70 Inch", "70 Round") — never "Set of 4", never cm
   let nums = /\bcm\b/i.test(sizeIn) ? [] : aiNums(sizeIn);
   const oneRound = nums.length === 1 && /^\s*\d+(?:\.\d+)?\s*(?:inch(?:es)?|in\.?|"|”|″)?\s*(?:round|dia(?:meter)?\.?)?\s*$/i.test(sizeIn);
-  const round = oneRound || (nums.length >= 1 && AI_ROUND_SIZE_RE.test(sizeIn)) || (famRound && (nums.length === 1 || (nums.length === 2 && nums[0] === nums[1])));
+  // (3 Dec 2026) o.round: the row's own shape from its size is known (Create Listing step 3) — it decides, never the source title's
+  // ("60x60" in a draft whose first size is round is Square). Without it, as before: a round family's NxN is round.
+  const famRoundSz = o.round != null ? !!o.round : famRound;
+  const round = oneRound || (nums.length >= 1 && AI_ROUND_SIZE_RE.test(sizeIn)) || (famRoundSz && (nums.length === 1 || (nums.length === 2 && nums[0] === nums[1])));
   if (!round && nums.length < 2) nums = [];
   const shape = !nums.length ? '' : round ? 'Round' : nums.length === 2 && nums[0] === nums[1] ? 'Square' : nums.length === 2 ? aiFamilyLong(c, title0) : '';
   // (2 Dec 2026) the size exactly as typed — its order ("60x90" stays 60x90), its "x" / "×" and spaces, its unit; "Inch" only when it names none
@@ -339,7 +342,9 @@ function aiTitleAutoFix(text, F, c) {
   }
   // 4 the size: the family's format and order; another size (the old one) → the new one, a second one out
   if (F.fmt) {
-    const sizes = typeof hTitleSizes === 'function' ? hTitleSizes(t, F.round) : [];
+    // (3 Dec 2026) the old size was a round one ("90 Inch") and this row is not round (60x60): find the one-number size too (as aiTextSwap does)
+    const oldOne = !F.round && aiNums((F.old && F.old.size) || '').length === 1;
+    const sizes = typeof hTitleSizes === 'function' ? hTitleSizes(t, F.round).concat(oldOne ? hTitleSizes(t, true).filter(x => x.one && !hTitleSizes(t, F.round).some(y => y.text === x.text)) : []) : [];
     let have = false;
     sizes.forEach(s => {
       const same = aiSameNums(aiNums(s.text), F.nums) || (F.round && s.a === F.nums[0] && s.b === F.nums[0]);

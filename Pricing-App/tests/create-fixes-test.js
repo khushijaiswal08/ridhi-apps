@@ -52,7 +52,7 @@ const COMPS = [
   await C.cnGenerate();
   const g = C.cnS().gen, d = g.desc.text, kw = g.kw.text, title = g.titles[0].text;
   ok('a. the description reaches 200+ characters (it was 102)', d.length >= 200, d.length + ': ' + d);
-  ok('…from the facts we have: colour, pattern, print, size and shape, material, the category\'s use, a brand line', /This Autumn Vine tablecloth in the Marigold floral pattern/.test(d) && /It measures 90 inches across/.test(d) && /Made from 100% cotton/.test(d) && /carve the pattern into wooden blocks/.test(d) && /family dinners, holiday feasts/.test(d) && /From Ridhi/.test(d), d);
+  ok('…from the facts we have: colour, pattern, print, size and shape, material, the category\'s use, a brand line', /This Autumn Vine tablecloth in the Marigold floral pattern/.test(d) && /It measures 90 inches \(round\)/.test(d) && /Made from 100% cotton/.test(d) && /carve the pattern into wooden blocks/.test(d) && /family dinners, holiday feasts/.test(d) && /From Ridhi/.test(d), d);
   ok('…nothing invented: no care (none known — the competitors\' "machine wash" is theirs), no other material, no other brand', !/wash|bleach|tumble|iron|polyester|linen|Maison|Folkulture|Encasa/i.test(d), d);
   const C2 = await setup({ tab: 'new' });
   Object.assign(C2.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });

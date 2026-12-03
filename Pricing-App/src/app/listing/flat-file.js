@@ -705,7 +705,8 @@ function ffContent(row) {
     } else if (typeof aiTitleFacts === 'function' && (row.colour !== CL.colour || row.size !== CL.size)) {
       try {
         const c = typeof clCtx === 'function' ? clCtx() : null;
-        const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size });
+        // (3 Dec 2026) the row's OWN shape from its size (ffShapeOf: 60x60 Square, 90x60 Rectangle, 90 Round) decides its text's shape
+        const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size, round: row.shape ? /^round$/i.test(row.shape) : undefined });
         const t = aiTitleAutoFix(CL.title, F, c);
         const sw = (v, what) => aiTextSwap(v, F, what);
         const b = sw(base.bullets), d = sw(base.desc), w = sw(base.kw, 'the search terms'), h = sw(base.hl, 'Item Highlights');

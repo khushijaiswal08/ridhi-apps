@@ -89,7 +89,7 @@ function cpyFacts(b) {
   f.round = /round/i.test(f.size) || /round/i.test(f.shape) || (f.textile && nums.length === 1);
   const core = f.size.replace(/\s*(?:inch(?:es)?|"|in\.?)\b/gi, ' ').replace(/\bround\b/i, '').replace(/\s+/g, ' ').trim();
   f.core = f.textile ? core : f.size;
-  f.sizeText = !f.size ? '' : !f.textile ? f.size : f.round ? `${core} inches across` : `${core} inches`;      // "it measures …"
+  f.sizeText = !f.size ? '' : !f.textile ? f.size : `${core} inches`;      // "it measures …"
   f.sizeAdj = !f.size ? '' : !f.textile ? f.size : f.round ? `${core} inch round` : `${core} inch`;            // "a 90x60 inch tablecloth"
   f.shapeLow = f.round ? '' : f.shape.toLowerCase();
   f.table = /TABLECLOTH|TABLE_?RUNNER|RUNNER|NAPKIN|PLACE_?MAT|TABLE_COVER/.test(f.pt) || /table|napkin|placemat|place mat/i.test(f.prod);
@@ -345,7 +345,7 @@ function cpyDesc(f, W, o) {
       'Small variations in line and shade are the signature of real handwork, not flaws, so no two pieces are exactly alike.'] : null,
     [f.mat && `Made from ${f.matLow}${f.natural ? ', it is soft and breathable and falls in easy, graceful folds' : ', it lays smooth and neat'}.`,
       f.care && `Care is simple: ${f.care.charAt(0).toLowerCase() + f.care.slice(1)}.`,
-      f.sizeText && `It measures ${f.sizeText}${f.shapeLow ? ' (' + f.shapeLow + ')' : ''}${f.seats ? ` and seats ${f.seats} people` : ''}.`,
+      f.sizeText && `It measures ${f.sizeText}${f.round ? ' (round)' : f.shapeLow ? ' (' + f.shapeLow + ')' : ''}${f.seats ? ` and seats ${f.seats} people` : ''}.`,
       f.table && 'For a balanced look, measure your table and leave a 6 to 12 inch drop on every side.'],
     [`Use it for ${cpyList(['family dinners', 'holiday feasts'].concat(K.occ.length ? K.occ.slice(0, 2) : ['birthday parties', 'bridal showers']))}, or wrap it up as a housewarming or hostess gift.`,
       f.brandFull ? `From ${f.brandFull}${f.block ? ', hand block printed with care' : ''}.` : ''],

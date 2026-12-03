@@ -84,6 +84,33 @@ const has = (t, w) => new RegExp(`\\b${w}\\b`, 'i').test(t);
   ok('…the plain-number size as people say it: "90" → "90 Round", "90 Round" → "90 Round", "120x80" as typed', C.ffSizeShort('90') === '90 Round' && C.ffSizeShort('90 Round') === '90 Round' && C.ffSizeShort('120x80') === '120x80');
   ok('no console error', !C.errors || !C.errors.length, C.errors && C.errors.join(' | '));
 
+  console.log('== each row\'s text names ITS OWN shape — the first size round: "90 Round, 60x60, 120x80" ==');
+  {
+    const R = await setup({ tab: 'new' });
+    Object.assign(R.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Natural Sage = 305', sizes: '90 Round\n60x60\n120x80', price: '39.99', design: 'MariGold', print: 'Hand Block Print' });
+    R.cwSync(); R.cnS().comps = [];
+    await R.cnGenerate(); await R.cnUse();
+    await click(R, { cw: 'next' });
+    Object.assign(R.ffS(), { prefix: 'RTC', exempt: true, fulfil: 'FBA', parentSku: 'RTC-P' });
+    R.ffChanged(); await wait(10);
+    const rows = R.ffRows().filter(r => !r.parent), by = z => rows.find(r => r.size === z);
+    ok('the automatic shape from the size, as before: 90 Round → Round, 60x60 → Square, 120x80 → Rectangle', by('90 Round').shape === 'Round' && by('60x60').shape === 'Square' && by('120x80').shape === 'Rectangle', rows.map(r => r.size + '/' + r.shape).join(' '));
+    const SH = { Round: ['round', 'circle', 'circular'], Square: ['square'], Rectangle: ['rectangle', 'rectangular', 'oblong'] };
+    const other = (t, shape) => Object.keys(SH).filter(s => s !== shape).flatMap(s => SH[s]).filter(w => has(t, w));
+    for (const [z, shape] of [['90 Round', 'Round'], ['60x60', 'Square'], ['120x80', 'Rectangle']]) {
+      const c = R.ffContent(by(z)), all = [c.title, c.bullets.join(' '), c.desc, c.hl, c.kw].join(' \n ');
+      const own = z.replace(/ Round$/, '');
+      ok(`${z}: the title names ${shape} and ends with ITS size only ("… ${shape} … Tablecloth ${own} Inch", one "Inch", no other row's size)`, has(c.title, shape) && new RegExp(`\\b${shape}\\b.*Tablecloth ${own} Inch$`).test(c.title) && (c.title.match(/\bInch\b/g) || []).length === 1, c.title);
+      ok(`${z}: bullet 1, the description and Item Highlights name ${shape}`, has(c.bullets[0], shape) && has(c.desc, shape) && has(c.hl, shape), [c.bullets[0].slice(0, 90), (c.desc.match(/It measures[^.]*\./) || [''])[0], c.hl].join(' | '));
+      ok(`${z}: NO other shape's word in the title, bullets, description, Item Highlights or keywords`, !other(all, shape).length, other(all, shape).join(', ') + ' — ' + (c.kw || ''));
+      ok(`${z}: no "another shape" / "another size" warning on the row`, !(c.left || []).some(x => /still says|another size/.test(x)), (c.left || []).join(' | '));
+    }
+    const sq = R.ffContent(by('60x60'));
+    ok('60x60 reads naturally: "A generous 60x60 inch square tablecloth …", "It measures 60x60 inches (square)"', /A generous 60x60 inch square tablecloth/.test(sq.bullets[0]) && /It measures 60x60 inches \(square\)/.test(sq.desc), [sq.bullets[0].slice(0, 80), (sq.desc.match(/It measures[^.]*\./) || [''])[0]].join(' | '));
+    const chk = R.ffCheck(), w = chk.warns.concat(chk.errs).filter(x => /still says|another size/.test(x.msg));
+    ok('Check rows: no shape or size warning on any row', !w.length, w.map(x => x.sku + ' ' + x.msg).join(' | '));
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
