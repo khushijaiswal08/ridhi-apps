@@ -289,6 +289,7 @@ function renderReimb() {
 function rbDrawBar() {
   $('rbBrand').value = RBS.brand;
   $('rbPeriod').querySelectorAll('[data-p]').forEach(b => { const on = b.dataset.p === RBS.period; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  rbChipDays('rbPeriod', k => rbPeriod(k, rbToday(), RBS.from, RBS.to), k => k !== 'custom' || (RBS.from && RBS.to));
   $('rbDates').classList.toggle('hide', RBS.period !== 'custom');
   $('rbFrom').value = RBS.from;
   $('rbTo').value = RBS.to;
@@ -315,13 +316,58 @@ const RB_IC = {
   cases: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
   lost: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
 };
+/* ---------- the tiles' i, the chips' days, and why the three claimable figures differ (Stage 4) ---------- */
+// A tile's i: its tip on hover; with why (a function → HTML), a click opens the tip and "Why these differ" (pkWhyI).
+const rbInfo = (tip, why, id) => (why && rbKit(() => pkWhyI(id, () => `<p class="rb-whytip">${rbEsc(tip)}</p>` + why(), tip + ' Click: why the claimable figures differ.')))
+  || `<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span>`;
+// A period chip's own days under its name, calendar days (payouts and deadlines by the day they fall on). id: the seg; perOf:
+// key → { from, to } (day ms); has: key → are its days known (Custom before its dates).
+function rbChipDays(id, perOf, has) {
+  const seg = $(id);
+  if (!seg) return;
+  seg.classList.add('pk-dchips');
+  seg.querySelectorAll('[data-p]').forEach(b => {
+    if (b.dataset.n == null) b.dataset.n = b.textContent.trim();
+    const k = b.dataset.p, P = has(k) ? perOf(k) : null;
+    b.innerHTML = rbEsc(b.dataset.n) + (P ? rbKit(() => pkChipDates('calendar', rbIso(P.from), rbIso(P.to))) : '');
+  });
+}
+/* THE THREE CLAIMABLE FIGURES (Stage 4): Overview's Owed now, To Claim's Can claim now and Shipments' Claimable now never
+ * matched and nothing said why. One answer, from the same items and the one claim rule (rbClaimState), for the brand of the
+ * page asking: what each counts, and its figure now. → HTML for pkWhyI. */
+function rbClaimWhyHtml(brand) {
+  if (!RBD) return '<p>The reimbursement data is not read yet.</p>';
+  const today = rbToday(), items = rbItems(RBD, RBC.recs, today);
+  const inB = i => !brand || brand === 'ALL' || i.brand === brand;
+  const claim = items.filter(i => inB(i) && i.status === 'claim');
+  const sumV = l => l.reduce((t, i) => t + (Number(i.value) || 0), 0);
+  const fig = (v, n, unit) => `${rbM0(v)} <span class="pk-dim">(${staInt(n)} ${unit}${n === 1 ? '' : 's'})</span>`;
+  const q = claim.filter(i => RB.CLAIM_TYPES.includes(i.type)), und = claim.filter(i => i.type === 'underpaid'), inb = claim.filter(i => i.type === 'inbound');
+  const rows = [
+    ['Overview · Owed now', fig(sumV(claim), claim.length, 'item'), 'every type owed today: inbound, lost, damaged, reversals and underpaid payouts to re-check.'],
+    ['To Claim · Can claim now', fig(sumV(q), q.length, 'item'), 'what can be filed as a case today: inbound, lost, damaged and reversals'
+      + (und.length ? ` — not the ${staInt(und.length)} underpaid payout${und.length === 1 ? '' : 's'} (${rbM0(sumV(und))}), re-checked from Overview` : '') + '.'],
+  ];
+  if (typeof rbshModel === 'function' && typeof RBSH !== 'undefined') {
+    const L = rbshRows(rbshModel(RBD, RBC.recs, today), { brand: brand || 'ALL', st: [], q: '', par: '' }).filter(sh => sh.claim > 0);
+    rows.push(['Shipments · Claimable now', fig(L.reduce((t, sh) => t + (Number(sh.claimVal) || 0), 0), L.length, 'shipment'),
+      `inbound shortages only, SKU by SKU, of the shipments created in the last ${staInt(RBSH.period)} months (the period picked there); a SKU already in a case is left out.`]);
+  }
+  return pkWhyHtml(rows, `${rbEsc(pkBrandsTxt(brand))} · today. One rule says claimable, waiting or expired on all three pages (a shipment is claimable once Amazon has closed it and ${RB.WAIT.inbound} days have passed since the start), so the gaps are only what each page counts. Inbound today: ${staInt(inb.length)} shipment${inb.length === 1 ? '' : 's'}, ${rbM0(sumV(inb))}, whatever their date.`);
+}
+
 // " · 2 at Amazon's rate": how many of a box's items are valued at what Amazon last paid (they count in its $).
 const rbRateNote = n => (n ? ` · <span title="${rbEsc(RB_RATE_TIP)}">${staInt(n)} at Amazon's rate</span>` : '');
 function rbDrawBoxes(o, P) {
   const per = P.key === 'custom' ? `${rbDate(P.from)} – ${rbDate(P.to)}` : P.key === '365' ? 'the last 12 months' : `the last ${P.days} days`;
+  // Window and scope on each tile (Stage 4): today, or the period's calendar days (Recovered, Lost to deadlines); the brand(s).
+  const sc = { today: rbKit(() => pkScope('today', pkBrandsTxt(RBS.brand))), per: rbKit(() => pkScope(pkWinTxt('calendar', rbIso(P.from), rbIso(P.to)), pkBrandsTxt(RBS.brand))) };
+  const scOf = k => (k === 'rec' || k === 'lost' ? sc.per : sc.today);
+  // Owed now: its i opens why the three claimable figures (this, To Claim's, Shipments') differ.
+  const whyOf = k => (k === 'owed' ? () => rbClaimWhyHtml(RBS.brand) : null);
   const box = (k, c, label, tip, big, q, go, extra) => `
     <button type="button" class="adx-box sta-box rb-box${RBS.focus === k ? ' on' : ''}${extra || ''}" data-box="${k}" style="--c:var(${c})" aria-label="${rbEsc(label + ': ' + big.replace(/<[^>]+>/g, '') + '. ' + tip)}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RB_IC[k]}</svg></span>${label}<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span></div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RB_IC[k]}</svg></span><span>${label}${scOf(k)}</span>${rbInfo(tip, whyOf(k), 'rb-why-' + k)}</div>
       <div class="sta-big"><b${k === 'lost' ? ' class="rb-red"' : ''}>${big}</b></div>
       <div class="sta-q">${q}</div>
       ${go ? `<div class="sta-go"><span>${go} →</span></div>` : ''}

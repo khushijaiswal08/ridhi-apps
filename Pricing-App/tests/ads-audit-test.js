@@ -341,7 +341,7 @@ if (require.main === module) (async () => {
     S.$('paneSt').classList.remove('hide');
     S.C.renderSt();
     const sum = strip(S.$('stSum').innerHTML);
-    const stake = (/Money at stake (\$[\d,]+)/.exec(sum) || [])[1];
+    const stake = (/Money at stake(?: · [^$]*?)? (\$[\d,]+)/.exec(sum) || [])[1];
     const N = S.C.staNumbers('ALL');
     ok('staNumbers = the Money at stake Search Term Analysis shows (no filters)', stake === money0(N.stake), `${stake} / ${N.stake}`);
     ok('…over its settled window, days 8–37 (14 Oct – 12 Nov here)', N.settled && N.win === 'settled, days 8–37' && N.from === '2026-10-14' && N.to === '2026-11-12');
@@ -356,7 +356,7 @@ if (require.main === module) (async () => {
     for (let i = 0; i < 20; i++) await tick();
     const sk = strip(C.els.tStake.innerHTML);
     const N2 = C.run(`staNumbers('ALL')`);
-    ok('the Overview\'s big figure = Search Term Analysis\'s Money at stake', Math.abs(N2.stake - N.stake) < 0.005 && new RegExp(`Money at stake i ${money0(N.stake).replace('$', '\\$')}`).test(sk), sk.slice(0, 300));
+    ok('the Overview\'s big figure = Search Term Analysis\'s Money at stake', Math.abs(N2.stake - N.stake) < 0.005 && new RegExp(`Money at stake(?: · [^$]*?)? i ${money0(N.stake).replace('$', '\\$')}`).test(sk), sk.slice(0, 300));
     ok('…named and dated as there: "Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov"', /Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov/.test(sk), sk.slice(0, 300));
     ok('the Recommendation\'s own figure stays, under its own name and dates', /Named by the suggestions below ·/.test(sk));
     // DETAILS (3 Dec 2026, the page kit): every suggestion row Sellora knows the campaign or product of has "Details", and

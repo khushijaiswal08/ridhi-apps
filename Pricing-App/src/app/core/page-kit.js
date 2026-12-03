@@ -76,8 +76,103 @@ const pkCell = (t, v, why) => (pkHas(v) || v === Infinity || (t === 'date' && v)
 /* ---------- "coming": greyed, "soon", says what it waits for; never hidden, never clickable ---------- */
 const pkComing = (label, waits, cls) => `<button type="button" class="pk-coming${cls ? ' ' + cls : ''}" aria-disabled="true" data-pkcoming="1" title="${pkEsc('Coming: waits for ' + waits)}">${pkEsc(label)} <span class="pk-soon">soon</span></button>`;
 
+/* ---------- a money figure's window and scope, said on its tile ---------- */
+/* WINDOW AND SCOPE ON EVERY MONEY TILE (Stage 4: Search Term Analysis showed two "Money at stake" on one screen, the data
+ * line's settled 30 days for both brands and the strip's 7-day chip for one brand, read as one figure). The label says which
+ * days and which brands: "Money at stake · settled 25 Oct–23 Nov · both brands". settled: days whose sales are final (the
+ * last one 8+ days back); calendar: the days as they are (the last ones' sales may still come in); today: as of today. */
+// The window's words: ('settled', '2026-10-25', '2026-11-23') → "settled 25 Oct–23 Nov"; ('today') → "today".
+function pkWinTxt(kind, from, to) {
+  if (kind === 'today') return 'today';
+  return [kind || '', from || to ? pkRange(from, to) : ''].filter(Boolean).join(' ');
+}
+// settled or calendar, from a window's last day: settled when it is 8 or more days before today (every sale in).
+function pkWinKind(to, today) {
+  const t = String(today || (typeof sdToday === 'function' ? sdToday() : new Date().toISOString())).slice(0, 10);
+  const z = String(to || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(z) || !/^\d{4}-\d{2}-\d{2}$/.test(t)) return 'calendar';
+  return (Date.parse(t + 'T00:00:00Z') - Date.parse(z + 'T00:00:00Z')) / 864e5 >= 8 ? 'settled' : 'calendar';
+}
+// The brands a figure covers: "both brands", or the one brand's name. b: 'ALL' (or none) | 'SP' | ['SP', 'CPC'].
+function pkBrandsTxt(b) {
+  const l = b == null || b === '' || b === 'ALL' ? ['SP', 'CPC'] : Array.isArray(b) ? b : [b];
+  if (!l.length) return '';
+  return l.length > 1 ? 'both brands' : typeof staBrandName === 'function' ? staBrandName(l[0]) : String(l[0]);
+}
+// The tag after a tile's label: " · settled 25 Oct–23 Nov · both brands" (a part not known is left out).
+function pkScope(...parts) {
+  const t = parts.filter(Boolean).join(' · ');
+  return t ? `<span class="pk-scope"> · ${pkEsc(t)}</span>` : '';
+}
+// A window chip's own days under its name: "30 days" over "calendar 4 Nov–3 Dec" (every window chip says its real days and
+// whether they are settled or calendar days). The seg holding such chips takes the class pk-dchips (two lines a chip).
+const pkChipDates = (kind, from, to) => `<small class="pk-chipd">${pkEsc(pkWinTxt(kind, from, to))}</small>`;
+
+/* ---------- "Why these differ": an i on a tile, the answer on click ---------- */
+/* WHY THESE DIFFER (Stage 4): figures of the same kind on two or three pages that never match (Burning money and N-Gram's
+ * Waste; the Overview's out-of-stock spend and Inventory Guard's spend at risk; the three claimable figures). An "i" on each
+ * tile opens one short answer naming every figure, its page and what it counts. The answer is worked out when the i is opened
+ * (fn: a function → HTML, so the figures are the ones on screen then). Inside a tile that is itself a button, the click and
+ * Enter stop at the i; Esc, the × or a click elsewhere closes it, focus back on the i. */
+const PK_WHY = {};
+function pkWhyI(id, fn, label) {
+  PK_WHY[id] = fn;
+  const l = label || 'Why these differ';
+  return `<span class="pk-why" role="button" tabindex="0" data-pkwhy="${pkEsc(id)}" aria-haspopup="dialog" aria-label="${pkEsc(l)}" title="${pkEsc(l)}">i</span>`;
+}
+// The answer as a list: rows [[where (page · tile), its figure (HTML or ''), what it counts (HTML)]], then a closing line.
+function pkWhyHtml(rows, foot) {
+  return `<ul class="pk-whyl">${rows.map(([w, v, t]) => `<li><b>${pkEsc(w)}</b>${v ? ` <span class="pk-whyv">${v}</span>` : ''} — ${t}</li>`).join('')}</ul>`
+    + (foot ? `<p class="pk-whyf">${foot}</p>` : '');
+}
+function pkWhyOpen(id, at) {
+  const f = PK_WHY[id], el = $('pkWhyPop');
+  if (!f || !el) return false;
+  let body = '';
+  try { body = typeof f === 'function' ? f() : String(f); } catch (e) { body = 'Could not be worked out: ' + pkEsc((e && e.message) || e); }
+  el.innerHTML = `<div class="pk-whyhd"><b id="pkWhyT">Why these differ</b><button type="button" class="pk-whyx" data-pkwhyx="1" aria-label="Close">×</button></div><div class="pk-whyb">${body}</div>`;
+  el.classList.remove('hide');
+  PK_WHY_AT.el = at || null;
+  if (at && at.getBoundingClientRect && typeof window !== 'undefined' && window.innerWidth) {
+    const r = at.getBoundingClientRect(), w = Math.min(420, window.innerWidth - 24);
+    el.style.width = w + 'px';
+    el.style.left = Math.max(12, Math.min(r.left - 24, window.innerWidth - w - 12)) + 'px';
+    const h = el.offsetHeight || 0, below = r.bottom + 8;
+    el.style.top = (below + h > window.innerHeight - 8 && r.top - 8 - h > 8 ? r.top - 8 - h : below) + 'px';
+  }
+  const x = el.querySelector && el.querySelector('[data-pkwhyx]');
+  if (x && x.focus) x.focus();
+  return true;
+}
+const PK_WHY_AT = { el: null };
+function pkWhyClose() {
+  const el = $('pkWhyPop');
+  if (!el || el.classList.contains('hide')) return false;
+  el.classList.add('hide');
+  el.innerHTML = '';
+  const at = PK_WHY_AT.el;
+  PK_WHY_AT.el = null;
+  if (at && at.focus) at.focus();
+  return true;
+}
+// Capture phase, before any page's own click: an i opens its answer (the tile under it does nothing); a click outside closes.
+function pkWhyGuard(e) {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (!t) return;
+  const i = t.closest('[data-pkwhy]');
+  if (i) { e.preventDefault(); e.stopPropagation(); pkWhyOpen(i.dataset.pkwhy, i); return; }
+  if (t.closest('[data-pkwhyx]')) { e.preventDefault(); e.stopPropagation(); pkWhyClose(); return; }
+  if (!t.closest('#pkWhyPop')) pkWhyClose();
+}
+// Enter or Space on an i opens it; Esc closes the answer first (before a drawer under it).
+function pkWhyKeys(e) {
+  const t = e.target && e.target.closest ? e.target.closest('[data-pkwhy]') : null;
+  if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pkWhyOpen(t.dataset.pkwhy, t); return; }
+  if (e.key === 'Escape' && pkWhyClose()) { e.preventDefault(); e.stopPropagation(); }
+}
+
 /* ---------- empty · loading · error ---------- */
-const pkEmpty = (text, fix) => `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`;
+const pkEmpty =(text, fix) => `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`;
 const pkLoading = text => `<div class="pk-state pk-loading" role="status" aria-busy="true"><span class="pk-spin" aria-hidden="true"></span>${pkEsc(text || 'Loading…')}</div>`;
 const pkError = (text, retry) => `<div class="pk-state pk-error" role="alert"><b>Could not load.</b> ${pkEsc(text || '')}${retry ? ` <button type="button" class="sta-linkbtn" ${retry}>Try again</button>` : ''}</div>`;
 
@@ -949,13 +1044,16 @@ function pkChange(e) {
   if (s && s.changed) s.changed();
   pkActionsRefresh(id);
 }
-// "Coming" controls swallow the click before anything else sees it.
+// "Coming" controls swallow the click before anything else sees it; then the "Why these differ" i (pkWhyGuard), in the same
+// capture listener.
 function pkComingGuard(e) {
   const c = e.target && e.target.closest ? e.target.closest('[data-pkcoming]') : null;
-  if (c) { e.preventDefault(); e.stopPropagation(); }
+  if (c) { e.preventDefault(); e.stopPropagation(); return; }
+  pkWhyGuard(e);
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', pkComingGuard, true);
+  document.addEventListener('keydown', pkWhyKeys, true);
   document.addEventListener('click', pkClick);
   document.addEventListener('change', pkChange);
   document.addEventListener('keydown', pkKeys);

@@ -259,7 +259,7 @@ function igModel(S, b) {
   const risk = igSum(products, p => p.risk7);
   const boxes = { oos: cards.oos.length, low: cards.low.length, fc: cards.fc.length, ready: cards.ready.length, back: cards.back.length, over: cards.over.length, risk,
     riskN: products.filter(p => p.risk7 > 0).length, watch: products.filter(p => p.card === 'watch').length };
-  return { b, set, products, cards, boxes, forecast: igForecast(S, products, 14), lost: J.lost, fresh, fcKnown, adsOk, stockAt: st ? st.at : '', inbKnown: !!(st && st.in) };
+  return { b, set, products, cards, boxes, forecast: igForecast(S, products, 14), lost: J.lost, fresh, fcKnown, adsOk, stockAt: st ? st.at : '', inbKnown: !!(st && st.in), lo7, hi7 };
 }
 const igDays = c => (c == null ? '—' : !isFinite(c) ? 'no sales in the window' : `${c < 10 ? c.toFixed(1) : Math.round(c)} days`);
 const igVel = v => (v == null ? '—' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -590,7 +590,8 @@ function igEmptyHtml(S) {
 }
 function igBoxesHtml(M) {
   const B = M.boxes;
-  const box = (k, label, big, q, c) => `<button type="button" class="adx-box sta-box ig-box${IG.box === k ? ' on' : ''}" data-igbox="${k}" style="--c:var(${c})" aria-pressed="${IG.box === k}"><div class="adx-l">${staEsc(label)}</div><div class="sta-big"><b>${big}</b></div><div class="sta-q">${q}</div></button>`;
+  // head: after the label (Stage 4) — Spend at risk's window and brand, and its "Why these differ" i (the Overview's out-of-stock spend).
+  const box = (k, label, big, q, c, head) => `<button type="button" class="adx-box sta-box ig-box${IG.box === k ? ' on' : ''}" data-igbox="${k}" style="--c:var(${c})" aria-pressed="${IG.box === k}"><div class="adx-l"><span>${staEsc(label)}${head || ''}</span></div><div class="sta-big"><b>${big}</b></div><div class="sta-q">${q}</div></button>`;
   return '<div class="ig-boxes">'
     + box('oos', 'Out of stock & advertised', staInt(B.oos), 'products · pause', '--bad')
     + box('low', `Low cover (< ${M.set.low} days)`, staInt(B.low), `products · ${staInt(B.watch)} on watch`, '--act')
@@ -598,7 +599,8 @@ function igBoxesHtml(M) {
     + box('ready', `Ready to advertise (≥ ${M.set.ready})`, staInt(B.ready), '0 impressions', '--brand')
     + box('back', 'Back in stock', staInt(B.back), 'paused by Sellora', '--accent')
     + box('over', 'Overstock', staInt(B.over), `cover > ${M.set.over} days`, '--violet-ink')
-    + box('risk', 'Spend at risk, 7 days', staMoney0(B.risk), `${staInt(B.riskN)} products running out`, '--bad') + '</div>';
+    + box('risk', 'Spend at risk, 7 days', staMoney0(B.risk), `${staInt(B.riskN)} products running out`, '--bad',
+      adsKit(() => pkScope(M.lo7 ? `ahead, at the spend of ${pkRange(M.lo7, M.hi7)}` : 'ahead', staBrandName(M.b)) + pkWhyI('ig-risk', adsOosWhyHtml, 'Why this differs from the Overview\'s out-of-stock spend'))) + '</div>';
 }
 function igLostHtml(M) {
   const L = M.lost, n = L.stockNoAsin.length + L.adNoStock.length;

@@ -7177,6 +7177,9 @@
   /* The ⓘ sits right after its label, off the coloured glow, in the label's own grey (readable in both themes). */
   .rb-scope .rb-i{margin-left:1px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:help}
   .rb-scope .rb-box:hover .rb-i{color:var(--ink)}
+  /* the Period label saying which tiles it sets; a tile's tip at the top of its "Why these differ" */
+  .rb-scope .rb-plab{text-transform:none;letter-spacing:0;font-weight:500}
+  .rb-whytip{margin:0 0 6px;color:var(--muted)}
   /* Underpaid without sourcing costs: what it needs, never a $; the grey hint under it. */
   .rb-scope .rb-box .sta-big b .rb-na{font-size:15px;font-weight:650;letter-spacing:0;color:var(--act-ink)}
   .rb-scope .rb-hint{display:block;margin-top:4px;color:var(--faint)}
@@ -8006,6 +8009,30 @@
   .pk-conf-btns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
   .pk-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(720px,92vw);display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:var(--r-ctl);background:var(--ink);color:var(--card);box-shadow:var(--sh-3);font-size:13px}
   .pk-toast.hide{display:none}
+  /* a money tile's window and scope (pkScope), and the "Why these differ" i (pkWhyI) with its answer */
+  .pk-scope{font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0}
+  .pk-why{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:6px;border-radius:50%;border:1.3px solid currentColor;color:var(--brand-ink);font:italic 700 10px/1 Georgia,serif;text-transform:none;cursor:pointer;vertical-align:1px}
+  .pk-why:hover,.pk-why:focus-visible{background:var(--brand-ink);color:var(--card);outline:none}
+  .pk-whypop{position:fixed;z-index:70;top:80px;left:max(12px,calc(50% - 210px));width:min(420px,94vw);padding:10px 12px 12px;border-radius:var(--r-ctl);background:var(--card);color:var(--ink);box-shadow:var(--sh-3),0 0 0 1px var(--line);font-size:12.5px;line-height:1.5;text-align:left}
+  .pk-whypop.hide{display:none}
+  .pk-whyhd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}
+  .pk-whyx{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
+  .pk-whyx:hover{color:var(--ink)}
+  .pk-whyl{margin:4px 0 0;padding-left:18px}
+  .pk-whyl li{margin:4px 0}
+  .pk-whyv{font-variant-numeric:tabular-nums;font-weight:600}
+  .pk-whyf{margin:8px 0 0;color:var(--muted)}
+  /* a window chip's own days under its name (pkChipDates; the seg holding them: pk-dchips) */
+  .seg.pk-dchips .segbtn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
+  .pk-chipd{display:block;font-size:9.5px;font-weight:600;color:var(--muted);letter-spacing:.01em;white-space:nowrap}
+  .segbtn.on .pk-chipd{color:inherit;opacity:.85}
+  /* inside a tile that is a button, the scope wraps with its label */
+  .adx-l .pk-scope{font-size:11px}
+  /* the small terms beside Money at stake (the "Data as of" bar, the Overview); Placement's ad spend against Search Term Analysis's */
+  .ads-asof-small{color:var(--muted)}
+  .adt-sk-vw small.adt-sk-small{font-weight:500}
+  .adt-sk-l .pk-scope{font-weight:500}
+  .plx-spdiff b{color:var(--act-ink)}
   .pk-toast.pk-bad{background:var(--bad);color:#fff}
   .pk-toast .sta-linkbtn{color:inherit;text-decoration:underline}
   .pk-h5{margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--ink)}

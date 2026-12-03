@@ -316,6 +316,14 @@ const ADSX = (() => {
     // Fewer periods than the span asked for means the store starts inside the first one: it may hold only a few of its
     // days, so it is never the period a change is measured against.
     const firstPartial = !rg.from && keys.length < rg.n ? keys[0] : null;
+    // Window and scope under each value (Stage 4): the calendar days of the periods in view (cut to the custom dates and to
+    // today) and the brand(s): "last 26 weeks · calendar 1 Jun–29 Nov · both brands".
+    const scopeTxt = (() => {
+      if (!keys.length || typeof adsKit !== 'function') return '';
+      const a0 = periodStart(keys[0]), z0 = periodEnd(keys[keys.length - 1]), today = sdToday();
+      const a = rg.from && rg.from > a0 ? rg.from : a0, z = [z0, rg.to || z0, today].sort()[0];
+      return [adsKit(() => pkWinTxt('calendar', a, z)), adsKit(() => pkBrandsTxt(brandsInView()))].filter(Boolean).join(' · ');
+    })();
     const boxes = BOXES.map(b => {
       if (b.k === 'sessions') return sessBox(b, a, finished, firstPartial, span);
       const r = rowOf(b.k);
@@ -328,9 +336,9 @@ const ADSX = (() => {
       const was = cmp ? r.get(agg[pts[pts.length - 2]]) : null;
       const pill = cmp ? pillOf(now, was, r.pct, b.up, pts[pts.length - 1], pts[pts.length - 2]) : '';
       // --- the line under the value ---
-      const note = !r.ad || adAll ? tSpanName(keys.length)
+      const note = (!r.ad || adAll ? tSpanName(keys.length)
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
-        : 'no ad figures in this span';
+        : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';

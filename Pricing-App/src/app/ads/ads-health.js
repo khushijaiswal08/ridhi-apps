@@ -521,9 +521,10 @@ const ADSH = (() => {
     else {
       // Where the weekly store has the product, it must still have spent in the last finished week — otherwise it has stopped.
       const list = spendBySku(x => stockOf(x) === 0).map(r => Object.assign(r, { wk: lastWkSp(r.a) })).filter(r => r.wk == null || r.wk > 0);
-      if (!list.length) out.push({ id: 'oosSpend', name: NAME_OS, st: 'pass' });
+      if (!list.length) { ADS_OOS_FIG = { v: 0, n: 0, brands: brands.slice() }; out.push({ id: 'oosSpend', name: NAME_OS, st: 'pass' }); }
       else {
         const top = list[0], sp = sum(list, r => r.sp), wk = sum(list, r => r.wk);
+        ADS_OOS_FIG = { v: sp, n: list.length, brands: brands.slice() };
         out.push({ id: 'oosSpend', name: NAME_OS, st: 'found', sev: 'high', cat: 'Pause',
           title: `Ads are still spending on ${cnt(list.length)} out-of-stock ${plural(list.length, 'SKU')}`,
           act: `Pausing the ads of ${esc(top.sku)} until it is back in stock may be worth it — they spent ${dollars(top.sp)} in 30 days${stillTxt(top.wk)}, and its FBA stock is 0${stockOld(top.brand)}.`,
@@ -864,6 +865,9 @@ const ADSH = (() => {
     const stSp = HS.src.terms === 'ready' ? c.brands.reduce((t, b) => t + stSpendOf(b), 0) : 0;
     const burnF = found.find(f => f.id === 'burn');
     const burnSt = HS.src.terms === 'ready' ? (burnF ? burnF.money.v : 0) : null;
+    // Window and scope after Money burned's label (Stage 4): the nightly search terms' 30 calendar days, the brand(s) in view.
+    const tpb = c.brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
+    const burnScope = adsKit(() => pkScope(tpb && tpb.from ? pkWinTxt('calendar', tpb.from, tpb.to) : 'last 30 days', pkBrandsTxt(c.brands)));
     const sevTip = Object.keys(SEV).map(k => `${SEV[k].t}: ${SEV[k].tip}`).join('\n');
     const bar = (w, cls) => `<div class="adh-bar${cls ? ' ' + cls : ''}"><i style="width:${Math.max(0, Math.min(100, w)).toFixed(1)}%"></i></div>`;
     // --- Suggestions: how many, by priority ---
@@ -881,7 +885,7 @@ const ADSH = (() => {
         : `<b>${pct(acos)}</b><div class="adh-gauge adh-gr"><i style="width:${at(acos).toFixed(1)}%"></i><span style="left:${at(B.low).toFixed(1)}%;width:${(at(B.high) - at(B.low)).toFixed(1)}%"></span><b style="left:${at(acos).toFixed(1)}%"></b></div>`
           + `<div class="adh-sn">last 28 days · good range ${B.low}–${B.high}%</div>`) + '</div>';
     // --- Money burned: search terms that spent and never sold ---
-    const tile3 = `<div class="adh-stat adh-s-burn" data-go="burn" role="button" tabindex="0" title="Open the search terms behind it"><div class="adh-sl"><span class="adh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.3 1.2-3.6 2.3-4.6.3 1.6 1.2 2.6 2.2 2.6 0-3 .5-5.3.5-8Z"/></svg></span>Money burned`
+    const tile3 = `<div class="adh-stat adh-s-burn" data-go="burn" role="button" tabindex="0" title="Open the search terms behind it"><div class="adh-sl"><span class="adh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.3 1.2-3.6 2.3-4.6.3 1.6 1.2 2.6 2.2 2.6 0-3 .5-5.3.5-8Z"/></svg></span>Money burned${burnScope}`
       + `<span class="adx-i" title="Spend on search terms that had enough clicks to sell and never did, last 30 days — and its share of all the search-term spend.">i</span></div>`
       + (burnSt == null ? `<b class="ui-dim">—</b><div class="adh-sn">${HS.src.terms === 'failed' ? 'search terms could not be read' : 'search terms still loading…'}</div>`
         : !(stSp > 0) ? '<b class="ui-dim">—</b><div class="adh-sn">no search-term figures for these brands</div>'
@@ -974,10 +978,13 @@ const ADSH = (() => {
     // --- the big figure: Search Term Analysis's Money at stake, its window and its name ---
     const F = staFig(), N = F.n;
     const winTxt = N && N.from ? `${dayTxt(N.from)} – ${dayTxt(N.to)}` : '';
+    // Window and scope after the label (Stage 4): "Money at stake · settled 14 Oct–12 Nov · both brands".
+    const skScope = N ? adsKit(() => pkScope(N.settled && N.from ? pkWinTxt('settled', N.from, N.to) : 'last 30 days', pkBrandsTxt($('tBrand').value || 'ALL'))) : '';
     const tip = 'Search Term Analysis\'s Money at stake, exactly as that page shows it: what Burning money and Competing paths would save, each search term counted once (the larger of the two), '
       + 'over its 30-day window — settled, days 8 to 37 ago, so every sale is in. Overlap against a provisional lead (no unit cost or target to prove it profitable) is shown apart. '
       + 'The figure under it, "named by the suggestions below", is the Recommendation\'s own: its checks over the nightly 30 days, a different window and a different measure.';
     const big = N ? `<b class="adt-sk-v">${dollars(N.stake)}</b>${N.prov >= 1 ? `<small>+ ${dollars(N.prov)} provisional</small>` : ''}`
+      + (N.small >= 1 ? `<small class="adt-sk-small" title="Search terms with fewer than 3 clicks and no order: the backend keeps them only as a total per brand, so no verdict can be drawn for them yet.">+ ${dollars(N.small)} in small terms not judged yet</small>` : '')
       : F.st === 'failed' ? `<b class="adt-sk-v">—</b><small>Search Term Analysis's figures could not be read${F.err ? ': ' + esc(F.err) : ''}</small>`
       : '<b class="adt-sk-v"><span class="adh-skel adh-skel-w"></span></b>';
     const sub = N ? `Search Term Analysis · ${esc(N.win)} · ${esc(winTxt)} · ${brandTxt} · Burning money ${dollars(N.burn)} on ${cnt(N.burnN)} term row${N.burnN === 1 ? '' : 's'}`
@@ -988,10 +995,11 @@ const ADSH = (() => {
     const rec = found == null ? '<span class="adh-skel adh-skel-w"></span>'
       : s.hi > 0 ? `<b>${dollars(s.lo)}</b>${s.hi - s.lo >= 1 ? ` <small>to ${dollars(s.hi)}</small>` : ''}` : '<b>$0</b> <small>nothing found</small>';
     const chips = s.waste.sort((p, q) => q.money.v - p.money.v).map(f => `<button type="button" class="adt-sk-chip adh-${f.sev}" data-f="${esc(f.id)}" title="${esc(f.title)}">`
-      + `<span>${esc(STAKE_NAME[f.id] || f.cat)}</span><b>${dollars(f.money.v)}</b></button>`).join('')
+      + `<span>${esc(STAKE_NAME[f.id] || f.cat)}</span><b>${dollars(f.money.v)}</b>`
+      + (f.id === 'oosSpend' ? adsKit(() => pkWhyI('ov-oos', adsOosWhyHtml, 'Why this differs from Inventory Guard\'s spend at risk')) : '') + '</button>').join('')
       + (waiting ? '<span class="adt-sk-wait">still adding up…</span>' : '');
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
-      + `<span class="adt-sk-l">Money at stake<span class="adx-i" title="${esc(tip)}">i</span></span>`
+      + `<span class="adt-sk-l">Money at stake${skScope}<span class="adx-i" title="${esc(tip)}">i</span></span>`
       + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub">${sub}</span></div>`
       + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named by the suggestions below · ${esc(recWin)}: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
     if (!el.dataset.wired) {

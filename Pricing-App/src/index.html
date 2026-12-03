@@ -1517,7 +1517,7 @@
           <select id="rbBrand" class="sta-brandsel" aria-label="Brand">
             <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
           </select></div>
-        <div class="sta-fld"><span class="sta-lab" title="Changes Recovered and Lost to deadlines, and their arrows. Owed now, Expiring, Underpaid and Open cases are always today.">Period</span>
+        <div class="sta-fld"><span class="sta-lab" title="Changes Recovered and Lost to deadlines, and their arrows. Owed now, Expiring, Underpaid and Open cases are always today.">Period <span class="rb-plab">· sets Recovered and Lost to deadlines (the rest: today)</span></span>
           <div class="seg rb-period" id="rbPeriod" role="group" aria-label="Period">
             <button class="segbtn on" type="button" data-p="30" aria-pressed="true">30 days</button><button class="segbtn" type="button" data-p="90" aria-pressed="false">90 days</button><button class="segbtn" type="button" data-p="365" aria-pressed="false">12 months</button><button class="segbtn" type="button" data-p="custom" aria-pressed="false">Custom</button>
           </div></div>
@@ -3248,6 +3248,7 @@
     <div class="pk-conf-btns"><button type="button" class="ghost" data-pkconf="cancel">Cancel</button><button type="button" class="ghost" id="pkConfDry" data-pkconf="dry">Dry run</button><button type="button" id="pkConfReal" data-pkconf="real" disabled>Apply for real</button></div>
   </div></div>
   <div id="pkToast" class="pk-toast hide" role="status" aria-live="polite"></div>
+  <div id="pkWhyPop" class="pk-whypop hide" role="dialog" aria-labelledby="pkWhyT"></div>
   </main>
 </div>
 

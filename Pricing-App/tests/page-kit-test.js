@@ -322,6 +322,38 @@ function wellFormed(xml) {
     && /\.pk-ptitle\{[^}]*white-space:nowrap/.test(cssK));
   const SX = NK.run(`JSON.parse(JSON.stringify(pkWhereSum([{ w: pkFigs({ i: 393, c: 13, sp: 9.5, s: 30, o: 1 }) }, { w: pkFigs({ c: 90, sp: 70, s: 0, o: 0 }) }])))`);
   ok('Where it runs added up: a figure one row lacks stays "—" in the total, and so do its ratios (no CTR of 103 clicks over 393 impressions)', SX.i === null && SX.ctr === null && SX.c === 103 && SX.sp === 79.5 && SX.cpc !== null, SX);
+  console.log('== Stage 4: a money tile\'s window and scope; "Why these differ" ==');
+  {
+    const K = app();
+    ok('the window in words: settled / calendar with real dates, "today"', K.run(`[pkWinTxt('settled', '2026-10-25', '2026-11-23'), pkWinTxt('calendar', '2026-11-26', '2026-12-02'), pkWinTxt('today'), pkWinTxt('calendar', '', '')].join('|')`)
+      === 'settled 25 Oct–23 Nov|calendar 26 Nov–2 Dec|today|calendar');
+    ok('settled only when the last day is 8+ days back (every sale in); calendar otherwise or when not known', K.run(`[pkWinKind('2026-11-25'), pkWinKind('2026-11-26'), pkWinKind('2026-12-02'), pkWinKind('')].join('|')`) === 'settled|calendar|calendar|calendar');
+    ok('the brands: "both brands" for ALL or two, the brand\'s own name for one', K.run(`[pkBrandsTxt('ALL'), pkBrandsTxt(['SP', 'CPC']), pkBrandsTxt('SP'), pkBrandsTxt(['CPC']), pkBrandsTxt()].join('|')`) === 'both brands|both brands|Ridhi|CPC|both brands');
+    const sc = K.run(`pkScope('settled 25 Oct–23 Nov', 'both brands', '', null)`);
+    ok('the tag after a label: " · settled 25 Oct–23 Nov · both brands" in pk-scope, the empty parts left out; nothing when all are', sc === '<span class="pk-scope"> · settled 25 Oct–23 Nov · both brands</span>' && K.run(`pkScope('', null)`) === '');
+    ok('a chip\'s own days on a second line', K.run(`pkChipDates('calendar', '2026-11-04', '2026-12-03')`) === '<small class="pk-chipd">calendar 4 Nov–3 Dec</small>');
+    let calls = 0;
+    K.calls = () => ++calls;
+    const i = K.run(`pkWhyI('t-why', () => '<p>figures ' + calls() + '</p>', 'Why this differs from X')`);
+    ok('the i: a focusable button-like span, its label said, the answer not worked out yet', /class="pk-why" role="button" tabindex="0" data-pkwhy="t-why" aria-haspopup="dialog" aria-label="Why this differs from X"/.test(i) && calls === 0, i);
+    let stop = 0;
+    const ev = sel => ({ target: { closest: s => (s === sel ? { dataset: { pkwhy: 't-why' }, focus() { G.active = 'i'; } } : null) }, preventDefault() { stop++; }, stopPropagation() { stop++; } });
+    K.run('pkComingGuard')(ev('[data-pkwhy]'));
+    const pop = K.els.pkWhyPop;
+    ok('a click on it opens the answer, worked out then (the tile under it gets nothing)', stop === 2 && calls === 1 && !pop.classList.contains('hide') && /Why these differ/.test(pop.innerHTML) && /figures 1/.test(pop.innerHTML) && /data-pkwhyx/.test(pop.innerHTML));
+    K.run('pkWhyKeys')({ key: 'Escape', target: { closest: () => null }, preventDefault() { stop++; }, stopPropagation() { stop++; } });
+    ok('Esc closes it first (before a drawer under it), focus back on the i', pop.classList.contains('hide') && pop.innerHTML === '' && stop === 4 && G.active === 'i');
+    K.run('pkWhyKeys')({ key: 'Enter', target: { closest: s => (s === '[data-pkwhy]' ? { dataset: { pkwhy: 't-why' } } : null) }, preventDefault() {}, stopPropagation() {} });
+    ok('Enter on the i opens it again, the figures worked out anew', !pop.classList.contains('hide') && calls === 2 && /figures 2/.test(pop.innerHTML));
+    K.run('pkComingGuard')({ target: { closest: () => null }, preventDefault() {}, stopPropagation() {} });
+    ok('a click elsewhere closes it', pop.classList.contains('hide'));
+    const L = K.run(`pkWhyHtml([['Page A · Tile', '$10', 'counts this'], ['Page B · Tile', '', 'counts that']], 'Same days.')`);
+    ok('the answer: one line per figure — where, its figure, what it counts — and a closing line', /<li><b>Page A · Tile<\/b> <span class="pk-whyv">\$10<\/span> — counts this<\/li><li><b>Page B · Tile<\/b> — counts that<\/li>/.test(L) && /<p class="pk-whyf">Same days\.<\/p>/.test(L), L);
+    const page = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8'), css4 = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+    ok('the answer\'s box is on the page once (a dialog named by its heading), styled for light and dark from the theme\'s colours', (page.match(/id="pkWhyPop"/g) || []).length === 1 && /id="pkWhyPop" class="pk-whypop hide" role="dialog" aria-labelledby="pkWhyT"/.test(page)
+      && /\.pk-whypop\{[^}]*background:var\(--card\)/.test(css4) && /\.pk-scope\{/.test(css4) && /\.pk-chipd\{/.test(css4) && !/!important/.test(css4.slice(css4.indexOf('.pk-scope{'), css4.indexOf('.pk-chipd{') + 200)));
+    ok('one capture listener still catches the "coming" clicks and the i (two click listeners in all)', K.listeners.click.length === 2 && K.listeners.keydown.length === 2);
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

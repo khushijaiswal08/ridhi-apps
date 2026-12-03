@@ -512,6 +512,38 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
       && isDate(SE.From, '2026-10-07') && isDate(SE.To, '2026-10-08') && /2026-11-30 10:00 UTC · 3 rows/.test(SE['Data as of · Amazon deal recommendations (imported)'].v), vals(EV, 'Event'));
   }
 
+  /* ================= Stage 4 ================= */
+  console.log('== Stage 4: Dayparting and Inventory Guard: dated period chips, window and scope on the money boxes, why Spend at risk differs ==');
+  {
+    const C = DPT.app();
+    C.run(`STS.SP = Object.assign({}, STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 }); STS.stamp = 1;`);
+    const rows = DPT.sample((d, w, h) => [10, 2 + (h % 5), h % 3 ? 20 : 0, h % 3 ? 1 : 0]);   // 2 Nov – 1 Dec
+    C.run(`DPX.hourly.SP = { key: 'SP', brand: 'SP', uploadedAt: Date.parse('2026-12-01T09:30:00Z'), of: 1, trail: [], rows: ${JSON.stringify(rows)} }; DPX.brand = 'SP'; DPX.period = 30;`);
+    C.run(`$('paneDaypart').classList.remove('hide'); renderDaypart();`);
+    const chips = [...C.els.dpPeriod.innerHTML.matchAll(/data-dpp="(\d+)"[^>]*>([\s\S]*?)<\/button>/g)].map(m => m[1] + ':' + strip(m[2]));
+    ok('Dayparting: each period chip says its calendar days, ending on the last uploaded day (1 Dec)', chips.join(' | ') === '7:7 days calendar 25 Nov–1 Dec | 14:14 days calendar 18 Nov–1 Dec | 30:30 days calendar 2 Nov–1 Dec'
+      && JSON.stringify(C.run(`[dpSpan('SP', 7), dpSpan('SP', 30)]`)) === JSON.stringify([{ from: '2026-11-25', to: '2026-12-01' }, { from: '2026-11-02', to: '2026-12-01' }]), chips);
+    const main = strip(C.els.dpMain.innerHTML);
+    ok('…Ad spend and Ad sales say the period and the brand ("calendar 2 Nov–1 Dec · Ridhi")', /Ad spend · calendar 2 Nov–1 Dec · Ridhi \$2,820 /.test(main) && /Ad sales · calendar 2 Nov–1 Dec · Ridhi \$9,600 /.test(main), main.slice(0, 200));
+    C.run(`DPX.period = 7; renderDaypart();`);
+    ok('…pick 7 days: the boxes follow ("calendar 25 Nov–1 Dec")', /Ad spend · calendar 25 Nov–1 Dec · Ridhi \$/.test(strip(C.els.dpMain.innerHTML)), strip(C.els.dpMain.innerHTML).slice(0, 120));
+  }
+  {
+    const C = IGT.app();
+    IGT.fixture(C);
+    C.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.shown = {}; renderInvGuard();`);
+    const h = C.els.igMain.innerHTML, M = C.run('({ risk: IG_M.boxes.risk, n: IG_M.boxes.riskN, lo7: IG_M.lo7, hi7: IG_M.hi7, ok: IG_M.lo7 === sdShift(igSources().today, -7) && IG_M.hi7 === sdShift(igSources().today, -1) })');
+    const box = (/data-igbox="risk"[\s\S]*?<\/button>/.exec(h) || [''])[0];
+    ok(`Inventory Guard: Spend at risk says what it looks at: "ahead, at the spend of <the last 7 days> · Ridhi", and has an "i"`, M.ok
+      && /<span>Spend at risk, 7 days<span class="pk-scope"> · ahead, at the spend of \d+ \w{3}–\d+ \w{3} · Ridhi<\/span><span class="pk-why"[^>]*data-pkwhy="ig-risk"/.test(box), strip(box));
+    ok(`…its figure unchanged: ${'$' + M.risk} on ${M.n} products`, box.includes(`<b>$${M.risk.toLocaleString('en-US')}</b>`) && M.risk > 0, strip(box));
+    const why = () => strip(C.run('PK_WHY["ig-risk"]()'));
+    ok('…its "i": Inventory Guard\'s own figure, and the Overview\'s "not worked out yet" until the Overview is opened', why().includes(`Inventory Guard · Spend at risk, 7 days $${M.risk} (${M.n} products, Ridhi)`)
+      && why().includes('Overview · Out of stock, still spending not worked out yet: open the Overview'), why().slice(0, 300));
+    C.run('ADS_OOS_FIG = { v: 42.5, n: 2, brands: ["SP"] }');   // what the Overview's check leaves behind once it has run
+    ok('…once the Overview has run: its figure beside Inventory Guard\'s, and why they differ', why().includes('Overview · Out of stock, still spending $43 (2 SKUs, Ridhi)')
+      && why().includes('One looks back 30 days, the other 7 days ahead'), why().slice(0, 300));
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

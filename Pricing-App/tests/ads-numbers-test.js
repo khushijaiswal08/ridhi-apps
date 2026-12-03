@@ -64,11 +64,11 @@ function barFigs(C, id) {
   const stSum = strip(C.els.stSum.innerHTML), stBox = strip(C.els.stBoxes.innerHTML), stSub = strip(C.els.stSumSub.textContent || C.els.stSumSub.innerHTML);
   const ov = strip(C.els.tStake.innerHTML), ng = strip(C.els.ngSub.innerHTML || C.els.ngSub.textContent);
   const own = {
-    'Search Term Analysis · Money at stake': (/Money at stake (\$[\d,]+)/.exec(stSum) || [])[1],
-    'Search Term Analysis · Burning money': (/Burning money (\$[\d,]+) on (\d+) term rows?/.exec(stBox) || []).slice(1).join(' on '),
+    'Search Term Analysis · Money at stake': (/Money at stake(?: · [^$]*?)? (\$[\d,]+)/.exec(stSum) || [])[1],
+    'Search Term Analysis · Burning money': (/Burning money(?: · [^$]*?)?(?: i)? (\$[\d,]+) on (\d+) term rows?/.exec(stBox) || []).slice(1).join(' on '),
     'Search Term Analysis · window': (/settled (\d+ \w+ – \d+ \w+)/.exec(stSub) || [])[1],
-    'Search Term Analysis · ad spend (brands added up)': (/Ad spend (\$[\d,]+)/.exec(stSum) || [])[1],
-    'Overview · Money at stake': (/Money at stake i (\$[\d,]+)/.exec(ov) || [])[1],
+    'Search Term Analysis · ad spend (brands added up)': (/Ad spend(?: · [^$]*?)? (\$[\d,]+)/.exec(stSum) || [])[1],
+    'Overview · Money at stake': (/Money at stake(?: · [^$]*?)? i (\$[\d,]+)/.exec(ov) || [])[1],
     'Overview · Burning money': (/Burning money (\$[\d,]+) on (\d+) term rows?/.exec(ov) || []).slice(1).join(' on '),
     'Overview · window': (/settled, days 8–37 · (\d+ \w+ – \d+ \w+)/.exec(ov) || [])[1],
     'N-Gram · window': (/settled (\d+ \w+ – \d+ \w+)/.exec(ng) || [])[1],
@@ -97,7 +97,9 @@ function barFigs(C, id) {
     box: 'Burning money $121 on 6 term rows 3 with no sales, 3 above break-even.', chips: 'Next step · term rows All 6 · $121 Negative 2 · $39 Lower bid 4 · $82',
     tgt: 'Target ACoS: Ridhi 30% · Cotton Print Club no target →' };
   ok('staNumbers: every field as before the move', ['stake', 'prov', 'burn', 'burnN', 'from', 'to', 'settled', 'win'].every(k => N[k] === BEFORE[k]), JSON.stringify(N));
-  ok('Search Term Analysis\'s strip, box, chips and target line: as before the move', stSum.startsWith(BEFORE.stSum) && stBox.startsWith(BEFORE.box)
+  const unscope = t => t.replace(/ · (?:settled|calendar|last 30 days|today)[^$]*?(?= (?:i )?\$)/g, '').replace(/ i (?=\$)/g, ' ');
+  const small = ' · + $100 in small terms not judged yet';   // Stage 4: the small terms beside Money at stake
+  ok('Search Term Analysis\'s strip, box, chips and target line: as before the move', unscope(stSum).startsWith(BEFORE.stSum.replace('each term counted once', 'each term counted once' + small)) && unscope(stBox).startsWith(BEFORE.box)
     && strip(C.els.stActBar.innerHTML) === BEFORE.chips && strip(C.els.stCpTarget.textContent || '') === BEFORE.tgt, `${stSum.slice(0, 120)} | ${stBox.slice(0, 80)} | ${strip(C.els.stActBar.innerHTML)} | ${C.els.stCpTarget.textContent}`);
 
   console.log('== 3. the "Data as of" bar ==');

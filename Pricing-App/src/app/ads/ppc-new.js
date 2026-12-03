@@ -2340,7 +2340,8 @@ function pxRecsCard(ctx) {
     + `<div class="adh-stat"><div class="adh-sl"><span class="adh-ic">${PX_BULB}</span>Suggestions</div><b>${R.found.length}</b>`
     + `<div class="adh-bar adh-sevbar">${Object.keys(PX_SEV).filter(k => n[k]).map(k => `<i class="adh-${k}" style="flex:${n[k]}"></i>`).join('')}</div>`
     + `<div class="adh-sevs">${Object.keys(PX_SEV).filter(k => n[k]).map(k => `<span><i class="adh-dot adh-${k}"></i>${n[k]} ${PX_SEV[k].t.toLowerCase()}</span>`).join('') || '<span>nothing to suggest</span>'}</div></div>`
-    + `<div class="adh-stat adh-crit"><div class="adh-sl">Money at stake</div><b>${pxMoney(lossV)}</b><div class="adh-sn">sales lost or stopped, ad spend over a 35% ACoS, and ad spend with no ad sale</div></div>`
+    // Window and scope after the label (Stage 4): the recommendation's calendar days and the brand(s) in view.
+    + `<div class="adh-stat adh-crit"><div class="adh-sl">Money at stake${adsKit(() => pkScope(pkWinTxt(pkWinKind(R.plan.hi), R.plan.lo, R.plan.hi), pkBrandsTxt(PX.brand)))}</div><b>${pxMoney(lossV)}</b><div class="adh-sn">sales lost or stopped, ad spend over a 35% ACoS, and ad spend with no ad sale</div></div>`
     + `<div class="adh-stat ${oosF ? 'adh-high' : 'adh-ok'}"><div class="adh-sl">Sizes out of stock</div><b>${oosF ? pxN(oosF.money.v) : 0}</b><div class="adh-sn">selling sizes at 0 FBA stock now</div></div></div>`;
   const top = f0 ? `<div class="adh-urgent adh-${f0.sev}"><div class="adh-ul">${pxPill(f0.sev)}<span>Top suggestion · ${pxEsc(f0.cat)}</span></div><div class="adh-ua">${pxEsc(f0.act)}</div><div class="adh-uw">${pxEsc(f0.title)}. ${pxEsc(f0.why)}</div></div>` : '';
   const list = R.found.map((f, i) => {

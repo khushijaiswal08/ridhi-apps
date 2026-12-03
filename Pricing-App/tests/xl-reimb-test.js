@@ -374,6 +374,44 @@ function realApp() {
     ok('no !important added', !/!important/.test(all));
   }
 
+  console.log('== Stage 4: window and scope on the tiles, what the period sets, why the three claimable figures differ ==');
+  {
+    const C = sampleApp();
+    C.run(`$('paneReimb').classList.remove('hide'); renderReimb(); $('paneRbclaim').classList.remove('hide'); renderRbclaim(); $('paneReimbShip').classList.remove('hide'); renderReimbShip();`);
+    const ov = C.els.rbBoxes.innerHTML, q = C.els.rbqBoxes.innerHTML, sh = C.els.rbshBoxes.innerHTML;
+    const per = C.run(`(() => { const P = rbPeriod(RBS.period, rbToday(), RBS.from, RBS.to); return pkWinTxt('calendar', rbIso(P.from), rbIso(P.to)); })()`);
+    const tag = (h, label, t) => h.includes(`${label}<span class="pk-scope"> · ${t}</span>`);
+    ok(`Overview: Owed now, Expiring, Underpaid and Open cases say "today · both brands"; Recovered and Lost to deadlines the period's days ("${per}")`,
+      ['Owed now', 'Expiring in 14 days', 'Underpaid', 'Open cases'].every(l => tag(ov, l, 'today · both brands')) && ['Recovered', 'Lost to deadlines'].every(l => tag(ov, l, per + ' · both brands')) && /^calendar \d+ \w+–\d+ \w+$/.test(per), ov.replace(/\s+/g, ' ').slice(0, 400));
+    ok('To Claim: every tile "today · both brands"; Shipments: its tiles name the shipments\' creation dates', ['Can claim now', 'Expiring in 14 days', 'Waiting on Amazon', 'Needs proof'].every(l => tag(q, l, 'today · both brands'))
+      && /Shipments<span class="pk-scope"> · created \d+ \w+–\d+ \w+ · both brands<\/span>/.test(sh) && /Claimable now<span class="pk-scope"> · today · created \d+ \w+–\d+ \w+ · both brands<\/span>/.test(sh) && /Missing units<span class="pk-scope"> · created /.test(sh));
+    C.run(`RBS.brand = 'SP'; renderReimb();`);
+    ok('…the brand picked is named ("today · Ridhi")', tag(C.els.rbBoxes.innerHTML, 'Owed now', 'today · Ridhi'));
+    C.run(`RBS.brand = 'ALL'; renderReimb();`);
+    // Shipments, per shipment: "14 shipments · 14 short, 1 over (1 both)".
+    const M = C.run('RBSH_M'), L = C.rbshRows(M, { st: [], q: '', par: '' });
+    const nS = L.filter(s => s.short > 0).length, nO = L.filter(s => s.over > 0).length, nB = L.filter(s => s.short > 0 && s.over > 0).length;
+    const want = `${L.length} shipments · ${nS} short, ${nO} over${nB ? ` (${nB} both)` : ''}`;
+    ok(`Shipments tile, per shipment: "${want}"`, sh.includes(want) && L.length > 0, sh.replace(/\s+/g, ' ').slice(0, 300));
+    // The period chips say their own days; the label says which tiles the period sets.
+    const btn = p => ({ dataset: { p }, textContent: { 30: '30 days', 90: '90 days', 365: '12 months', custom: 'Custom' }[p], innerHTML: '', classList: { toggle() {}, add() {} }, setAttribute() {} });
+    const chips = ['30', '90', '365', 'custom'].map(btn);
+    C.els.rbPeriod.querySelectorAll = () => chips;
+    C.run('rbDrawBar()');
+    ok('each period chip says its calendar days ("30 days" over "calendar 26 Oct–24 Nov"); Custom without dates says none', /^30 days<small class="pk-chipd">calendar 26 Oct–24 Nov<\/small>$/.test(chips[0].innerHTML)
+      && /^12 months<small class="pk-chipd">calendar 25 Nov 2025–24 Nov 2026<\/small>$/.test(chips[2].innerHTML) && chips[3].innerHTML === 'Custom', chips.map(c => c.innerHTML).join(' | '));
+    const page = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
+    ok('the Period label says what it sets: "· sets Recovered and Lost to deadlines (the rest: today)"', /Period <span class="rb-plab">· sets Recovered and Lost to deadlines \(the rest: today\)<\/span>/.test(page));
+    // "Why these differ": the same three figures from each of the three tiles, each equal to its own page's tile.
+    const big = (h, k) => { const m = new RegExp(`data-(?:box|qbox|rbshbox)="${k}"[\\s\\S]*?<b[^>]*>([^<]*)</b>`).exec(h); return m ? m[1].replace(/^≈ /, '') : null; };
+    const open = id => { C.run(`pkWhyOpen('${id}', null)`); const h = C.els.pkWhyPop.innerHTML; return { h, ul: (/<ul[\s\S]*<\/ul>/.exec(h) || [''])[0] }; };
+    const A = open('rb-why-owed'), B = open('rbq-why-claim'), Z = open('rbsh-why-claim');
+    const fig = (h, name) => ((new RegExp(name + '</b> <span class="pk-whyv">(\\$[\\d,.]+)').exec(h) || [])[1]);
+    ok('the i on Owed now, Can claim now and Claimable now: one answer, the same three figures', A.ul && A.ul === B.ul && B.ul === Z.ul, [A.ul.length, B.ul.length, Z.ul.length].join());
+    ok(`…each = its own page's tile: Owed now ${big(ov, 'owed')}, Can claim now ${big(q, 'claim')}, Claimable now ${big(sh, 'claim')}`, fig(A.h, 'Overview · Owed now') === big(ov, 'owed')
+      && fig(A.h, 'To Claim · Can claim now') === big(q, 'claim') && fig(A.h, 'Shipments · Claimable now') === big(sh, 'claim'), [fig(A.h, 'Overview · Owed now'), fig(A.h, 'To Claim · Can claim now'), fig(A.h, 'Shipments · Claimable now')].join());
+    ok('…and says what each counts and that one rule decides claimable / waiting / expired', /every type owed today/.test(A.h) && /what can be filed as a case today/.test(A.h) && /inbound shortages only/.test(A.h) && /One rule says claimable, waiting or expired on all three pages/.test(A.h) && /Items you can claim today/.test(A.h));
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

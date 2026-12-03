@@ -17,8 +17,10 @@
  *                the ledger shows beyond the export's count; difference = received − shipped (red short, amber over, green
  *                match); missing = short − found later; already reimbursed = Amazon's Inbound payouts for that FNSKU (rbItems);
  *                claimable = missing − already reimbursed, only when
- *                  · Amazon is done counting: the shipment is CLOSED, or delivered / checked in / receiving (or its status is
- *                    unknown) for at least RB.WAIT.inbound days after the start (delivery, else close, else first check-in);
+ *                  · Amazon is done counting: the shipment is CLOSED (or its status is unknown) and RB.WAIT.inbound days have
+ *                    passed since the start (delivery, else close, else first check-in) — rbClaimState, the one rule To Claim
+ *                    and Overview read too (Stage 4: a shipment still Receiving after 15 days was claimable here alone;
+ *                    Amazon reconciles a shipment only once it is Closed);
  *                  · the window is open: RB.DEADLINE.inbound days after the start (not confirmed yet), the last day included;
  *                  · no case beyond Draft holds that SKU (the duplicate guard: a second claim reads as abuse).
  *                Overages are shown, never claimed (Amazon may offset them against shortages in the same shipment).
@@ -147,14 +149,19 @@ function rbshShip(s, c) {
   const start = del != null ? del : clo != null ? clo : firstIn;
   const startFrom = del != null ? 'delivered' : clo != null ? 'closed' : firstIn != null ? 'checkin' : '';
   const days = start == null ? null : Math.round((c.t0 - start) / RB_DAY);
-  const counting = !st || ['DELIVERED', 'CHECKED_IN', 'RECEIVING'].includes(st);
-  const done = st === 'CLOSED' || (counting && days != null && days >= RB.WAIT.inbound);
+  // Claim / wait / expired: the one rule of the three pages (rbClaimState) — closed (or status unknown) and RB.WAIT.inbound days.
+  const closed = rbInboundClosed(st);
   const deadline = start == null ? null : start + RB.DEADLINE.inbound.days * RB_DAY;
   const daysLeft = deadline == null ? null : rbDaysLeft(deadline, c.t0);
-  const opensIn = !done && counting && days != null ? RB.WAIT.inbound - days : null;
+  const state = start == null ? 'wait' : rbClaimState({ type: 'inbound', closed, event: start, deadline }, c.t0);
+  const done = closed && days != null && days >= RB.WAIT.inbound;
+  const opensIn = !done && closed && days != null ? RB.WAIT.inbound - days : null;
+  const counting = ['DELIVERED', 'CHECKED_IN', 'RECEIVING'].includes(st);
   const waitWhy = done ? '' : ['CANCELLED', 'DELETED', 'ERROR'].includes(st) ? 'Cancelled shipment' : st === 'WORKING' ? 'Not shipped yet'
-    : start == null ? 'Not delivered or checked in yet' : !counting ? `Still ${st.toLowerCase().replace(/_/g, ' ')}: Amazon has not finished`
-      : `Amazon may still be counting: opens in ${rbshPl(opensIn, 'day')}`;
+    : start == null ? 'Not delivered or checked in yet'
+      : counting ? `Still ${st.toLowerCase().replace(/_/g, ' ')}: Amazon reconciles a shipment once it is Closed — opens when closed`
+        : !closed ? `Still ${st.toLowerCase().replace(/_/g, ' ')}: Amazon has not finished`
+          : `Amazon may still be counting: opens in ${rbshPl(opensIn, 'day')}`;
   const item = c.itemOf.get(key) || null;
   const paidOf = new Map(((item && item.allSkus) || []).map(k => [k.fnsku || k.sku, k.paid || 0]));
   const recs = c.recs.filter(r => r.brand === brand && (r.id === key || r.shipment === id)).sort((a, z) => rbshPartOf(a) - rbshPartOf(z));
@@ -193,7 +200,7 @@ function rbshShip(s, c) {
   const sum = (l, f) => l.reduce((t, x) => t + (Number(f(x)) || 0), 0);
   const known = skus.filter(x => x.received != null), claim = skus.filter(x => x.claimable > 0);
   const sh = { key, brand, id, name: s.name || id, s, status: st, group, fc: s.fc || '', created, delivered: del, closed: clo, firstIn, lastIn,
-    start, startFrom, days, done, waitWhy, deadline, daysLeft, opensIn, skus, item, recs, cov,
+    start, startFrom, days, done, state, waitWhy, deadline, daysLeft, opensIn, skus, item, recs, cov,
     shipped: sum(skus, x => x.shipped), received: sum(known, x => x.received + x.foundLater), unknown: skus.length - known.length,
     short: sum(skus, x => x.missing), over: sum(skus, x => x.over), missVal: sum(skus, x => x.missVal), missNoCost: sum(skus.filter(x => x.per == null), x => x.missing),
     claim: sum(claim, x => x.claimable), claimVal: sum(claim, x => x.value), claimN: claim.length, claimNoCost: sum(claim.filter(x => x.per == null), x => x.claimable),
@@ -421,6 +428,8 @@ function renderReimbShip() {
 function rbshDrawBar() {
   $('rbshBrand').value = RBSH.brand;
   $('rbshPeriod').querySelectorAll('[data-p]').forEach(b => { const on = b.dataset.p === RBSH.period; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  // Each "Created in" chip says its own days (shipments created from that day to today).
+  if (typeof rbChipDays === 'function') rbChipDays('rbshPeriod', k => { const t0 = rbToday(); return { from: rbshFrom(t0, k), to: t0 }; }, () => true);
   if ($('rbshQ').value !== RBSH.q) $('rbshQ').value = RBSH.q;
   $('rbshFindBtn').classList.toggle('on', RBSH.find);
   $('rbshFindBtn').setAttribute('aria-pressed', String(RBSH.find));
@@ -489,27 +498,36 @@ function rbshDrawBoxes(M) {
   const sum = (l, f) => l.reduce((t, x) => t + (Number(f(x)) || 0), 0);
   const claim = list.filter(sh => sh.claim > 0), soon = claim.filter(sh => sh.daysLeft <= RB.EXPIRING);
   const per = `created in the last ${RBSH.period} months`;
-  const box = (k, c, ic, label, tip, big, q, act, extra) => `
+  // Window and scope after each money tile's label (Stage 4); Claimable now's i opens why the three claimable figures differ.
+  const box = (k, c, ic, label, tip, big, q, act, extra, scope) => `
     <button type="button" class="adx-box sta-box rb-box${act ? '' : ' rb-box-na rb-box-n'}${RBSH.find && k === 'claim' ? ' on' : ''}${extra || ''}"${act ? ` data-rbshbox="${k}"` : ''} style="--c:var(${c})" aria-label="${rbEsc(label + ': ' + String(big).replace(/<[^>]+>/g, '') + '. ' + tip)}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span>${label}<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span></div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><span>${label}${scope || ''}</span>${rbInfo(tip, k === 'claim' ? () => rbClaimWhyHtml(RBSH.brand) : null, 'rbsh-why-' + k)}</div>
       <div class="sta-big"><b>${big}</b></div>
       <div class="sta-q">${q}</div>
       ${act ? `<div class="sta-go"><span>${act} →</span></div>` : ''}
     </button>`;
   const missN = sum(list, sh => sh.short), missV = sum(list, sh => sh.missVal), missNo = sum(list, sh => sh.missNoCost);
   const cU = sum(claim, sh => sh.claim), cV = sum(claim, sh => sh.claimVal), cNo = sum(claim, sh => sh.claimNoCost);
+  // Counted per SHIPMENT (Stage 4: "13 short · 1 over" read as units): "14 shipments · 13 short, 1 over"; a shipment with a
+  // short SKU and an over one counts in both, said; the rest matched (or not counted yet).
+  const nS = list.filter(sh => sh.short > 0).length, nO = list.filter(sh => sh.over > 0).length, nB = list.filter(sh => sh.short > 0 && sh.over > 0).length;
+  const nM = list.filter(sh => !(sh.short > 0) && !(sh.over > 0) && !sh.unknown).length, nU = list.filter(sh => !(sh.short > 0) && !(sh.over > 0) && sh.unknown).length;
+  const shipQ = `${rbshPl(list.length, 'shipment')} · ${staInt(nS)} short, ${staInt(nO)} over` + (nB ? ` (${staInt(nB)} both)` : '')
+    + (nM ? `, ${staInt(nM)} matched` : '') + (nU ? `, ${staInt(nU)} not counted yet` : '');
+  // Window and scope on each tile (pkScope): the shipments created in the period picked, the brand(s) picked.
+  const from = rbshFrom(M.t0, RBSH.period), sc = rbKit(() => pkScope(`created ${pkRange(rbIso(from), rbIso(M.t0))}`, pkBrandsTxt(RBSH.brand)));
   $('rbshBoxes').innerHTML =
-    box('ships', '--violet-ink', RBSH_IC.ships, 'Shipments', `Shipments ${per}, for the brand picked (the status filter and the search narrow the list only).`,
-      staInt(list.length), `${staInt(list.filter(sh => sh.short > 0).length)} short · ${staInt(list.filter(sh => sh.over > 0).length)} over`, '')
+    box('ships', '--violet-ink', RBSH_IC.ships, 'Shipments', `Shipments ${per}, for the brand picked (the status filter and the search narrow the list only). Short and over are counted per shipment: one with a short SKU and an over SKU counts in both.`,
+      staInt(list.length), shipQ, '', '', sc)
     + box('out', '--brand-ink', RBSH_IC.out, 'Units shipped', 'Every SKU of those shipments.', staInt(sum(list, sh => sh.shipped)),
       `${rbshPl(sum(list, sh => sh.skus.length), 'shipment SKU')}`, '')
     + box('in', '--accent', RBSH_IC.in, 'Units received', 'The shipment data\'s count, else the ledger\'s Receipts; with both, the larger (units found later included). SKUs with neither are not counted.',
       staInt(sum(list, sh => sh.received)), sum(list, sh => sh.unknown) ? `${rbshPl(sum(list, sh => sh.unknown), 'SKU')} not known` : 'every SKU known', '')
     + box('miss', '--bad', RBSH_IC.miss, 'Missing units', 'Shipped − received − units found later, per SKU (overages never offset it). Valued at our cost, else ≈ landed, else ≈ Amazon\'s rate.',
-      `${staInt(missN)}`, `${rbM0(missV)}${missNo ? ` · ${staInt(missNo)} with no cost` : ''}`, missN ? 'Sort by value' : '')
+      `${staInt(missN)}`, `${rbM0(missV)}${missNo ? ` · ${staInt(missNo)} with no cost` : ''}`, missN ? 'Sort by value' : '', '', sc)
     + box('claim', '--brand', RB_IC.owed, 'Claimable now', `Missing, not reimbursed, in no case, Amazon done counting, and the window open. The deadline (${RB.DEADLINE.inbound.days} days) is not confirmed yet.`,
       `${claim.some(sh => sh.claimApprox) ? '≈ ' : ''}${rbM0(cV)}`, `${rbshPl(cU, 'unit')}${cNo ? ` (${staInt(cNo)} no cost)` : ''} · ${rbshPl(claim.length, 'shipment')}`
-        + ` · <b class="${soon.length ? 'rb-red' : ''}">${staInt(soon.length)} close within ${RB.EXPIRING} days</b>`, cU ? (RBSH.find ? 'Showing them' : 'Find missing units') : '');
+        + ` · <b class="${soon.length ? 'rb-red' : ''}">${staInt(soon.length)} close within ${RB.EXPIRING} days</b>`, cU ? (RBSH.find ? 'Showing them' : 'Find missing units') : '', '', rbKit(() => pkScope('today', `created ${pkRange(rbIso(from), rbIso(M.t0))}`, pkBrandsTxt(RBSH.brand))));
 }
 // Find missing units: what was found, its count and value, and "Open cases for these" (one draft case per shipment).
 function rbshDrawFind(M) {
@@ -895,7 +913,7 @@ function rbshLegendHtml() {
     + '<li><b>Overages</b> are shown, never claimed. Amazon may offset them against the shortages of the same shipment.</li></ul>'
     + '<h4>Claimable (Find missing units)</h4><ul>'
     + `<li>Received &lt; shipped, after units found later and already reimbursed.</li>`
-    + `<li>Amazon is done counting: the shipment is <b>Closed</b>, or delivered / checked in / receiving for at least <b>${RB.WAIT.inbound} days</b> after the start (the delivery date, else the close date, else the first check-in in the ledger).</li>`
+    + `<li>Amazon is done counting: the shipment is <b>Closed</b> (or its status is not known) and <b>${RB.WAIT.inbound} days</b> have passed since the start (the delivery date, else the close date, else the first check-in in the ledger). Amazon reconciles a shipment only once it is Closed; one still delivered, checked in or receiving waits. The same rule as To Claim and Overview, so a shipment is claimable, waiting or expired on all three pages alike.</li>`
     + `<li>The window is open: ${rbEsc(D.t)} <span class="rb-tag">not confirmed yet — check it in Seller Central</span> (the last day still counts).</li>`
     + '<li>No case beyond Draft holds the SKU: a second claim for the same units reads as abuse to Amazon.</li>'
     + '<li>The soonest deadline first, then the biggest value. To Claim waits for a shipment to be closed and 15 days past its start; this page also counts a shipment receiving for 15 days, as Amazon allows.</li></ul>'

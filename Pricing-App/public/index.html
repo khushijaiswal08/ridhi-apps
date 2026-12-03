@@ -7207,6 +7207,9 @@
   /* The ⓘ sits right after its label, off the coloured glow, in the label's own grey (readable in both themes). */
   .rb-scope .rb-i{margin-left:1px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:help}
   .rb-scope .rb-box:hover .rb-i{color:var(--ink)}
+  /* the Period label saying which tiles it sets; a tile's tip at the top of its "Why these differ" */
+  .rb-scope .rb-plab{text-transform:none;letter-spacing:0;font-weight:500}
+  .rb-whytip{margin:0 0 6px;color:var(--muted)}
   /* Underpaid without sourcing costs: what it needs, never a $; the grey hint under it. */
   .rb-scope .rb-box .sta-big b .rb-na{font-size:15px;font-weight:650;letter-spacing:0;color:var(--act-ink)}
   .rb-scope .rb-hint{display:block;margin-top:4px;color:var(--faint)}
@@ -8036,6 +8039,30 @@
   .pk-conf-btns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
   .pk-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(720px,92vw);display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:var(--r-ctl);background:var(--ink);color:var(--card);box-shadow:var(--sh-3);font-size:13px}
   .pk-toast.hide{display:none}
+  /* a money tile's window and scope (pkScope), and the "Why these differ" i (pkWhyI) with its answer */
+  .pk-scope{font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0}
+  .pk-why{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:6px;border-radius:50%;border:1.3px solid currentColor;color:var(--brand-ink);font:italic 700 10px/1 Georgia,serif;text-transform:none;cursor:pointer;vertical-align:1px}
+  .pk-why:hover,.pk-why:focus-visible{background:var(--brand-ink);color:var(--card);outline:none}
+  .pk-whypop{position:fixed;z-index:70;top:80px;left:max(12px,calc(50% - 210px));width:min(420px,94vw);padding:10px 12px 12px;border-radius:var(--r-ctl);background:var(--card);color:var(--ink);box-shadow:var(--sh-3),0 0 0 1px var(--line);font-size:12.5px;line-height:1.5;text-align:left}
+  .pk-whypop.hide{display:none}
+  .pk-whyhd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}
+  .pk-whyx{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
+  .pk-whyx:hover{color:var(--ink)}
+  .pk-whyl{margin:4px 0 0;padding-left:18px}
+  .pk-whyl li{margin:4px 0}
+  .pk-whyv{font-variant-numeric:tabular-nums;font-weight:600}
+  .pk-whyf{margin:8px 0 0;color:var(--muted)}
+  /* a window chip's own days under its name (pkChipDates; the seg holding them: pk-dchips) */
+  .seg.pk-dchips .segbtn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
+  .pk-chipd{display:block;font-size:9.5px;font-weight:600;color:var(--muted);letter-spacing:.01em;white-space:nowrap}
+  .segbtn.on .pk-chipd{color:inherit;opacity:.85}
+  /* inside a tile that is a button, the scope wraps with its label */
+  .adx-l .pk-scope{font-size:11px}
+  /* the small terms beside Money at stake (the "Data as of" bar, the Overview); Placement's ad spend against Search Term Analysis's */
+  .ads-asof-small{color:var(--muted)}
+  .adt-sk-vw small.adt-sk-small{font-weight:500}
+  .adt-sk-l .pk-scope{font-weight:500}
+  .plx-spdiff b{color:var(--act-ink)}
   .pk-toast.pk-bad{background:var(--bad);color:#fff}
   .pk-toast .sta-linkbtn{color:inherit;text-decoration:underline}
   .pk-h5{margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--ink)}
@@ -9556,7 +9583,7 @@
           <select id="rbBrand" class="sta-brandsel" aria-label="Brand">
             <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
           </select></div>
-        <div class="sta-fld"><span class="sta-lab" title="Changes Recovered and Lost to deadlines, and their arrows. Owed now, Expiring, Underpaid and Open cases are always today.">Period</span>
+        <div class="sta-fld"><span class="sta-lab" title="Changes Recovered and Lost to deadlines, and their arrows. Owed now, Expiring, Underpaid and Open cases are always today.">Period <span class="rb-plab">· sets Recovered and Lost to deadlines (the rest: today)</span></span>
           <div class="seg rb-period" id="rbPeriod" role="group" aria-label="Period">
             <button class="segbtn on" type="button" data-p="30" aria-pressed="true">30 days</button><button class="segbtn" type="button" data-p="90" aria-pressed="false">90 days</button><button class="segbtn" type="button" data-p="365" aria-pressed="false">12 months</button><button class="segbtn" type="button" data-p="custom" aria-pressed="false">Custom</button>
           </div></div>
@@ -11287,6 +11314,7 @@
     <div class="pk-conf-btns"><button type="button" class="ghost" data-pkconf="cancel">Cancel</button><button type="button" class="ghost" id="pkConfDry" data-pkconf="dry">Dry run</button><button type="button" id="pkConfReal" data-pkconf="real" disabled>Apply for real</button></div>
   </div></div>
   <div id="pkToast" class="pk-toast hide" role="status" aria-live="polite"></div>
+  <div id="pkWhyPop" class="pk-whypop hide" role="dialog" aria-labelledby="pkWhyT"></div>
   </main>
 </div>
 
@@ -14824,8 +14852,103 @@ const pkCell = (t, v, why) => (pkHas(v) || v === Infinity || (t === 'date' && v)
 /* ---------- "coming": greyed, "soon", says what it waits for; never hidden, never clickable ---------- */
 const pkComing = (label, waits, cls) => `<button type="button" class="pk-coming${cls ? ' ' + cls : ''}" aria-disabled="true" data-pkcoming="1" title="${pkEsc('Coming: waits for ' + waits)}">${pkEsc(label)} <span class="pk-soon">soon</span></button>`;
 
+/* ---------- a money figure's window and scope, said on its tile ---------- */
+/* WINDOW AND SCOPE ON EVERY MONEY TILE (Stage 4: Search Term Analysis showed two "Money at stake" on one screen, the data
+ * line's settled 30 days for both brands and the strip's 7-day chip for one brand, read as one figure). The label says which
+ * days and which brands: "Money at stake · settled 25 Oct–23 Nov · both brands". settled: days whose sales are final (the
+ * last one 8+ days back); calendar: the days as they are (the last ones' sales may still come in); today: as of today. */
+// The window's words: ('settled', '2026-10-25', '2026-11-23') → "settled 25 Oct–23 Nov"; ('today') → "today".
+function pkWinTxt(kind, from, to) {
+  if (kind === 'today') return 'today';
+  return [kind || '', from || to ? pkRange(from, to) : ''].filter(Boolean).join(' ');
+}
+// settled or calendar, from a window's last day: settled when it is 8 or more days before today (every sale in).
+function pkWinKind(to, today) {
+  const t = String(today || (typeof sdToday === 'function' ? sdToday() : new Date().toISOString())).slice(0, 10);
+  const z = String(to || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(z) || !/^\d{4}-\d{2}-\d{2}$/.test(t)) return 'calendar';
+  return (Date.parse(t + 'T00:00:00Z') - Date.parse(z + 'T00:00:00Z')) / 864e5 >= 8 ? 'settled' : 'calendar';
+}
+// The brands a figure covers: "both brands", or the one brand's name. b: 'ALL' (or none) | 'SP' | ['SP', 'CPC'].
+function pkBrandsTxt(b) {
+  const l = b == null || b === '' || b === 'ALL' ? ['SP', 'CPC'] : Array.isArray(b) ? b : [b];
+  if (!l.length) return '';
+  return l.length > 1 ? 'both brands' : typeof staBrandName === 'function' ? staBrandName(l[0]) : String(l[0]);
+}
+// The tag after a tile's label: " · settled 25 Oct–23 Nov · both brands" (a part not known is left out).
+function pkScope(...parts) {
+  const t = parts.filter(Boolean).join(' · ');
+  return t ? `<span class="pk-scope"> · ${pkEsc(t)}</span>` : '';
+}
+// A window chip's own days under its name: "30 days" over "calendar 4 Nov–3 Dec" (every window chip says its real days and
+// whether they are settled or calendar days). The seg holding such chips takes the class pk-dchips (two lines a chip).
+const pkChipDates = (kind, from, to) => `<small class="pk-chipd">${pkEsc(pkWinTxt(kind, from, to))}</small>`;
+
+/* ---------- "Why these differ": an i on a tile, the answer on click ---------- */
+/* WHY THESE DIFFER (Stage 4): figures of the same kind on two or three pages that never match (Burning money and N-Gram's
+ * Waste; the Overview's out-of-stock spend and Inventory Guard's spend at risk; the three claimable figures). An "i" on each
+ * tile opens one short answer naming every figure, its page and what it counts. The answer is worked out when the i is opened
+ * (fn: a function → HTML, so the figures are the ones on screen then). Inside a tile that is itself a button, the click and
+ * Enter stop at the i; Esc, the × or a click elsewhere closes it, focus back on the i. */
+const PK_WHY = {};
+function pkWhyI(id, fn, label) {
+  PK_WHY[id] = fn;
+  const l = label || 'Why these differ';
+  return `<span class="pk-why" role="button" tabindex="0" data-pkwhy="${pkEsc(id)}" aria-haspopup="dialog" aria-label="${pkEsc(l)}" title="${pkEsc(l)}">i</span>`;
+}
+// The answer as a list: rows [[where (page · tile), its figure (HTML or ''), what it counts (HTML)]], then a closing line.
+function pkWhyHtml(rows, foot) {
+  return `<ul class="pk-whyl">${rows.map(([w, v, t]) => `<li><b>${pkEsc(w)}</b>${v ? ` <span class="pk-whyv">${v}</span>` : ''} — ${t}</li>`).join('')}</ul>`
+    + (foot ? `<p class="pk-whyf">${foot}</p>` : '');
+}
+function pkWhyOpen(id, at) {
+  const f = PK_WHY[id], el = $('pkWhyPop');
+  if (!f || !el) return false;
+  let body = '';
+  try { body = typeof f === 'function' ? f() : String(f); } catch (e) { body = 'Could not be worked out: ' + pkEsc((e && e.message) || e); }
+  el.innerHTML = `<div class="pk-whyhd"><b id="pkWhyT">Why these differ</b><button type="button" class="pk-whyx" data-pkwhyx="1" aria-label="Close">×</button></div><div class="pk-whyb">${body}</div>`;
+  el.classList.remove('hide');
+  PK_WHY_AT.el = at || null;
+  if (at && at.getBoundingClientRect && typeof window !== 'undefined' && window.innerWidth) {
+    const r = at.getBoundingClientRect(), w = Math.min(420, window.innerWidth - 24);
+    el.style.width = w + 'px';
+    el.style.left = Math.max(12, Math.min(r.left - 24, window.innerWidth - w - 12)) + 'px';
+    const h = el.offsetHeight || 0, below = r.bottom + 8;
+    el.style.top = (below + h > window.innerHeight - 8 && r.top - 8 - h > 8 ? r.top - 8 - h : below) + 'px';
+  }
+  const x = el.querySelector && el.querySelector('[data-pkwhyx]');
+  if (x && x.focus) x.focus();
+  return true;
+}
+const PK_WHY_AT = { el: null };
+function pkWhyClose() {
+  const el = $('pkWhyPop');
+  if (!el || el.classList.contains('hide')) return false;
+  el.classList.add('hide');
+  el.innerHTML = '';
+  const at = PK_WHY_AT.el;
+  PK_WHY_AT.el = null;
+  if (at && at.focus) at.focus();
+  return true;
+}
+// Capture phase, before any page's own click: an i opens its answer (the tile under it does nothing); a click outside closes.
+function pkWhyGuard(e) {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (!t) return;
+  const i = t.closest('[data-pkwhy]');
+  if (i) { e.preventDefault(); e.stopPropagation(); pkWhyOpen(i.dataset.pkwhy, i); return; }
+  if (t.closest('[data-pkwhyx]')) { e.preventDefault(); e.stopPropagation(); pkWhyClose(); return; }
+  if (!t.closest('#pkWhyPop')) pkWhyClose();
+}
+// Enter or Space on an i opens it; Esc closes the answer first (before a drawer under it).
+function pkWhyKeys(e) {
+  const t = e.target && e.target.closest ? e.target.closest('[data-pkwhy]') : null;
+  if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pkWhyOpen(t.dataset.pkwhy, t); return; }
+  if (e.key === 'Escape' && pkWhyClose()) { e.preventDefault(); e.stopPropagation(); }
+}
+
 /* ---------- empty · loading · error ---------- */
-const pkEmpty = (text, fix) => `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`;
+const pkEmpty =(text, fix) => `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`;
 const pkLoading = text => `<div class="pk-state pk-loading" role="status" aria-busy="true"><span class="pk-spin" aria-hidden="true"></span>${pkEsc(text || 'Loading…')}</div>`;
 const pkError = (text, retry) => `<div class="pk-state pk-error" role="alert"><b>Could not load.</b> ${pkEsc(text || '')}${retry ? ` <button type="button" class="sta-linkbtn" ${retry}>Try again</button>` : ''}</div>`;
 
@@ -15697,13 +15820,16 @@ function pkChange(e) {
   if (s && s.changed) s.changed();
   pkActionsRefresh(id);
 }
-// "Coming" controls swallow the click before anything else sees it.
+// "Coming" controls swallow the click before anything else sees it; then the "Why these differ" i (pkWhyGuard), in the same
+// capture listener.
 function pkComingGuard(e) {
   const c = e.target && e.target.closest ? e.target.closest('[data-pkcoming]') : null;
-  if (c) { e.preventDefault(); e.stopPropagation(); }
+  if (c) { e.preventDefault(); e.stopPropagation(); return; }
+  pkWhyGuard(e);
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', pkComingGuard, true);
+  document.addEventListener('keydown', pkWhyKeys, true);
   document.addEventListener('click', pkClick);
   document.addEventListener('change', pkChange);
   document.addEventListener('keydown', pkKeys);
@@ -16659,7 +16785,8 @@ $('ageCsv').onclick = () => {
  *     batch: [keys] (a case of several lost / damaged items), note, reason, trail: [{ t, act, email, uid, person, dev }] }
  *   ('draft' = proof saved or ticked, no case yet: counts as none)
  *
- * Main functions: rbDay, rbValue, rbRates, rbDaysLeft, rbItems, rbStatus, rbDupCheck, rbProofOf, rbNeedsProof, rbLinkOk,
+ * Main functions: rbDay, rbValue, rbRates, rbDaysLeft, rbItems, rbStatus, rbClaimState (claim / wait / expired: the one rule
+ * of Overview, To Claim and Shipments), rbDupCheck, rbProofOf, rbNeedsProof, rbLinkOk,
  * rbBatchCheck, rbPeriod, rbOverview, rbWeekList, rbChart, rbMostLost, rbCaseText, rbDaysPill, rbPctClass, rbCsvLines. */
 
 const RB_DAY = 86400000;
@@ -16928,7 +17055,7 @@ function rbItems(data, recs, today) {
     const open = skus.filter(k => k.missing > 0);
     const known = open.filter(k => k.val.v != null);
     const first = skus[0];
-    const st = String(s.status || ''), stKnown = st !== '', closed = !stKnown || /^CLOSED$/i.test(st);
+    const st = String(s.status || ''), stKnown = st !== '', closed = rbInboundClosed(st);
     const days = Math.round((t0 - start) / RB_DAY);
     add({ brand: s.brand, type: 'inbound', itemKey: s.shipmentId, title: s.name || s.shipmentId, shipment: s, skus, allSkus: all,
       sku: skus.length === 1 ? first.sku : `${skus.length} SKUs`, asin: skus.length === 1 ? first.asin : '', fnsku: skus.length === 1 ? first.fnsku : '',
@@ -17027,11 +17154,31 @@ function rbStatus(item, rec, today) {
   if (rec && rec.status === 'archived') return 'archived';
   if ((rec && rec.status === 'paid') || item.paidAll) return 'paid';
   if (rec && rec.status === 'in_case') return 'in_case';
-  if (rbDaysLeft(item.deadline, t0) < 0) return 'expired';
-  if (item.type === 'inbound' && !item.closed) return 'wait';
-  if (t0 - item.event < rbWaitOf(item.type) * RB_DAY) return 'wait';
+  return rbClaimState(item, t0);
+}
+/* ONE CLAIM STATE for Overview, To Claim and Shipments (Stage 4: Shipments kept its own copy and called a shipment still
+ * Receiving claimable 15 days after delivery, while Overview and To Claim waited for Closed — one shipment claimable on one
+ * page and waiting on the two others). Amazon's Reconcile help: "A shipment can only be eligible for reconciliation when the
+ * status is Closed". For an item not paid, in a case or archived (rbStatus decides those first):
+ *   expired  past its deadline (the deadline day itself still open);
+ *   wait     an inbound shipment Amazon has not closed (a known status other than CLOSED), or still inside its wait: inbound
+ *            RB.WAIT.inbound days after the start, lost / damaged RB.WAIT.warehouse days after the event;
+ *   claim    otherwise.
+ * x: { type, closed (inbound: rbInboundClosed), event, deadline (day ms) }. → 'claim' | 'wait' | 'expired'. */
+function rbClaimState(x, today) {
+  const t0 = rbDay(today);
+  if (rbDaysLeft(x.deadline, t0) < 0) return 'expired';
+  if (x.type === 'inbound' && !x.closed) return 'wait';
+  if (t0 - x.event < rbWaitOf(x.type) * RB_DAY) return 'wait';
   return 'claim';
 }
+// The page kit's pieces (core/page-kit.js, first on the page: the tiles' window-and-scope tag, the chips' days, the "Why these
+// differ" i): f() drawn with them, or '' where the kit is not there (a bare test sandbox). Any other error still surfaces.
+function rbKit(f) {
+  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^pk\w+ is not defined/.test(e.message)) return ''; throw e; }
+}
+// An inbound shipment's status: closed for claiming? CLOSED, or not known ('': no waiting for a "closed" that never comes).
+const rbInboundClosed = st => /^(CLOSED)?$/i.test(String(st || '').trim());
 // Why this item may never get "Make case" (Amazon reads a second claim as abuse), or '' when nothing stands in the way.
 function rbDupCheck(item, rec) {
   if (rec && rec.status === 'in_case') return 'Already in case' + (rec.caseId ? ' ' + rec.caseId : '') + ': a second claim would be a duplicate';
@@ -18162,6 +18309,7 @@ function renderReimb() {
 function rbDrawBar() {
   $('rbBrand').value = RBS.brand;
   $('rbPeriod').querySelectorAll('[data-p]').forEach(b => { const on = b.dataset.p === RBS.period; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  rbChipDays('rbPeriod', k => rbPeriod(k, rbToday(), RBS.from, RBS.to), k => k !== 'custom' || (RBS.from && RBS.to));
   $('rbDates').classList.toggle('hide', RBS.period !== 'custom');
   $('rbFrom').value = RBS.from;
   $('rbTo').value = RBS.to;
@@ -18188,13 +18336,58 @@ const RB_IC = {
   cases: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
   lost: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
 };
+/* ---------- the tiles' i, the chips' days, and why the three claimable figures differ (Stage 4) ---------- */
+// A tile's i: its tip on hover; with why (a function → HTML), a click opens the tip and "Why these differ" (pkWhyI).
+const rbInfo = (tip, why, id) => (why && rbKit(() => pkWhyI(id, () => `<p class="rb-whytip">${rbEsc(tip)}</p>` + why(), tip + ' Click: why the claimable figures differ.')))
+  || `<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span>`;
+// A period chip's own days under its name, calendar days (payouts and deadlines by the day they fall on). id: the seg; perOf:
+// key → { from, to } (day ms); has: key → are its days known (Custom before its dates).
+function rbChipDays(id, perOf, has) {
+  const seg = $(id);
+  if (!seg) return;
+  seg.classList.add('pk-dchips');
+  seg.querySelectorAll('[data-p]').forEach(b => {
+    if (b.dataset.n == null) b.dataset.n = b.textContent.trim();
+    const k = b.dataset.p, P = has(k) ? perOf(k) : null;
+    b.innerHTML = rbEsc(b.dataset.n) + (P ? rbKit(() => pkChipDates('calendar', rbIso(P.from), rbIso(P.to))) : '');
+  });
+}
+/* THE THREE CLAIMABLE FIGURES (Stage 4): Overview's Owed now, To Claim's Can claim now and Shipments' Claimable now never
+ * matched and nothing said why. One answer, from the same items and the one claim rule (rbClaimState), for the brand of the
+ * page asking: what each counts, and its figure now. → HTML for pkWhyI. */
+function rbClaimWhyHtml(brand) {
+  if (!RBD) return '<p>The reimbursement data is not read yet.</p>';
+  const today = rbToday(), items = rbItems(RBD, RBC.recs, today);
+  const inB = i => !brand || brand === 'ALL' || i.brand === brand;
+  const claim = items.filter(i => inB(i) && i.status === 'claim');
+  const sumV = l => l.reduce((t, i) => t + (Number(i.value) || 0), 0);
+  const fig = (v, n, unit) => `${rbM0(v)} <span class="pk-dim">(${staInt(n)} ${unit}${n === 1 ? '' : 's'})</span>`;
+  const q = claim.filter(i => RB.CLAIM_TYPES.includes(i.type)), und = claim.filter(i => i.type === 'underpaid'), inb = claim.filter(i => i.type === 'inbound');
+  const rows = [
+    ['Overview · Owed now', fig(sumV(claim), claim.length, 'item'), 'every type owed today: inbound, lost, damaged, reversals and underpaid payouts to re-check.'],
+    ['To Claim · Can claim now', fig(sumV(q), q.length, 'item'), 'what can be filed as a case today: inbound, lost, damaged and reversals'
+      + (und.length ? ` — not the ${staInt(und.length)} underpaid payout${und.length === 1 ? '' : 's'} (${rbM0(sumV(und))}), re-checked from Overview` : '') + '.'],
+  ];
+  if (typeof rbshModel === 'function' && typeof RBSH !== 'undefined') {
+    const L = rbshRows(rbshModel(RBD, RBC.recs, today), { brand: brand || 'ALL', st: [], q: '', par: '' }).filter(sh => sh.claim > 0);
+    rows.push(['Shipments · Claimable now', fig(L.reduce((t, sh) => t + (Number(sh.claimVal) || 0), 0), L.length, 'shipment'),
+      `inbound shortages only, SKU by SKU, of the shipments created in the last ${staInt(RBSH.period)} months (the period picked there); a SKU already in a case is left out.`]);
+  }
+  return pkWhyHtml(rows, `${rbEsc(pkBrandsTxt(brand))} · today. One rule says claimable, waiting or expired on all three pages (a shipment is claimable once Amazon has closed it and ${RB.WAIT.inbound} days have passed since the start), so the gaps are only what each page counts. Inbound today: ${staInt(inb.length)} shipment${inb.length === 1 ? '' : 's'}, ${rbM0(sumV(inb))}, whatever their date.`);
+}
+
 // " · 2 at Amazon's rate": how many of a box's items are valued at what Amazon last paid (they count in its $).
 const rbRateNote = n => (n ? ` · <span title="${rbEsc(RB_RATE_TIP)}">${staInt(n)} at Amazon's rate</span>` : '');
 function rbDrawBoxes(o, P) {
   const per = P.key === 'custom' ? `${rbDate(P.from)} – ${rbDate(P.to)}` : P.key === '365' ? 'the last 12 months' : `the last ${P.days} days`;
+  // Window and scope on each tile (Stage 4): today, or the period's calendar days (Recovered, Lost to deadlines); the brand(s).
+  const sc = { today: rbKit(() => pkScope('today', pkBrandsTxt(RBS.brand))), per: rbKit(() => pkScope(pkWinTxt('calendar', rbIso(P.from), rbIso(P.to)), pkBrandsTxt(RBS.brand))) };
+  const scOf = k => (k === 'rec' || k === 'lost' ? sc.per : sc.today);
+  // Owed now: its i opens why the three claimable figures (this, To Claim's, Shipments') differ.
+  const whyOf = k => (k === 'owed' ? () => rbClaimWhyHtml(RBS.brand) : null);
   const box = (k, c, label, tip, big, q, go, extra) => `
     <button type="button" class="adx-box sta-box rb-box${RBS.focus === k ? ' on' : ''}${extra || ''}" data-box="${k}" style="--c:var(${c})" aria-label="${rbEsc(label + ': ' + big.replace(/<[^>]+>/g, '') + '. ' + tip)}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RB_IC[k]}</svg></span>${label}<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span></div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RB_IC[k]}</svg></span><span>${label}${scOf(k)}</span>${rbInfo(tip, whyOf(k), 'rb-why-' + k)}</div>
       <div class="sta-big"><b${k === 'lost' ? ' class="rb-red"' : ''}>${big}</b></div>
       <div class="sta-q">${q}</div>
       ${go ? `<div class="sta-go"><span>${go} →</span></div>` : ''}
@@ -19208,16 +19401,19 @@ function rbqDrawBoxes(items) {
   const tags = l => [l.filter(i => i.rate).length ? `${staInt(l.filter(i => i.rate).length)} at Amazon's rate` : '', l.filter(i => i.noCostUnits > 0).length ? `${staInt(l.filter(i => i.noCostUnits > 0).length)} with no cost (units only)` : ''].filter(Boolean);
   const soon = wait.map(i => i.opensIn).filter(v => v != null);
   const first = soon.length ? Math.min(...soon) : null;
+  // Window and scope on each tile (Stage 4): as of today, the brand(s) picked. Can claim now's i opens why the three claimable
+  // figures (Overview's, this, Shipments') differ.
+  const sc = rbKit(() => pkScope('today', pkBrandsTxt(RBQ.brand)));
   const box = (k, c, label, tip, big, q, n, extra) => `
     <button type="button" class="adx-box sta-box rb-box${RBQ.focus === k ? ' on' : ''}${extra || ''}" data-qbox="${k}" style="--c:var(${c})" aria-pressed="${RBQ.focus === k}" aria-label="${rbEsc(label + ': ' + String(big).replace(/<[^>]+>/g, '') + '. ' + tip)}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RBQ_IC[k]}</svg></span>${label}<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span></div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RBQ_IC[k]}</svg></span><span>${label}${sc}</span>${rbInfo(tip, k === 'claim' ? () => rbClaimWhyHtml(RBQ.brand) : null, 'rbq-why-' + k)}</div>
       <div class="sta-big"><b>${big}</b></div>
       <div class="sta-q">${q}</div>
       ${n ? `<div class="sta-go"><span>${RBQ.focus === k ? 'Showing them' : 'Show them'} →</span></div>` : ''}
     </button>`;
   const sub = (l, lead) => [lead, rbqByType(l)].concat(tags(l)).filter(Boolean).join(' · ');
   $('rbqBoxes').innerHTML =
-    box('claim', '--brand', 'Can claim now', 'Items open to claim today, every type, for the brand picked. Valued at our cost, else ≈ landed, else ≈ Amazon\'s rate (they count in the $); items with no cost show their units.',
+    box('claim', '--brand', 'Can claim now', 'Items open to claim today (inbound, lost, damaged, reversals; underpaid payouts are re-checked from Overview), for the brand picked. Valued at our cost, else ≈ landed, else ≈ Amazon\'s rate (they count in the $); items with no cost show their units.',
       rbM0(sumV(claim)), sub(claim, `${staInt(claim.length)} item${claim.length === 1 ? '' : 's'}`), claim.length)
     + box('exp', '--bad', `Expiring in ${RB.EXPIRING} days`, `Claim-now items with ${RB.EXPIRING} days or fewer before the deadline (not confirmed yet: check it in Seller Central).`,
       rbM0(sumV(exp)), sub(exp, `${staInt(exp.length)} item${exp.length === 1 ? '' : 's'}`), exp.length)
@@ -19576,8 +19772,10 @@ if (typeof pkExportReg === 'function') pkExportReg('rbclaim', rbqXlSpec);
  *                the ledger shows beyond the export's count; difference = received − shipped (red short, amber over, green
  *                match); missing = short − found later; already reimbursed = Amazon's Inbound payouts for that FNSKU (rbItems);
  *                claimable = missing − already reimbursed, only when
- *                  · Amazon is done counting: the shipment is CLOSED, or delivered / checked in / receiving (or its status is
- *                    unknown) for at least RB.WAIT.inbound days after the start (delivery, else close, else first check-in);
+ *                  · Amazon is done counting: the shipment is CLOSED (or its status is unknown) and RB.WAIT.inbound days have
+ *                    passed since the start (delivery, else close, else first check-in) — rbClaimState, the one rule To Claim
+ *                    and Overview read too (Stage 4: a shipment still Receiving after 15 days was claimable here alone;
+ *                    Amazon reconciles a shipment only once it is Closed);
  *                  · the window is open: RB.DEADLINE.inbound days after the start (not confirmed yet), the last day included;
  *                  · no case beyond Draft holds that SKU (the duplicate guard: a second claim reads as abuse).
  *                Overages are shown, never claimed (Amazon may offset them against shortages in the same shipment).
@@ -19706,14 +19904,19 @@ function rbshShip(s, c) {
   const start = del != null ? del : clo != null ? clo : firstIn;
   const startFrom = del != null ? 'delivered' : clo != null ? 'closed' : firstIn != null ? 'checkin' : '';
   const days = start == null ? null : Math.round((c.t0 - start) / RB_DAY);
-  const counting = !st || ['DELIVERED', 'CHECKED_IN', 'RECEIVING'].includes(st);
-  const done = st === 'CLOSED' || (counting && days != null && days >= RB.WAIT.inbound);
+  // Claim / wait / expired: the one rule of the three pages (rbClaimState) — closed (or status unknown) and RB.WAIT.inbound days.
+  const closed = rbInboundClosed(st);
   const deadline = start == null ? null : start + RB.DEADLINE.inbound.days * RB_DAY;
   const daysLeft = deadline == null ? null : rbDaysLeft(deadline, c.t0);
-  const opensIn = !done && counting && days != null ? RB.WAIT.inbound - days : null;
+  const state = start == null ? 'wait' : rbClaimState({ type: 'inbound', closed, event: start, deadline }, c.t0);
+  const done = closed && days != null && days >= RB.WAIT.inbound;
+  const opensIn = !done && closed && days != null ? RB.WAIT.inbound - days : null;
+  const counting = ['DELIVERED', 'CHECKED_IN', 'RECEIVING'].includes(st);
   const waitWhy = done ? '' : ['CANCELLED', 'DELETED', 'ERROR'].includes(st) ? 'Cancelled shipment' : st === 'WORKING' ? 'Not shipped yet'
-    : start == null ? 'Not delivered or checked in yet' : !counting ? `Still ${st.toLowerCase().replace(/_/g, ' ')}: Amazon has not finished`
-      : `Amazon may still be counting: opens in ${rbshPl(opensIn, 'day')}`;
+    : start == null ? 'Not delivered or checked in yet'
+      : counting ? `Still ${st.toLowerCase().replace(/_/g, ' ')}: Amazon reconciles a shipment once it is Closed — opens when closed`
+        : !closed ? `Still ${st.toLowerCase().replace(/_/g, ' ')}: Amazon has not finished`
+          : `Amazon may still be counting: opens in ${rbshPl(opensIn, 'day')}`;
   const item = c.itemOf.get(key) || null;
   const paidOf = new Map(((item && item.allSkus) || []).map(k => [k.fnsku || k.sku, k.paid || 0]));
   const recs = c.recs.filter(r => r.brand === brand && (r.id === key || r.shipment === id)).sort((a, z) => rbshPartOf(a) - rbshPartOf(z));
@@ -19752,7 +19955,7 @@ function rbshShip(s, c) {
   const sum = (l, f) => l.reduce((t, x) => t + (Number(f(x)) || 0), 0);
   const known = skus.filter(x => x.received != null), claim = skus.filter(x => x.claimable > 0);
   const sh = { key, brand, id, name: s.name || id, s, status: st, group, fc: s.fc || '', created, delivered: del, closed: clo, firstIn, lastIn,
-    start, startFrom, days, done, waitWhy, deadline, daysLeft, opensIn, skus, item, recs, cov,
+    start, startFrom, days, done, state, waitWhy, deadline, daysLeft, opensIn, skus, item, recs, cov,
     shipped: sum(skus, x => x.shipped), received: sum(known, x => x.received + x.foundLater), unknown: skus.length - known.length,
     short: sum(skus, x => x.missing), over: sum(skus, x => x.over), missVal: sum(skus, x => x.missVal), missNoCost: sum(skus.filter(x => x.per == null), x => x.missing),
     claim: sum(claim, x => x.claimable), claimVal: sum(claim, x => x.value), claimN: claim.length, claimNoCost: sum(claim.filter(x => x.per == null), x => x.claimable),
@@ -19980,6 +20183,8 @@ function renderReimbShip() {
 function rbshDrawBar() {
   $('rbshBrand').value = RBSH.brand;
   $('rbshPeriod').querySelectorAll('[data-p]').forEach(b => { const on = b.dataset.p === RBSH.period; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  // Each "Created in" chip says its own days (shipments created from that day to today).
+  if (typeof rbChipDays === 'function') rbChipDays('rbshPeriod', k => { const t0 = rbToday(); return { from: rbshFrom(t0, k), to: t0 }; }, () => true);
   if ($('rbshQ').value !== RBSH.q) $('rbshQ').value = RBSH.q;
   $('rbshFindBtn').classList.toggle('on', RBSH.find);
   $('rbshFindBtn').setAttribute('aria-pressed', String(RBSH.find));
@@ -20048,27 +20253,36 @@ function rbshDrawBoxes(M) {
   const sum = (l, f) => l.reduce((t, x) => t + (Number(f(x)) || 0), 0);
   const claim = list.filter(sh => sh.claim > 0), soon = claim.filter(sh => sh.daysLeft <= RB.EXPIRING);
   const per = `created in the last ${RBSH.period} months`;
-  const box = (k, c, ic, label, tip, big, q, act, extra) => `
+  // Window and scope after each money tile's label (Stage 4); Claimable now's i opens why the three claimable figures differ.
+  const box = (k, c, ic, label, tip, big, q, act, extra, scope) => `
     <button type="button" class="adx-box sta-box rb-box${act ? '' : ' rb-box-na rb-box-n'}${RBSH.find && k === 'claim' ? ' on' : ''}${extra || ''}"${act ? ` data-rbshbox="${k}"` : ''} style="--c:var(${c})" aria-label="${rbEsc(label + ': ' + String(big).replace(/<[^>]+>/g, '') + '. ' + tip)}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span>${label}<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span></div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><span>${label}${scope || ''}</span>${rbInfo(tip, k === 'claim' ? () => rbClaimWhyHtml(RBSH.brand) : null, 'rbsh-why-' + k)}</div>
       <div class="sta-big"><b>${big}</b></div>
       <div class="sta-q">${q}</div>
       ${act ? `<div class="sta-go"><span>${act} →</span></div>` : ''}
     </button>`;
   const missN = sum(list, sh => sh.short), missV = sum(list, sh => sh.missVal), missNo = sum(list, sh => sh.missNoCost);
   const cU = sum(claim, sh => sh.claim), cV = sum(claim, sh => sh.claimVal), cNo = sum(claim, sh => sh.claimNoCost);
+  // Counted per SHIPMENT (Stage 4: "13 short · 1 over" read as units): "14 shipments · 13 short, 1 over"; a shipment with a
+  // short SKU and an over one counts in both, said; the rest matched (or not counted yet).
+  const nS = list.filter(sh => sh.short > 0).length, nO = list.filter(sh => sh.over > 0).length, nB = list.filter(sh => sh.short > 0 && sh.over > 0).length;
+  const nM = list.filter(sh => !(sh.short > 0) && !(sh.over > 0) && !sh.unknown).length, nU = list.filter(sh => !(sh.short > 0) && !(sh.over > 0) && sh.unknown).length;
+  const shipQ = `${rbshPl(list.length, 'shipment')} · ${staInt(nS)} short, ${staInt(nO)} over` + (nB ? ` (${staInt(nB)} both)` : '')
+    + (nM ? `, ${staInt(nM)} matched` : '') + (nU ? `, ${staInt(nU)} not counted yet` : '');
+  // Window and scope on each tile (pkScope): the shipments created in the period picked, the brand(s) picked.
+  const from = rbshFrom(M.t0, RBSH.period), sc = rbKit(() => pkScope(`created ${pkRange(rbIso(from), rbIso(M.t0))}`, pkBrandsTxt(RBSH.brand)));
   $('rbshBoxes').innerHTML =
-    box('ships', '--violet-ink', RBSH_IC.ships, 'Shipments', `Shipments ${per}, for the brand picked (the status filter and the search narrow the list only).`,
-      staInt(list.length), `${staInt(list.filter(sh => sh.short > 0).length)} short · ${staInt(list.filter(sh => sh.over > 0).length)} over`, '')
+    box('ships', '--violet-ink', RBSH_IC.ships, 'Shipments', `Shipments ${per}, for the brand picked (the status filter and the search narrow the list only). Short and over are counted per shipment: one with a short SKU and an over SKU counts in both.`,
+      staInt(list.length), shipQ, '', '', sc)
     + box('out', '--brand-ink', RBSH_IC.out, 'Units shipped', 'Every SKU of those shipments.', staInt(sum(list, sh => sh.shipped)),
       `${rbshPl(sum(list, sh => sh.skus.length), 'shipment SKU')}`, '')
     + box('in', '--accent', RBSH_IC.in, 'Units received', 'The shipment data\'s count, else the ledger\'s Receipts; with both, the larger (units found later included). SKUs with neither are not counted.',
       staInt(sum(list, sh => sh.received)), sum(list, sh => sh.unknown) ? `${rbshPl(sum(list, sh => sh.unknown), 'SKU')} not known` : 'every SKU known', '')
     + box('miss', '--bad', RBSH_IC.miss, 'Missing units', 'Shipped − received − units found later, per SKU (overages never offset it). Valued at our cost, else ≈ landed, else ≈ Amazon\'s rate.',
-      `${staInt(missN)}`, `${rbM0(missV)}${missNo ? ` · ${staInt(missNo)} with no cost` : ''}`, missN ? 'Sort by value' : '')
+      `${staInt(missN)}`, `${rbM0(missV)}${missNo ? ` · ${staInt(missNo)} with no cost` : ''}`, missN ? 'Sort by value' : '', '', sc)
     + box('claim', '--brand', RB_IC.owed, 'Claimable now', `Missing, not reimbursed, in no case, Amazon done counting, and the window open. The deadline (${RB.DEADLINE.inbound.days} days) is not confirmed yet.`,
       `${claim.some(sh => sh.claimApprox) ? '≈ ' : ''}${rbM0(cV)}`, `${rbshPl(cU, 'unit')}${cNo ? ` (${staInt(cNo)} no cost)` : ''} · ${rbshPl(claim.length, 'shipment')}`
-        + ` · <b class="${soon.length ? 'rb-red' : ''}">${staInt(soon.length)} close within ${RB.EXPIRING} days</b>`, cU ? (RBSH.find ? 'Showing them' : 'Find missing units') : '');
+        + ` · <b class="${soon.length ? 'rb-red' : ''}">${staInt(soon.length)} close within ${RB.EXPIRING} days</b>`, cU ? (RBSH.find ? 'Showing them' : 'Find missing units') : '', '', rbKit(() => pkScope('today', `created ${pkRange(rbIso(from), rbIso(M.t0))}`, pkBrandsTxt(RBSH.brand))));
 }
 // Find missing units: what was found, its count and value, and "Open cases for these" (one draft case per shipment).
 function rbshDrawFind(M) {
@@ -20454,7 +20668,7 @@ function rbshLegendHtml() {
     + '<li><b>Overages</b> are shown, never claimed. Amazon may offset them against the shortages of the same shipment.</li></ul>'
     + '<h4>Claimable (Find missing units)</h4><ul>'
     + `<li>Received &lt; shipped, after units found later and already reimbursed.</li>`
-    + `<li>Amazon is done counting: the shipment is <b>Closed</b>, or delivered / checked in / receiving for at least <b>${RB.WAIT.inbound} days</b> after the start (the delivery date, else the close date, else the first check-in in the ledger).</li>`
+    + `<li>Amazon is done counting: the shipment is <b>Closed</b> (or its status is not known) and <b>${RB.WAIT.inbound} days</b> have passed since the start (the delivery date, else the close date, else the first check-in in the ledger). Amazon reconciles a shipment only once it is Closed; one still delivered, checked in or receiving waits. The same rule as To Claim and Overview, so a shipment is claimable, waiting or expired on all three pages alike.</li>`
     + `<li>The window is open: ${rbEsc(D.t)} <span class="rb-tag">not confirmed yet — check it in Seller Central</span> (the last day still counts).</li>`
     + '<li>No case beyond Draft holds the SKU: a second claim for the same units reads as abuse to Amazon.</li>'
     + '<li>The soonest deadline first, then the biggest value. To Claim waits for a shipment to be closed and 15 days past its start; this page also counts a shipment receiving for 15 days, as Amazon allows.</li></ul>'
@@ -54105,6 +54319,57 @@ function staWindowTxt(M) {
   const rw = ST.rec ? M.brands.map(b => ST.rec.d && ST.rec.d[b]).find(y => y && y.from) || ST.rec : null;
   return 'settled' + (x.from ? ' ' + staRange(x.from, x.to) : '') + ' (30 days)' + (rw && rw.from ? ' · last 7 days ' + staRange(rw.from, rw.to) : '');
 }
+/* ---------- a money tile's window and scope, and why two figures differ (Stage 4) ---------- */
+// The page kit's pieces (core/page-kit.js, first on the page): f() drawn with them, or '' where the kit is not loaded (a bare
+// test sandbox). Any other error still surfaces.
+function adsKit(f) {
+  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^pk\w+ is not defined/.test(e.message)) return ''; throw e; }
+}
+// A model's window in a tile's words: "settled 14 Oct–12 Nov" (30 days, days 8–37), "calendar 23–29 Nov" (7 days, sales still
+// coming in), "settled 2–15 Nov" (14 or 60 days whose last day is 8+ days back), "last 30 days" (no dates known).
+function adsWinWords(M) {
+  const W = adsWinOf(M), k = M.win || '30';
+  if (!W.from) return k === '30' ? (M.settled ? 'settled' : 'last 30 days') : staWinDef(k).t;
+  return pkWinTxt(k === '30' ? (M.settled ? 'settled' : 'calendar') : pkWinKind(W.to), W.from, W.to);
+}
+// The tag after a money tile's label: " · settled 14 Oct–12 Nov · both brands" (more: a last part, e.g. "filtered").
+const adsScope = (M, more) => adsKit(() => pkScope(adsWinWords(M), pkBrandsTxt(M.brands), more));
+// The small terms' spend of a model's brands (fewer than 3 clicks and no order: kept as a total per brand, not judged yet).
+const adsSmallSp = M => M.brands.reduce((t, b) => t + ((M.have[b] || {}).dropSpend || 0), 0);
+/* WHY BURNING MONEY AND N-GRAM'S WASTE DIFFER: one answer for the i on both boxes, worked out when it is opened, over the
+ * window picked (shared by the two pages) and the brand of the page asking, before either page's other filters. */
+function adsBurnWhyHtml(pick) {
+  pick = pick || 'ALL';
+  const keep = typeof STM !== 'undefined' ? STM : null;
+  const M = staModel(pick, staWin());
+  if (keep && keep !== M) STM = keep;
+  const B = staBurnSum(M.rows.filter(r => r.cat === 'burn'));
+  const G = typeof ngWasteFig === 'function' ? ngWasteFig(pick) : null;
+  const dim = t => ` <span class="pk-dim">(${t})</span>`;
+  const rows = [['Search Term Analysis · Burning money', staMoney0(B.sp) + dim(`${staInt(B.n)} term row${B.n === 1 ? '' : 's'}`),
+    'only the part of a term row\'s spend that bought nothing: all of it where there was no sale, else what sits above break-even, the target ACoS or the brand limit. Judged term by term, in each ad group.']];
+  if (G) rows.push(['N-Gram · Waste patterns', staMoney0(G.sp) + dim(`${staInt(G.n)} search term${G.n === 1 ? '' : 's'}, ${staInt(G.pats)} pattern${G.pats === 1 ? '' : 's'}`),
+    'the WHOLE spend of every listed search term holding a word or phrase classed Waste (no sale on it across many terms, or over break-even), its sales included, each term counted once.']);
+  return pkWhyHtml(rows, `${staEsc(adsWinWords(M))} · ${staEsc(pkBrandsTxt(M.brands))}, before each page's own filters. The same search-term report and window: N-Gram's is larger because it counts a term's whole spend and judges words across terms, not the part beyond break-even of each term. `
+    + `Neither counts the small terms (${staMoney0(adsSmallSp(M))}, not judged yet).`);
+}
+
+/* WHY THE OVERVIEW'S OUT-OF-STOCK SPEND AND INVENTORY GUARD'S SPEND AT RISK DIFFER: one answer for the i on both, worked out
+ * when it is opened, from each page's last figure (a page not opened yet this visit says so). ADS_OOS_FIG: the Overview's
+ * "Out of stock, still spending" as its check last worked it out ({ v, n (SKUs), brands }); Inventory Guard's is its model
+ * (IG_M: boxes.risk, boxes.riskN, b). */
+let ADS_OOS_FIG = null;
+function adsOosWhyHtml() {
+  const O = ADS_OOS_FIG, G = typeof IG_M !== 'undefined' && IG_M && IG_M.boxes ? IG_M : null;
+  const dim = t => ` <span class="pk-dim">(${t})</span>`;
+  return pkWhyHtml([
+    ['Overview · Out of stock, still spending', O ? staMoney0(O.v) + dim(`${staInt(O.n)} SKU${O.n === 1 ? '' : 's'}, ${staEsc(pkBrandsTxt(O.brands))}`) : '<span class="pk-dim">not worked out yet: open the Overview</span>',
+      'money <b>already spent</b>: the last 30 days\' ad spend (the nightly ad-group figures) of running ads on SKUs whose FBA stock is 0 now and which still spent in the last full week. Per SKU, the whole 30 days, whatever day the stock ran out.'],
+    ['Inventory Guard · Spend at risk, 7 days', G ? staMoney0(G.boxes.risk) + dim(`${staInt(G.boxes.riskN)} product${G.boxes.riskN === 1 ? '' : 's'}, ${staEsc(staBrandName(G.b))}`) : '<span class="pk-dim">not worked out yet: open Inventory Guard</span>',
+      'money <b>about to be spent</b>: each product\'s ad spend of the last 7 days ÷ 7 × the days it will be out of stock in the next 7 (all 7 when it is out now, fewer when its cover runs out during the week). Per product (ASIN), at the stock read last.'],
+  ], 'One looks back 30 days, the other 7 days ahead; one counts the SKUs out now, the other also the products running out this week, and Inventory Guard shows one brand at a time. Pausing the ads of the products out of stock lowers both.');
+}
+
 // The window's days, the same ones staWindowTxt names: { from, to, settled, win (its words for other pages) }.
 function adsWinOf(M) {
   const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
@@ -54131,7 +54396,8 @@ function staNumbers(pick) {
   const S = staStake(burn, M.groups.map(g => ({ prov: g.provisional, rows: g.paths })));
   const B = staBurnSum(burn);
   const W = adsWinOf(M);
-  ADS_FIG = { key, v: { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: W.from, to: W.to, settled: W.settled,
+  // small: the small terms' spend (not judged yet), said beside Money at stake (Stage 4).
+  ADS_FIG = { key, v: { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: W.from, to: W.to, settled: W.settled, small: adsSmallSp(M),
     win: M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)', tot: adsBrandTotals(M), brands: M.brands.slice() } };
   return ADS_FIG.v;
 }
@@ -54246,6 +54512,7 @@ function adsFigLine(pick) {
   return `<span class="ads-asof-f" title="Search Term Analysis's figures, the same on every Ads page: its 30-day window (settled: days 8 to 37 ago, every sale in), Money at stake and Burning money as that page counts them, and each brand's Sponsored Products ad spend over those days.">`
     + `<em>Search terms</em> ${adsEsc(N.win)} · <b class="ads-asof-days">${adsEsc(days)}</b>`
     + ` · Money at stake <b class="ads-asof-stake">${adsMoney(N.stake)}</b>`
+    + (N.small >= 1 ? ` <span class="ads-asof-small" title="Search terms with fewer than 3 clicks and no order: the backend keeps them only as a total per brand, so no verdict can be drawn for them yet.">+ ${adsMoney(N.small)} in small terms not judged yet</span>` : '')
     + ` · Burning money <b class="ads-asof-burn">${adsMoney(N.burn)}</b> on ${N.burnN.toLocaleString('en-US')} ${N.burnN === 1 ? 'term row' : ADS_UNITS.rows}`
     + ` · ad spend <b class="ads-asof-tot">${spend}</b></span>`;
 }
@@ -58569,13 +58836,18 @@ function staWinBar(id, o) {
   o = o || {};
   const canOf = o.on || staWinOn;
   const cur = o.cur || staWin();
+  // Each chip's own days, settled or calendar (Stage 4): its report's first and last day, from the first brand holding it
+  // (o.days: Placement's own reports). Where the days are not known, the chip keeps its old second line.
+  const daysOf = o.days || (k => ['SP', 'CPC'].map(b => staTermsOf(b, k)).find(x => x && x.from) || null);
+  const dateOf = (k, D) => (D && D.from ? adsKit(() => pkChipDates(k === '30' ? (D.settled === false ? 'calendar' : 'settled') : staWinFinal(D.to) ? 'settled' : 'calendar', D.from, D.to)) : '');
   el.innerHTML = STA_WINS.map(w => {
     const on = w.k === cur, can = canOf(w.k);
-    const sub = w.k === '7' ? 'sales still coming in' : !can ? 'coming soon' : '';
+    const dt = can ? dateOf(w.k, daysOf(w.k)) : '';
+    const sub = dt ? '' : w.k === '7' ? 'sales still coming in' : !can ? 'coming soon' : '';
     const tip = w.k === '7' ? (can ? o.seven || 'The last 7 days. Sales are still coming in, so nothing is negated or paused from it: watch only, a lower bid at most.' : 'The last 7 days: not read yet.')
       : w.k === '30' ? 'Days 8–37 ago, whose sales are final: what Sellora judges on. The default.'
         : can ? `The last ${w.t} report.` : `${w.t}: coming soon (needs the backend${o.need ? ': ' + o.need(w.k) : ''}). It switches on by itself once the ${w.t} report is written.`;
-    return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}" aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${sub ? `<small>${sub}</small>` : ''}</button>`;
+    return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}" aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
   }).join('');
 }
 // The note under the bar while the window's sales are still coming in (7 days): what that means, and the way back.
@@ -59265,9 +59537,13 @@ function staSummary(L) {
   const stakeTip = 'Spend Sellora suggests stopping or moving, each search term counted once — the larger of its Burning money and its Competing-paths overlap cost, so the boxes below add up to more. '
     + (provStake >= 1 ? `The ${staMoney0(provStake)} under it is overlap cost against a provisional lead (no unit cost or target to prove the lead profitable): it firms up once costs or a target are set. ` : '')
     + 'Only what is listed under the filters.';
-  $('stSum').innerHTML = cell('Money at stake', staMoney0(atStake), stakeTip, 'sta-stake', provStake >= 1 ? `+ ${staMoney0(provStake)} provisional` : 'each term counted once')
-    + cell('Ad spend', staMoney0(sp), `Ad spend of ${scope}, this window`)
-    + cell('Ad sales', staMoney0(s), `Sales Amazon credits to the ads of ${scope}, this window.`
+  // Window and scope on each money cell (Stage 4): "Money at stake · settled 14 Oct–12 Nov · both brands", "filtered" under
+  // the product, campaign and stock filters. Beside Money at stake, the small terms' spend not judged yet (when known).
+  const sc = adsScope(M, V.on ? 'filtered' : '');
+  const stakeSub = [provStake >= 1 ? `+ ${staMoney0(provStake)} provisional` : 'each term counted once', !V.on && tail >= 1 ? `+ ${staMoney0(tail)} in small terms not judged yet` : ''].filter(Boolean).join(' · ');
+  $('stSum').innerHTML = cell('Money at stake' + sc, staMoney0(atStake), stakeTip, 'sta-stake', stakeSub)
+    + cell('Ad spend' + sc, staMoney0(sp), `Ad spend of ${scope}, this window`)
+    + cell('Ad sales' + sc, staMoney0(s), `Sales Amazon credits to the ads of ${scope}, this window.`
       + (osN ? ` Same SKU: ${staMoney0(osS)} of the ${staMoney0(osAll)} sales of the listed search terms that report it were the advertised product itself; the rest are other products bought after the click.` : ''),
       '', osN ? `${staMoney0(osS)} same SKU` : '')
     + cell('ACoS', s > 0 ? staPct(sp / s * 100) : '—', 'Ad spend ÷ ad sales: how much of each sale went to ads.')
@@ -59278,7 +59554,7 @@ function staSummary(L) {
       + `The boxes below count term rows and competing-path groups (a group holds several paths, and a term can be in more than one box), so they add up differently. Boxes together: ${staMoney0(cards)} before each term is counted once.`, '',
       'term rows')
     + (V.on ? cell('Not listed', '—', 'The small terms (fewer than 3 clicks and no order) are not split by product or campaign, so they are left out under these filters.', '', 'not split by product')
-      : cell('Not listed', staMoney0(tail), `${staInt(tailN)} terms with fewer than 3 clicks and no order, too small to list one by one. Their recurring words appear in Burning money → By word.`, '', `${staInt(tailN)} small terms`))
+      : cell('Not listed' + sc, staMoney0(tail), `${staInt(tailN)} terms with fewer than 3 clicks and no order, too small to list one by one. Their recurring words appear in Burning money → By word.`, '', `${staInt(tailN)} small terms`))
     + `<div class="sta-bline"><span title="Search terms holding a brand term from Lists &amp; settings"><b>Branded</b> ${staMoney0(br.sp)} spend · ACoS ${ac(br)}</span>`
     + `<span title="Listed search terms without a brand term"><b>Non-branded</b> ${staMoney0(nb.sp)} spend · ACoS ${ac(nb)}${tail > 0 && nb.s > 0 ? ` <span class="sta-dash">(${staPct((nb.sp + tail) / nb.s * 100)} with the small terms)</span>` : ''}</span>`
     + (tail > 0 ? `<span title="Fewer than 3 clicks and no order: no sales by definition, nearly all non-branded"><b>Small terms, not listed</b> ${staMoney0(tail)} spend · no orders</span>` : '')
@@ -59327,9 +59603,10 @@ function staBoxes(L) {
     paths: 'The same search term reaching the same product through two or more keywords or targets. Overlap cost: what the weaker paths spent above the lead path\'s ACoS.',
     rl: 'Changes picked here, waiting to be approved and downloaded as an Amazon bulk file. Nothing changes at Amazon until then.',
   };
-  const box = (k, c, label, big, unit, q, go) => `
+  // head: after the label — the window and scope of a money box (Stage 4), and Burning money's "Why these differ" i.
+  const box = (k, c, label, big, unit, q, go, head) => `
     <button type="button" class="adx-box sta-box${ST_VIEW === k ? ' on' : ''}" data-box="${k}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[k] || '')}" aria-label="${staEsc(label + ': ' + big + ' ' + unit + '. ' + go)}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span>${label}</div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span><span>${label}${head || ''}</span></div>
       <div class="sta-big"><b>${big}</b><span>${unit}</span></div>
       <div class="sta-q">${q}</div>
       <div class="sta-go"><span>${go} →</span></div>
@@ -59351,11 +59628,13 @@ function staBoxes(L) {
     + (provEx >= 1 ? (provEx >= excess - 0.5 ? ', all provisional (no unit cost or target)' : `, ${staMoney0(provEx)} of it provisional`) : '') + '.';
   const open = ST_RL.items.filter(x => x.status === 'review' || x.status === 'approved');
   const appr = open.filter(x => x.status === 'approved').length;
+  const sc = adsScope(L.M, (L.V || staView(L.M)).on ? 'filtered' : '');
+  const why = adsKit(() => pkWhyI('sta-burn', () => adsBurnWhyHtml(($('stBrand') || {}).value || 'ALL'), 'Why this differs from N-Gram\'s Waste'));
   $('stBoxes').innerHTML =
     box('burn', 'var(--bad)', 'Burning money', staMoney0(burned), `on ${staInt(L.burn.length)} term row${L.burn.length === 1 ? '' : 's'}`,
-      burnQ, 'Negatives and lower bids')
+      burnQ, 'Negatives and lower bids', sc + why)
     + box('scale', 'var(--accent)', 'Worth scaling', staInt(L.scale.length), `term row${L.scale.length === 1 ? '' : 's'}`, scaleQ, 'Raise bids, add as exact')
-    + box('paths', 'var(--brand)', 'Competing paths', staInt(L.groups.length), 'search terms (one per product)', pathsQ, provEx >= 1 ? 'Keep the lead path (provisional)' : 'Keep the lead path')
+    + box('paths', 'var(--brand)', 'Competing paths', staInt(L.groups.length), 'search terms (one per product)', pathsQ, provEx >= 1 ? 'Keep the lead path (provisional)' : 'Keep the lead path', sc)
     + box('rl', 'var(--violet-ink)', 'Review list', staInt(open.length), 'waiting',
       appr ? `${staInt(appr)} approved, ready for the bulk file.` : 'Approve, then download as an Amazon bulk file.', 'Open the review list')
     + staSmallLine(staSmall(L), burned);
@@ -62918,6 +63197,18 @@ function ngDistinct(list) {
   seen.forEach(r => { sp += r.sp || 0; s += r.s || 0; });
   return { n: seen.size, sp, s };
 }
+// Waste patterns' figure for one brand pick, over the window picked and the size and minimum clicks chosen here, before the
+// filter text and Protected only: what the Waste box shows without them. For "Why these differ" on Search Term Analysis's
+// Burning money (adsBurnWhyHtml). { sp, n (search terms), pats }.
+function ngWasteFig(pick) {
+  const keep = typeof STM !== 'undefined' ? STM : null;
+  const M = staModel('ALL', staWin());
+  const X = ngBuild(M);
+  if (keep && keep !== M) STM = keep;
+  const w = ngRows(X, { brand: pick || 'ALL', q: '', size: NGS.size }).filter(g => ngCls(g, NGS.min) === 'waste');
+  const d = ngDistinct(w);
+  return { sp: d.sp, n: d.n, pats: w.length };
+}
 // The four boxes (Search Term Analysis's look); a click sets the classification. Their spend, sales and terms count each
 // search term once (ngDistinct); the table's rows are per pattern, and do not add up.
 function ngBoxes(cnt, f, M) {
@@ -62936,9 +63227,10 @@ function ngBoxes(cnt, f, M) {
     mixed: 'Patterns between target and break-even, or with too few orders to judge.',
     need: 'Patterns with fewer clicks than the Minimum clicks choice, or whose 0 orders could still be chance.',
   };
-  const box = (k, c, label, n, unit, q, go) => `
+  // head: after the label — the window and scope of a box with money (Stage 4), and Waste's "Why these differ" i.
+  const box = (k, c, label, n, unit, q, go, head) => `
     <button type="button" class="adx-box sta-box${onK(k) ? ' on' : ''}" data-box="${k}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[k])}" aria-pressed="${onK(k)}" aria-label="${staEsc(label + ': ' + staInt(n) + ' ' + unit + (n ? '. ' + go : ''))}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span>${label}</div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span><span>${label}${head || ''}</span></div>
       <div class="sta-big"><b>${staInt(n)}</b><span>${unit}</span></div>
       <div class="sta-q">${q}</div>
       ${n ? `<div class="sta-go"><span>${go} →</span></div>` : ''}
@@ -62950,11 +63242,14 @@ function ngBoxes(cnt, f, M) {
   const mixTgt = cnt.mixed.length ? cnt.mixed.some(g => g.tgt != null) : on > 0, mixNo = cnt.mixed.length ? cnt.mixed.some(g => g.tgt == null) : on < brands.length;
   const mixQ = mixTgt && mixNo ? `Between target and break-even, or few orders · without a target: ${STA_NOTGT.toLowerCase()}.`
     : mixNo ? STA_NOTGT + '.' : 'Between target and break-even, or few orders.';
+  // The window picked and the brand(s) in view; "filtered" under the filter text or Protected only.
+  const sc = adsKit(() => pkScope(adsWinWords(M), pkBrandsTxt(brands), f.q || f.prot ? 'filtered' : ''));
+  const why = adsKit(() => pkWhyI('ng-waste', () => adsBurnWhyHtml(f.brand), 'Why this differs from Search Term Analysis\'s Burning money'));
   $('ngBoxes').innerHTML =
     box('waste', 'var(--bad)', 'Waste patterns', w.length, 'patterns', `${staMoney0(dw.sp)} spend in ${staInt(dw.n)} search term${dw.n === 1 ? '' : 's'}, each counted once · `
       + `${staInt(w.filter(g => g.wk === 'nosale').length)} no sales, ${staInt(w.filter(g => g.wk === 'be').length)} over break-even.`,
-    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from 30 days' : 'Negate where they don\'t sell')
-    + box('winner', 'var(--accent)', 'Winner patterns', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term')
+    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from 30 days' : 'Negate where they don\'t sell', sc + why)
+    + box('winner', 'var(--accent)', 'Winner patterns', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term', sc)
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');
 }
@@ -64709,6 +65004,12 @@ const plxWinTxt = P => (!(P && P.settled) ? 'Last 30 days · 30-day sales'
 /* ---------- the date window (shared with Search Term Analysis and N-Gram: STA_WIN) ---------- */
 // A window's placement report: 30 days plcSettled (ST.plc), 7 days plcRecent (ST.plcr), 14 / 60 plcD14 / plcD60 (ST.wx).
 function plxWinPack(k) { return k === '30' ? ST.plc : k === '7' ? ST.plcr : (ST.wx || {})['plcD' + k] || null; }
+// A window's days in Placement's own report: { from, to, settled } of the first brand holding it, or null (the chip keeps its
+// second line).
+function plxWinDays(k) {
+  const W = plxWinPack(k), x = W && W.d ? ['SP', 'CPC'].map(b => W.d[b]).find(y => y && (y.from || W.from)) : null;
+  return x ? { from: x.from || W.from, to: x.to || W.to, settled: k === '30' ? true : undefined } : null;
+}
 // Can Placement show this window? 30 days always; the others once their report is there.
 const plxWinOn = k => k === '30' || !!(plxWinPack(k) || {}).d;
 // The window in use: the one picked on any of the three pages, or 30 days while Placement has no report for it.
@@ -65006,7 +65307,8 @@ function plxBar(P) {
   try { M = staModel('ALL'); } catch (e) { M = null; }
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
   adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
-  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k,
+  // days: each chip's own days, from Placement's report for that window (the first brand holding it).
+  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k, days: plxWinDays,
     seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
   if (M) staPfBar('plcPf', 'plc', M, P.brands);
   const ex = [];
@@ -65022,6 +65324,30 @@ function plxBar(P) {
   }
 }
 // The message line: the window and what it is judged on, then what is missing and why it matters.
+/* PLACEMENT'S AD SPEND AGAINST SEARCH TERM ANALYSIS'S (Stage 4: the cards here and the "Data as of" bar showed two ad spends for
+ * the same brands, nothing saying why). Here: Amazon's placement report, every campaign of the brands in view (before the
+ * filters). There: its keyword-and-target report (adsBrandTotals: the bar's figure), over the same window picked. When they
+ * differ by $1 or more, one line names both, the gap, the days and why; '' when they agree or a side is not read. */
+function plxSpendDiff(P) {
+  if (!P.settled || !(P.camps || []).length) return '';
+  let T = null, W = null;
+  try {
+    const keep = typeof STM !== 'undefined' ? STM : null;
+    const M = staModel(P.brands.length > 1 ? 'ALL' : P.brands[0], P.win || '30');
+    if (keep && keep !== M) STM = keep;
+    T = adsBrandTotals(M);
+    W = adsWinOf(M);
+  } catch (e) { return ''; }
+  const per = P.brands.map(b => ({ b, plc: P.camps.filter(c => c.brand === b).reduce((t, c) => t + (c.sp || 0), 0), st: (T[b] || {}).sp || 0 }));
+  const a = per.reduce((t, x) => t + x.plc, 0), z = per.reduce((t, x) => t + x.st, 0), gap = Math.abs(a - z);
+  if (!(z > 0) || gap < 1) return '';
+  const same = !!W.from && W.from === P.from && W.to === P.to;
+  const days = same ? `over the same days (${staEsc(plxRange(P))})` : `over different days: placements ${staEsc(plxRange(P))}, keywords and targets ${W.from ? staEsc(staShortDay(W.from) + ' – ' + staShortDay(W.to)) : 'not dated'}`;
+  const each = per.length > 1 ? ' (' + per.map(x => `${staEsc(staBrandName(x.b))} ${staMoney0(x.plc)} vs ${staMoney0(x.st)}`).join(' · ') + ')' : '';
+  return `<span class="plx-spdiff"><b>Ad spend differs from Search Term Analysis's by ${staMoney0(gap)}</b> (${staPct(gap / z * 100)}): ${staMoney0(a)} here, Amazon's placement report for every campaign, against ${staMoney0(z)} there, its keyword-and-target report (the figure in the "Data as of" bar)${each}, ${days}. `
+    + (same ? 'Why: two separate Amazon reports, one by campaign placement and one by keyword and target, each totalled by Amazon on its own, so they rarely match to the cent. Sellora shows each as Amazon sent it and moves nothing from one to the other.'
+      : 'Why: different days give different totals; each page judges on its own report.') + '</span>';
+}
 function plxDataLine(P) {
   const parts = [];
   if (P.settled) parts.push(P.win === '7'
@@ -65029,6 +65355,8 @@ function plxDataLine(P) {
     : P.win && P.win !== '30' ? `Decisions over <b>${staEsc(P.win)} days, ${staEsc(plxRange(P))}</b>, with 7-day sales.`
       : `Decisions judged on <b>settled days, ${staEsc(plxRange(P))}</b>, with 7-day sales as in the Ads console. The last 7 days show under the spend and are not counted.`);
   if (staFOn()) parts.push('Filters narrow what is shown only: every decision is judged on the whole campaign. Placement figures are per campaign, so they cover every product in it.');
+  const dif = plxSpendDiff(P);
+  if (dif) parts.push(dif);
   const src = ST.src || {};
   const one = (name, label) => {
     const x = src[name];
@@ -65093,9 +65421,14 @@ function plxKpis(P) {
   // Hover help on every box (24 Nov): what it counts, over which window and set.
   const TIP = { 'Top of Search share': 'Top of Search\'s share of the ad spend of the campaigns shown, ' + (src || 'this window') + '.',
     'Placement proposals': 'Campaign × placement rows with a Raise or Lower proposed, over the campaigns shown (the chips count the same rows). Judged on the whole campaign.' };
-  const card = (ic, c, label, big, sub, tag, chip) => `
+  // Window and scope after a money card's label (Stage 4): its days, settled or calendar, and the brand(s); "filtered" when
+  // the filters leave campaigns out.
+  const wk = !P.settled || !P.all.length ? 'last 30 days'
+    : adsKit(() => pkWinTxt(P.win === '7' ? 'calendar' : P.win && P.win !== '30' ? (staWinFinal(P.to) ? 'settled' : 'calendar') : 'settled', P.from, P.to));
+  const sc = adsKit(() => pkScope(wk, pkBrandsTxt(P.brands), P.total > P.all.length ? 'filtered' : ''));
+  const card = (ic, c, label, big, sub, tag, chip, head) => `
     <div class="adx-box plx-kpi${chip ? ' plx-click' : ''}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[label] || `${label.replace(/ ACoS$/, '')}: ad spend ÷ ad sales of that placement over the campaigns shown, ${src || 'this window'}.`)}"${chip ? ` data-chip="${chip}" role="button" tabindex="0"` : ''}>
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[ic]}</svg></span>${label}</div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[ic]}</svg></span><span>${label}${head || ''}</span></div>
       <div class="plx-big">${big}</div>
       <div class="plx-sub">${sub}</div>
       ${tag ? `<div class="plx-tags">${tag.split(' · ').map(x => `<span>${staEsc(x)}</span>`).join('')}</div>` : ''}
@@ -65104,10 +65437,10 @@ function plxKpis(P) {
   const acosCard = (k, c) => {
     const v = acos(tot[k]);
     return card('pct', c, PLX_META[k].name + ' ACoS', `<b class="${tone(v)}">${v == null ? '—' : staPct(v)}</b>`,
-      `${staMoney0(tot[k][0])} ad spend · ${staInt(Math.round(tot[k][2]))} orders`, src);
+      `${staMoney0(tot[k][0])} ad spend · ${staInt(Math.round(tot[k][2]))} orders`, src, '', sc);
   };
   $('plxKpis').innerHTML = !all ? '' :
-    card('share', 'var(--accent)', 'Top of Search share', `<b>${staPct(tot.tos[0] / all * 100)}</b>`, `${staMoney0(tot.tos[0])} of ${staMoney0(all)} ad spend`, src)
+    card('share', 'var(--accent)', 'Top of Search share', `<b>${staPct(tot.tos[0] / all * 100)}</b>`, `${staMoney0(tot.tos[0])} of ${staMoney0(all)} ad spend`, src, '', sc)
     + acosCard('tos', 'var(--accent)') + acosCard('ros', 'var(--act)') + acosCard('pp', 'var(--muted)')
     + card('go', 'var(--brand)', 'Placement proposals', `<b>${P.settled ? staInt(nR + nL) : '—'}</b>`,
       P.settled ? `${staInt(nR)} raise · ${staInt(nL)} lower${tgt != null ? ` · target ${staPct(tgt)}` : ''}` : 'Waiting for the 7-day placement reports', P.settled ? 'Derived' : '', P.settled && nR + nL ? (nR >= nL ? 'raise' : 'lower') : '');
@@ -66114,7 +66447,9 @@ function renderDaypart() {
   if (!$('paneDaypart') || $('paneDaypart').classList.contains('hide')) return;
   const b = DPX.brand;
   $('dpBrand').value = b;
-  $('dpPeriod').innerHTML = DP.PERIODS.map(n => `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" aria-pressed="${DPX.period === n}">${n} days</button>`).join('');
+  // Each period chip says its own calendar days, ending on the last uploaded day (Stage 4).
+  $('dpPeriod').classList.add('pk-dchips');
+  $('dpPeriod').innerHTML = DP.PERIODS.map(n => { const sp = dpSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('');
   $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${dpMode(b) === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${dpMode(b) === k}"${k === 'auto' ? ' disabled title="Needs Sellora\'s hourly job on the new server."' : ''}>${t}${k === 'auto' ? ' 🔒' : ''}</button>`).join('');
   $('dpModeNote').textContent = dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
   adsAsOfPaint('dpAsOf', [b], b);
@@ -66147,11 +66482,13 @@ function dpBoxesHtml(A, L, P) {
   const acos = dpAcos(A.tot);
   const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)}${L.src === 'list' ? ' (Lists & settings)' : L.src === 'mixed' ? ' (unit costs and Lists & settings)' : ''}` : 'no target';
   const cls = acos == null || !L ? '' : acos <= L.tgt ? 'is-ok' : acos >= L.be ? 'is-bad' : 'is-mid';
-  const box = (k, label, big, unit, q) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l">${label}</div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
+  // Window and scope after a money box's label (Stage 4): the period's calendar days and the brand.
+  const sc = adsKit(() => pkScope(pkWinTxt('calendar', A.from, A.to), staBrandName(DPX.brand)));
+  const box = (k, label, big, unit, q, head) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l"><span>${label}${head || ''}</span></div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
   const nUp = P.list.filter(x => x.kind === 'strong').length, nDn = P.list.length - nUp;
   return '<div class="sta-boxes dp-boxes">'
-    + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`)
-    + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`)
+    + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`, sc)
+    + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`, sc)
     + box('acos', 'ACoS', `<span class="dp-acos ${cls}">${staPct(acos)}</span>`, '', dpEsc(tgtTxt))
     + box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`)
     + '</div>';
@@ -67376,7 +67713,7 @@ function igModel(S, b) {
   const risk = igSum(products, p => p.risk7);
   const boxes = { oos: cards.oos.length, low: cards.low.length, fc: cards.fc.length, ready: cards.ready.length, back: cards.back.length, over: cards.over.length, risk,
     riskN: products.filter(p => p.risk7 > 0).length, watch: products.filter(p => p.card === 'watch').length };
-  return { b, set, products, cards, boxes, forecast: igForecast(S, products, 14), lost: J.lost, fresh, fcKnown, adsOk, stockAt: st ? st.at : '', inbKnown: !!(st && st.in) };
+  return { b, set, products, cards, boxes, forecast: igForecast(S, products, 14), lost: J.lost, fresh, fcKnown, adsOk, stockAt: st ? st.at : '', inbKnown: !!(st && st.in), lo7, hi7 };
 }
 const igDays = c => (c == null ? '—' : !isFinite(c) ? 'no sales in the window' : `${c < 10 ? c.toFixed(1) : Math.round(c)} days`);
 const igVel = v => (v == null ? '—' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -67707,7 +68044,8 @@ function igEmptyHtml(S) {
 }
 function igBoxesHtml(M) {
   const B = M.boxes;
-  const box = (k, label, big, q, c) => `<button type="button" class="adx-box sta-box ig-box${IG.box === k ? ' on' : ''}" data-igbox="${k}" style="--c:var(${c})" aria-pressed="${IG.box === k}"><div class="adx-l">${staEsc(label)}</div><div class="sta-big"><b>${big}</b></div><div class="sta-q">${q}</div></button>`;
+  // head: after the label (Stage 4) — Spend at risk's window and brand, and its "Why these differ" i (the Overview's out-of-stock spend).
+  const box = (k, label, big, q, c, head) => `<button type="button" class="adx-box sta-box ig-box${IG.box === k ? ' on' : ''}" data-igbox="${k}" style="--c:var(${c})" aria-pressed="${IG.box === k}"><div class="adx-l"><span>${staEsc(label)}${head || ''}</span></div><div class="sta-big"><b>${big}</b></div><div class="sta-q">${q}</div></button>`;
   return '<div class="ig-boxes">'
     + box('oos', 'Out of stock & advertised', staInt(B.oos), 'products · pause', '--bad')
     + box('low', `Low cover (< ${M.set.low} days)`, staInt(B.low), `products · ${staInt(B.watch)} on watch`, '--act')
@@ -67715,7 +68053,8 @@ function igBoxesHtml(M) {
     + box('ready', `Ready to advertise (≥ ${M.set.ready})`, staInt(B.ready), '0 impressions', '--brand')
     + box('back', 'Back in stock', staInt(B.back), 'paused by Sellora', '--accent')
     + box('over', 'Overstock', staInt(B.over), `cover > ${M.set.over} days`, '--violet-ink')
-    + box('risk', 'Spend at risk, 7 days', staMoney0(B.risk), `${staInt(B.riskN)} products running out`, '--bad') + '</div>';
+    + box('risk', 'Spend at risk, 7 days', staMoney0(B.risk), `${staInt(B.riskN)} products running out`, '--bad',
+      adsKit(() => pkScope(M.lo7 ? `ahead, at the spend of ${pkRange(M.lo7, M.hi7)}` : 'ahead', staBrandName(M.b)) + pkWhyI('ig-risk', adsOosWhyHtml, 'Why this differs from the Overview\'s out-of-stock spend'))) + '</div>';
 }
 function igLostHtml(M) {
   const L = M.lost, n = L.stockNoAsin.length + L.adNoStock.length;
@@ -69304,6 +69643,14 @@ const ADSX = (() => {
     // Fewer periods than the span asked for means the store starts inside the first one: it may hold only a few of its
     // days, so it is never the period a change is measured against.
     const firstPartial = !rg.from && keys.length < rg.n ? keys[0] : null;
+    // Window and scope under each value (Stage 4): the calendar days of the periods in view (cut to the custom dates and to
+    // today) and the brand(s): "last 26 weeks · calendar 1 Jun–29 Nov · both brands".
+    const scopeTxt = (() => {
+      if (!keys.length || typeof adsKit !== 'function') return '';
+      const a0 = periodStart(keys[0]), z0 = periodEnd(keys[keys.length - 1]), today = sdToday();
+      const a = rg.from && rg.from > a0 ? rg.from : a0, z = [z0, rg.to || z0, today].sort()[0];
+      return [adsKit(() => pkWinTxt('calendar', a, z)), adsKit(() => pkBrandsTxt(brandsInView()))].filter(Boolean).join(' · ');
+    })();
     const boxes = BOXES.map(b => {
       if (b.k === 'sessions') return sessBox(b, a, finished, firstPartial, span);
       const r = rowOf(b.k);
@@ -69316,9 +69663,9 @@ const ADSX = (() => {
       const was = cmp ? r.get(agg[pts[pts.length - 2]]) : null;
       const pill = cmp ? pillOf(now, was, r.pct, b.up, pts[pts.length - 1], pts[pts.length - 2]) : '';
       // --- the line under the value ---
-      const note = !r.ad || adAll ? tSpanName(keys.length)
+      const note = (!r.ad || adAll ? tSpanName(keys.length)
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
-        : 'no ad figures in this span';
+        : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
@@ -70918,9 +71265,10 @@ const ADSH = (() => {
     else {
       // Where the weekly store has the product, it must still have spent in the last finished week — otherwise it has stopped.
       const list = spendBySku(x => stockOf(x) === 0).map(r => Object.assign(r, { wk: lastWkSp(r.a) })).filter(r => r.wk == null || r.wk > 0);
-      if (!list.length) out.push({ id: 'oosSpend', name: NAME_OS, st: 'pass' });
+      if (!list.length) { ADS_OOS_FIG = { v: 0, n: 0, brands: brands.slice() }; out.push({ id: 'oosSpend', name: NAME_OS, st: 'pass' }); }
       else {
         const top = list[0], sp = sum(list, r => r.sp), wk = sum(list, r => r.wk);
+        ADS_OOS_FIG = { v: sp, n: list.length, brands: brands.slice() };
         out.push({ id: 'oosSpend', name: NAME_OS, st: 'found', sev: 'high', cat: 'Pause',
           title: `Ads are still spending on ${cnt(list.length)} out-of-stock ${plural(list.length, 'SKU')}`,
           act: `Pausing the ads of ${esc(top.sku)} until it is back in stock may be worth it — they spent ${dollars(top.sp)} in 30 days${stillTxt(top.wk)}, and its FBA stock is 0${stockOld(top.brand)}.`,
@@ -71261,6 +71609,9 @@ const ADSH = (() => {
     const stSp = HS.src.terms === 'ready' ? c.brands.reduce((t, b) => t + stSpendOf(b), 0) : 0;
     const burnF = found.find(f => f.id === 'burn');
     const burnSt = HS.src.terms === 'ready' ? (burnF ? burnF.money.v : 0) : null;
+    // Window and scope after Money burned's label (Stage 4): the nightly search terms' 30 calendar days, the brand(s) in view.
+    const tpb = c.brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
+    const burnScope = adsKit(() => pkScope(tpb && tpb.from ? pkWinTxt('calendar', tpb.from, tpb.to) : 'last 30 days', pkBrandsTxt(c.brands)));
     const sevTip = Object.keys(SEV).map(k => `${SEV[k].t}: ${SEV[k].tip}`).join('\n');
     const bar = (w, cls) => `<div class="adh-bar${cls ? ' ' + cls : ''}"><i style="width:${Math.max(0, Math.min(100, w)).toFixed(1)}%"></i></div>`;
     // --- Suggestions: how many, by priority ---
@@ -71278,7 +71629,7 @@ const ADSH = (() => {
         : `<b>${pct(acos)}</b><div class="adh-gauge adh-gr"><i style="width:${at(acos).toFixed(1)}%"></i><span style="left:${at(B.low).toFixed(1)}%;width:${(at(B.high) - at(B.low)).toFixed(1)}%"></span><b style="left:${at(acos).toFixed(1)}%"></b></div>`
           + `<div class="adh-sn">last 28 days · good range ${B.low}–${B.high}%</div>`) + '</div>';
     // --- Money burned: search terms that spent and never sold ---
-    const tile3 = `<div class="adh-stat adh-s-burn" data-go="burn" role="button" tabindex="0" title="Open the search terms behind it"><div class="adh-sl"><span class="adh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.3 1.2-3.6 2.3-4.6.3 1.6 1.2 2.6 2.2 2.6 0-3 .5-5.3.5-8Z"/></svg></span>Money burned`
+    const tile3 = `<div class="adh-stat adh-s-burn" data-go="burn" role="button" tabindex="0" title="Open the search terms behind it"><div class="adh-sl"><span class="adh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.3 1.2-3.6 2.3-4.6.3 1.6 1.2 2.6 2.2 2.6 0-3 .5-5.3.5-8Z"/></svg></span>Money burned${burnScope}`
       + `<span class="adx-i" title="Spend on search terms that had enough clicks to sell and never did, last 30 days — and its share of all the search-term spend.">i</span></div>`
       + (burnSt == null ? `<b class="ui-dim">—</b><div class="adh-sn">${HS.src.terms === 'failed' ? 'search terms could not be read' : 'search terms still loading…'}</div>`
         : !(stSp > 0) ? '<b class="ui-dim">—</b><div class="adh-sn">no search-term figures for these brands</div>'
@@ -71371,10 +71722,13 @@ const ADSH = (() => {
     // --- the big figure: Search Term Analysis's Money at stake, its window and its name ---
     const F = staFig(), N = F.n;
     const winTxt = N && N.from ? `${dayTxt(N.from)} – ${dayTxt(N.to)}` : '';
+    // Window and scope after the label (Stage 4): "Money at stake · settled 14 Oct–12 Nov · both brands".
+    const skScope = N ? adsKit(() => pkScope(N.settled && N.from ? pkWinTxt('settled', N.from, N.to) : 'last 30 days', pkBrandsTxt($('tBrand').value || 'ALL'))) : '';
     const tip = 'Search Term Analysis\'s Money at stake, exactly as that page shows it: what Burning money and Competing paths would save, each search term counted once (the larger of the two), '
       + 'over its 30-day window — settled, days 8 to 37 ago, so every sale is in. Overlap against a provisional lead (no unit cost or target to prove it profitable) is shown apart. '
       + 'The figure under it, "named by the suggestions below", is the Recommendation\'s own: its checks over the nightly 30 days, a different window and a different measure.';
     const big = N ? `<b class="adt-sk-v">${dollars(N.stake)}</b>${N.prov >= 1 ? `<small>+ ${dollars(N.prov)} provisional</small>` : ''}`
+      + (N.small >= 1 ? `<small class="adt-sk-small" title="Search terms with fewer than 3 clicks and no order: the backend keeps them only as a total per brand, so no verdict can be drawn for them yet.">+ ${dollars(N.small)} in small terms not judged yet</small>` : '')
       : F.st === 'failed' ? `<b class="adt-sk-v">—</b><small>Search Term Analysis's figures could not be read${F.err ? ': ' + esc(F.err) : ''}</small>`
       : '<b class="adt-sk-v"><span class="adh-skel adh-skel-w"></span></b>';
     const sub = N ? `Search Term Analysis · ${esc(N.win)} · ${esc(winTxt)} · ${brandTxt} · Burning money ${dollars(N.burn)} on ${cnt(N.burnN)} term row${N.burnN === 1 ? '' : 's'}`
@@ -71385,10 +71739,11 @@ const ADSH = (() => {
     const rec = found == null ? '<span class="adh-skel adh-skel-w"></span>'
       : s.hi > 0 ? `<b>${dollars(s.lo)}</b>${s.hi - s.lo >= 1 ? ` <small>to ${dollars(s.hi)}</small>` : ''}` : '<b>$0</b> <small>nothing found</small>';
     const chips = s.waste.sort((p, q) => q.money.v - p.money.v).map(f => `<button type="button" class="adt-sk-chip adh-${f.sev}" data-f="${esc(f.id)}" title="${esc(f.title)}">`
-      + `<span>${esc(STAKE_NAME[f.id] || f.cat)}</span><b>${dollars(f.money.v)}</b></button>`).join('')
+      + `<span>${esc(STAKE_NAME[f.id] || f.cat)}</span><b>${dollars(f.money.v)}</b>`
+      + (f.id === 'oosSpend' ? adsKit(() => pkWhyI('ov-oos', adsOosWhyHtml, 'Why this differs from Inventory Guard\'s spend at risk')) : '') + '</button>').join('')
       + (waiting ? '<span class="adt-sk-wait">still adding up…</span>' : '');
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
-      + `<span class="adt-sk-l">Money at stake<span class="adx-i" title="${esc(tip)}">i</span></span>`
+      + `<span class="adt-sk-l">Money at stake${skScope}<span class="adx-i" title="${esc(tip)}">i</span></span>`
       + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub">${sub}</span></div>`
       + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named by the suggestions below · ${esc(recWin)}: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
     if (!el.dataset.wired) {
@@ -84671,7 +85026,8 @@ function pxRecsCard(ctx) {
     + `<div class="adh-stat"><div class="adh-sl"><span class="adh-ic">${PX_BULB}</span>Suggestions</div><b>${R.found.length}</b>`
     + `<div class="adh-bar adh-sevbar">${Object.keys(PX_SEV).filter(k => n[k]).map(k => `<i class="adh-${k}" style="flex:${n[k]}"></i>`).join('')}</div>`
     + `<div class="adh-sevs">${Object.keys(PX_SEV).filter(k => n[k]).map(k => `<span><i class="adh-dot adh-${k}"></i>${n[k]} ${PX_SEV[k].t.toLowerCase()}</span>`).join('') || '<span>nothing to suggest</span>'}</div></div>`
-    + `<div class="adh-stat adh-crit"><div class="adh-sl">Money at stake</div><b>${pxMoney(lossV)}</b><div class="adh-sn">sales lost or stopped, ad spend over a 35% ACoS, and ad spend with no ad sale</div></div>`
+    // Window and scope after the label (Stage 4): the recommendation's calendar days and the brand(s) in view.
+    + `<div class="adh-stat adh-crit"><div class="adh-sl">Money at stake${adsKit(() => pkScope(pkWinTxt(pkWinKind(R.plan.hi), R.plan.lo, R.plan.hi), pkBrandsTxt(PX.brand)))}</div><b>${pxMoney(lossV)}</b><div class="adh-sn">sales lost or stopped, ad spend over a 35% ACoS, and ad spend with no ad sale</div></div>`
     + `<div class="adh-stat ${oosF ? 'adh-high' : 'adh-ok'}"><div class="adh-sl">Sizes out of stock</div><b>${oosF ? pxN(oosF.money.v) : 0}</b><div class="adh-sn">selling sizes at 0 FBA stock now</div></div></div>`;
   const top = f0 ? `<div class="adh-urgent adh-${f0.sev}"><div class="adh-ul">${pxPill(f0.sev)}<span>Top suggestion · ${pxEsc(f0.cat)}</span></div><div class="adh-ua">${pxEsc(f0.act)}</div><div class="adh-uw">${pxEsc(f0.title)}. ${pxEsc(f0.why)}</div></div>` : '';
   const list = R.found.map((f, i) => {

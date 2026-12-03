@@ -548,7 +548,9 @@ function renderDaypart() {
   if (!$('paneDaypart') || $('paneDaypart').classList.contains('hide')) return;
   const b = DPX.brand;
   $('dpBrand').value = b;
-  $('dpPeriod').innerHTML = DP.PERIODS.map(n => `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" aria-pressed="${DPX.period === n}">${n} days</button>`).join('');
+  // Each period chip says its own calendar days, ending on the last uploaded day (Stage 4).
+  $('dpPeriod').classList.add('pk-dchips');
+  $('dpPeriod').innerHTML = DP.PERIODS.map(n => { const sp = dpSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('');
   $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${dpMode(b) === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${dpMode(b) === k}"${k === 'auto' ? ' disabled title="Needs Sellora\'s hourly job on the new server."' : ''}>${t}${k === 'auto' ? ' 🔒' : ''}</button>`).join('');
   $('dpModeNote').textContent = dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
   adsAsOfPaint('dpAsOf', [b], b);
@@ -581,11 +583,13 @@ function dpBoxesHtml(A, L, P) {
   const acos = dpAcos(A.tot);
   const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)}${L.src === 'list' ? ' (Lists & settings)' : L.src === 'mixed' ? ' (unit costs and Lists & settings)' : ''}` : 'no target';
   const cls = acos == null || !L ? '' : acos <= L.tgt ? 'is-ok' : acos >= L.be ? 'is-bad' : 'is-mid';
-  const box = (k, label, big, unit, q) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l">${label}</div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
+  // Window and scope after a money box's label (Stage 4): the period's calendar days and the brand.
+  const sc = adsKit(() => pkScope(pkWinTxt('calendar', A.from, A.to), staBrandName(DPX.brand)));
+  const box = (k, label, big, unit, q, head) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l"><span>${label}${head || ''}</span></div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
   const nUp = P.list.filter(x => x.kind === 'strong').length, nDn = P.list.length - nUp;
   return '<div class="sta-boxes dp-boxes">'
-    + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`)
-    + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`)
+    + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`, sc)
+    + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`, sc)
     + box('acos', 'ACoS', `<span class="dp-acos ${cls}">${staPct(acos)}</span>`, '', dpEsc(tgtTxt))
     + box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`)
     + '</div>';

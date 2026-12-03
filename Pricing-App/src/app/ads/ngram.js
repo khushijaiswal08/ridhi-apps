@@ -538,6 +538,18 @@ function ngDistinct(list) {
   seen.forEach(r => { sp += r.sp || 0; s += r.s || 0; });
   return { n: seen.size, sp, s };
 }
+// Waste patterns' figure for one brand pick, over the window picked and the size and minimum clicks chosen here, before the
+// filter text and Protected only: what the Waste box shows without them. For "Why these differ" on Search Term Analysis's
+// Burning money (adsBurnWhyHtml). { sp, n (search terms), pats }.
+function ngWasteFig(pick) {
+  const keep = typeof STM !== 'undefined' ? STM : null;
+  const M = staModel('ALL', staWin());
+  const X = ngBuild(M);
+  if (keep && keep !== M) STM = keep;
+  const w = ngRows(X, { brand: pick || 'ALL', q: '', size: NGS.size }).filter(g => ngCls(g, NGS.min) === 'waste');
+  const d = ngDistinct(w);
+  return { sp: d.sp, n: d.n, pats: w.length };
+}
 // The four boxes (Search Term Analysis's look); a click sets the classification. Their spend, sales and terms count each
 // search term once (ngDistinct); the table's rows are per pattern, and do not add up.
 function ngBoxes(cnt, f, M) {
@@ -556,9 +568,10 @@ function ngBoxes(cnt, f, M) {
     mixed: 'Patterns between target and break-even, or with too few orders to judge.',
     need: 'Patterns with fewer clicks than the Minimum clicks choice, or whose 0 orders could still be chance.',
   };
-  const box = (k, c, label, n, unit, q, go) => `
+  // head: after the label — the window and scope of a box with money (Stage 4), and Waste's "Why these differ" i.
+  const box = (k, c, label, n, unit, q, go, head) => `
     <button type="button" class="adx-box sta-box${onK(k) ? ' on' : ''}" data-box="${k}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[k])}" aria-pressed="${onK(k)}" aria-label="${staEsc(label + ': ' + staInt(n) + ' ' + unit + (n ? '. ' + go : ''))}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span>${label}</div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span><span>${label}${head || ''}</span></div>
       <div class="sta-big"><b>${staInt(n)}</b><span>${unit}</span></div>
       <div class="sta-q">${q}</div>
       ${n ? `<div class="sta-go"><span>${go} →</span></div>` : ''}
@@ -570,11 +583,14 @@ function ngBoxes(cnt, f, M) {
   const mixTgt = cnt.mixed.length ? cnt.mixed.some(g => g.tgt != null) : on > 0, mixNo = cnt.mixed.length ? cnt.mixed.some(g => g.tgt == null) : on < brands.length;
   const mixQ = mixTgt && mixNo ? `Between target and break-even, or few orders · without a target: ${STA_NOTGT.toLowerCase()}.`
     : mixNo ? STA_NOTGT + '.' : 'Between target and break-even, or few orders.';
+  // The window picked and the brand(s) in view; "filtered" under the filter text or Protected only.
+  const sc = adsKit(() => pkScope(adsWinWords(M), pkBrandsTxt(brands), f.q || f.prot ? 'filtered' : ''));
+  const why = adsKit(() => pkWhyI('ng-waste', () => adsBurnWhyHtml(f.brand), 'Why this differs from Search Term Analysis\'s Burning money'));
   $('ngBoxes').innerHTML =
     box('waste', 'var(--bad)', 'Waste patterns', w.length, 'patterns', `${staMoney0(dw.sp)} spend in ${staInt(dw.n)} search term${dw.n === 1 ? '' : 's'}, each counted once · `
       + `${staInt(w.filter(g => g.wk === 'nosale').length)} no sales, ${staInt(w.filter(g => g.wk === 'be').length)} over break-even.`,
-    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from 30 days' : 'Negate where they don\'t sell')
-    + box('winner', 'var(--accent)', 'Winner patterns', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term')
+    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from 30 days' : 'Negate where they don\'t sell', sc + why)
+    + box('winner', 'var(--accent)', 'Winner patterns', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term', sc)
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');
 }

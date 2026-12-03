@@ -413,6 +413,41 @@ function yoySandbox(now) {
     ok('one brand: CPC\'s figures only, said in the Summary and the file name', S2.Brand.v === 'CPC' && S2.Sales.v === todayS * 2 / 3 && /_CPC_/.test(B2.file), B2.file);
   }
 
+  /* ================= Stage 4 ================= */
+  console.log('== Stage 4: Overview and Product Performance: window and scope, small terms, why out-of-stock spend differs from Inventory Guard ==');
+  {
+    const O = ads();
+    O.run('ST.set = null');
+    stAccount(O.run('ST'), O.run('STS'), O.run('STA_SET_DEF'));
+    O.run(`ST.ag.SP.rows.push({ ag: 'a9', cid: 'c9', a: 'B0DEAD0001', sku: 'DEAD-1', c: 90, sp: 70, s: 0, o: 0, st: 'E' });`);
+    trendStore(O, '2026-11-29', '2026-11-28');
+    O.run(`CP.loaded = true; CP.stock = { SP: { 'DEAD-1': 0 } }; CP.stockAt = {};`);   // DEAD-1 is out of FBA stock and its ad still spends
+    O.run('STM = null; renderTrends(); ADSH.draw()');
+    for (let i = 0; i < 20; i++) await tick();
+    O.run('ADSH.draw()');
+    for (let i = 0; i < 20; i++) await tick();
+    const sk = O.els.tStake.innerHTML, F = O.run('ADS_FIG.v');
+    ok('Overview: Money at stake says its window and scope ("settled 14 Oct–12 Nov · both brands"), the same days as Search Term Analysis',
+      /Money at stake<span class="pk-scope"> · settled 14 Oct–12 Nov · both brands<\/span>/.test(sk) && F.from === '2026-10-14' && F.to === '2026-11-12', (/Money at stake.{0,120}/.exec(sk) || [''])[0]);
+    ok(`…and "+ $100 in small terms not judged yet" (Search Term Analysis's small terms: $${F.small})`, F.small === 100 && /<small class="adt-sk-small"[^>]*>\+ \$100 in small terms not judged yet<\/small>/.test(sk));
+    ok('…the "Data as of" bar says it beside Money at stake', /<b class="ads-asof-stake">\$121<\/b> <span class="ads-asof-small"[^>]*>\+ \$100 in small terms not judged yet<\/span>/.test(O.els.tAsOf.innerHTML));
+    const f = O.run('(() => { const f = ADSH.list().find(f => f.id === "oosSpend"); return f && { st: f.st, v: f.money.v }; })()');
+    ok('Out of stock, still spending: its chip has an "i"; the figure the "i" explains = the suggestion\'s ($70, 1 SKU)', !!f && f.st === 'found' && f.v === 70
+      && JSON.stringify(O.run('ADS_OOS_FIG')) === JSON.stringify({ v: 70, n: 1, brands: ['SP', 'CPC'] })
+      && /data-f="oosSpend"[^>]*><span>Out of stock, still spending<\/span><b>\$70<\/b><span class="pk-why"[^>]*data-pkwhy="ov-oos"/.test(sk), f);
+    const why = strip(O.run('PK_WHY["ov-oos"]()'));
+    ok('…its answer: the Overview\'s $70 (1 SKU, both brands); Inventory Guard "not worked out yet" until it is opened', why.includes('Overview · Out of stock, still spending $70 (1 SKU, both brands)')
+      && why.includes('Inventory Guard · Spend at risk, 7 days not worked out yet: open Inventory Guard'), why.slice(0, 300));
+    ok('Money burned: its window and brands', /Money burned<span class="pk-scope"> · [^<]+ · both brands<\/span>/.test(O.els.tHealth.innerHTML));
+  }
+  {
+    const X = ads({ vals: { wBrand: 'ALL', wView: 'asin', wMetric: 'sales', wWeeks: '13', wFilter: '' } });
+    catalog(X);
+    X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; PX.recOpen = true; pxRender()`);
+    const pl = X.run('[PX.recLast.plan.lo, PX.recLast.plan.hi]');
+    ok('Product Performance: Money at stake says its days and brands ("calendar 23 Nov–29 Nov · both brands", the recommendations\' week)', pl.join() === '2026-11-23,2026-11-29'
+      && /Money at stake<span class="pk-scope"> · calendar 23 Nov–29 Nov · both brands<\/span><\/div><b>\$70<\/b>/.test(X.els.panePpcn.innerHTML), pl);
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -80,6 +80,12 @@ const plxWinTxt = P => (!(P && P.settled) ? 'Last 30 days · 30-day sales'
 /* ---------- the date window (shared with Search Term Analysis and N-Gram: STA_WIN) ---------- */
 // A window's placement report: 30 days plcSettled (ST.plc), 7 days plcRecent (ST.plcr), 14 / 60 plcD14 / plcD60 (ST.wx).
 function plxWinPack(k) { return k === '30' ? ST.plc : k === '7' ? ST.plcr : (ST.wx || {})['plcD' + k] || null; }
+// A window's days in Placement's own report: { from, to, settled } of the first brand holding it, or null (the chip keeps its
+// second line).
+function plxWinDays(k) {
+  const W = plxWinPack(k), x = W && W.d ? ['SP', 'CPC'].map(b => W.d[b]).find(y => y && (y.from || W.from)) : null;
+  return x ? { from: x.from || W.from, to: x.to || W.to, settled: k === '30' ? true : undefined } : null;
+}
 // Can Placement show this window? 30 days always; the others once their report is there.
 const plxWinOn = k => k === '30' || !!(plxWinPack(k) || {}).d;
 // The window in use: the one picked on any of the three pages, or 30 days while Placement has no report for it.
@@ -377,7 +383,8 @@ function plxBar(P) {
   try { M = staModel('ALL'); } catch (e) { M = null; }
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
   adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
-  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k,
+  // days: each chip's own days, from Placement's report for that window (the first brand holding it).
+  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k, days: plxWinDays,
     seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
   if (M) staPfBar('plcPf', 'plc', M, P.brands);
   const ex = [];
@@ -393,6 +400,30 @@ function plxBar(P) {
   }
 }
 // The message line: the window and what it is judged on, then what is missing and why it matters.
+/* PLACEMENT'S AD SPEND AGAINST SEARCH TERM ANALYSIS'S (Stage 4: the cards here and the "Data as of" bar showed two ad spends for
+ * the same brands, nothing saying why). Here: Amazon's placement report, every campaign of the brands in view (before the
+ * filters). There: its keyword-and-target report (adsBrandTotals: the bar's figure), over the same window picked. When they
+ * differ by $1 or more, one line names both, the gap, the days and why; '' when they agree or a side is not read. */
+function plxSpendDiff(P) {
+  if (!P.settled || !(P.camps || []).length) return '';
+  let T = null, W = null;
+  try {
+    const keep = typeof STM !== 'undefined' ? STM : null;
+    const M = staModel(P.brands.length > 1 ? 'ALL' : P.brands[0], P.win || '30');
+    if (keep && keep !== M) STM = keep;
+    T = adsBrandTotals(M);
+    W = adsWinOf(M);
+  } catch (e) { return ''; }
+  const per = P.brands.map(b => ({ b, plc: P.camps.filter(c => c.brand === b).reduce((t, c) => t + (c.sp || 0), 0), st: (T[b] || {}).sp || 0 }));
+  const a = per.reduce((t, x) => t + x.plc, 0), z = per.reduce((t, x) => t + x.st, 0), gap = Math.abs(a - z);
+  if (!(z > 0) || gap < 1) return '';
+  const same = !!W.from && W.from === P.from && W.to === P.to;
+  const days = same ? `over the same days (${staEsc(plxRange(P))})` : `over different days: placements ${staEsc(plxRange(P))}, keywords and targets ${W.from ? staEsc(staShortDay(W.from) + ' – ' + staShortDay(W.to)) : 'not dated'}`;
+  const each = per.length > 1 ? ' (' + per.map(x => `${staEsc(staBrandName(x.b))} ${staMoney0(x.plc)} vs ${staMoney0(x.st)}`).join(' · ') + ')' : '';
+  return `<span class="plx-spdiff"><b>Ad spend differs from Search Term Analysis's by ${staMoney0(gap)}</b> (${staPct(gap / z * 100)}): ${staMoney0(a)} here, Amazon's placement report for every campaign, against ${staMoney0(z)} there, its keyword-and-target report (the figure in the "Data as of" bar)${each}, ${days}. `
+    + (same ? 'Why: two separate Amazon reports, one by campaign placement and one by keyword and target, each totalled by Amazon on its own, so they rarely match to the cent. Sellora shows each as Amazon sent it and moves nothing from one to the other.'
+      : 'Why: different days give different totals; each page judges on its own report.') + '</span>';
+}
 function plxDataLine(P) {
   const parts = [];
   if (P.settled) parts.push(P.win === '7'
@@ -400,6 +431,8 @@ function plxDataLine(P) {
     : P.win && P.win !== '30' ? `Decisions over <b>${staEsc(P.win)} days, ${staEsc(plxRange(P))}</b>, with 7-day sales.`
       : `Decisions judged on <b>settled days, ${staEsc(plxRange(P))}</b>, with 7-day sales as in the Ads console. The last 7 days show under the spend and are not counted.`);
   if (staFOn()) parts.push('Filters narrow what is shown only: every decision is judged on the whole campaign. Placement figures are per campaign, so they cover every product in it.');
+  const dif = plxSpendDiff(P);
+  if (dif) parts.push(dif);
   const src = ST.src || {};
   const one = (name, label) => {
     const x = src[name];
@@ -464,9 +497,14 @@ function plxKpis(P) {
   // Hover help on every box (24 Nov): what it counts, over which window and set.
   const TIP = { 'Top of Search share': 'Top of Search\'s share of the ad spend of the campaigns shown, ' + (src || 'this window') + '.',
     'Placement proposals': 'Campaign × placement rows with a Raise or Lower proposed, over the campaigns shown (the chips count the same rows). Judged on the whole campaign.' };
-  const card = (ic, c, label, big, sub, tag, chip) => `
+  // Window and scope after a money card's label (Stage 4): its days, settled or calendar, and the brand(s); "filtered" when
+  // the filters leave campaigns out.
+  const wk = !P.settled || !P.all.length ? 'last 30 days'
+    : adsKit(() => pkWinTxt(P.win === '7' ? 'calendar' : P.win && P.win !== '30' ? (staWinFinal(P.to) ? 'settled' : 'calendar') : 'settled', P.from, P.to));
+  const sc = adsKit(() => pkScope(wk, pkBrandsTxt(P.brands), P.total > P.all.length ? 'filtered' : ''));
+  const card = (ic, c, label, big, sub, tag, chip, head) => `
     <div class="adx-box plx-kpi${chip ? ' plx-click' : ''}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[label] || `${label.replace(/ ACoS$/, '')}: ad spend ÷ ad sales of that placement over the campaigns shown, ${src || 'this window'}.`)}"${chip ? ` data-chip="${chip}" role="button" tabindex="0"` : ''}>
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[ic]}</svg></span>${label}</div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[ic]}</svg></span><span>${label}${head || ''}</span></div>
       <div class="plx-big">${big}</div>
       <div class="plx-sub">${sub}</div>
       ${tag ? `<div class="plx-tags">${tag.split(' · ').map(x => `<span>${staEsc(x)}</span>`).join('')}</div>` : ''}
@@ -475,10 +513,10 @@ function plxKpis(P) {
   const acosCard = (k, c) => {
     const v = acos(tot[k]);
     return card('pct', c, PLX_META[k].name + ' ACoS', `<b class="${tone(v)}">${v == null ? '—' : staPct(v)}</b>`,
-      `${staMoney0(tot[k][0])} ad spend · ${staInt(Math.round(tot[k][2]))} orders`, src);
+      `${staMoney0(tot[k][0])} ad spend · ${staInt(Math.round(tot[k][2]))} orders`, src, '', sc);
   };
   $('plxKpis').innerHTML = !all ? '' :
-    card('share', 'var(--accent)', 'Top of Search share', `<b>${staPct(tot.tos[0] / all * 100)}</b>`, `${staMoney0(tot.tos[0])} of ${staMoney0(all)} ad spend`, src)
+    card('share', 'var(--accent)', 'Top of Search share', `<b>${staPct(tot.tos[0] / all * 100)}</b>`, `${staMoney0(tot.tos[0])} of ${staMoney0(all)} ad spend`, src, '', sc)
     + acosCard('tos', 'var(--accent)') + acosCard('ros', 'var(--act)') + acosCard('pp', 'var(--muted)')
     + card('go', 'var(--brand)', 'Placement proposals', `<b>${P.settled ? staInt(nR + nL) : '—'}</b>`,
       P.settled ? `${staInt(nR)} raise · ${staInt(nL)} lower${tgt != null ? ` · target ${staPct(tgt)}` : ''}` : 'Waiting for the 7-day placement reports', P.settled ? 'Derived' : '', P.settled && nR + nL ? (nR >= nL ? 'raise' : 'lower') : '');

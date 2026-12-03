@@ -161,16 +161,19 @@ function rbqDrawBoxes(items) {
   const tags = l => [l.filter(i => i.rate).length ? `${staInt(l.filter(i => i.rate).length)} at Amazon's rate` : '', l.filter(i => i.noCostUnits > 0).length ? `${staInt(l.filter(i => i.noCostUnits > 0).length)} with no cost (units only)` : ''].filter(Boolean);
   const soon = wait.map(i => i.opensIn).filter(v => v != null);
   const first = soon.length ? Math.min(...soon) : null;
+  // Window and scope on each tile (Stage 4): as of today, the brand(s) picked. Can claim now's i opens why the three claimable
+  // figures (Overview's, this, Shipments') differ.
+  const sc = rbKit(() => pkScope('today', pkBrandsTxt(RBQ.brand)));
   const box = (k, c, label, tip, big, q, n, extra) => `
     <button type="button" class="adx-box sta-box rb-box${RBQ.focus === k ? ' on' : ''}${extra || ''}" data-qbox="${k}" style="--c:var(${c})" aria-pressed="${RBQ.focus === k}" aria-label="${rbEsc(label + ': ' + String(big).replace(/<[^>]+>/g, '') + '. ' + tip)}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RBQ_IC[k]}</svg></span>${label}<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span></div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RBQ_IC[k]}</svg></span><span>${label}${sc}</span>${rbInfo(tip, k === 'claim' ? () => rbClaimWhyHtml(RBQ.brand) : null, 'rbq-why-' + k)}</div>
       <div class="sta-big"><b>${big}</b></div>
       <div class="sta-q">${q}</div>
       ${n ? `<div class="sta-go"><span>${RBQ.focus === k ? 'Showing them' : 'Show them'} →</span></div>` : ''}
     </button>`;
   const sub = (l, lead) => [lead, rbqByType(l)].concat(tags(l)).filter(Boolean).join(' · ');
   $('rbqBoxes').innerHTML =
-    box('claim', '--brand', 'Can claim now', 'Items open to claim today, every type, for the brand picked. Valued at our cost, else ≈ landed, else ≈ Amazon\'s rate (they count in the $); items with no cost show their units.',
+    box('claim', '--brand', 'Can claim now', 'Items open to claim today (inbound, lost, damaged, reversals; underpaid payouts are re-checked from Overview), for the brand picked. Valued at our cost, else ≈ landed, else ≈ Amazon\'s rate (they count in the $); items with no cost show their units.',
       rbM0(sumV(claim)), sub(claim, `${staInt(claim.length)} item${claim.length === 1 ? '' : 's'}`), claim.length)
     + box('exp', '--bad', `Expiring in ${RB.EXPIRING} days`, `Claim-now items with ${RB.EXPIRING} days or fewer before the deadline (not confirmed yet: check it in Seller Central).`,
       rbM0(sumV(exp)), sub(exp, `${staInt(exp.length)} item${exp.length === 1 ? '' : 's'}`), exp.length)

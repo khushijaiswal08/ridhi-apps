@@ -152,16 +152,19 @@ if (require.main === module) (async () => {
       [C.run('rbKey')('SP', 'inbound', 'DRAFT'), { id: C.run('rbKey')('SP', 'inbound', 'DRAFT'), brand: 'SP', type: 'inbound', itemKey: 'DRAFT', status: 'draft', trail: [] }]]);
     const M = C.rbshModel(d, recs, TODAY), s = id => shipOf(M, id), w = id => s(id).skus[0].why;
     ok('closed, 20 days after delivery: claimable (4)', s('OK').claim === 4);
-    ok('receiving, 10 days after delivery: excluded (Amazon may still be counting, opens in 5 days)', s('WAIT').claim === 0 && /opens in 5 days/.test(w('WAIT')), w('WAIT'));
-    ok('receiving for 20 days: claimable, as the rule says (To Claim still waits for "closed")', s('RCV20').claim === 4
-      && C.rbItems(Object.assign({}, d, { inbound: C.rbInboundRecv(d.inbound, d.ledger) }), recs, TODAY).find(i => i.itemKey === 'RCV20').status === 'wait');
+    // Stage 4: ONE claim rule for the three pages (rbClaimState): a shipment still receiving waits for "Closed" here too (it was
+    // claimable after 15 days on this page alone). Was: WAIT "opens in 5 days", RCV20 claimable (4).
+    const itOf = id => C.rbItems(Object.assign({}, d, { inbound: C.rbInboundRecv(d.inbound, d.ledger) }), recs, TODAY).find(i => i.itemKey === id);
+    ok('receiving, 10 days after delivery: excluded, waiting for Amazon to close it (as To Claim says)', s('WAIT').claim === 0 && /opens when closed/.test(w('WAIT')) && s('WAIT').state === 'wait' && itOf('WAIT').status === 'wait', w('WAIT'));
+    ok('receiving for 20 days: still waiting for "closed", the same on To Claim (one rule)', s('RCV20').claim === 0 && s('RCV20').state === 'wait' && itOf('RCV20').status === 'wait' && /opens when closed/.test(w('RCV20')), w('RCV20'));
+    ok('closed 20 days after delivery: claimable here and on To Claim alike', s('OK').state === 'claim' && itOf('OK').status === 'claim');
     ok('in transit, no delivery: excluded', s('SHIP').claim === 0 && /Not delivered/.test(w('SHIP')), w('SHIP'));
     ok('61 days after delivery: past the deadline, excluded', s('EXP').claim === 0 && w('EXP') === 'Past the deadline' && s('EXP').daysLeft === -1);
     ok('already reimbursed by Amazon (an Inbound payout of 4 units for the FNSKU): excluded', s('PAID').claim === 0 && w('PAID') === 'Already reimbursed by Amazon' && s('PAID').skus[0].paid === 4);
     ok('found later in the ledger (9 of 10 received since): reduced to 1', s('FOUND').claim === 1 && s('FOUND').skus[0].foundLater === 3);
     ok('an open case for the shipment: excluded, saying which; a draft does not block', s('CASE').claim === 0 && /In case 111/.test(w('CASE')) && s('DRAFT').claim === 4);
     const L = C.rbshFindList(M.ships);
-    ok('the list: deadline soonest first (10 days left), then value', L.length === 5 && L[0].sh.id === 'SOON' && L.map(e => e.sh.daysLeft).every((v, i, a) => !i || a[i - 1] <= v), L.map(e => e.sh.id + ':' + e.sh.daysLeft).join());
+    ok('the list: deadline soonest first (10 days left), then value (RCV20 waits for "closed" now: 4)', L.length === 4 && L[0].sh.id === 'SOON' && L.map(e => e.sh.daysLeft).every((v, i, a) => !i || a[i - 1] <= v), L.map(e => e.sh.id + ':' + e.sh.daysLeft).join());
     ok('the deadline countdown: 10 days left in red, "60 days after delivery (or the first check-in)", not confirmed',
       s('SOON').daysLeft === 10 && /rb-d-bad/.test(C.rbshDeadlineHtml(s('SOON'))) && /not confirmed/.test(C.rbshDeadlineHtml(s('SOON'))) && /rb-d-n|rb-d-rev/.test(C.rbshDeadlineHtml(s('OK'))));
     ok('reminder on the row: "Deadline in 10 days, not filed"', s('SOON').reminders.some(r => r.t === 'Deadline in 10 days, not filed'));
@@ -324,6 +327,42 @@ if (require.main === module) (async () => {
     ok('LF line endings in the new file', !/\r/.test(SHIP));
   }
 
+  console.log('== Stage 4: one claim rule — the counts per type match on Overview, To Claim and Shipments ==');
+  {
+    // The three pages' own model functions over one account: Overview counts rbItems (every type), To Claim rbqMine (the claim
+    // types), Shipments rbshModel (inbound, per shipment). Per type and state the counts must be the same.
+    const COUNT = `(() => {
+      const today = rbToday(), items = rbItems(RBD, RBC.recs, today), M = rbshModel(RBD, RBC.recs, today), mine = rbqMine(items);
+      const types = ['inbound', 'lost', 'damaged', 'reversal', 'underpaid'], sts = ['claim', 'wait', 'expired'];
+      const cnt = (l, t, st) => l.filter(i => i.type === t && i.status === st).length;
+      const ov = {}, q = {}, sh = {};
+      types.forEach(t => sts.forEach(st => { ov[t + ':' + st] = cnt(items, t, st); if (RB.CLAIM_TYPES.includes(t)) q[t + ':' + st] = cnt(mine, t, st); }));
+      const itemOf = new Map(items.filter(i => i.type === 'inbound').map(i => [i.itemKey, i]));
+      const open = s => { const it = itemOf.get(s.id); return it && sts.includes(it.status); };
+      sts.forEach(st => { sh['inbound:' + st] = M.ships.filter(s => open(s) && s.state === st).length; });
+      return { ov, q, sh, mism: M.ships.filter(s => open(s) && itemOf.get(s.id).status !== s.state).map(s => s.id + ':' + s.state + '≠' + itemOf.get(s.id).status),
+        claimShips: M.ships.filter(s => s.claim > 0).map(s => s.id).sort().join(), claimItems: items.filter(i => i.type === 'inbound' && i.status === 'claim' && !(i.rec && i.rec.status === 'draft')).map(i => i.itemKey).sort().join() };
+    })()`;
+    const check = (name, R) => {
+      const keys = Object.keys(R.q);
+      ok(`${name}: To Claim counts the same items as Overview, per type and state (${keys.filter(k => R.q[k]).map(k => k + ' ' + R.q[k]).join(', ')})`, keys.length === 12 && keys.every(k => R.q[k] === R.ov[k]), R);
+      ok(`${name}: inbound on Shipments — claimable ${R.sh['inbound:claim']}, waiting ${R.sh['inbound:wait']}, expired ${R.sh['inbound:expired']} — the same as Overview and To Claim`,
+        ['claim', 'wait', 'expired'].every(st => R.sh['inbound:' + st] === R.ov['inbound:' + st] && R.ov['inbound:' + st] === R.q['inbound:' + st]) && !R.mism.length, R);
+      ok(`${name}: the shipments with units to claim are exactly the claim-now inbound items`, R.claimShips === R.claimItems, R.claimShips + ' | ' + R.claimItems);
+    };
+    const C1 = app({ search: '?sample=1' });
+    C1.run('RBD = rbSampleData();');
+    const R1 = C1.run(COUNT);
+    check('the sample', R1);
+    ok('…and the sample has something in each state to compare (claim and wait at least)', Object.keys(R1.ov).some(k => /:claim$/.test(k) && R1.ov[k] > 0) && Object.keys(R1.ov).some(k => /:wait$/.test(k) && R1.ov[k] > 0), R1.ov);
+    const C2 = app();
+    const d2 = acct({ inbound: [ship('OK', 'CLOSED', 20, [item('A1', 10, 6)]), ship('WAIT', 'RECEIVING', 10, [item('A1', 10, 6)]), ship('RCV20', 'RECEIVING', 20, [item('A1', 10, 6)]),
+      ship('C10', 'CLOSED', 10, [item('A1', 10, 6)]), ship('UNK', '', 20, [item('A1', 10, 6)]), ship('EXP', 'CLOSED', 61, [item('A1', 10, 6)]), ship('SOON', 'CLOSED', 50, [item('A1', 10, 9)])] });
+    C2.run(`RBD = ${JSON.stringify(d2)};`);
+    const R2 = C2.run(COUNT);
+    check('every edge (closed 20 / 10 days, receiving 10 / 20, status unknown, past the deadline)', R2);
+    ok('…closed 20, unknown 20 and 50 days: claimable; receiving 10 / 20 and closed 10: waiting; 61 days: expired', R2.ov['inbound:claim'] === 3 && R2.ov['inbound:wait'] === 3 && R2.ov['inbound:expired'] === 1, R2.ov);
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

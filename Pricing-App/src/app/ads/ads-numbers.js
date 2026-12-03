@@ -114,6 +114,57 @@ function staWindowTxt(M) {
   const rw = ST.rec ? M.brands.map(b => ST.rec.d && ST.rec.d[b]).find(y => y && y.from) || ST.rec : null;
   return 'settled' + (x.from ? ' ' + staRange(x.from, x.to) : '') + ' (30 days)' + (rw && rw.from ? ' · last 7 days ' + staRange(rw.from, rw.to) : '');
 }
+/* ---------- a money tile's window and scope, and why two figures differ (Stage 4) ---------- */
+// The page kit's pieces (core/page-kit.js, first on the page): f() drawn with them, or '' where the kit is not loaded (a bare
+// test sandbox). Any other error still surfaces.
+function adsKit(f) {
+  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^pk\w+ is not defined/.test(e.message)) return ''; throw e; }
+}
+// A model's window in a tile's words: "settled 14 Oct–12 Nov" (30 days, days 8–37), "calendar 23–29 Nov" (7 days, sales still
+// coming in), "settled 2–15 Nov" (14 or 60 days whose last day is 8+ days back), "last 30 days" (no dates known).
+function adsWinWords(M) {
+  const W = adsWinOf(M), k = M.win || '30';
+  if (!W.from) return k === '30' ? (M.settled ? 'settled' : 'last 30 days') : staWinDef(k).t;
+  return pkWinTxt(k === '30' ? (M.settled ? 'settled' : 'calendar') : pkWinKind(W.to), W.from, W.to);
+}
+// The tag after a money tile's label: " · settled 14 Oct–12 Nov · both brands" (more: a last part, e.g. "filtered").
+const adsScope = (M, more) => adsKit(() => pkScope(adsWinWords(M), pkBrandsTxt(M.brands), more));
+// The small terms' spend of a model's brands (fewer than 3 clicks and no order: kept as a total per brand, not judged yet).
+const adsSmallSp = M => M.brands.reduce((t, b) => t + ((M.have[b] || {}).dropSpend || 0), 0);
+/* WHY BURNING MONEY AND N-GRAM'S WASTE DIFFER: one answer for the i on both boxes, worked out when it is opened, over the
+ * window picked (shared by the two pages) and the brand of the page asking, before either page's other filters. */
+function adsBurnWhyHtml(pick) {
+  pick = pick || 'ALL';
+  const keep = typeof STM !== 'undefined' ? STM : null;
+  const M = staModel(pick, staWin());
+  if (keep && keep !== M) STM = keep;
+  const B = staBurnSum(M.rows.filter(r => r.cat === 'burn'));
+  const G = typeof ngWasteFig === 'function' ? ngWasteFig(pick) : null;
+  const dim = t => ` <span class="pk-dim">(${t})</span>`;
+  const rows = [['Search Term Analysis · Burning money', staMoney0(B.sp) + dim(`${staInt(B.n)} term row${B.n === 1 ? '' : 's'}`),
+    'only the part of a term row\'s spend that bought nothing: all of it where there was no sale, else what sits above break-even, the target ACoS or the brand limit. Judged term by term, in each ad group.']];
+  if (G) rows.push(['N-Gram · Waste patterns', staMoney0(G.sp) + dim(`${staInt(G.n)} search term${G.n === 1 ? '' : 's'}, ${staInt(G.pats)} pattern${G.pats === 1 ? '' : 's'}`),
+    'the WHOLE spend of every listed search term holding a word or phrase classed Waste (no sale on it across many terms, or over break-even), its sales included, each term counted once.']);
+  return pkWhyHtml(rows, `${staEsc(adsWinWords(M))} · ${staEsc(pkBrandsTxt(M.brands))}, before each page's own filters. The same search-term report and window: N-Gram's is larger because it counts a term's whole spend and judges words across terms, not the part beyond break-even of each term. `
+    + `Neither counts the small terms (${staMoney0(adsSmallSp(M))}, not judged yet).`);
+}
+
+/* WHY THE OVERVIEW'S OUT-OF-STOCK SPEND AND INVENTORY GUARD'S SPEND AT RISK DIFFER: one answer for the i on both, worked out
+ * when it is opened, from each page's last figure (a page not opened yet this visit says so). ADS_OOS_FIG: the Overview's
+ * "Out of stock, still spending" as its check last worked it out ({ v, n (SKUs), brands }); Inventory Guard's is its model
+ * (IG_M: boxes.risk, boxes.riskN, b). */
+let ADS_OOS_FIG = null;
+function adsOosWhyHtml() {
+  const O = ADS_OOS_FIG, G = typeof IG_M !== 'undefined' && IG_M && IG_M.boxes ? IG_M : null;
+  const dim = t => ` <span class="pk-dim">(${t})</span>`;
+  return pkWhyHtml([
+    ['Overview · Out of stock, still spending', O ? staMoney0(O.v) + dim(`${staInt(O.n)} SKU${O.n === 1 ? '' : 's'}, ${staEsc(pkBrandsTxt(O.brands))}`) : '<span class="pk-dim">not worked out yet: open the Overview</span>',
+      'money <b>already spent</b>: the last 30 days\' ad spend (the nightly ad-group figures) of running ads on SKUs whose FBA stock is 0 now and which still spent in the last full week. Per SKU, the whole 30 days, whatever day the stock ran out.'],
+    ['Inventory Guard · Spend at risk, 7 days', G ? staMoney0(G.boxes.risk) + dim(`${staInt(G.boxes.riskN)} product${G.boxes.riskN === 1 ? '' : 's'}, ${staEsc(staBrandName(G.b))}`) : '<span class="pk-dim">not worked out yet: open Inventory Guard</span>',
+      'money <b>about to be spent</b>: each product\'s ad spend of the last 7 days ÷ 7 × the days it will be out of stock in the next 7 (all 7 when it is out now, fewer when its cover runs out during the week). Per product (ASIN), at the stock read last.'],
+  ], 'One looks back 30 days, the other 7 days ahead; one counts the SKUs out now, the other also the products running out this week, and Inventory Guard shows one brand at a time. Pausing the ads of the products out of stock lowers both.');
+}
+
 // The window's days, the same ones staWindowTxt names: { from, to, settled, win (its words for other pages) }.
 function adsWinOf(M) {
   const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
@@ -140,7 +191,8 @@ function staNumbers(pick) {
   const S = staStake(burn, M.groups.map(g => ({ prov: g.provisional, rows: g.paths })));
   const B = staBurnSum(burn);
   const W = adsWinOf(M);
-  ADS_FIG = { key, v: { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: W.from, to: W.to, settled: W.settled,
+  // small: the small terms' spend (not judged yet), said beside Money at stake (Stage 4).
+  ADS_FIG = { key, v: { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: W.from, to: W.to, settled: W.settled, small: adsSmallSp(M),
     win: M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)', tot: adsBrandTotals(M), brands: M.brands.slice() } };
   return ADS_FIG.v;
 }
@@ -255,6 +307,7 @@ function adsFigLine(pick) {
   return `<span class="ads-asof-f" title="Search Term Analysis's figures, the same on every Ads page: its 30-day window (settled: days 8 to 37 ago, every sale in), Money at stake and Burning money as that page counts them, and each brand's Sponsored Products ad spend over those days.">`
     + `<em>Search terms</em> ${adsEsc(N.win)} · <b class="ads-asof-days">${adsEsc(days)}</b>`
     + ` · Money at stake <b class="ads-asof-stake">${adsMoney(N.stake)}</b>`
+    + (N.small >= 1 ? ` <span class="ads-asof-small" title="Search terms with fewer than 3 clicks and no order: the backend keeps them only as a total per brand, so no verdict can be drawn for them yet.">+ ${adsMoney(N.small)} in small terms not judged yet</span>` : '')
     + ` · Burning money <b class="ads-asof-burn">${adsMoney(N.burn)}</b> on ${N.burnN.toLocaleString('en-US')} ${N.burnN === 1 ? 'term row' : ADS_UNITS.rows}`
     + ` · ad spend <b class="ads-asof-tot">${spend}</b></span>`;
 }

@@ -111,7 +111,8 @@ const T = (t, cid, ag, c, sp, o, s, kw, mt) => ({ t, cid, ag, c, sp, o: o || 0, 
 const NAMES = ['ST', 'STS', 'STA', 'STA_SET_DEF', 'STA_F', 'staModel', 'renderSt', 'staLists', 'staBurnSum', 'staAsinIn', 'staRowAsins', 'staCpAsins', 'pkExportRun',
   'staXlSpec', 'ngXlSpec', 'plxXlSpec', 'renderCp', 'NGS', 'renderNg', 'renderPlx', 'renderPlc', 'plxAsinHit',
   'setView: (v, s) => { ST_VIEW = v; ST_SUB = s || ST_SUB; ST_PG = 0; }', 'getLast: () => ST_LAST', 'getAllG: () => STA_ALLG', 'getCpLast: () => CP_LAST',
-  'getNGLAST: () => NG_LAST', 'getPlx: () => PLX_LAST', 'setPlc: v => { PLC = v; }', 'setPlxAct: v => { PLX_ACT = v; }'];
+  'getNGLAST: () => NG_LAST', 'getPlx: () => PLX_LAST', 'setPlc: v => { PLC = v; }', 'setPlxAct: v => { PLX_ACT = v; }',
+  'adsBurnWhyHtml', 'ngWasteFig', 'plxSpendDiff', 'PK_WHY', 'staBurnSum'];
 const TITLES = { B0RUNNER01: 'Plastic table runner, 14 x 72 in', B0NAPKIN01: 'Linen napkins, set of 6' };
 
 // Ridhi (SP): a runner campaign (c1, ad group a1) and an auto napkins campaign (c2, a2, the ad group paused); a third
@@ -230,7 +231,7 @@ console.log('== Search Term Analysis: All terms ==');
   ok('…totals: the rows\' spend, and the boxes as the page counts them (Burning money = staBurnSum, Worth scaling, Competing paths)', near(sumOf(Sm, 'Spend'), sp)
     && near(sumOf(Sm, 'Burning money (box)'), C.staBurnSum(L.burn).sp) && sumOf(Sm, 'Worth scaling: term rows (box)') === L.scale.length && sumOf(Sm, 'Competing paths: search terms (box)') === L.groups.length
     && sumOf(Sm, 'Search terms (one row each on screen)') === groups.length, [sumOf(Sm, 'Spend'), sp, sumOf(Sm, 'Burning money (box)')].join());
-  const onStrip = k => Number(((strip($('stSum').innerHTML).match(new RegExp(k + ' \\$([\\d,]+)')) || [])[1] || 'NaN').replace(/,/g, ''));
+  const onStrip = k => Number(((strip($('stSum').innerHTML).match(new RegExp(k + '(?: · [^$]*?)? \\$([\\d,]+)')) || [])[1] || 'NaN').replace(/,/g, ''));
   ok('…and the strip: money at stake and the ad spend (the strip shows whole dollars)', Math.abs(sumOf(Sm, 'Money at stake (summary)') - onStrip('Money at stake')) <= 0.5
     && Math.abs(sumOf(Sm, 'Ad spend (summary)') - onStrip('Ad spend')) <= 0.5, strip($('stSum').innerHTML).slice(0, 120));
   // The ASIN link on a search term that is an ASIN.
@@ -400,7 +401,7 @@ console.log('== Placement ==');
   ok('Placement totals: the nightly report, no TOTAL row (the Summary has it)', B.sheets['Placement totals'].length - 1 === 2 && !B.sheets['Placement totals'].some(r => r[0] && r[0].v === 'TOTAL'));
   ok('the Summary\'s window: the decisions\' days as date cells, and what they are', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumOf(Sm, 'To') === xlDay('2026-11-12') && /Settled/.test(sumOf(Sm, 'Window')), sumOf(Sm, 'Window'));
   const kpi = strip($('plxKpis').innerHTML);
-  const share = Number((kpi.match(/Top of Search share ([\d.]+)%/) || [])[1]), props = Number((kpi.match(/Placement proposals (\d+)/) || [])[1]);
+  const share = Number((kpi.match(/Top of Search share(?: · [^%]*?)? ([\d.]+)%/) || [])[1]), props = Number((kpi.match(/Placement proposals (\d+)/) || [])[1]);
   ok('…the cards\' figures (Top of Search share, proposals)', Math.abs(sumOf(Sm, 'Top of Search share (card)') * 100 - share) < 0.1 && sumOf(Sm, 'Placement proposals (card)') === props, `${sumOf(Sm, 'Top of Search share (card)')} vs ${share}; ${sumOf(Sm, 'Placement proposals (card)')} vs ${props}`);
   ok('…the nightly totals (spend with no orders = the table\'s TOTAL)', sumOf(Sm, 'Nightly: spend with no orders') === 820 && sumOf(Sm, 'Nightly: ad spend') === 2300);
   ok('…the filters', /Brand: Ridhi/.test(sumOf(Sm, 'Filters applied')), sumOf(Sm, 'Filters applied'));
@@ -434,6 +435,62 @@ console.log('== Placement ==');
   ok('a decision chip: the Decisions sheet holds its rows only, and the Summary says it', (B3.sheets.Decisions || []).slice(1).every((r, i) => cellOf(B3.sheets.Decisions, i + 1, 'Decision') === 'Not enough data')
     && /Decision: Not enough data/.test(sumOf(B3.sheets.Summary, 'Filters applied')), sumOf(B3.sheets.Summary, 'Filters applied'));
   C.setPlxAct('');
+}
+
+console.log('== Stage 4: window and scope on the money tiles, dated chips, small terms, why Burning money and Waste differ, Placement vs STA spend ==');
+{
+  const S = page(), { C, $ } = S;
+  C.ST.set.d.SP.dropped = 4; C.ST.set.d.SP.dropSpend = 12.5;   // four small terms, $12.50, not judged
+  C.STS.stamp++;
+  C.setView('all');
+  C.renderSt();
+  const sum = strip($('stSum').innerHTML), win = ' · settled 14 Oct–12 Nov · Ridhi ';
+  ok('STA strip: Money at stake, Ad spend, Ad sales and Not listed say their window and brand ("settled 14 Oct–12 Nov · Ridhi")',
+    ['Money at stake', 'Ad spend', 'Ad sales', 'Not listed'].every(k => sum.includes(k + win + '$')), sum.slice(0, 300));
+  ok('…Money at stake adds "+ $13 in small terms not judged yet" (the report\'s small terms, $12.50)', /Money at stake · [^$]*\$122 each term counted once · \+ \$13 in small terms not judged yet/.test(sum), sum.slice(0, 200));
+  ok('…and the "Data as of" bar says it beside the figure', /Money at stake \$122 \+ \$13 in small terms not judged yet/.test(strip($('stAsOf').innerHTML)), strip($('stAsOf').innerHTML));
+  const chip = k => (new RegExp(`data-win="${k}"[^>]*>([\\s\\S]*?)</button>`).exec($('stWin').innerHTML) || [])[1] || '';
+  ok('the window chips show their real days: 30 days "settled 14 Oct–12 Nov", 7 days "calendar 26 Nov–2 Dec"',
+    chip('30') === '30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>' && chip('7') === '7 days<small class="pk-chipd">calendar 26 Nov–2 Dec</small>', chip('30') + ' | ' + chip('7'));
+  ok('…a chip with no report yet still says "coming soon"', chip('14') === '14 days<small>coming soon</small>', chip('14'));
+  const box = strip($('stBoxes').innerHTML);
+  ok('Burning money: its window and brand, and an "i"', box.startsWith(' Burning money · settled 14 Oct–12 Nov · Ridhi i $95 on 3 term rows') && /data-pkwhy="sta-burn"/.test($('stBoxes').innerHTML), box.slice(0, 120));
+  const why = strip(C.PK_WHY['sta-burn']()), G = C.ngWasteFig('SP');
+  ok('…the "i": Burning money = the box ($95, 3 term rows), N-Gram\'s Waste = N-Gram\'s own figure ($345, 8 terms, 3 patterns)',
+    why.includes('Search Term Analysis · Burning money $95 (3 term rows)') && G.sp === 345 && why.includes(`N-Gram · Waste patterns $345 (${G.n} search terms, ${G.pats} patterns)`), why.slice(0, 300));
+  ok('…and names the window, the brand and the small terms neither counts', why.includes('settled 14 Oct–12 Nov · Ridhi, before each page\'s own filters') && why.includes('Neither counts the small terms ($13, not judged yet)'), why.slice(-300));
+  // N-Gram: the same two figures from the other side.
+  $('paneNgram').classList.remove('hide');
+  $('ngBrand').value = 'SP';
+  C.NGS.size = 1; C.NGS.min = 1;
+  C.renderNg();
+  const ng = strip($('ngBoxes').innerHTML);
+  ok('N-Gram: Waste patterns and Winner patterns say their window and brand; Waste has the "i"', ng.includes('Waste patterns · settled 14 Oct–12 Nov · Ridhi i 3 patterns $345 spend in 8 search terms')
+    && ng.includes('Winner patterns · settled 14 Oct–12 Nov · Ridhi ') && /data-pkwhy="ng-waste"/.test($('ngBoxes').innerHTML), ng.slice(0, 260));
+  ok('…its "i" opens the same answer as Search Term Analysis\'s', strip(C.PK_WHY['ng-waste']()) === why);
+  ok('…the box\'s figure is N-Gram\'s Waste figure in the answer', C.getNGLAST().filter(g => g.sp > 0).length > 0 && /\$345 spend/.test(ng));
+}
+{
+  const S = page(), { C, $ } = S;
+  C.setPlc(JSON.parse(JSON.stringify(NIGHTLY)));
+  $('plcBrand').value = 'SP';
+  $('panePlc').classList.remove('hide');
+  C.renderPlc();
+  C.renderPlx();
+  const P = C.getPlx();
+  const plcSp = P.camps.reduce((t, c) => t + c.sp, 0);
+  const msg = strip($('plcMsg').innerHTML);
+  ok(`Placement: ad spend ($${plcSp}) differs from Search Term Analysis's ($366): the data line names the gap, both figures, the days and why`, plcSp === 379
+    && msg.includes('Ad spend differs from Search Term Analysis\'s by $13 (3.6%): $379 here, Amazon\'s placement report for every campaign, against $366 there')
+    && msg.includes('over the same days (14 Oct – 12 Nov)') && msg.includes('Why: two separate Amazon reports'), msg.slice(0, 400));
+  // The same spend in both reports: no line.
+  C.ST.plc.d.SP.rows[4].sp -= 13; C.STS.stamp++;
+  C.renderPlx();
+  ok('…when the two reports agree (within $1), no line', C.getPlx().settled && C.getPlx().camps.reduce((t, c) => t + c.sp, 0) === 366 && !C.plxSpendDiff(C.getPlx()) && !/differs from Search Term Analysis/.test($('plcMsg').innerHTML), strip(C.plxSpendDiff(C.getPlx())));
+  const kpi = strip($('plxKpis').innerHTML);
+  ok('…the share and ACoS cards say their window and brand', /Top of Search share · settled 14 Oct–12 Nov · Ridhi [\d.]+%/.test(kpi) && /Top of Search ACoS · settled 14 Oct–12 Nov · Ridhi /.test(kpi), kpi.slice(0, 200));
+  const c30 = (/data-win="30"[^>]*>([\s\S]*?)<\/button>/.exec($('plcWinSeg').innerHTML) || [])[1];
+  ok('…the 30 days chip: "settled 14 Oct–12 Nov"', c30 === '30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>', c30);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -82,7 +82,8 @@
  *     batch: [keys] (a case of several lost / damaged items), note, reason, trail: [{ t, act, email, uid, person, dev }] }
  *   ('draft' = proof saved or ticked, no case yet: counts as none)
  *
- * Main functions: rbDay, rbValue, rbRates, rbDaysLeft, rbItems, rbStatus, rbDupCheck, rbProofOf, rbNeedsProof, rbLinkOk,
+ * Main functions: rbDay, rbValue, rbRates, rbDaysLeft, rbItems, rbStatus, rbClaimState (claim / wait / expired: the one rule
+ * of Overview, To Claim and Shipments), rbDupCheck, rbProofOf, rbNeedsProof, rbLinkOk,
  * rbBatchCheck, rbPeriod, rbOverview, rbWeekList, rbChart, rbMostLost, rbCaseText, rbDaysPill, rbPctClass, rbCsvLines. */
 
 const RB_DAY = 86400000;
@@ -351,7 +352,7 @@ function rbItems(data, recs, today) {
     const open = skus.filter(k => k.missing > 0);
     const known = open.filter(k => k.val.v != null);
     const first = skus[0];
-    const st = String(s.status || ''), stKnown = st !== '', closed = !stKnown || /^CLOSED$/i.test(st);
+    const st = String(s.status || ''), stKnown = st !== '', closed = rbInboundClosed(st);
     const days = Math.round((t0 - start) / RB_DAY);
     add({ brand: s.brand, type: 'inbound', itemKey: s.shipmentId, title: s.name || s.shipmentId, shipment: s, skus, allSkus: all,
       sku: skus.length === 1 ? first.sku : `${skus.length} SKUs`, asin: skus.length === 1 ? first.asin : '', fnsku: skus.length === 1 ? first.fnsku : '',
@@ -450,11 +451,31 @@ function rbStatus(item, rec, today) {
   if (rec && rec.status === 'archived') return 'archived';
   if ((rec && rec.status === 'paid') || item.paidAll) return 'paid';
   if (rec && rec.status === 'in_case') return 'in_case';
-  if (rbDaysLeft(item.deadline, t0) < 0) return 'expired';
-  if (item.type === 'inbound' && !item.closed) return 'wait';
-  if (t0 - item.event < rbWaitOf(item.type) * RB_DAY) return 'wait';
+  return rbClaimState(item, t0);
+}
+/* ONE CLAIM STATE for Overview, To Claim and Shipments (Stage 4: Shipments kept its own copy and called a shipment still
+ * Receiving claimable 15 days after delivery, while Overview and To Claim waited for Closed — one shipment claimable on one
+ * page and waiting on the two others). Amazon's Reconcile help: "A shipment can only be eligible for reconciliation when the
+ * status is Closed". For an item not paid, in a case or archived (rbStatus decides those first):
+ *   expired  past its deadline (the deadline day itself still open);
+ *   wait     an inbound shipment Amazon has not closed (a known status other than CLOSED), or still inside its wait: inbound
+ *            RB.WAIT.inbound days after the start, lost / damaged RB.WAIT.warehouse days after the event;
+ *   claim    otherwise.
+ * x: { type, closed (inbound: rbInboundClosed), event, deadline (day ms) }. → 'claim' | 'wait' | 'expired'. */
+function rbClaimState(x, today) {
+  const t0 = rbDay(today);
+  if (rbDaysLeft(x.deadline, t0) < 0) return 'expired';
+  if (x.type === 'inbound' && !x.closed) return 'wait';
+  if (t0 - x.event < rbWaitOf(x.type) * RB_DAY) return 'wait';
   return 'claim';
 }
+// The page kit's pieces (core/page-kit.js, first on the page: the tiles' window-and-scope tag, the chips' days, the "Why these
+// differ" i): f() drawn with them, or '' where the kit is not there (a bare test sandbox). Any other error still surfaces.
+function rbKit(f) {
+  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^pk\w+ is not defined/.test(e.message)) return ''; throw e; }
+}
+// An inbound shipment's status: closed for claiming? CLOSED, or not known ('': no waiting for a "closed" that never comes).
+const rbInboundClosed = st => /^(CLOSED)?$/i.test(String(st || '').trim());
 // Why this item may never get "Make case" (Amazon reads a second claim as abuse), or '' when nothing stands in the way.
 function rbDupCheck(item, rec) {
   if (rec && rec.status === 'in_case') return 'Already in case' + (rec.caseId ? ' ' + rec.caseId : '') + ': a second claim would be a duplicate';

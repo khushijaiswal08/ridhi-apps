@@ -118,7 +118,8 @@ if (require.main === module) (async () => {
     ok('the 7 × 24 cells add up to the totals (spend, sales, orders, clicks)', ['sp', 's', 'o', 'c'].every(k => Math.abs(sum(k) - A.tot[k]) < 1e-6) && A.tot.sp > 0);
     C.run(`$('paneDaypart').classList.remove('hide'); renderDaypart();`);
     const main = strip(C.els.dpMain.innerHTML);
-    ok('the boxes show those totals', main.includes('Ad spend ' + C.run(`staMoney0(${A.tot.sp})`)) && main.includes('Ad sales ' + C.run(`staMoney0(${A.tot.s})`)), main.slice(0, 200));
+    const boxHas = (l, v) => new RegExp(l + '(?: · [^$]*?)? ' + v.replace('$', '\\$')).test(main);   // Stage 4: " · calendar … · brand" after the label
+    ok('the boxes show those totals', boxHas('Ad spend', C.run(`staMoney0(${A.tot.sp})`)) && boxHas('Ad sales', C.run(`staMoney0(${A.tot.s})`)), main.slice(0, 200));
     ok('the ACoS box against target and break-even from Lists & settings', /ACoS [\d.]+% target 30\.0% · break-even 45\.0% \(Lists & settings\)/.test(main), main.slice(0, 300));
     ok('the heatmap says US Pacific and is 7 × 24', /US Pacific/.test(main) && (C.els.dpMain.innerHTML.match(/data-dpd="\d" data-dph="\d+"/g) || []).length === 168);
     ok('the data line: the hourly data\'s last day, US Pacific', /Hourly data Ridhi: to 1 Dec/.test(strip(C.els.dpDataLine.innerHTML)) && /US Pacific/.test(C.els.dpDataLine.innerHTML), strip(C.els.dpDataLine.innerHTML));
