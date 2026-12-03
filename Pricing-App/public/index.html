@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ================================================================================================
-     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 109 files of src/ joined into one page.
+     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 110 files of src/ joined into one page.
      The real, grouped source: Pricing-App/src/   (map and workflow: src/README.md)
        src/index.html   page markup        src/styles.css   stylesheet        src/app/ORDER   join order
        src/app/<group>/ the code, by group: core, research, sales, inventory, reimb, listing, ads
@@ -7921,6 +7921,118 @@
     .nc-kpi .val{font-size:20px}
   }
   @media (prefers-reduced-motion:reduce){ .nc-rules summary::before{transition:none} }
+  /* ================= THE PAGE KIT (core/page-kit.js, 3 Dec 2026) =================
+   * One look for every Advertising and Reimbursement page: the product (picture, title, ASIN linked + copy, SKU + copy),
+   * the details drawer on the right, "Where it runs", the action bar (Apply · Send to review · Add to bulk file), the
+   * Apply confirm, the message line, the Excel button, the colours (loss red · watch amber · good green · info blue ·
+   * no data grey hatched), the "coming" state and empty / loading / error. Tokens only: light and dark follow the theme. */
+  .pk-t{display:inline-block;padding:1px 7px;border-radius:var(--r-pill);font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap}
+  .pk-loss{background:var(--bad-bg);color:var(--bad-ink)}
+  .pk-watch{background:var(--rev-bg);color:var(--rev-ink)}
+  .pk-good{background:var(--accent-bg);color:var(--accent-ink)}
+  .pk-info{background:var(--brand-bg);color:var(--brand-ink)}
+  .pk-na{color:var(--faint);font-weight:500;background:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in srgb,var(--faint) 22%,transparent) 3px 4px)}
+  .pk-coming{opacity:.62;cursor:not-allowed;background:var(--chip);color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-ctl);padding:4px 10px;font-size:12.5px}
+  .pk-coming:hover{background:var(--chip);color:var(--muted)}
+  .pk-soon{display:inline-block;margin-left:4px;padding:0 6px;border-radius:var(--r-pill);background:var(--card);color:var(--faint);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .pk-state{padding:22px 16px;text-align:center;font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-card);background:var(--soft)}
+  .pk-state b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
+  .pk-state .pk-fix{margin-top:8px}
+  .pk-error{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));background:var(--bad-bg);color:var(--bad-ink)}
+  .pk-error b{display:inline;color:var(--bad-ink)}
+  .pk-spin{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:pkSpin .8s linear infinite}
+  @keyframes pkSpin{to{transform:rotate(360deg)}}
+
+  /* the product */
+  .pk-prod{display:flex;gap:10px;align-items:center;min-width:0}
+  .pk-pic{flex:0 0 40px;width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--chip);display:inline-flex;align-items:center;justify-content:center}
+  .pk-pic img{width:100%;height:100%;object-fit:contain;background:#fff}
+  .pk-nopic{color:var(--faint);font-weight:700;font-size:15px}
+  .pk-sm .pk-pic{flex-basis:30px;width:30px;height:30px}
+  .pk-pmid{min-width:0;flex:1}
+  .pk-ptitle{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46ch}
+  .pk-pids{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center}
+  .pk-asin{color:var(--brand-ink);font-variant-numeric:tabular-nums;text-decoration:none;border-bottom:1px dotted currentColor}
+  .pk-asin:hover{color:var(--brand)}
+  .pk-sku{font-variant-numeric:tabular-nums;color:var(--ink)}
+  button.pk-copy{background:none;border:0;padding:0 3px;min-height:0;height:auto;font-size:12px;line-height:1;color:var(--faint);cursor:pointer;box-shadow:none}
+  button.pk-copy:hover{color:var(--brand)}
+  button.pk-copy.pk-copied{color:var(--accent-ink)}
+  button.pk-copy:focus-visible{outline:2px solid var(--ring);outline-offset:1px;border-radius:4px}
+
+  /* the details drawer: on the right, over a dimmed page */
+  .pk-drawer{position:fixed;inset:0;z-index:45;display:flex;justify-content:flex-end}
+  .pk-drawer.hide{display:none}
+  .pk-dr-scrim{position:absolute;inset:0;background:rgba(10,14,22,.38)}
+  .pk-dr-panel{position:relative;width:min(980px,96vw);height:100%;background:var(--card);color:var(--ink);box-shadow:var(--sh-3);display:flex;flex-direction:column;animation:pkIn .18s ease-out}
+  @keyframes pkIn{from{transform:translateX(24px);opacity:.4}}
+  .pk-dr-head{display:flex;align-items:flex-start;gap:10px;padding:16px 20px 12px;border-bottom:1px solid var(--line)}
+  .pk-dr-tt{flex:1;min-width:0}
+  .pk-dr-tt h3{margin:0;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+  .pk-dr-sub{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .pk-dr-esc{font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:1px 5px;margin-top:6px;font-family:inherit}
+  button.pk-dr-x{flex:0 0 auto;width:34px;height:34px;min-height:0;padding:0;border-radius:var(--r-ctl);background:var(--chip);color:var(--ink);font-size:15px;border:0}
+  button.pk-dr-x:hover{background:var(--hover)}
+  .pk-drmsg{margin:0;padding:0 20px;font-size:12.5px;color:var(--brand-ink)}
+  .pk-drmsg:empty{display:none}
+  .pk-drmsg:not(:empty){padding:8px 20px;background:var(--brand-bg)}
+  .pk-dr-body{flex:1;overflow:auto;padding:14px 20px 28px}
+  .pk-dr-lead{margin-bottom:12px}
+  .pk-sec{margin-top:16px}
+  .pk-sec h4{margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .pk-sec-why .pk-secb{font-size:13.5px;line-height:1.55}
+  .pk-sec-act .pk-secb{padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--soft)}
+  .pk-figrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+  .pk-figrow > div{padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
+  .pk-figrow small{display:block;font-size:11px;color:var(--muted)}
+  .pk-figrow b{font-size:15px;font-variant-numeric:tabular-nums}
+  .pk-hist{list-style:none;margin:0;padding:0}
+  .pk-hist li{padding:6px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .pk-hist li small{display:block;color:var(--muted)}
+
+  /* where it runs */
+  .pk-wwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-ctl)}
+  table.pk-where{min-width:1180px;font-size:12px;border-collapse:collapse;width:100%}
+  table.pk-where th{position:sticky;top:0;background:var(--soft);font-size:11px;white-space:nowrap}
+  table.pk-where td,table.pk-where th{padding:5px 7px;vertical-align:top}
+  table.pk-where tr.pk-wr td{border-top:1px solid var(--line)}
+  table.pk-where tr.pk-wr7 td{color:var(--muted)}
+  table.pk-where .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pk-cn{font-weight:600;max-width:26ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pk-sub,.pk-states small,.pk-ract small{color:var(--muted)}
+  .pk-states{white-space:nowrap;line-height:1.9}
+  .pk-ract{min-width:190px}
+  .pk-ract select{width:100%;font-size:12px}
+  .pk-nowafter,.pk-rnote{display:block;margin-top:3px;line-height:1.35}
+  .pk-rnote{color:var(--rev-ink)}
+  .pk-ck{width:26px}
+
+  /* the action bar */
+  .pk-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  .pk-btns{display:inline-flex;flex-wrap:wrap;gap:6px}
+  .pk-what{color:var(--ink);font-weight:500}
+  .pk-locked{flex-basis:100%;color:var(--rev-ink);font-size:12px}
+  .pk-acts-sm .pk-locked{font-size:11.5px}
+  button.pk-apply[disabled]{opacity:.65}
+
+  /* the Apply confirm and the message line */
+  .pk-conf .modalbox{width:min(860px,96vw);max-height:90vh;overflow:auto}
+  .pk-confbody{max-height:52vh;overflow:auto;margin:10px 0}
+  .pk-conflist{width:100%;font-size:12.5px}
+  .pk-dim{color:var(--faint)}
+  .pk-note{font-size:12.5px;color:var(--muted)}
+  .pk-conf-btns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  .pk-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(720px,92vw);display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:var(--r-ctl);background:var(--ink);color:var(--card);box-shadow:var(--sh-3);font-size:13px}
+  .pk-toast.hide{display:none}
+  .pk-toast.pk-bad{background:var(--bad);color:#fff}
+  .pk-toast .sta-linkbtn{color:inherit;text-decoration:underline}
+  @media (max-width:760px){
+    .pk-dr-panel{width:100vw}
+    .pk-dr-head,.pk-dr-body{padding-left:14px;padding-right:14px}
+    .pk-ptitle{max-width:none}
+    .pk-dr-esc{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){ .pk-dr-panel,.pk-spin{animation:none} }
 </style>
 </head>
 <body>
@@ -11130,6 +11242,22 @@
       </div>
     </div>
   </div>
+  <!-- THE PAGE KIT (core/page-kit.js): one details drawer, one Apply confirm and one message line for every Advertising and Reimbursement page -->
+  <aside id="pkDrawer" class="pk-drawer hide" role="dialog" aria-modal="true" aria-labelledby="pkDrTitle">
+    <div class="pk-dr-scrim" data-pkclose="1"></div>
+    <div id="pkDrPanel" class="pk-dr-panel">
+      <div class="pk-dr-head"><div class="pk-dr-tt"><h3 id="pkDrTitle">Details</h3><div id="pkDrSub" class="pk-dr-sub"></div></div><kbd class="pk-dr-esc" aria-hidden="true">Esc</kbd><button type="button" id="pkDrClose" class="pk-dr-x" aria-label="Close details">&#x2715;</button></div>
+      <p id="pkDrMsg" class="pk-drmsg" role="status" aria-live="polite"></p>
+      <div id="pkDrBody" class="pk-dr-body"></div>
+    </div>
+  </aside>
+  <div id="pkConf" class="modal pk-conf hide" role="dialog" aria-modal="true" aria-labelledby="pkConfTitle"><div class="modalbox">
+    <h3 id="pkConfTitle">Apply to Amazon</h3>
+    <div id="pkConfBody" class="pk-confbody"></div>
+    <p id="pkConfNote" class="pk-note"></p>
+    <div class="pk-conf-btns"><button type="button" class="ghost" data-pkconf="cancel">Cancel</button><button type="button" class="ghost" id="pkConfDry" data-pkconf="dry">Dry run</button><button type="button" id="pkConfReal" data-pkconf="real" disabled>Apply for real</button></div>
+  </div></div>
+  <div id="pkToast" class="pk-toast hide" role="status" aria-live="polite"></div>
   </main>
 </div>
 
@@ -14576,6 +14704,772 @@ function stockInMap(rows) {
     if (p[0] + p[1] + p[2] > 0) out[row.sku] = p;
   });
   return out;
+}
+/* ============================== FILE: src/app/core/page-kit.js ============================== */
+/* ================= CORE · THE PAGE KIT (3 Dec 2026) =================
+ * Screens: none of its own. Every Advertising and Reimbursement page shows these the same way:
+ *   pkProduct  one product: picture, title, then "ASIN B0… (copy) · SKU … (copy)", the ASIN opening amazon.com/dp/ in a new tab.
+ *   pkDrawer   the details panel on the right: keyboard, Esc, focus kept inside, the Close button with no tooltip over it.
+ *              Sections always in this order: What Sellora recommends and why → Act → Where it runs → Numbers → Product → History.
+ *   pkWhere    "Where it runs": one row per campaign × ad group, from the entities and ad-group caches (never guessed), with
+ *              the window AND the last 7 days, and the right action for each state (pkRightAction), pre-filled and editable.
+ *   pkActions  one action bar: Apply to Amazon (Search Term Analysis's path: adsPost {ads:'apply', dryRun, calls}, a dry run
+ *              first, a confirm listing every change; locked → the missing steps shown, never hidden) · Send to review ·
+ *              Add to bulk file — each saying what it will do ("Pause 2 ads, enable 1 campaign").
+ *   pkExport   the ONE Excel download: a Summary sheet, then the rows as filtered and sorted, numbers as numbers, dates as
+ *              dates, no data left empty (never 0), header frozen with a filter. The writer is the bulk file's (moved here).
+ *   Formats, colours (loss red · watch amber · good green · info blue · no data grey hatched, never 0), the "coming" state
+ *   (greyed, "soon", a tooltip naming what it waits for, never hidden, never clickable), empty / loading / error states.
+ * Built from what was there: Search Term Analysis's review list and Apply path, Inventory Guard's drawer and per-item buttons,
+ * the bulk file's .xlsx writer (Listing Content's zip). Every page keeps its own model; the kit only draws and acts.
+ * Main names: pkProduct, pkDrawerOpen, pkWhereRows, pkWhereHtml, pkRightAction, pkActions, pkApplyItems, pkExport, pkXlsxBook. */
+
+/* ---------- formats: "—" for no data, never 0 ---------- */
+const PK_NA = '—';
+const pkEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// A figure that exists: a finite number (or a numeric string). null, '', undefined, NaN → no data.
+const pkHas = v => (typeof v === 'number' ? isFinite(v) : v != null && v !== '' && typeof v !== 'boolean' && isFinite(Number(v)));
+const PK_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Money: no decimals from $1,000, two below. Negative with a real minus.
+function pkMoney(v, sym) {
+  if (!pkHas(v)) return PK_NA;
+  const n = Number(v), a = Math.abs(n), s = n < 0 ? '−' : '', c = sym == null ? '$' : sym;
+  return s + c + (Math.round(a * 100) / 100 >= 1000 ? Math.round(a).toLocaleString('en-US') : a.toFixed(2));
+}
+// A percentage given in points (23.4 → "23.4%"). Infinity (spend, no sales) → "no sales".
+const pkPct = (v, d) => (v === Infinity ? 'no sales' : pkHas(v) ? Number(v).toFixed(d == null ? 1 : d) + '%' : PK_NA);
+const pkInt = v => (pkHas(v) ? Math.round(Number(v)).toLocaleString('en-US') : PK_NA);
+const pkUnits = v => (pkHas(v) ? pkInt(v) + ' unit' + (Math.round(Number(v)) === 1 ? '' : 's') : PK_NA);
+// Days of cover: Infinity is "no sales in the window", not a huge number.
+function pkDays(v) {
+  if (v === Infinity) return 'no sales';
+  if (!pkHas(v)) return PK_NA;
+  const n = Number(v), t = n < 10 && n % 1 ? n.toFixed(1) : String(Math.round(n));
+  return t + (t === '1' ? ' day' : ' days');
+}
+// 'YYYY-MM-DD' (or a time in ms) → "5 Dec", with the year when it is not this year (or asked for).
+function pkDay(iso, year) {
+  const s = typeof iso === 'number' ? new Date(iso).toISOString().slice(0, 10) : String(iso || '').slice(0, 10);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return PK_NA;
+  const y = Number(m[1]), show = year || y !== new Date().getUTCFullYear();
+  return `${Number(m[3])} ${PK_MON[Number(m[2]) - 1]}${show ? ' ' + y : ''}`;
+}
+// "25 Oct–23 Nov" (one year) or "25 Dec 2025–3 Jan 2026".
+function pkRange(from, to) {
+  if (!from && !to) return PK_NA;
+  if (!from || !to) return pkDay(from || to);
+  const one = String(from).slice(0, 4) === String(to).slice(0, 4);
+  return `${one ? pkDay(from, false).replace(/ \d{4}$/, '') : pkDay(from, true)}–${pkDay(to, !one || String(to).slice(0, 4) !== String(new Date().getUTCFullYear()))}`;
+}
+// One figure by type, for a cell.
+function pkFmt(t, v) {
+  if (t === 'money') return pkMoney(v);
+  if (t === 'pct') return pkPct(v);
+  if (t === 'int') return pkInt(v);
+  if (t === 'days') return pkDays(v);
+  if (t === 'date') return pkDay(v);
+  if (t === 'num') return pkHas(v) ? Number(v).toFixed(2) : PK_NA;
+  return v == null || v === '' ? PK_NA : pkEsc(v);
+}
+
+/* ---------- colours: one meaning each ---------- */
+// loss (red) · watch (amber) · good (green) · info (blue, also overstock) · na (grey hatched: no data, never 0)
+const PK_TONES = ['loss', 'watch', 'good', 'info', 'na'];
+const pkTone = (t, html, tip) => `<span class="pk-t pk-${PK_TONES.includes(t) ? t : 'na'}"${tip ? ` title="${pkEsc(tip)}"` : ''}>${html}</span>`;
+const pkNa = why => `<span class="pk-t pk-na" title="${pkEsc(why || 'No data')}">${PK_NA}</span>`;
+// A figure in a cell: "—" (hatched) when it does not exist, else formatted.
+const pkCell = (t, v, why) => (pkHas(v) || v === Infinity || (t === 'date' && v) ? pkFmt(t, v) : pkNa(why));
+
+/* ---------- "coming": greyed, "soon", says what it waits for; never hidden, never clickable ---------- */
+const pkComing = (label, waits, cls) => `<button type="button" class="pk-coming${cls ? ' ' + cls : ''}" aria-disabled="true" data-pkcoming="1" title="${pkEsc('Coming: waits for ' + waits)}">${pkEsc(label)} <span class="pk-soon">soon</span></button>`;
+
+/* ---------- empty · loading · error ---------- */
+const pkEmpty = (text, fix) => `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`;
+const pkLoading = text => `<div class="pk-state pk-loading" role="status" aria-busy="true"><span class="pk-spin" aria-hidden="true"></span>${pkEsc(text || 'Loading…')}</div>`;
+const pkError = (text, retry) => `<div class="pk-state pk-error" role="alert"><b>Could not load.</b> ${pkEsc(text || '')}${retry ? ` <button type="button" class="sta-linkbtn" ${retry}>Try again</button>` : ''}</div>`;
+
+/* ---------- the product ---------- */
+// The picture: the one given, else Image Manager's snapshot (Product Performance loads it), else a lettered tile.
+function pkImg(asin) {
+  try {
+    const x = typeof PX_IMG !== 'undefined' && PX_IMG ? PX_IMG[asin] : null;
+    if (x && x.u) return typeof imThumb === 'function' ? imThumb(x.u) : x.u;
+  } catch (e) { /* no pictures: the tile */ }
+  return '';
+}
+const pkAsinLink = a => `<a class="pk-asin" href="https://www.amazon.com/dp/${encodeURIComponent(a)}" target="_blank" rel="noopener" title="Open on Amazon (new tab)">${pkEsc(a)}</a>`;
+const pkCopy = (v, what) => `<button type="button" class="pk-copy" data-pkcopy="${pkEsc(v)}" aria-label="Copy ${pkEsc(what)} ${pkEsc(v)}" title="Copy ${pkEsc(what)}">⧉</button>`;
+/**
+ * The ONE way a product is shown. asin: one ASIN; sku: a SKU or a list (the first shown, "+N" after); title; img: a picture URL
+ * (optional). o: { parent, small, noPic }. Missing ASIN or SKU → "—", never left out.
+ */
+function pkProduct(asin, sku, title, img, o) {
+  o = o || {};
+  const a = String(asin || '').trim().toUpperCase();
+  const skus = (Array.isArray(sku) ? sku : [sku]).map(s => String(s == null ? '' : s).trim()).filter(Boolean);
+  const name = String(title || '').trim() || a || skus[0] || PK_NA;
+  const src = img || (a ? pkImg(a) : '');
+  const pic = o.noPic ? '' : src ? `<span class="pk-pic"><img src="${pkEsc(src)}" alt="" loading="lazy" decoding="async"></span>`
+    : `<span class="pk-pic pk-nopic" aria-hidden="true">${pkEsc(name.charAt(0).toUpperCase())}</span>`;
+  const ids = [a ? `ASIN ${pkAsinLink(a)}${pkCopy(a, 'ASIN')}` : `ASIN ${PK_NA}`,
+    skus.length ? `SKU <span class="pk-sku">${pkEsc(skus[0])}</span>${pkCopy(skus[0], 'SKU')}${skus.length > 1 ? ` <small title="${pkEsc(skus.join(', '))}">+${skus.length - 1}</small>` : ''}` : `SKU ${PK_NA}`];
+  if (o.parent && String(o.parent).toUpperCase() !== a) ids.push(`parent ${pkEsc(String(o.parent).toUpperCase())}`);
+  return `<div class="pk-prod${o.small ? ' pk-sm' : ''}">${pic}<div class="pk-pmid"><div class="pk-ptitle" title="${pkEsc(name)}">${pkEsc(name)}</div><div class="pk-pids">${ids.join(' · ')}</div></div></div>`;
+}
+// A product line for text (exports, confirm lists): "B0… · SKU".
+const pkProdText = (asin, sku) => [String(asin || '').toUpperCase() || PK_NA, (Array.isArray(sku) ? sku[0] : sku) || PK_NA].join(' · ');
+
+/* ---------- the details drawer ---------- */
+const PK_SECTIONS = [['why', 'What Sellora recommends and why'], ['act', 'Act'], ['where', 'Where it runs'], ['numbers', 'Numbers'], ['product', 'Product'], ['history', 'History']];
+const PK = { dr: null, acts: {}, where: {}, xl: {}, conf: null, toastT: 0 };
+const PK_FOCUS = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+// The sections present, in the fixed order (a page leaves out what does not apply, e.g. Product on a campaign).
+function pkDrawerBody(o) {
+  return (o.head ? `<div class="pk-dr-lead">${o.head}</div>` : '')
+    + PK_SECTIONS.filter(([k]) => o[k]).map(([k, t]) => `<section class="pk-sec pk-sec-${k}" data-pksec="${k}"><h4>${pkEsc((o.titles && o.titles[k]) || t)}</h4><div class="pk-secb" id="pkSec-${k}">${o[k]}</div></section>`).join('');
+}
+/**
+ * Open the drawer. o: { key, title, sub (html), head (html, e.g. pkProduct), why, act, where, numbers, product, history,
+ * titles: { section: own heading }, onClose }. Focus goes to Close; Esc closes; Tab stays inside; focus returns after.
+ */
+function pkDrawerOpen(o) {
+  const was = PK.dr;
+  PK.dr = { o, key: o.key || '', opener: was ? was.opener : (typeof document !== 'undefined' ? document.activeElement : null) };
+  $('pkDrTitle').textContent = o.title || 'Details';
+  $('pkDrSub').innerHTML = o.sub || '';
+  $('pkDrBody').innerHTML = pkDrawerBody(o);
+  $('pkDrawer').classList.remove('hide');
+  setTimeout(() => { try { $('pkDrClose').focus(); } catch (e) { /* no focus in a test */ } }, 0);
+}
+// Redraw one section (after a tick or a choice), keeping the rest.
+function pkDrawerSet(k, html) {
+  if (!PK.dr) return;
+  PK.dr.o[k] = html;
+  const el = $('pkSec-' + k);
+  if (el) el.innerHTML = html;
+}
+const pkDrawerIsOpen = key => !!PK.dr && !$('pkDrawer').classList.contains('hide') && (key == null || PK.dr.key === key);
+function pkDrawerClose() {
+  if (!PK.dr) return;
+  const d = PK.dr;
+  PK.dr = null;
+  $('pkDrawer').classList.add('hide');
+  if (d.o && typeof d.o.onClose === 'function') d.o.onClose();
+  try { if (d.opener && d.opener.focus) d.opener.focus(); } catch (e) { /* the opener was redrawn */ }
+}
+// Keyboard: Esc closes (the confirm first when it is open), Tab and Shift+Tab stay inside the open panel.
+function pkKeys(e) {
+  const conf = $('pkConf'), dr = $('pkDrawer');
+  const open = conf && !conf.classList.contains('hide') ? conf : dr && !dr.classList.contains('hide') ? dr : null;
+  if (!open) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (open === conf) pkConfClose(); else pkDrawerClose();
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  const f = [...open.querySelectorAll(PK_FOCUS)].filter(x => !x.closest || !x.closest('.hide'));
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1], at = document.activeElement;
+  if (e.shiftKey && (at === first || !open.contains(at))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (at === last || !open.contains(at))) { e.preventDefault(); first.focus(); }
+}
+
+/* ---------- where it runs: one row per campaign × ad group, from the caches ---------- */
+// The ten figures, each for the window and the last 7 days. Derived ones only from figures that exist.
+const PK_FIGS = [['i', 'Impr.', 'int'], ['c', 'Clicks', 'int'], ['ctr', 'CTR', 'pct'], ['sp', 'Spend', 'money'], ['s', 'Ad sales', 'money'],
+  ['o', 'Orders', 'int'], ['u', 'Units', 'int'], ['acos', 'ACoS', 'pct'], ['cpc', 'CPC', 'money'], ['cvr', 'CVR', 'pct']];
+function pkFigs(m) {
+  if (!m) return null;
+  const n = k => (pkHas(m[k]) ? Number(m[k]) : null);
+  const i = n('i'), c = n('c'), sp = n('sp'), s = n('s'), o = n('o'), u = n('u');
+  return { i, c, sp, s, o, u, ctr: i > 0 && c != null ? c / i * 100 : null, acos: s > 0 && sp != null ? sp / s * 100 : s === 0 && sp > 0 ? Infinity : null,
+    cpc: c > 0 && sp != null ? sp / c : null, cvr: c > 0 && o != null ? o / c * 100 : null };
+}
+// Sum figures (null stays null only when every part is null).
+function pkSumFigs(list) {
+  const out = {};
+  ['i', 'c', 'sp', 's', 'o', 'u'].forEach(k => {
+    const have = list.filter(m => m && pkHas(m[k]));
+    out[k] = have.length ? have.reduce((t, m) => t + Number(m[k]), 0) : null;
+  });
+  return out;
+}
+// Amazon's states, said one way: enabled / paused / archived, '' when not read.
+function pkState(v) {
+  const s = String(v == null ? '' : v).toUpperCase();
+  return s === 'E' || s === 'ENABLED' ? 'enabled' : s === 'P' || s === 'PAUSED' ? 'paused' : s === 'A' || s === 'ARCHIVED' ? 'archived' : '';
+}
+// The adGroup cache's letter for a product ad (backend adStateLetter_: A archived somewhere, c campaign paused, g ad group
+// paused, a ad paused, E all enabled) → the product ad's OWN state where it can be told: under a paused campaign or ad
+// group Amazon's letter does not say whether the ad itself is paused ('').
+const pkAdOwn = l => (l === 'E' ? 'enabled' : l === 'a' ? 'paused' : '');
+// The entities record of one brand (Search Term Analysis's cache), or null.
+function pkEnt(b) {
+  try { return (typeof ST !== 'undefined' && ST.ent && ST.ent.d && ST.ent.d[b]) || null; } catch (e) { return null; }
+}
+// Last 7 days per ad group (Search Term Analysis's stRecent, summed by ad group) → Map ag → figures. Empty when not read.
+function pkRecentByAg(b) {
+  const m = new Map();
+  try {
+    const rows = (typeof ST !== 'undefined' && ST.rec && ST.rec.d && ST.rec.d[b] && ST.rec.d[b].rows) || [];
+    rows.forEach(x => { const t = m.get(x.ag) || m.set(x.ag, { i: null, c: 0, sp: 0, s: 0, o: 0 }).get(x.ag); t.c += Number(x.c) || 0; t.sp += Number(x.sp) || 0; t.s += Number(x.s) || 0; t.o += Number(x.o) || 0; if (pkHas(x.i)) t.i = (t.i || 0) + Number(x.i); });
+  } catch (e) { /* no 7 days */ }
+  return m;
+}
+// The 7-day dates of stRecent (for the label), or ''.
+function pkRecentSpan(b) {
+  try { const p = ST.rec && ST.rec.d && ST.rec.d[b]; return p && (p.from || ST.rec.from) ? pkRange(p.from || ST.rec.from, p.to || ST.rec.to) : ''; } catch (e) { return ''; }
+}
+/**
+ * The rows of "Where it runs". spec: { brand, asins: [...] } for a product, or { brand, cids: [...] } for campaigns, plus
+ * optional stock: 'out' | 'back' | '' and paused: Set of 'ag|sku' Sellora paused for stock. Each row: { cid, cn, cpSt, ag, agn,
+ * agSt, sku, asin, own: { label, st }, bid, budget, w (window figures), d7 (7-day figures or null), d7Why, act (pkRightAction) }.
+ * Product rows read the advertised-product report (adGroup cache, its own window); the last 7 days exist per ad group only
+ * (search terms), so a product's 7 days are shown where its ad group advertises nothing else — else "—", and why.
+ */
+function pkWhereRows(spec) {
+  const b = spec.brand, E = pkEnt(b), cp = (E && E.cp) || {}, agE = (E && E.ag) || {};
+  let pack = null;
+  try { pack = (typeof ST !== 'undefined' && ST.ag && ST.ag[b]) || null; } catch (e) { pack = null; }
+  const rows = (pack && pack.rows) || [], rec = pkRecentByAg(b);
+  const agAsins = new Map();
+  rows.forEach(r => { const s = agAsins.get(r.ag) || agAsins.set(r.ag, new Set()).get(r.ag); s.add(String(r.a || '').toUpperCase()); });
+  const base = (cid, ag) => {
+    const c = cp[cid], g = agE[ag];
+    return { cid, ag, cn: c ? c[0] : (pack && pack.names && pack.names[cid]) || cid, agn: g ? g[1] : (pack && pack.names && pack.names[ag]) || ag,
+      cpSt: c ? pkState(c[1]) : '', agSt: g ? pkState(g[3]) : '', budget: c && pkHas(c[2]) ? Number(c[2]) : null, bid: g && pkHas(g[2]) ? { label: 'Default bid', v: Number(g[2]), t: 'money' } : null };
+  };
+  if (spec.asins) {
+    const want = new Set(spec.asins.map(a => String(a).toUpperCase()));
+    return rows.filter(r => want.has(String(r.a || '').toUpperCase())).map(r => {
+      const x = base(r.cid, r.ag), solo = (agAsins.get(r.ag) || new Set()).size === 1;
+      // the ad group's states from the letter when the entities record does not hold them
+      if (!x.cpSt) x.cpSt = r.st === 'c' ? 'paused' : ['E', 'a', 'g'].includes(r.st) ? 'enabled' : '';
+      if (!x.agSt) x.agSt = r.st === 'g' ? 'paused' : ['E', 'a'].includes(r.st) ? 'enabled' : '';
+      const own = r.st === 'A' ? (x.cpSt === 'archived' || x.agSt === 'archived' ? '' : 'archived') : pkAdOwn(r.st);
+      const d7 = solo ? rec.get(r.ag) || null : null;
+      const row = Object.assign(x, { sku: r.sku || '', asin: String(r.a || '').toUpperCase(), letter: r.st || '', own: { label: 'Product ad', st: own },
+        w: pkFigs(r), d7: pkFigs(d7), d7Why: d7 ? '' : solo ? 'No search terms in the last 7 days read for this ad group' : `The ad group advertises ${(agAsins.get(r.ag) || new Set()).size} products: the last 7 days are per ad group only` });
+      row.act = pkRightAction({ cp: row.cpSt, ag: row.agSt, ad: own, letter: r.st, stock: spec.stock || '', byStock: !!(spec.paused && spec.paused.has(r.ag + '|' + r.sku)) });
+      return row;
+    });
+  }
+  // Campaigns: one row per ad group the entities record (or the ad-group cache) knows in each.
+  const out = [];
+  (spec.cids || []).forEach(cid => {
+    const ags = new Set(Object.keys(agE).filter(g => String(agE[g][0]) === String(cid)));
+    rows.filter(r => String(r.cid) === String(cid)).forEach(r => ags.add(r.ag));
+    if (!ags.size) ags.add('');
+    ags.forEach(ag => {
+      const x = base(cid, ag), mine = rows.filter(r => r.ag === ag && String(r.cid) === String(cid));
+      const w = mine.length ? pkSumFigs(mine) : null, d7 = rec.get(ag) || null;
+      out.push(Object.assign(x, { sku: '', asin: '', own: { label: 'Ad group', st: x.agSt }, asins: [...new Set(mine.map(r => String(r.a || '').toUpperCase()))],
+        w: pkFigs(w), d7: pkFigs(d7), d7Why: d7 ? '' : 'No search terms in the last 7 days read for this ad group',
+        act: pkRightAction({ cp: x.cpSt, ag: x.agSt, ad: x.agSt, inCampaign: true }) }));
+    });
+  });
+  return out;
+}
+/**
+ * THE RIGHT ACTION FROM THE STATE (one row): { act, label, now, after, review, note, opts }. x: { cp, ag, ad (enabled /
+ * paused / archived / ''), letter (the adGroup cache's), stock: 'out' | 'back' | '', byStock (Sellora paused it for stock),
+ * inCampaign: false for a product in no campaign }. Amazon cannot enable an archived campaign: a new one is offered instead
+ * (review first). opts: the actions this row may be changed to (the choice stays the person's).
+ */
+const PK_ACT = { none: 'No change', 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad', 'enable-cp': 'Enable campaign', 'pause-cp': 'Pause campaign',
+  'enable-ag': 'Enable ad group', create: 'Create auto campaign' };
+function pkRightAction(x) {
+  const cp = x.cp || '', ag = x.ag || '', ad = x.ad || '', out = (act, now, after, o) => Object.assign({ act, label: PK_ACT[act], now, after, review: act === 'create', note: '' }, o || {});
+  const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : 'not read');
+  const nowTxt = `Campaign ${cp || 'not read'} · ad ${ad || (cp === 'paused' ? 'not read (campaign paused)' : ag === 'paused' ? 'not read (ad group paused)' : 'not read')}`;
+  let r;
+  if (x.inCampaign === false) r = out('create', 'In no campaign', 'In a new auto campaign (review first)');
+  else if (cp === 'archived' || ag === 'archived' || ad === 'archived') r = out('create', `${cap(cp === 'archived' ? 'campaign' : ag === 'archived' ? 'ad group' : 'product ad')} archived`, 'In a new auto campaign (review first)', { note: 'Amazon cannot enable what is archived' });
+  else if (x.stock === 'out' && ad !== 'paused' && (cp === 'enabled' || (cp === 'paused' && ad === 'enabled'))) r = out('pause-ad', nowTxt + ' · out of stock', 'Product ad paused');
+  else if (x.stock === 'out') r = out('none', nowTxt + ' · out of stock', 'Stays paused', { note: 'Out of stock: nothing to enable' });
+  else if (ad === 'paused' && cp === 'enabled' && ag !== 'paused') r = out('enable-ad', nowTxt, 'Product ad enabled', x.stock === 'back' && x.byStock ? { note: 'Back in stock: Sellora paused it for stock' } : {});
+  else if (cp === 'paused' && ad !== 'paused') r = out('enable-cp', nowTxt, 'Campaign enabled', ad ? {} : { note: 'The ad\'s own state is not read while its campaign is paused' });
+  else if (ag === 'paused' && cp === 'enabled') r = out('enable-ag', nowTxt + ' · ad group paused', 'Ad group enabled', { review: true, note: 'Review first: Apply has no ad-group call yet' });
+  else r = out('none', cp === 'enabled' && ad === 'enabled' ? 'Running' : nowTxt, 'No change', { note: cp && ad ? '' : 'A state is not read: nothing changed from a guess' });
+  // what this row may be switched to (never enabling what is archived, never pausing what is paused)
+  const opts = ['none'];
+  if (cp !== 'archived' && ag !== 'archived' && ad !== 'archived') {
+    if (ad !== 'paused' && x.inCampaign !== false) opts.push('pause-ad');
+    if (ad === 'paused') opts.push('enable-ad');
+    if (cp === 'paused') opts.push('enable-cp');
+    if (cp === 'enabled') opts.push('pause-cp');
+  }
+  opts.push('create');
+  if (!opts.includes(r.act)) opts.push(r.act);
+  r.opts = opts;
+  return r;
+}
+/**
+ * The "Where it runs" table: two lines per row (the window, then the last 7 days), the ten figures each, the states, bid,
+ * budget, and — with o.id — a tick and the right action (a select, pre-filled) per row. o: { id, win: 'label', d7: 'label',
+ * own: 'Product ad' | 'Keyword' | 'Target' | 'Ad group', act: false to leave the action column out }.
+ */
+function pkWhereHtml(rows, o) {
+  o = o || {};
+  if (!rows.length) return pkEmpty(o.empty || 'In no campaign that Sellora has read.', o.emptyFix || '');
+  if (o.id) PK.where[o.id] = rows;
+  const st = s => (s ? pkTone(s === 'enabled' ? 'good' : s === 'paused' ? 'watch' : 'loss', pkEsc(s.charAt(0).toUpperCase() + s.slice(1))) : pkNa('Not read'));
+  const acts = o.id && o.act !== false;
+  const figs = (m, why) => PK_FIGS.map(([k, , t]) => `<td class="num">${m ? pkCell(t, m[k], 'Not in this report') : pkNa(why)}</td>`).join('');
+  const head = `<thead><tr>${acts ? '<th class="pk-ck"><span class="sr-only">Tick</span></th>' : ''}<th>Campaign · ad group</th><th>States</th><th>${pkEsc(o.bidH || 'Bid')}</th><th class="num">Budget</th><th>Period</th>`
+    + PK_FIGS.map(([, h]) => `<th class="num">${h}</th>`).join('') + (acts ? '<th>Right action <small>(state now → after)</small></th>' : '') + '</tr></thead>';
+  const body = rows.map((r, i) => {
+    const a = r.act || {}, on = r.on != null ? r.on : a.act && a.act !== 'none';
+    const sel = acts ? `<select class="pk-wact" data-pkwact="${i}" data-pkid="${pkEsc(o.id)}" aria-label="Action for ${pkEsc(r.cn)}">${(a.opts || ['none']).map(k => `<option value="${k}"${k === (r.pick || a.act) ? ' selected' : ''}>${pkEsc(PK_ACT[k] || k)}</option>`).join('')}</select>` : '';
+    const lead = `${acts ? `<td class="pk-ck" rowspan="2"><input type="checkbox" data-pkwtick="${i}" data-pkid="${pkEsc(o.id)}"${on ? ' checked' : ''}${a.act === 'none' && !r.pick ? ' disabled' : ''} aria-label="Tick ${pkEsc(r.cn)}"></td>` : ''}`
+      + `<td rowspan="2"><div class="pk-cn" title="${pkEsc(r.cn)}">${pkEsc(r.cn)}</div><small class="pk-sub">${pkEsc(r.agn || '—')}${r.sku ? ' · ' + pkEsc(r.sku) : ''}</small></td>`
+      + `<td rowspan="2" class="pk-states"><small>Campaign</small> ${st(r.cpSt)}<br><small>Ad group</small> ${st(r.agSt)}${r.own && r.own.label !== 'Ad group' ? `<br><small>${pkEsc(r.own.label)}</small> ${st(r.own.st)}` : ''}</td>`
+      + `<td rowspan="2">${r.bid ? `<small>${pkEsc(r.bid.label)}</small> ${pkFmt(r.bid.t || 'money', r.bid.v)}` : pkNa('No bid on record')}</td>`
+      + `<td rowspan="2" class="num">${pkCell('money', r.budget, 'No budget on record')}${pkHas(r.used) ? `<br><small>${pkMoney(r.used)} used</small>` : ''}</td>`;
+    const actCell = acts ? `<td rowspan="2" class="pk-ract">${sel}<small class="pk-nowafter">${pkEsc(a.now || '')} → <b>${pkEsc(r.pick && r.pick !== a.act ? PK_ACT[r.pick] : a.after || '')}</b></small>${a.note ? `<small class="pk-rnote">${pkEsc(a.note)}</small>` : ''}${r.bulkNote ? `<small class="pk-rnote pk-bulknote">${pkEsc(r.bulkNote)}</small>` : ''}</td>` : '';
+    return `<tr class="pk-wr">${lead}<td><small>${pkEsc(o.win || 'Window')}</small></td>${figs(r.w, 'Not in the report')}${actCell}</tr>`
+      + `<tr class="pk-wr7"><td><small>${pkEsc(o.d7 || 'Last 7 days')}</small></td>${figs(r.d7, r.d7Why || 'No 7-day figures')}</tr>`;
+  }).join('');
+  return `<div class="pk-wwrap"><table class="xl pk-where">${head}<tbody>${body}</tbody></table></div>`;
+}
+// The rows of a where-table that are ticked, with their chosen action.
+function pkWhereTicked(id) {
+  return (PK.where[id] || []).map((r, i) => Object.assign({}, r, { i, pick: r.pick || (r.act && r.act.act) })).filter(r => (r.on != null ? r.on : r.act && r.act.act !== 'none') && r.pick && r.pick !== 'none');
+}
+
+/* ---------- the action bar: Apply to Amazon · Send to review · Add to bulk file ---------- */
+// What a list of changes will do: "Pause 2 ads, enable 1 campaign". Each change has act (or kind).
+const PK_VERB = { 'pause-ad': ['pause', 'ad'], 'enable-ad': ['enable', 'ad'], 'pause-cp': ['pause', 'campaign'], 'enable-cp': ['enable', 'campaign'],
+  'enable-ag': ['enable', 'ad group'], create: ['create', 'campaign'], 'bid-up': ['raise', 'bid'], 'bid-down': ['lower', 'bid'], bid: ['change', 'bid'],
+  neg: ['add', 'negative'], word: ['add', 'negative phrase'], pause: ['pause', 'keyword or target'], exact: ['add', 'exact keyword'], asinT: ['target', 'ASIN'],
+  iso: ['split', 'search term'], plc: ['change', 'placement modifier'], dp: ['set', 'hour schedule'] };
+function pkVerb(list) {
+  const n = new Map();
+  (list || []).forEach(x => { const k = x.act || x.kind; n.set(k, (n.get(k) || 0) + 1); });
+  const parts = [...n].map(([k, c]) => {
+    const v = PK_VERB[k];
+    if (!v) return `${c} change${c === 1 ? '' : 's'}`;
+    const noun = c === 1 ? v[1] : v[1] === 'keyword or target' ? 'keywords or targets' : v[1].replace(/(y)$/, 'ie') + 's';
+    return `${v[0]} ${c} ${noun}`;
+  });
+  const t = parts.join(', ');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Nothing ticked';
+}
+// What Apply still waits for (Search Term Analysis's steps), or [] when Apply is open.
+function pkLocked() {
+  try { return typeof staApplySteps === 'function' ? staApplySteps().filter(s => !s.ok) : [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }]; } catch (e) { return [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }]; }
+}
+/**
+ * One action bar. spec: { id, list: () => changes (each { act, what, where, now, after, bulkSkip? }), apply(list, dry) →
+ * { msg, results: [{ ok, what, would, error }] }, review(list) → msg, bulk(list) → msg, demo: () => bool, size: 'sm' }.
+ * Registered by id; the buttons are wired once, here. Locked Apply stays on screen with what it waits for.
+ */
+function pkActions(spec) {
+  PK.acts[spec.id] = spec;
+  return pkActionsHtml(spec.id);
+}
+function pkActionsHtml(id) {
+  const s = PK.acts[id];
+  if (!s) return '';
+  const list = s.list() || [], locked = pkLocked(), n = list.length, dis = n ? '' : ' disabled', sm = s.size === 'sm' ? ' sm' : '';
+  const noBulk = list.filter(x => x.bulkSkip).length;
+  return `<div class="pk-acts${sm ? ' pk-acts-sm' : ''}" data-pkacts="${pkEsc(id)}" role="group" aria-label="Actions">`
+    + `<span class="pk-btns">${locked.length
+      ? `<button type="button" class="pk-apply${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}" disabled>🔒 Apply to Amazon</button>`
+      : `<button type="button" class="pk-apply${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}"${dis}>Apply to Amazon</button>`}`
+    + `<button type="button" class="ghost${sm}" data-pkact="review" data-pkid="${pkEsc(id)}"${dis}>Send to review</button>`
+    + `<button type="button" class="ghost${sm}" data-pkact="bulk" data-pkid="${pkEsc(id)}"${n && noBulk < n ? '' : ' disabled'}${noBulk ? ` title="${pkEsc(noBulk + ' of these cannot go in the bulk file: ' + (list.find(x => x.bulkSkip) || {}).bulkSkip)}"` : ''}>Add to bulk file</button></span>`
+    + `<small class="pk-what">${n ? pkEsc(pkVerb(list)) : 'Nothing ticked'}${noBulk && noBulk < n ? ` · ${noBulk} not in the bulk file` : ''}</small>`
+    + (locked.length ? `<small class="pk-locked">Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}</small>` : '')
+    + '</div>';
+}
+// Redraw every bar of one id on screen (after a tick).
+function pkActionsRefresh(id) {
+  try { document.querySelectorAll(`[data-pkacts="${id}"]`).forEach(el => { el.outerHTML = pkActionsHtml(id); }); } catch (e) { /* tests */ }
+}
+// A message for the person: in the drawer when it is open, and in the line at the bottom of the screen.
+function pkMsg(text, bad) {
+  const t = $('pkToast');
+  t.innerHTML = `<span>${pkEsc(text)}</span><button type="button" class="sta-linkbtn" data-pktoastx="1">OK</button>`;
+  t.classList.toggle('pk-bad', !!bad);
+  t.classList.remove('hide');
+  clearTimeout(PK.toastT);
+  PK.toastT = setTimeout(() => t.classList.add('hide'), 12000);
+  if (PK.dr) { const el = $('pkDrMsg'); if (el) el.textContent = text; }
+  return text;
+}
+// Run one button of a bar.
+async function pkRun(id, what) {
+  const s = PK.acts[id];
+  if (!s) return '';
+  if (s.demo && s.demo()) return pkMsg(`${what === 'apply' ? 'Apply to Amazon' : what === 'review' ? 'Send to review' : 'The bulk file'} is off while the demo is on.`, true);
+  const list = s.list() || [];
+  if (!list.length) return pkMsg('Nothing ticked.', true);
+  if (what === 'apply') return pkConfOpen(id, list);
+  try {
+    const msg = what === 'review' ? await s.review(list) : await s.bulk(list.filter(x => !x.bulkSkip));
+    if (s.done) s.done(what);
+    return pkMsg(msg || 'Done.', /could not|fail|not /i.test(msg || ''));
+  } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review' : 'write the bulk file') + ': ' + (e.message || e), true); }
+}
+// The confirm: every change listed (product or campaign, now → after), a dry run first, then Apply for real.
+function pkConfOpen(id, list) {
+  const locked = pkLocked();
+  if (locked.length) return pkMsg('Apply is locked — waiting for: ' + locked.map(x => x.s).join(', '), true);
+  PK.conf = { id, list, dry: null, busy: false };
+  $('pkConfTitle').textContent = `Apply to Amazon — ${pkVerb(list)}`;
+  $('pkConfBody').innerHTML = `<table class="xl pk-conflist"><thead><tr><th>Change</th><th>Where</th><th>Now → after</th><th>Dry run</th></tr></thead><tbody>${list.map((x, i) =>
+    `<tr><td>${pkEsc(x.what || PK_ACT[x.act] || x.act)}</td><td>${pkEsc(x.where || '')}</td><td><small>${pkEsc(x.now || '')} → <b>${pkEsc(x.after || '')}</b></small></td><td id="pkConfR${i}" class="pk-dim">not run</td></tr>`).join('')}</tbody></table>`;
+  $('pkConfNote').textContent = 'Dry run first: Amazon is asked, nothing changes. Then Apply for real — each change keeps an undo in the review list.';
+  $('pkConfReal').disabled = true;
+  $('pkConfDry').disabled = false;
+  $('pkConf').classList.remove('hide');
+  setTimeout(() => { try { $('pkConfDry').focus(); } catch (e) { /* tests */ } }, 0);
+  return '';
+}
+function pkConfClose() {
+  PK.conf = null;
+  $('pkConf').classList.add('hide');
+}
+async function pkConfGo(dry) {
+  const C = PK.conf;
+  if (!C || C.busy) return null;
+  const s = PK.acts[C.id];
+  C.busy = true;
+  $('pkConfDry').disabled = $('pkConfReal').disabled = true;
+  $('pkConfNote').textContent = dry ? 'Asking Amazon (dry run)…' : 'Applying at Amazon…';
+  let res;
+  try { res = await s.apply(C.list, dry); } catch (e) { res = { msg: 'Could not apply: ' + (e.message || e), results: [] }; }
+  C.busy = false;
+  // each answer on its own change (a change whose ids are not on record has no call, and says so)
+  const seen = new Set();
+  (res.results || []).forEach((r, k) => {
+    const i = r.it ? C.list.findIndex(ch => ch.item && ch.item.id === r.it.id) : k;
+    if (i < 0) return;
+    seen.add(i);
+    const el = $('pkConfR' + i);
+    if (el) el.innerHTML = r.ok ? pkTone('good', pkEsc(dry ? 'would apply' : 'applied')) : pkTone('loss', pkEsc(r.error || 'failed'));
+  });
+  C.list.forEach((ch, i) => { const el = $('pkConfR' + i); if (!seen.has(i) && el) el.innerHTML = pkTone('na', 'no call: ' + pkEsc(ch.noCall || 'its ids are not on record')); });
+  if (dry) {
+    C.dry = res;
+    const okN = (res.results || []).filter(r => r.ok).length;
+    $('pkConfNote').textContent = res.msg || '';
+    $('pkConfReal').disabled = !okN;
+    $('pkConfDry').disabled = false;
+  } else {
+    pkConfClose();
+    if (s.done) s.done('apply');
+    pkMsg(res.msg || 'Done.', !(res.results || []).some(r => r.ok));
+  }
+  return res;
+}
+/**
+ * Apply review items at Amazon — the path every page shares (moved from Inventory Guard, which took it from Search Term
+ * Analysis): locked → nothing sent, the missing steps said; else each item is saved approved by this person, then
+ * applying → applied (or approved after a dry run, or failed with Amazon's answer), every move a trail step and an undo kept.
+ * items: review items (kinds staApiCall knows; 'plc' folded per campaign). dry: ask Amazon only.
+ */
+async function pkApplyItems(items, dry) {
+  await staApplyCfg();
+  if (!staApplyOn()) return { msg: 'Apply is not switched on yet — ' + staApplyWhy(), results: [] };
+  const me = String(ME.email || ''), ready = [], calls = [];
+  for (const it of items) {
+    const call = it.kind === 'plc' ? true : staApiCall(it);
+    if (!call) continue;
+    Object.assign(it, { status: 'approved', approvedBy: me, approvedAt: Date.now() });
+    it.trail = (it.trail || []).concat([ppchEvent('approved')]);
+    await staRlSave(it);
+    ready.push(it);
+    if (call !== true) calls.push({ ids: [it.id], brand: it.brand, call });
+  }
+  staApiPlcFold(ready).forEach(p => calls.push(p));
+  if (!calls.length) return { msg: 'Nothing to apply: the ids these changes need are not in Amazon\'s record yet.', results: [] };
+  const real = !dry && !ADS_CFG.dryRun;
+  for (const it of ready) await staRlMove(it, ['approved'], { status: 'applying', applyBy: me, applyAt: Date.now() });
+  let ans;
+  try { ans = await adsPost({ ads: 'apply', dryRun: !real, calls: calls.map(c => ({ ids: c.ids, brand: c.brand, call: c.call })) }); } catch (e) { ans = { ok: false, error: e.message || String(e) }; }
+  const got = (ans && ans.results) || [], results = [];
+  for (const c of calls) {
+    const r = got.find(y => y.ids && y.ids[0] === c.ids[0]) || { ok: false, error: (ans && ans.error) || 'no answer for it' };
+    for (const id of c.ids) {
+      const it = ready.find(y => y.id === id);
+      if (!it) continue;
+      if (r.ok && real) await staRlMove(it, ['applying'], { status: 'applied', appliedAt: Date.now(), amz: r.amz || null, undoCall: c.call.undo || null });
+      else if (r.ok) await staRlMove(it, ['applying'], { status: 'approved', dryRunAt: Date.now(), dryRun: r.would || 'ok' });
+      else await staRlMove(it, ['applying'], { status: 'failed', err: String(r.error || 'failed').slice(0, 300) });
+      results.push({ it, ok: !!r.ok, would: r.would || '', error: r.ok ? '' : String(r.error || 'failed') });
+    }
+  }
+  const ok = results.filter(x => x.ok).length;
+  return { real, results, msg: `${real ? '' : 'Dry run: '}${ok} of ${results.length} ${real ? 'applied at Amazon' : 'would apply'}.` };
+}
+/**
+ * A state change as a review item — Inventory Guard's shape (kind 'stock': its Amazon call and bulk row), for any page: r is a
+ * where-row { cid, ag, cn, agn, sku, asin }, act one of pause-ad · enable-ad · pause-cp · enable-cp · enable-ag · create.
+ * o: { reason (the page), why, budget, bid, card }. enable-ag has no Amazon call yet: it goes to review.
+ */
+function pkStateItem(b, r, act, o) {
+  o = o || {};
+  const sk = { act, card: o.card || o.reason || '', asin: r.asin || '', sku: r.sku || '', ful: o.ful == null ? null : o.ful, resume: '' };
+  const cn = act === 'create' ? `Sellora auto · ${typeof staBrandName === 'function' ? staBrandName(b) : b} · ${r.sku || r.asin}` : r.cn || '';
+  if (act === 'create') sk.create = { name: cn, budget: o.budget || 10, bid: o.bid || 0.5, sku: r.sku || '' };
+  return { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: b, kind: 'stock', reason: o.reason || 'stock',
+    key: `stk:${act}:${act === 'create' ? b + ':' + (r.sku || r.asin) : act.endsWith('-cp') ? r.cid : r.ag + ':' + (r.sku || '')}`,
+    term: r.sku || r.asin || cn, target: cn, cid: act === 'create' ? '' : r.cid || '', ag: act === 'create' ? '' : r.ag || '', cn, agn: r.agn || '', stock: sk,
+    what: `${PK_ACT[act] || act}${r.sku ? ' · ' + r.sku : ''}`, why: o.why || '',
+    status: 'review', by: typeof staWho === 'function' ? staWho(ME.email) : String(ME.email || ''), byEmail: ME.email || '', at: Date.now(),
+    trail: [typeof ppchEvent === 'function' ? ppchEvent('added', { reason: o.reason || 'stock' }) : { t: Date.now(), act: 'added' }] };
+}
+// The changes of a where-table, for an action bar: one per ticked row, with its review item and "now → after".
+function pkWhereChanges(id, b, o) {
+  return pkWhereTicked(id).map(r => {
+    const item = pkStateItem(b, r, r.pick, o);
+    const noCall = r.pick === 'enable-ag' ? 'no ad-group call yet: send it to review' : '';
+    const bulkSkip = r.pick === 'pause-ad' || r.pick === 'enable-ad' || r.pick === 'enable-ag' ? 'a product ad (or ad group) needs Amazon\'s Ad ID in the bulk sheet, which Sellora does not hold yet' : '';
+    return { act: r.pick, item, what: item.what, where: `${r.cn}${r.agn ? ' · ' + r.agn : ''}`, now: r.act ? r.act.now : '', after: r.pick === (r.act && r.act.act) ? r.act.after : PK_ACT[r.pick], noCall, bulkSkip };
+  });
+}
+// Send review items to the review list (each saved as Search Term Analysis saves its own).
+async function pkReviewItems(items) {
+  for (const it of items) await staRlSave(it);
+  return `${items.length} change${items.length === 1 ? '' : 's'} sent to the review list.`;
+}
+// The bulk file for review items: staBulkRow per item (kinds it does not know say why), one file per brand.
+async function pkBulkItems(items, tag) {
+  const pairs = [], skips = [];
+  items.forEach(x => {
+    const b = staBulkRow(x);
+    if (!b || b.skip) skips.push(`${x.what || x.term || x.cn}: ${(b && b.skip) || 'not in the bulk file'}`);
+    else (b.rows || [b.row]).forEach(row => pairs.push({ x, row }));
+  });
+  if (pairs.length) await staBulkFiles(pairs, tag || 'changes');
+  return `${pairs.length} row${pairs.length === 1 ? '' : 's'} in the bulk file${skips.length ? ` · ${skips.length} left out (${skips.slice(0, 2).join('; ')}${skips.length > 2 ? '…' : ''})` : ''}.`;
+}
+
+/* ---------- the Excel writer (the bulk file's, moved here from Search Term Analysis) ---------- */
+// An .xlsx of several sheets, on Listing Content's zip and XML helpers. Two kinds of sheet:
+//  · the bulk file's: { name, rows, fmt, total } — written byte for byte as before (fmt per column: 'money' 2 decimals,
+//    'pct' one decimal, ''; total: the last row bold; a cell may be { v, f });
+//  · typed (the page kit's): { name, cols: [{ h, t }], rows } — t: money (#,##0.00) · pct (points in, shown as %) · int ·
+//    num · date ('YYYY-MM-DD' or ms → an Excel date) · text; a cell may be { v, t }. Empty / null / NaN / Infinity → no cell.
+//    The heading bold and frozen, a filter on it, widths from the text.
+const PK_XL_EPOCH = Date.UTC(1899, 11, 30);
+function pkXlDate(v) {
+  const s = typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : String(v || '').slice(0, 10);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? (Date.UTC(+m[1], +m[2] - 1, +m[3]) - PK_XL_EPOCH) / 864e5 : null;
+}
+const pkSheetName = (s, used) => {
+  let n = String(s || 'Sheet').replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Sheet';
+  let k = 2;
+  while (used.has(n.toLowerCase())) n = n.slice(0, 28) + ' ' + k++;
+  used.add(n.toLowerCase());
+  return n;
+};
+function pkXlsxBook(sheets) {
+  const typed = sheets.some(sh => sh.cols);
+  const fancy = !typed && sheets.some(sh => sh.fmt);
+  const x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  // --- the bulk file's sheets (unchanged) ---
+  const styleOf = (sh, v, i, own) => {
+    const bold = i === 0 || (sh.total && i === sh.rows.length - 1);
+    const f = sh.fmt && i > 0 && typeof v === 'number' ? own || sh.fmt[sh._j] : '';
+    return f === 'money' ? (bold ? 3 : 2) : f === 'pct' ? (bold ? 5 : 4) : bold ? 1 : 0;
+  };
+  const cell = (sh, v0, ref, i) => {
+    const own = v0 && typeof v0 === 'object' ? v0.f : '', v = v0 && typeof v0 === 'object' ? v0.v : v0;
+    const s0 = styleOf(sh, v, i, own), st = s0 ? ` s="${s0}"` : '';
+    if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${st}><v>${v}</v></c>`;
+    const s = String(v == null ? '' : v);
+    if (s === '') return '';
+    return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${lcXml(s)}</t></is></c>`;
+  };
+  // --- typed sheets: styles 0 plain, 1 bold heading, 2 money, 3 percent, 4 whole number, 5 two decimals, 6 date ---
+  const TS = { money: 2, pct: 3, int: 4, num: 5, date: 6 };
+  const tcell = (v0, t0, ref) => {
+    const t = v0 && typeof v0 === 'object' && !Array.isArray(v0) ? v0.t || t0 : t0, v = v0 && typeof v0 === 'object' && !Array.isArray(v0) ? v0.v : v0;
+    if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '';
+    if (t === 'date') { const d = pkXlDate(v); return d == null ? `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${lcXml(v)}</t></is></c>` : `<c r="${ref}" s="6"><v>${d}</v></c>`; }
+    if (TS[t] && pkHas(v)) return `<c r="${ref}" s="${TS[t]}"><v>${t === 'pct' ? parseFloat((Number(v) / 100).toPrecision(12)) : Number(v)}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${lcXml(String(v))}</t></is></c>`;
+  };
+  const widths = sh => sh.cols.map((c, j) => {
+    const len = Math.max(String(c.h).length * 1.1, ...sh.rows.slice(0, 500).map(r => { const v = r[j] && typeof r[j] === 'object' ? r[j].v : r[j]; return v == null ? 0 : c.t === 'date' ? 11 : typeof v === 'number' ? String(Math.round(v)).length + 4 : String(v).length; }));
+    return Math.min(60, Math.max(8, Math.ceil(len + 2)));
+  });
+  const sheetXml = sh => {
+    if (sh.cols) {
+      const n = sh.rows.length + 1, last = lcColName(Math.max(0, sh.cols.length - 1));
+      return x + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        + `<dimension ref="A1:${last}${n}"/>`
+        + (sh.freeze === false ? '' : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>')
+        + '<cols>' + widths(sh).map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols><sheetData>'
+        + `<row r="1">${sh.cols.map((c, j) => `<c r="${lcColName(j)}1" t="inlineStr" s="1"><is><t xml:space="preserve">${lcXml(c.h)}</t></is></c>`).join('')}</row>`
+        + sh.rows.map((r, i) => `<row r="${i + 2}">${sh.cols.map((c, j) => tcell(r[j], c.t, lcColName(j) + (i + 2))).join('')}</row>`).join('')
+        + '</sheetData>' + (sh.filter === false ? '' : `<autoFilter ref="A1:${last}${n}"/>`) + '</worksheet>';
+    }
+    let head = '';
+    if (sh.fmt) {
+      // Widths from the longest text in each column (money and decimals as shown), between 8 and 60 characters.
+      const n = Math.max(...sh.rows.map(r => r.length));
+      const w = [];
+      for (let j = 0; j < n; j++) {
+        const len = Math.max(...sh.rows.map((r, i) => {
+          const v = r[j] && typeof r[j] === 'object' ? r[j].v : r[j];
+          if (typeof v === 'number') return (sh.fmt[j] === 'money' ? v.toFixed(2) : sh.fmt[j] === 'pct' ? v.toFixed(1) : String(v)).length + 2;
+          return String(v == null ? '' : v).length * (i === 0 ? 1.1 : 1);
+        }));
+        w.push(Math.min(60, Math.max(8, Math.ceil(len + 2))));
+      }
+      head = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+        + '<cols>' + w.map((v, j) => `<col min="${j + 1}" max="${j + 1}" width="${v}" customWidth="1"/>`).join('') + '</cols>';
+    }
+    return x + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + head + '<sheetData>'
+      + sh.rows.map((cells, i) => `<row r="${i + 1}">${cells.map((v, j) => { sh._j = j; return cell(sh, v, lcColName(j) + (i + 1), i); }).join('')}</row>`).join('')
+      + '</sheetData></worksheet>';
+  };
+  const fonts = '<fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>'
+    + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+    + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>';
+  const xf = (fmt, font) => `<xf numFmtId="${fmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ' applyFont="1"' : ''}${fmt ? ' applyNumberFormat="1"' : ''}/>`;
+  const styles = x + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + (typed ? '<numFmts count="2"><numFmt numFmtId="164" formatCode="0.0%"/><numFmt numFmtId="165" formatCode="d mmm yyyy"/></numFmts>' + fonts
+      + '<cellXfs count="7">' + xf(0, 0) + xf(0, 1) + xf(4, 0) + xf(164, 0) + xf(3, 0) + xf(2, 0) + xf(165, 0) + '</cellXfs></styleSheet>'
+      : fancy ? '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>' + fonts
+        + '<cellXfs count="6">' + xf(0, 0) + xf(0, 1) + xf(4, 0) + xf(4, 1) + xf(164, 0) + xf(164, 1) + '</cellXfs></styleSheet>'
+        : fonts + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>');
+  const ids = sheets.map((sh, i) => i + 1);
+  // A filter on a typed sheet is named for Excel (_xlnm._FilterDatabase), so it opens with the filter buttons on.
+  const names = typed ? sheets.map((sh, i) => (sh.cols && sh.filter !== false ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${lcXml(sh.name).replace(/'/g, "''")}'!$A$1:$${lcColName(Math.max(0, sh.cols.length - 1))}$${sh.rows.length + 1}</definedName>` : '')).join('') : '';
+  return lcZip([
+    ['[Content_Types].xml', x + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+      + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      + ids.map(n => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
+      + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', x + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      + `<sheets>${sheets.map((sh, i) => `<sheet name="${lcXml(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${names ? `<definedNames>${names}</definedNames>` : ''}</workbook>`],
+    ['xl/_rels/workbook.xml.rels', x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + ids.map(n => `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`).join('')
+      + `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+  ].concat(sheets.map((sh, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh)]), [
+    ['xl/styles.xml', styles],
+  ]));
+}
+// Download an .xlsx made by pkXlsxBook; the link's URL is let go after 2 s.
+function pkXlsxSave(name, sheets) {
+  const blob = new Blob([pkXlsxBook(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return blob;
+}
+
+/* ---------- the Excel download of a page ---------- */
+const pkFilePart = s => String(s || '').replace(/[^A-Za-z0-9-]+/g, '') || 'All';
+/**
+ * The workbook of a page, as the screen shows it. spec: { page, brand, from, to, demo, sources: [[name, at]], filters:
+ * [[label, value]], totals: [[label, value, type]], sheets: [{ name, cols: [{ h, t }], rows }], note } → { name, sheets }.
+ * Sheet 1 "Summary": page, brand, window with dates, data as of per source, filters applied, rows per sheet, totals; then the
+ * page's sheets (rows exactly as filtered and sorted, every column). Demo data: DEMO in the file name and the Summary.
+ */
+function pkExportBook(spec) {
+  const today = typeof sdToday === 'function' ? sdToday() : new Date().toISOString().slice(0, 10);
+  const used = new Set(['summary']);
+  const sheets = (spec.sheets || []).map(sh => Object.assign({}, sh, { name: pkSheetName(sh.name, used) }));
+  const S = [['Page', spec.page], ['Brand', spec.brand || 'All'],
+    ['Window', spec.from || spec.to ? `${pkRange(spec.from, spec.to)}${spec.winNote ? ' · ' + spec.winNote : ''}` : (spec.winNote || 'No date window: as of today')]];
+  if (spec.from) S.push(['From', { v: spec.from, t: 'date' }]);
+  if (spec.to) S.push(['To', { v: spec.to, t: 'date' }]);
+  (spec.sources || []).forEach(([n, at]) => S.push([`Data as of · ${n}`, at ? String(at) : 'not read']));
+  const f = (spec.filters || []).filter(x => x[1] != null && x[1] !== '');
+  S.push(['Filters applied', f.length ? f.map(([l, v]) => `${l}: ${v}`).join(' · ') : 'none']);
+  sheets.forEach(sh => S.push([`Rows · ${sh.name}`, { v: sh.rows.length, t: 'int' }]));
+  (spec.totals || []).forEach(([l, v, t]) => S.push([l, { v, t: t || 'num' }]));
+  if (spec.note) S.push(['Note', spec.note]);
+  S.push(['Downloaded', `${today} by ${(typeof ME !== 'undefined' && ME && ME.email) || 'Sellora'}`]);
+  if (spec.demo) S.unshift(['DEMO', 'Demo data: made up to show the page, not your account']);
+  const name = ['Sellora', pkFilePart(spec.page), spec.demo ? 'DEMO' : '', pkFilePart(spec.brand || 'All'), spec.from || '', spec.to || (spec.from ? '' : today)].filter(Boolean).join('_') + '.xlsx';
+  return { name, sheets: [{ name: 'Summary', cols: [{ h: 'What', t: 'text' }, { h: 'Value', t: 'text' }], rows: S, filter: false }].concat(sheets) };
+}
+function pkExport(spec) {
+  const book = pkExportBook(spec);
+  pkXlsxSave(book.name, book.sheets);
+  return book;
+}
+// A page's "Download Excel" button and its spec (made when clicked, from what is on screen then).
+function pkExportBtn(page, specFn, id) {
+  PK.xl[page] = specFn;
+  return `<button type="button" class="ghost pk-xl"${id ? ` id="${pkEsc(id)}"` : ''} data-pkxl="${pkEsc(page)}">Download Excel</button>`;
+}
+const pkExportReg = (page, specFn) => { PK.xl[page] = specFn; };
+function pkExportRun(page) {
+  const fn = PK.xl[page];
+  if (!fn) return null;
+  try {
+    const spec = fn();
+    if (!spec) return pkMsg('Nothing to download yet: the page has not loaded its data.', true);
+    const book = pkExport(spec);
+    pkMsg(`Downloaded ${book.name}.`);
+    return book;
+  } catch (e) { return pkMsg('Could not write the Excel file: ' + (e.message || e), true); }
+}
+
+/* ---------- wiring: once, for every page ---------- */
+function pkClick(e) {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (!t) return;
+  const cp = t.closest('[data-pkcopy]');
+  if (cp) {
+    e.preventDefault();
+    const v = cp.dataset.pkcopy;
+    try { navigator.clipboard.writeText(v); } catch (x) { /* no clipboard: nothing copied */ }
+    cp.classList.add('pk-copied');
+    setTimeout(() => cp.classList.remove('pk-copied'), 900);
+    return;
+  }
+  if (t.closest('[data-pkclose]') || t.closest('#pkDrClose')) { pkDrawerClose(); return; }
+  if (t.closest('[data-pktoastx]')) { $('pkToast').classList.add('hide'); return; }
+  const cf = t.closest('[data-pkconf]');
+  if (cf) { const k = cf.dataset.pkconf; if (k === 'cancel') pkConfClose(); else pkConfGo(k === 'dry'); return; }
+  const a = t.closest('[data-pkact]');
+  if (a && !a.disabled) { pkRun(a.dataset.pkid, a.dataset.pkact); return; }
+  const xl = t.closest('[data-pkxl]');
+  if (xl) pkExportRun(xl.dataset.pkxl);
+}
+// A tick or a changed action in a where-table: the row and the bars of that id follow.
+function pkChange(e) {
+  const t = e.target;
+  if (!t || !t.dataset) return;
+  const id = t.dataset.pkid, rows = id ? PK.where[id] : null;
+  if (!rows) return;
+  if (t.dataset.pkwtick != null) { const r = rows[Number(t.dataset.pkwtick)]; if (r) r.on = !!t.checked; }
+  else if (t.dataset.pkwact != null) {
+    const r = rows[Number(t.dataset.pkwact)];
+    if (r) { r.pick = t.value; r.on = t.value !== 'none'; const ck = document.querySelector(`[data-pkwtick="${t.dataset.pkwact}"][data-pkid="${id}"]`); if (ck) { ck.disabled = t.value === 'none'; ck.checked = r.on; } }
+  } else return;
+  const s = PK.acts[id];
+  if (s && s.changed) s.changed();
+  pkActionsRefresh(id);
+}
+// "Coming" controls swallow the click before anything else sees it.
+function pkComingGuard(e) {
+  const c = e.target && e.target.closest ? e.target.closest('[data-pkcoming]') : null;
+  if (c) { e.preventDefault(); e.stopPropagation(); }
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', pkComingGuard, true);
+  document.addEventListener('click', pkClick);
+  document.addEventListener('change', pkChange);
+  document.addEventListener('keydown', pkKeys);
 }
 
 /* ####################################################################################################
@@ -58885,84 +59779,13 @@ function staBulkRow(x) {
 function staXlsx(sheet, rows) {
   return staXlsxBook([{ name: sheet, rows }]);
 }
-// An .xlsx of several sheets: [{ name, rows, fmt, total }]. A plain sheet (no fmt) is written as the bulk file always was.
-// fmt: one entry per column — 'money' (2 decimals), 'pct' (1 decimal) or '' — and the sheet then gets column widths from
-// its text and a frozen heading; total: the last row is a total, in bold. The heading is bold either way. A cell can be
-// { v, f } for a format of its own (a sheet of label and value pairs).
+// The writer of several sheets moved to the page kit (core/page-kit.js, pkXlsxBook / pkXlsxSave, 3 Dec 2026): every page's
+// Excel download and the bulk file share it. The bulk file's bytes are what they were (ngram-test checks them).
 function staXlsxBook(sheets) {
-  const fancy = sheets.some(sh => sh.fmt);
-  // Styles: 0 plain, 1 bold; with formats also 2 money, 3 bold money, 4 one decimal, 5 bold one decimal.
-  const styleOf = (sh, v, i, own) => {
-    const bold = i === 0 || (sh.total && i === sh.rows.length - 1);
-    const f = sh.fmt && i > 0 && typeof v === 'number' ? own || sh.fmt[sh._j] : '';
-    return f === 'money' ? (bold ? 3 : 2) : f === 'pct' ? (bold ? 5 : 4) : bold ? 1 : 0;
-  };
-  const cell = (sh, v0, ref, i) => {
-    const own = v0 && typeof v0 === 'object' ? v0.f : '', v = v0 && typeof v0 === 'object' ? v0.v : v0;
-    const s0 = styleOf(sh, v, i, own), st = s0 ? ` s="${s0}"` : '';
-    if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${st}><v>${v}</v></c>`;
-    const s = String(v == null ? '' : v);
-    if (s === '') return '';
-    return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${lcXml(s)}</t></is></c>`;
-  };
-  const x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const sheetXml = sh => {
-    let head = '';
-    if (sh.fmt) {
-      // Widths from the longest text in each column (money and decimals as shown), between 8 and 60 characters.
-      const n = Math.max(...sh.rows.map(r => r.length));
-      const w = [];
-      for (let j = 0; j < n; j++) {
-        const len = Math.max(...sh.rows.map((r, i) => {
-          const v = r[j] && typeof r[j] === 'object' ? r[j].v : r[j];
-          if (typeof v === 'number') return (sh.fmt[j] === 'money' ? v.toFixed(2) : sh.fmt[j] === 'pct' ? v.toFixed(1) : String(v)).length + 2;
-          return String(v == null ? '' : v).length * (i === 0 ? 1.1 : 1);
-        }));
-        w.push(Math.min(60, Math.max(8, Math.ceil(len + 2))));
-      }
-      head = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-        + '<cols>' + w.map((v, j) => `<col min="${j + 1}" max="${j + 1}" width="${v}" customWidth="1"/>`).join('') + '</cols>';
-    }
-    return x + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + head + '<sheetData>'
-      + sh.rows.map((cells, i) => `<row r="${i + 1}">${cells.map((v, j) => { sh._j = j; return cell(sh, v, lcColName(j) + (i + 1), i); }).join('')}</row>`).join('')
-      + '</sheetData></worksheet>';
-  };
-  const fonts = '<fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>'
-    + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
-    + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
-    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>';
-  const xf = (fmt, font) => `<xf numFmtId="${fmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ' applyFont="1"' : ''}${fmt ? ' applyNumberFormat="1"' : ''}/>`;
-  const styles = x + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + (fancy ? '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>' + fonts
-      + '<cellXfs count="6">' + xf(0, 0) + xf(0, 1) + xf(4, 0) + xf(4, 1) + xf(164, 0) + xf(164, 1) + '</cellXfs></styleSheet>'
-      : fonts + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>');
-  const ids = sheets.map((sh, i) => i + 1);
-  return lcZip([
-    ['[Content_Types].xml', x + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
-      + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-      + ids.map(n => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
-      + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
-    ['_rels/.rels', x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml', x + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      + `<sheets>${sheets.map((sh, i) => `<sheet name="${lcXml(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
-    ['xl/_rels/workbook.xml.rels', x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + ids.map(n => `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`).join('')
-      + `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-  ].concat(sheets.map((sh, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh)]), [
-    ['xl/styles.xml', styles],
-  ]));
+  return pkXlsxBook(sheets);
 }
-// Download an .xlsx made by staXlsxBook; the link's URL is let go after 2 s.
 function staXlsxSave(name, sheets) {
-  const blob = new Blob([staXlsxBook(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  return blob;
+  return pkXlsxSave(name, sheets);
 }
 // A file name from any text: without the characters a file name cannot hold.
 const staFileName = s => String(s == null ? '' : s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 120) || 'export';
@@ -64997,40 +65820,13 @@ async function igSend(list) {
   return `${n} change${n === 1 ? '' : 's'} sent to the review list (reason: stock).`;
 }
 /**
- * Apply the ticked rows at Amazon, Dayparting's way through Search Term Analysis's path: locked → nothing sent, the missing
- * steps said; else each becomes a review item (approved by this person), applying → applied / approved after a dry run /
- * failed, every move a trail step. dry: ask Amazon only.
+ * Apply the ticked rows at Amazon through the page kit's shared path (core/page-kit.js pkApplyItems, the Search Term Analysis
+ * path every page uses): locked → nothing sent, the missing steps said; else each becomes a review item approved by this
+ * person, applying → applied / approved after a dry run / failed, every move a trail step. dry: ask Amazon only.
  */
 async function igApply(list, dry) {
   if (IG.demo) return { msg: igDemoRefuse('Apply to Amazon'), results: [] };
-  await staApplyCfg();
-  if (!staApplyOn()) return { msg: 'Apply is not switched on yet — ' + staApplyWhy(), results: [] };
-  const me = String(ME.email || ''), items = [], calls = [];
-  for (const o of list) {
-    const it = igItem(IG.brand, o.r, o.p, o.card, 'approved');
-    const call = igApiCall(it);
-    if (!call) continue;
-    Object.assign(it, { approvedBy: me, approvedAt: Date.now() });
-    it.trail.push(ppchEvent('approved'));
-    await staRlSave(it);
-    items.push(it);
-    calls.push({ ids: [it.id], brand: it.brand, call });
-  }
-  if (!calls.length) return { msg: 'Nothing to apply: the ids these changes need are not in Amazon\'s record yet.', results: [] };
-  const real = !dry && !ADS_CFG.dryRun;
-  for (const it of items) await staRlMove(it, ['approved'], { status: 'applying', applyBy: me, applyAt: Date.now() });
-  let ans;
-  try { ans = await adsPost({ ads: 'apply', dryRun: !real, calls }); } catch (e) { ans = { ok: false, error: e.message || String(e) }; }
-  const got = (ans && ans.results) || [], results = [];
-  for (let i = 0; i < calls.length; i++) {
-    const it = items[i], r = got.find(y => y.ids && y.ids[0] === it.id) || { ok: false, error: (ans && ans.error) || 'no answer for it' };
-    if (r.ok && real) await staRlMove(it, ['applying'], { status: 'applied', appliedAt: Date.now(), amz: r.amz || null, undoCall: calls[i].call.undo || null });
-    else if (r.ok) await staRlMove(it, ['applying'], { status: 'approved', dryRunAt: Date.now(), dryRun: r.would || 'ok' });
-    else await staRlMove(it, ['applying'], { status: 'failed', err: String(r.error || 'failed').slice(0, 300) });
-    results.push({ it, ok: !!r.ok, would: r.would || '', error: r.ok ? '' : String(r.error || 'failed') });
-  }
-  const ok = results.filter(x => x.ok).length;
-  return { real, results, msg: `${real ? '' : 'Dry run: '}${ok} of ${results.length} ${real ? 'applied at Amazon' : 'would apply'}.` };
+  return pkApplyItems(list.map(o => igItem(IG.brand, o.r, o.p, o.card, 'approved')), dry);
 }
 // The bulk file for the ticked rows — works today, with no switch (one file per brand, Search Term Analysis's writer).
 async function igBulk(list) {

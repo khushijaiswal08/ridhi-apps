@@ -427,40 +427,13 @@ async function igSend(list) {
   return `${n} change${n === 1 ? '' : 's'} sent to the review list (reason: stock).`;
 }
 /**
- * Apply the ticked rows at Amazon, Dayparting's way through Search Term Analysis's path: locked → nothing sent, the missing
- * steps said; else each becomes a review item (approved by this person), applying → applied / approved after a dry run /
- * failed, every move a trail step. dry: ask Amazon only.
+ * Apply the ticked rows at Amazon through the page kit's shared path (core/page-kit.js pkApplyItems, the Search Term Analysis
+ * path every page uses): locked → nothing sent, the missing steps said; else each becomes a review item approved by this
+ * person, applying → applied / approved after a dry run / failed, every move a trail step. dry: ask Amazon only.
  */
 async function igApply(list, dry) {
   if (IG.demo) return { msg: igDemoRefuse('Apply to Amazon'), results: [] };
-  await staApplyCfg();
-  if (!staApplyOn()) return { msg: 'Apply is not switched on yet — ' + staApplyWhy(), results: [] };
-  const me = String(ME.email || ''), items = [], calls = [];
-  for (const o of list) {
-    const it = igItem(IG.brand, o.r, o.p, o.card, 'approved');
-    const call = igApiCall(it);
-    if (!call) continue;
-    Object.assign(it, { approvedBy: me, approvedAt: Date.now() });
-    it.trail.push(ppchEvent('approved'));
-    await staRlSave(it);
-    items.push(it);
-    calls.push({ ids: [it.id], brand: it.brand, call });
-  }
-  if (!calls.length) return { msg: 'Nothing to apply: the ids these changes need are not in Amazon\'s record yet.', results: [] };
-  const real = !dry && !ADS_CFG.dryRun;
-  for (const it of items) await staRlMove(it, ['approved'], { status: 'applying', applyBy: me, applyAt: Date.now() });
-  let ans;
-  try { ans = await adsPost({ ads: 'apply', dryRun: !real, calls }); } catch (e) { ans = { ok: false, error: e.message || String(e) }; }
-  const got = (ans && ans.results) || [], results = [];
-  for (let i = 0; i < calls.length; i++) {
-    const it = items[i], r = got.find(y => y.ids && y.ids[0] === it.id) || { ok: false, error: (ans && ans.error) || 'no answer for it' };
-    if (r.ok && real) await staRlMove(it, ['applying'], { status: 'applied', appliedAt: Date.now(), amz: r.amz || null, undoCall: calls[i].call.undo || null });
-    else if (r.ok) await staRlMove(it, ['applying'], { status: 'approved', dryRunAt: Date.now(), dryRun: r.would || 'ok' });
-    else await staRlMove(it, ['applying'], { status: 'failed', err: String(r.error || 'failed').slice(0, 300) });
-    results.push({ it, ok: !!r.ok, would: r.would || '', error: r.ok ? '' : String(r.error || 'failed') });
-  }
-  const ok = results.filter(x => x.ok).length;
-  return { real, results, msg: `${real ? '' : 'Dry run: '}${ok} of ${results.length} ${real ? 'applied at Amazon' : 'would apply'}.` };
+  return pkApplyItems(list.map(o => igItem(IG.brand, o.r, o.p, o.card, 'approved')), dry);
 }
 // The bulk file for the ticked rows — works today, with no switch (one file per brand, Search Term Analysis's writer).
 async function igBulk(list) {

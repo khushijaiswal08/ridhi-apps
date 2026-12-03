@@ -1,0 +1,285 @@
+/* THE PAGE KIT (core/page-kit.js, 3 Dec 2026): what every Advertising and Reimbursement page shows the same way, over the real
+ * files in one sandbox (the kit, Listing Content's zip helpers, and stand-ins for Search Term Analysis's Apply path).
+ *   node tests/page-kit-test.js
+ * Covers: the formats ("—" for no data, never 0; money without decimals from $1,000; dates and ranges); the colours; the
+ * "coming" state (greyed, soon, says what it waits for, swallows the click); empty / loading / error; pkProduct (ASIN linked to
+ * amazon.com/dp in a new tab, copy buttons, SKU, "—" when missing); the drawer (sections in their order, Esc, Tab kept inside,
+ * focus back, Close with no tooltip over it); Where it runs (states from the caches, the window and the 7 days, "—" and why);
+ * the right action for every state combination; the action bar (what it will do, locked → the steps shown, never hidden; demo
+ * refuses; bulk notes); the confirm (dry run first, every change listed, answers on their own change); the shared Apply
+ * (expect + undo, dry run, locked → nothing sent); the Excel download (Summary, typed cells, frozen heading, filter, DEMO,
+ * the file name, a well-formed workbook); and the wiring (ORDER, the markup, the styles). */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); } };
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
+const SRC = ['core/page-kit.js', 'listing/listing-content.js'].map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
+
+function makeEl(id) {
+  const cls = new Set(/^pk(Drawer|Conf|Toast)$/.test(id) ? ['hide'] : []);
+  const el = { id, value: '', checked: false, innerHTML: '', textContent: '', dataset: {}, style: {}, disabled: false, title: '', focused: 0,
+    classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c), toggle: (c, on) => { const v = on === undefined ? !cls.has(c) : !!on; if (v) cls.add(c); else cls.delete(c); return v; } },
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null, querySelector: () => null, querySelectorAll: () => [], focus() { el.focused++; G.active = el; }, closest: () => null, contains: () => true };
+  return el;
+}
+const G = { active: null };
+const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : stub()), apply: () => stub() });
+function app(o) {
+  o = o || {};
+  let STUBS = [];
+  for (let tries = 0; tries < 300; tries++) {
+    const els = {}, posts = [], saved = [], moves = [], files = [];
+    const $ = id => els[id] || (els[id] = makeEl(id));
+    const listeners = {};
+    const base = {
+      $, els, posts, saved, moves, files, console, Intl, Math, JSON, Promise, Set, Map, Number, String, Object, Array, isFinite, isNaN, Symbol, Proxy, Error, RegExp, Date,
+      TextEncoder, TextDecoder, Uint8Array, encodeURIComponent,
+      Blob: function (parts) { this.parts = parts; }, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+      setTimeout: (f, ms) => { if (!(ms > 1000)) Promise.resolve().then(f); return 0; }, clearTimeout() {},
+      document: { addEventListener: (k, f) => { (listeners[k] = listeners[k] || []).push(f); }, querySelector: () => null, querySelectorAll: () => [],
+        createElement: () => ({ click() { files.push(this.download); }, set href(v) {}, get href() { return 'blob:x'; } }), get activeElement() { return G.active; } },
+      navigator: { clipboard: { writeText: v => { base.copied = v; } } }, listeners,
+      ME: { email: 'asha.verma@example.com', admin: true },
+      sdToday: () => '2026-12-03',
+      // Search Term Analysis's Apply path, as stand-ins with the same contract
+      ADS_CFG: { on: !!o.on, dryRun: !!o.cfgDry, editor: !!o.on, route: !!o.on },
+      staApplySteps: () => [{ ok: !!o.on, s: 'the Apply switch', t: 'Apply switched on', who: 'Ravi' }, { ok: !!o.on, s: 'your Apply right', t: 'Your Apply right', who: 'an admin' }],
+      staApplyCfg: async () => ({}), staApplyOn: () => !!o.on, staApplyWhy: () => 'Waiting for: the Apply switch',
+      staApiCall: x => (x.noIds ? null : { method: 'PUT', path: '/sp/productAds', body: { x: x.id }, expect: { was: 'ENABLED' }, undo: { method: 'PUT', path: '/sp/productAds' } }),
+      staApiPlcFold: () => [], ppchEvent: act => ({ t: 1, act }), staWho: e => e, staBrandName: b => ({ SP: 'Ridhi', CPC: 'CPC' }[b] || b),
+      staRlSave: async it => { saved.push(JSON.parse(JSON.stringify(it))); }, staRlMove: async (it, from, set) => { moves.push(set.status); Object.assign(it, set); },
+      adsPost: async body => { posts.push(JSON.parse(JSON.stringify(body))); return { ok: true, results: body.calls.map(c => ({ ids: c.ids, ok: true, would: 'ok' })) }; },
+      staBulkRow: x => (x.noBulk ? { skip: 'no Ad ID' } : { row: { Entity: 'Campaign', 'Campaign ID': x.cid } }), staBulkFiles: async (pairs, tag) => { files.push(tag + ':' + pairs.length); },
+      ST: o.ST || { ag: {}, ent: null, rec: null },
+    };
+    STUBS.forEach(n => { if (!(n in base)) base[n] = stub(); });
+    const ctx = vm.createContext(base);
+    try {
+      vm.runInContext(SRC, ctx, { filename: 'page-kit.js' });
+      ctx.run = code => vm.runInContext(code, ctx);
+      return ctx;
+    } catch (e) {
+      const m = /^(\w+) is not defined/.exec(e.message);
+      if (!m || STUBS.includes(m[1])) throw e;
+      STUBS.push(m[1]);
+    }
+  }
+  throw new Error('too many stubs');
+}
+// The files of a stored zip (lcZip writes them uncompressed): { name: text }.
+function unzip(bytes) {
+  const out = {}, dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let p = 0;
+  while (p + 30 <= bytes.length && dv.getUint32(p, true) === 0x04034b50) {
+    const size = dv.getUint32(p + 18, true), nl = dv.getUint16(p + 26, true), xl = dv.getUint16(p + 28, true);
+    const name = new TextDecoder().decode(bytes.slice(p + 30, p + 30 + nl));
+    out[name] = new TextDecoder().decode(bytes.slice(p + 30 + nl + xl, p + 30 + nl + xl + size));
+    p += 30 + nl + xl + size;
+  }
+  return out;
+}
+// Well-formed XML: every tag closed in order, one root, no stray "&".
+function wellFormed(xml) {
+  const body = xml.replace(/^<\?xml[^>]*\?>/, '');
+  if (/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;)/.test(body)) return 'a bare &';
+  const stack = [];
+  for (const m of body.matchAll(/<(\/?)([A-Za-z_:][\w:.-]*)([^>]*?)(\/?)>/g)) {
+    if (m[4]) continue;
+    if (m[1]) { if (stack.pop() !== m[2]) return 'closes ' + m[2] + ' out of order'; } else stack.push(m[2]);
+  }
+  return stack.length ? 'left open: ' + stack.join(',') : '';
+}
+
+(async () => {
+  const C = app();
+  console.log('== formats: "—" for no data, never 0 ==');
+  ok('money: two decimals under $1,000, none from $1,000, a real minus', C.run(`[pkMoney(12.5), pkMoney(999.99), pkMoney(1000), pkMoney(2414.6), pkMoney(-35)].join('|')`) === '$12.50|$999.99|$1,000|$2,415|−$35.00');
+  ok('no data is "—" in every format — null, undefined, \'\', NaN — and 0 stays 0', C.run(`[pkMoney(null), pkPct(undefined), pkInt(''), pkDays(NaN), pkDay(''), pkMoney(0), pkInt(0)].join('|')`) === '—|—|—|—|—|$0.00|0');
+  ok('percent in points, one decimal; Infinity (spend, no sales) says so', C.run(`[pkPct(23.456), pkPct(0), pkPct(Infinity)].join('|')`) === '23.5%|0.0%|no sales');
+  ok('units and days: "1 unit", "3 days", "4.5 days", "no sales" for an infinite cover', C.run(`[pkUnits(1), pkUnits(1234), pkDays(1), pkDays(3), pkDays(4.5), pkDays(Infinity)].join('|')`) === '1 unit|1,234 units|1 day|3 days|4.5 days|no sales');
+  ok('dates: "5 Dec" this year, with the year otherwise; ranges "25 Oct–23 Nov", across years both years', C.run(`[pkDay('2026-12-05'), pkDay('2025-12-05'), pkRange('2026-10-25','2026-11-23'), pkRange('2025-12-25','2026-01-03')].join('|')`) === '5 Dec|5 Dec 2025|25 Oct–23 Nov|25 Dec 2025–3 Jan 2026', C.run(`pkRange('2025-12-25','2026-01-03')`));
+  ok('a missing figure in a cell is the grey hatched "—" with why, never 0', /class="pk-t pk-na" title="Not read">—</.test(C.run(`pkCell('money', null, 'Not read')`)) && C.run(`pkCell('int', 0)`) === '0');
+
+  console.log('== colours, coming, states ==');
+  ok('one class per meaning: loss · watch · good · info · no data', ['loss', 'watch', 'good', 'info', 'na'].every(t => C.run(`pkTone('${t}', 'x')`).includes(`pk-${t}`)) && C.run(`pkTone('nope', 'x')`).includes('pk-na'));
+  const coming = C.run(`pkComing('14 days', 'the backend\\'s 14-day report')`);
+  ok('"coming": greyed, a "soon" tag, the tooltip names what it waits for, aria-disabled (never hidden)', /class="pk-coming"/.test(coming) && /aria-disabled="true"/.test(coming) && />soon</.test(coming) && /title="Coming: waits for the backend&#39;s 14-day report"/.test(coming) && !/hide/.test(coming));
+  let stopped = 0;
+  C.run('pkComingGuard')({ target: { closest: s => (s === '[data-pkcoming]' ? {} : null) }, preventDefault() { stopped++; }, stopPropagation() { stopped++; } });
+  ok('…and its click goes nowhere (caught before any page sees it)', stopped === 2 && C.listeners.click.length === 2);
+  ok('empty, loading and error say so in words (role status / alert), the error with Try again', /role="status"/.test(C.run(`pkEmpty('No rows', '<b>fix</b>')`)) && /aria-busy="true"/.test(C.run(`pkLoading()`))
+    && /role="alert"[^]*Try again/.test(C.run(`pkError('timeout', 'data-x="1"')`)));
+
+  console.log('== the product ==');
+  const pr = C.run(`pkProduct('b0abc12345', ['SKU-1', 'SKU-2'], 'Linen <tablecloth>', '', { parent: 'B0PARENT01' })`);
+  ok('picture (a lettered tile without one), title, then ASIN · SKU', /class="pk-pic pk-nopic"/.test(pr) && strip(pr).startsWith('L Linen <tablecloth> ASIN B0ABC12345'), strip(pr));
+  ok('the ASIN links to amazon.com/dp/<ASIN> in a new tab (rel noopener)', /href="https:\/\/www\.amazon\.com\/dp\/B0ABC12345" target="_blank" rel="noopener"/.test(pr));
+  ok('copy buttons for the ASIN and the SKU', /data-pkcopy="B0ABC12345"/.test(pr) && /data-pkcopy="SKU-1"/.test(pr) && /aria-label="Copy SKU SKU-1"/.test(pr));
+  ok('more SKUs: "+1", the list in its tooltip; the parent named; text escaped', /\+1<\/small>/.test(pr) && /title="SKU-1, SKU-2"/.test(pr) && /parent B0PARENT01/.test(pr) && /Linen &lt;tablecloth&gt;/.test(pr));
+  const pr2 = C.run(`pkProduct('', '', '', 'https://m.media-amazon.com/images/I/x.jpg')`);
+  ok('no ASIN or SKU → "—" (never left out); a picture URL is shown', /ASIN —/.test(strip(pr2)) && /SKU —/.test(strip(pr2)) && /<img src="https:\/\/m\.media-amazon\.com\/images\/I\/x\.jpg"/.test(pr2));
+  C.run(`pkClick({ target: { closest: s => (s === '[data-pkcopy]' ? { dataset: { pkcopy: 'B0ABC12345' }, classList: { add() {}, remove() {} } } : null) }, preventDefault() {} })`);
+  ok('a copy click puts the text on the clipboard', C.copied === 'B0ABC12345');
+
+  console.log('== the details drawer ==');
+  C.run(`pkDrawerOpen({ key: 'k1', title: 'Linen tablecloth', sub: 'Ridhi', history: '<p>h</p>', why: '<p>w</p>', product: '<p>p</p>', act: '<p>a</p>', numbers: '<p>n</p>', where: '<p>wr</p>' })`);
+  const body = C.els.pkDrBody.innerHTML, order = [...body.matchAll(/data-pksec="(\w+)"/g)].map(m => m[1]);
+  ok('sections in this order: why → Act → Where it runs → Numbers → Product → History', order.join() === 'why,act,where,numbers,product,history', order);
+  ok('…with their headings', ['What Sellora recommends and why', 'Act', 'Where it runs', 'Numbers', 'Product', 'History'].every(h => body.includes(`<h4>${h}</h4>`)));
+  ok('open: shown, titled, focus on Close', !C.els.pkDrawer.classList.contains('hide') && C.els.pkDrTitle.textContent === 'Linen tablecloth' && (await new Promise(r => setTimeout(r, 0)), C.els.pkDrClose.focused === 1));
+  C.run(`pkDrawerOpen({ key: 'k2', title: 'B', why: '<p>w</p>', history: '<p>h</p>' })`);
+  ok('a section that does not apply is left out, the order kept', [...C.els.pkDrBody.innerHTML.matchAll(/data-pksec="(\w+)"/g)].map(m => m[1]).join() === 'why,history');
+  let prevented = 0;
+  C.run('pkKeys')({ key: 'Escape', preventDefault() { prevented++; } });
+  ok('Esc closes it', C.els.pkDrawer.classList.contains('hide') && prevented === 1 && C.run('PK.dr') === null);
+  // Tab kept inside: three focusable things, focus on the last → Tab goes to the first; on the first → Shift+Tab to the last.
+  C.run(`pkDrawerOpen({ title: 'T', why: 'x' })`);
+  const f = [makeEl('f1'), makeEl('f2'), makeEl('f3')];
+  C.els.pkDrawer.querySelectorAll = () => f;
+  f[2].focus();
+  C.run('pkKeys')({ key: 'Tab', shiftKey: false, preventDefault() {} });
+  const t1 = G.active === f[0];
+  C.run('pkKeys')({ key: 'Tab', shiftKey: true, preventDefault() {} });
+  ok('Tab and Shift+Tab stay inside the drawer', t1 && G.active === f[2]);
+  const html = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
+  const dr = html.slice(html.indexOf('<aside id="pkDrawer"'), html.indexOf('</aside>', html.indexOf('<aside id="pkDrawer"')));
+  ok('the drawer is a dialog on the right (aria-modal, labelled), its Close a button with a label and NO tooltip over it', /role="dialog" aria-modal="true" aria-labelledby="pkDrTitle"/.test(dr)
+    && /<button type="button" id="pkDrClose" class="pk-dr-x" aria-label="Close details">/.test(dr) && !/id="pkDrClose"[^>]*title=/.test(dr) && /<kbd class="pk-dr-esc"/.test(dr));
+  C.run(`pkDrawerClose()`);
+
+  console.log('== the right action from the state ==');
+  const ra = x => C.run(`pkRightAction(${JSON.stringify(x)})`);
+  ok('campaign enabled + product ad paused → Enable product ad', ra({ cp: 'enabled', ag: 'enabled', ad: 'paused' }).act === 'enable-ad');
+  ok('campaign paused + product ad enabled → Enable campaign', ra({ cp: 'paused', ag: 'enabled', ad: 'enabled' }).act === 'enable-cp');
+  ok('…or Pause product ad when stock says pause', ra({ cp: 'paused', ag: 'enabled', ad: 'enabled', stock: 'out' }).act === 'pause-ad');
+  const arch = ra({ cp: 'archived', ag: 'enabled', ad: 'enabled' });
+  ok('campaign archived → no enable (Amazon can\'t): Create campaign, review first', arch.act === 'create' && arch.review && !arch.opts.includes('enable-cp') && /cannot enable/.test(arch.note));
+  const none = ra({ inCampaign: false });
+  ok('in no campaign → Create auto campaign (review first)', none.act === 'create' && none.review && none.now === 'In no campaign');
+  ok('out of stock + enabled → Pause product ad', ra({ cp: 'enabled', ag: 'enabled', ad: 'enabled', stock: 'out' }).act === 'pause-ad');
+  const back = ra({ cp: 'enabled', ag: 'enabled', ad: 'paused', stock: 'back', byStock: true });
+  ok('back in stock + paused by Sellora → Enable product ad (said why)', back.act === 'enable-ad' && /Sellora paused it for stock/.test(back.note));
+  ok('out of stock + already paused → no change (nothing enabled into a stock-out)', ra({ cp: 'enabled', ag: 'enabled', ad: 'paused', stock: 'out' }).act === 'none');
+  const unk = ra({ cp: 'paused', ag: '', ad: '' });
+  ok('campaign paused, the ad\'s own state not read → Enable campaign, and it says the ad state is not read', unk.act === 'enable-cp' && /not read/.test(unk.note));
+  ok('running → no change; every choice written "state now → after"', ra({ cp: 'enabled', ag: 'enabled', ad: 'enabled' }).act === 'none' && ['now', 'after'].every(k => typeof back[k] === 'string' && back[k]));
+  ok('the choices never pause what is paused nor enable what is archived', !ra({ cp: 'enabled', ag: 'enabled', ad: 'paused' }).opts.includes('pause-ad') && !arch.opts.some(k => /^enable/.test(k)));
+
+  console.log('== where it runs: from the caches, never guessed ==');
+  const ST = { ag: { SP: { rows: [
+    { ag: 'AG1', cid: 'CP1', a: 'B0A1', sku: 'S1', i: 1000, c: 20, sp: 40, o: 4, s: 120, st: 'E' },
+    { ag: 'AG2', cid: 'CP2', a: 'B0A1', sku: 'S1', i: 500, c: 10, sp: 15, o: 0, s: 0, st: 'a' },
+    { ag: 'AG2', cid: 'CP2', a: 'B0A2', sku: 'S2', i: 0, c: 0, sp: 0, o: 0, s: 0, st: 'a' },
+    { ag: 'AG3', cid: 'CP3', a: 'B0A1', sku: 'S1', i: 9, c: 1, sp: 1, o: 0, s: 0, st: 'c' }] } },
+  ent: { d: { SP: { cp: { CP1: ['Ridhi · exact', 'ENABLED', 25], CP2: ['Ridhi · auto', 'ENABLED', 10], CP3: ['Ridhi · old', 'PAUSED', 5] },
+    ag: { AG1: ['CP1', 'Group 1', 0.75, 'ENABLED'], AG2: ['CP2', 'Group 2', 0.5, 'ENABLED'], AG3: ['CP3', 'Group 3', 0.6, 'ENABLED'] } } } },
+  rec: { from: '2026-11-26', to: '2026-12-02', d: { SP: { rows: [{ ag: 'AG1', t: 'linen', c: 5, sp: 9, o: 1, s: 30 }, { ag: 'AG1', t: 'cloth', c: 3, sp: 3, o: 0, s: 0 }, { ag: 'AG2', t: 'x', c: 2, sp: 2, o: 0, s: 0 }] } } } };
+  const W = app({ ST });
+  const wr = W.run(`pkWhereRows({ brand: 'SP', asins: ['B0A1'] })`);
+  ok('one row per campaign × ad group the product is in (3), with names from the entities record', wr.length === 3 && wr.map(r => r.cn).join('|') === 'Ridhi · exact|Ridhi · auto|Ridhi · old');
+  ok('states: campaign, ad group and the product ad\'s own (paused under a paused campaign: not read, not guessed)', wr[0].cpSt === 'enabled' && wr[0].own.st === 'enabled' && wr[1].own.st === 'paused' && wr[2].cpSt === 'paused' && wr[2].own.st === '');
+  ok('budget and the ad group\'s default bid from the record', wr[0].budget === 25 && wr[0].bid.v === 0.75);
+  ok('the window\'s figures with CTR, ACoS, CPC, CVR worked from them; units "—" (not in the report)', wr[0].w.i === 1000 && wr[0].w.ctr === 2 && Math.abs(wr[0].w.acos - 33.333) < 0.01 && wr[0].w.cpc === 2 && wr[0].w.cvr === 20 && wr[0].w.u === null);
+  ok('spend with no sales: ACoS is "no sales", not 0 and not "—"', wr[1].w.acos === Infinity);
+  ok('last 7 days where the ad group advertises only this product (AG1: the search terms summed)', wr[0].d7 && wr[0].d7.c === 8 && wr[0].d7.sp === 12 && wr[0].d7.s === 30);
+  ok('…"—" and why where it advertises more (AG2: 2 products)', wr[1].d7 === null && /advertises 2 products/.test(wr[1].d7Why));
+  ok('each row with its right action: enabled → none, ad paused → Enable product ad, campaign paused → Enable campaign', wr.map(r => r.act.act).join() === 'none,enable-ad,enable-cp');
+  const out = W.run(`pkWhereRows({ brand: 'SP', asins: ['B0A1'], stock: 'out' })`);
+  ok('out of stock: the running ad → Pause product ad', out[0].act.act === 'pause-ad');
+  const wh = W.run(`pkWhereHtml(pkWhereRows({ brand: 'SP', asins: ['B0A1'] }), { id: 'w1', win: '30 d · 3 Nov–2 Dec', d7: '7 d · 26 Nov–2 Dec' })`);
+  ok('the table: the ten figures, each for the window AND the last 7 days, labelled with their dates', ['Impr.', 'Clicks', 'CTR', 'Spend', 'Ad sales', 'Orders', 'Units', 'ACoS', 'CPC', 'CVR'].every(h => wh.includes(`<th class="num">${h}</th>`))
+    && (wh.match(/30 d · 3 Nov–2 Dec/g) || []).length === 3 && (wh.match(/7 d · 26 Nov–2 Dec/g) || []).length === 3);
+  ok('the right action pre-filled (a select per row) and written "now → after"', (wh.match(/<select class="pk-wact"/g) || []).length === 3 && /<option value="enable-ad" selected>/.test(wh) && /→ <b>Product ad enabled<\/b>/.test(wh));
+  ok('a row with nothing to do is not ticked (its tick off until an action is chosen)', /data-pkwtick="0" data-pkid="w1" disabled/.test(wh) && /data-pkwtick="1" data-pkid="w1" checked/.test(wh));
+  W.run(`pkChange({ target: { dataset: { pkid: 'w1', pkwact: '0' }, value: 'pause-ad' } })`);
+  const ch = W.run(`pkWhereChanges('w1', 'SP', { reason: 'test' })`);
+  ok('choosing another action ticks that row; the changes carry the review item and "now → after"', ch.length === 3 && ch[0].act === 'pause-ad' && ch[0].item.kind === 'stock' && ch[0].item.stock.act === 'pause-ad' && ch[0].where === 'Ridhi · exact · Group 1');
+  ok('a product ad cannot go in the bulk file (no Ad ID): said on the change', /Ad ID/.test(ch[0].bulkSkip) && ch.find(c => c.act === 'enable-cp').bulkSkip === '');
+  const cw = W.run(`pkWhereRows({ brand: 'SP', cids: ['CP2'] })`);
+  ok('campaign rows: its ad groups, the figures summed, the ASINs it advertises', cw.length === 1 && cw[0].agn === 'Group 2' && cw[0].w.sp === 15 && cw[0].asins.join() === 'B0A1,B0A2');
+
+  console.log('== the action bar ==');
+  const A = app();
+  A.run(`pkActions({ id: 'a1', list: () => [{ act: 'pause-ad' }, { act: 'pause-ad' }, { act: 'enable-cp' }], apply: async () => ({}), review: async l => 'sent ' + l.length, bulk: async l => 'bulk ' + l.length })`);
+  const bar = A.run(`pkActionsHtml('a1')`);
+  ok('each button says what it will do: "Pause 2 ads, enable 1 campaign"', strip(bar).includes('Pause 2 ads, enable 1 campaign'), strip(bar));
+  ok('locked: "🔒 Apply to Amazon" disabled, the missing steps shown on the bar (never hidden)', /data-pkact="apply"[^>]*disabled>🔒 Apply to Amazon/.test(bar) && /Apply is locked — waiting for: the Apply switch \(Ravi\), your Apply right \(an admin\)/.test(bar));
+  ok('Send to review and Add to bulk file work while Apply is locked', /data-pkact="review" data-pkid="a1">/.test(bar) && /data-pkact="bulk" data-pkid="a1">/.test(bar));
+  const U = app({ on: true });
+  U.run(`pkActions({ id: 'u1', list: () => [{ act: 'enable-ad', bulkSkip: 'no Ad ID' }, { act: 'enable-cp' }], apply: async () => ({}), review: async () => '', bulk: async l => 'bulk ' + l.length })`);
+  const ubar = U.run(`pkActionsHtml('u1')`);
+  ok('unlocked: Apply to Amazon open; a change the bulk file cannot carry is said ("1 not in the bulk file")', /data-pkact="apply" data-pkid="u1">Apply to Amazon/.test(ubar) && /1 not in the bulk file/.test(ubar) && !/locked/.test(ubar));
+  ok('the bulk file gets only what it can carry', (await U.run(`pkRun('u1', 'bulk')`)) === 'bulk 1');
+  ok('Send to review hands the list over and says what happened', (await A.run(`pkRun('a1', 'review')`)) === 'sent 3' && !A.els.pkToast.classList.contains('hide'));
+  A.run(`pkActions({ id: 'd1', list: () => [{ act: 'pause-ad' }], demo: () => true, apply: async () => ({}), review: async () => 'NO', bulk: async () => 'NO' })`);
+  const dm = []; for (const w of ['apply', 'review', 'bulk']) dm.push(await A.run(`pkRun('d1', '${w}')`));
+  ok('demo data: Apply, review and the file refuse ("off while the demo is on"), nothing handed over', dm.every(m => /off while the demo is on/.test(m)) && !dm.includes('NO'), dm);
+  A.run(`pkActions({ id: 'e1', list: () => [], apply: async () => ({}), review: async () => '', bulk: async () => '' })`);
+  ok('nothing ticked: the buttons are off and say so', /Nothing ticked/.test(A.run(`pkActionsHtml('e1')`)) && (A.run(`pkActionsHtml('e1')`).match(/disabled/g) || []).length >= 3);
+
+  console.log('== the confirm: a dry run first, every change listed ==');
+  const P = app({ on: true });
+  P.run(`var ITEMS = [pkStateItem('SP', { cid: 'CP1', ag: 'AG1', cn: 'Ridhi · exact', agn: 'Group 1', sku: 'S1', asin: 'B0A1' }, 'pause-ad', { reason: 'test' }),
+    Object.assign(pkStateItem('SP', { cid: 'CP2', ag: 'AG2', cn: 'Ridhi · auto', sku: 'S2' }, 'enable-ad', { reason: 'test' }), { noIds: true })];
+    pkActions({ id: 'c1', list: () => ITEMS.map(it => ({ act: it.stock.act, item: it, what: it.what, where: it.cn, now: 'Ad enabled', after: 'Ad paused', noCall: it.noIds ? 'its ids are not on record' : '' })),
+      apply: (l, dry) => pkApplyItems(l.map(c => c.item), dry), review: async () => '', bulk: async () => '' })`);
+  P.run(`pkRun('c1', 'apply')`);
+  const cb = P.els.pkConfBody.innerHTML;
+  ok('Apply opens the confirm listing every change: what, where, now → after', !P.els.pkConf.classList.contains('hide') && (cb.match(/<tr>/g) || []).length === 3 && /Pause product ad · S1/.test(cb) && /Ad enabled → <b>Ad paused<\/b>/.test(cb));
+  ok('"Apply for real" is off until a dry run answered', P.els.pkConfReal.disabled === true && /Pause 1 ad, enable 1 ad/.test(P.els.pkConfTitle.textContent));
+  const dry = await P.run(`pkConfGo(true)`);
+  ok('the dry run asks Amazon only (dryRun: true), every call with expect and undo', P.posts.length === 1 && P.posts[0].ads === 'apply' && P.posts[0].dryRun === true && P.posts[0].calls.every(c => c.call.expect && c.call.undo));
+  ok('…each answer on its own change; one with no ids says "no call"', /would apply/.test(P.els.pkConfR0.innerHTML) && /no call: its ids are not on record/.test(P.els.pkConfR1.innerHTML) && P.els.pkConfReal.disabled === false && dry.results.length === 1);
+  await P.run(`pkConfGo(false)`);
+  ok('then for real (dryRun: false): applied, with an undo kept; the confirm closes', P.posts[1].dryRun === false && P.moves.includes('applied') && P.els.pkConf.classList.contains('hide'));
+  ok('each item saved approved by this person first (a trail step), as the review list keeps it', P.saved.length >= 1 && P.saved.every(x => x.status === 'approved' && x.approvedBy === 'asha.verma@example.com' && x.trail.some(t => t.act === 'approved')));
+  const L = app();
+  const lres = await L.run(`pkApplyItems([pkStateItem('SP', { cid: 'C', ag: 'G', sku: 'S' }, 'pause-ad')], true)`);
+  ok('locked: nothing is sent, the missing steps said', L.posts.length === 0 && /not switched on yet/.test(lres.msg));
+
+  console.log('== the Excel download ==');
+  const X = app();
+  const book = X.run(`pkExportBook({ page: 'Inventory Guard', brand: 'Ridhi', from: '2026-11-03', to: '2026-12-02', sources: [['Stock', '2026-12-02 05:00']], filters: [['Cover', 'under 5 days'], ['Search', '']],
+    totals: [['Spend at risk', 123.456, 'money']], sheets: [{ name: 'Out of stock: ads running', cols: [{ h: 'ASIN', t: 'text' }, { h: 'Spend 7 d', t: 'money' }, { h: 'ACoS', t: 'pct' }, { h: 'Runs out', t: 'date' }, { h: 'Units', t: 'int' }],
+    rows: [['B0A1', 12.5, 33.3, '2026-12-05', 3], ['B0A2', null, Infinity, '', 0]] }] })`);
+  ok('file name Sellora_<Page>_<Brand>_<from>_<to>.xlsx', book.name === 'Sellora_InventoryGuard_Ridhi_2026-11-03_2026-12-02.xlsx', book.name);
+  const sum = book.sheets[0];
+  const sv = k => (sum.rows.find(r => r[0] === k) || [])[1];
+  ok('sheet 1 "Summary": page, brand, the window with its dates, data as of per source, filters applied (empty ones left out), rows, totals',
+    sum.name === 'Summary' && sv('Page') === 'Inventory Guard' && sv('Brand') === 'Ridhi' && sv('Window') === '3 Nov–2 Dec' && sv('From').t === 'date' && sv('Data as of · Stock') === '2026-12-02 05:00'
+    && sv('Filters applied') === 'Cover: under 5 days' && sv('Rows · Out of stock ads running').v === 2 && sv('Spend at risk').t === 'money', sum.rows);
+  ok('sheet names Excel accepts (no ":"), unique', book.sheets[1].name === 'Out of stock ads running');
+  const demo = X.run(`pkExportBook({ page: 'Dayparting', brand: 'CPC', demo: true, sheets: [] })`);
+  ok('demo data: DEMO in the file name and the Summary; a page without a window is dated today', demo.name === 'Sellora_Dayparting_DEMO_CPC_2026-12-03.xlsx' && demo.sheets[0].rows[0][0] === 'DEMO', demo.name);
+  const files = unzip(X.run(`pkXlsxBook(${JSON.stringify(book.sheets)})`));
+  ok('a workbook: content types, workbook, two sheets, styles', ['[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml', 'xl/styles.xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels'].every(n => files[n]), Object.keys(files));
+  const bad = Object.entries(files).map(([n, x]) => [n, wellFormed(x)]).filter(([, e]) => e);
+  ok('every part well-formed XML', !bad.length, bad);
+  const s2 = files['xl/worksheets/sheet2.xml'];
+  ok('numbers as numbers: money with 2 decimals (style 2), % as % (0.333, style 3), whole numbers (style 4)', /<c r="B2" s="2"><v>12.5<\/v><\/c>/.test(s2) && /<c r="C2" s="3"><v>0.333<\/v><\/c>/.test(s2) && /<c r="E2" s="4"><v>3<\/v><\/c>/.test(s2));
+  ok('dates as dates (an Excel day number, d mmm yyyy)', /<c r="D2" s="6"><v>46361<\/v><\/c>/.test(s2) && /formatCode="d mmm yyyy"/.test(files['xl/styles.xml']) && /formatCode="0.0%"/.test(files['xl/styles.xml']));
+  ok('no data left empty — never 0 (B3 and C3 and D3 have no cell); a real 0 stays 0', !/r="B3"/.test(s2) && !/r="C3"/.test(s2) && !/r="D3"/.test(s2) && /<c r="E3" s="4"><v>0<\/v><\/c>/.test(s2));
+  ok('the heading bold and frozen, a filter on it (named for Excel)', /<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"\/>/.test(s2) && /<autoFilter ref="A1:E3"\/>/.test(s2) && /s="1"><is><t xml:space="preserve">ASIN</.test(s2)
+    && /_xlnm\._FilterDatabase" localSheetId="1" hidden="1">'Out of stock ads running'!\$A\$1:\$E\$3</.test(files['xl/workbook.xml']));
+  ok('the Summary has no filter (a list of label and value)', !/autoFilter/.test(files['xl/worksheets/sheet1.xml']));
+  const plain = unzip(X.run(`pkXlsxBook([{ name: 'Sponsored Products Campaigns', rows: [['Entity', 'Bid'], ['Keyword', 0.5]] }])`));
+  ok('the bulk file\'s plain sheet is written as before (no formats, no filter, two styles)', /<cellXfs count="2">/.test(plain['xl/styles.xml']) && !/autoFilter|definedName/.test(plain['xl/worksheets/sheet1.xml'] + plain['xl/workbook.xml']));
+  X.run(`pkExportReg('Test page', () => ({ page: 'Test page', brand: 'All', sheets: [] }))`);
+  const run = X.run(`pkExportRun('Test page')`);
+  ok('"Download Excel" downloads the page\'s workbook by its name', X.files.includes('Sellora_Testpage_All_2026-12-03.xlsx') && run.name === 'Sellora_Testpage_All_2026-12-03.xlsx', X.files);
+
+  console.log('== wiring ==');
+  const ORD = fs.readFileSync(path.join(APP, 'ORDER'), 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  const at = f => ORD.indexOf(f);
+  ok('ORDER: the kit once, after the core and before the Reimbursement and Advertising pages', ORD.filter(f => f === 'core/page-kit.js').length === 1 && at('core/page-kit.js') > at('core/backend.js')
+    && at('core/page-kit.js') < at('reimb/reimb-core.js') && at('core/page-kit.js') < at('ads/search-terms.js') && at('core/page-kit.js') < at('ads/inv-guard.js'));
+  ok('the markup: one drawer, one confirm, one message line', ['pkDrawer', 'pkDrTitle', 'pkDrSub', 'pkDrBody', 'pkDrClose', 'pkDrMsg', 'pkConf', 'pkConfTitle', 'pkConfBody', 'pkConfNote', 'pkConfDry', 'pkConfReal', 'pkToast'].every(id => (html.match(new RegExp(`id="${id}"`, 'g')) || []).length === 1));
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8'), kit = css.slice(css.indexOf('THE PAGE KIT'));
+  ok('the styles: one commented block, tokens only (light and dark follow), no !important', css.indexOf('THE PAGE KIT') > 0 && !/!important/.test(kit) && /\.pk-na\{[^}]*repeating-linear-gradient/.test(kit) && /\.pk-loss\{background:var\(--bad-bg\)/.test(kit) && !/#[0-9a-f]{6}/i.test(kit.replace(/background:#fff/g, '')));
+  ok('the bulk file\'s writer lives in the kit; Search Term Analysis forwards to it (no second copy)', /function staXlsxBook\(sheets\) \{\r?\n  return pkXlsxBook\(sheets\);/.test(fs.readFileSync(path.join(APP, 'ads', 'search-terms.js'), 'utf8'))
+    && (fs.readFileSync(path.join(APP, 'ads', 'search-terms.js'), 'utf8').match(/<cellXfs count=/g) || []).length === 0);
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

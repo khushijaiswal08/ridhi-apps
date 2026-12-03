@@ -3231,6 +3231,22 @@
       </div>
     </div>
   </div>
+  <!-- THE PAGE KIT (core/page-kit.js): one details drawer, one Apply confirm and one message line for every Advertising and Reimbursement page -->
+  <aside id="pkDrawer" class="pk-drawer hide" role="dialog" aria-modal="true" aria-labelledby="pkDrTitle">
+    <div class="pk-dr-scrim" data-pkclose="1"></div>
+    <div id="pkDrPanel" class="pk-dr-panel">
+      <div class="pk-dr-head"><div class="pk-dr-tt"><h3 id="pkDrTitle">Details</h3><div id="pkDrSub" class="pk-dr-sub"></div></div><kbd class="pk-dr-esc" aria-hidden="true">Esc</kbd><button type="button" id="pkDrClose" class="pk-dr-x" aria-label="Close details">&#x2715;</button></div>
+      <p id="pkDrMsg" class="pk-drmsg" role="status" aria-live="polite"></p>
+      <div id="pkDrBody" class="pk-dr-body"></div>
+    </div>
+  </aside>
+  <div id="pkConf" class="modal pk-conf hide" role="dialog" aria-modal="true" aria-labelledby="pkConfTitle"><div class="modalbox">
+    <h3 id="pkConfTitle">Apply to Amazon</h3>
+    <div id="pkConfBody" class="pk-confbody"></div>
+    <p id="pkConfNote" class="pk-note"></p>
+    <div class="pk-conf-btns"><button type="button" class="ghost" data-pkconf="cancel">Cancel</button><button type="button" class="ghost" id="pkConfDry" data-pkconf="dry">Dry run</button><button type="button" id="pkConfReal" data-pkconf="real" disabled>Apply for real</button></div>
+  </div></div>
+  <div id="pkToast" class="pk-toast hide" role="status" aria-live="polite"></div>
   </main>
 </div>
 

@@ -7891,3 +7891,115 @@
     .nc-kpi .val{font-size:20px}
   }
   @media (prefers-reduced-motion:reduce){ .nc-rules summary::before{transition:none} }
+  /* ================= THE PAGE KIT (core/page-kit.js, 3 Dec 2026) =================
+   * One look for every Advertising and Reimbursement page: the product (picture, title, ASIN linked + copy, SKU + copy),
+   * the details drawer on the right, "Where it runs", the action bar (Apply · Send to review · Add to bulk file), the
+   * Apply confirm, the message line, the Excel button, the colours (loss red · watch amber · good green · info blue ·
+   * no data grey hatched), the "coming" state and empty / loading / error. Tokens only: light and dark follow the theme. */
+  .pk-t{display:inline-block;padding:1px 7px;border-radius:var(--r-pill);font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap}
+  .pk-loss{background:var(--bad-bg);color:var(--bad-ink)}
+  .pk-watch{background:var(--rev-bg);color:var(--rev-ink)}
+  .pk-good{background:var(--accent-bg);color:var(--accent-ink)}
+  .pk-info{background:var(--brand-bg);color:var(--brand-ink)}
+  .pk-na{color:var(--faint);font-weight:500;background:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in srgb,var(--faint) 22%,transparent) 3px 4px)}
+  .pk-coming{opacity:.62;cursor:not-allowed;background:var(--chip);color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-ctl);padding:4px 10px;font-size:12.5px}
+  .pk-coming:hover{background:var(--chip);color:var(--muted)}
+  .pk-soon{display:inline-block;margin-left:4px;padding:0 6px;border-radius:var(--r-pill);background:var(--card);color:var(--faint);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .pk-state{padding:22px 16px;text-align:center;font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-card);background:var(--soft)}
+  .pk-state b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
+  .pk-state .pk-fix{margin-top:8px}
+  .pk-error{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));background:var(--bad-bg);color:var(--bad-ink)}
+  .pk-error b{display:inline;color:var(--bad-ink)}
+  .pk-spin{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:pkSpin .8s linear infinite}
+  @keyframes pkSpin{to{transform:rotate(360deg)}}
+
+  /* the product */
+  .pk-prod{display:flex;gap:10px;align-items:center;min-width:0}
+  .pk-pic{flex:0 0 40px;width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--chip);display:inline-flex;align-items:center;justify-content:center}
+  .pk-pic img{width:100%;height:100%;object-fit:contain;background:#fff}
+  .pk-nopic{color:var(--faint);font-weight:700;font-size:15px}
+  .pk-sm .pk-pic{flex-basis:30px;width:30px;height:30px}
+  .pk-pmid{min-width:0;flex:1}
+  .pk-ptitle{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46ch}
+  .pk-pids{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center}
+  .pk-asin{color:var(--brand-ink);font-variant-numeric:tabular-nums;text-decoration:none;border-bottom:1px dotted currentColor}
+  .pk-asin:hover{color:var(--brand)}
+  .pk-sku{font-variant-numeric:tabular-nums;color:var(--ink)}
+  button.pk-copy{background:none;border:0;padding:0 3px;min-height:0;height:auto;font-size:12px;line-height:1;color:var(--faint);cursor:pointer;box-shadow:none}
+  button.pk-copy:hover{color:var(--brand)}
+  button.pk-copy.pk-copied{color:var(--accent-ink)}
+  button.pk-copy:focus-visible{outline:2px solid var(--ring);outline-offset:1px;border-radius:4px}
+
+  /* the details drawer: on the right, over a dimmed page */
+  .pk-drawer{position:fixed;inset:0;z-index:45;display:flex;justify-content:flex-end}
+  .pk-drawer.hide{display:none}
+  .pk-dr-scrim{position:absolute;inset:0;background:rgba(10,14,22,.38)}
+  .pk-dr-panel{position:relative;width:min(980px,96vw);height:100%;background:var(--card);color:var(--ink);box-shadow:var(--sh-3);display:flex;flex-direction:column;animation:pkIn .18s ease-out}
+  @keyframes pkIn{from{transform:translateX(24px);opacity:.4}}
+  .pk-dr-head{display:flex;align-items:flex-start;gap:10px;padding:16px 20px 12px;border-bottom:1px solid var(--line)}
+  .pk-dr-tt{flex:1;min-width:0}
+  .pk-dr-tt h3{margin:0;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+  .pk-dr-sub{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .pk-dr-esc{font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:1px 5px;margin-top:6px;font-family:inherit}
+  button.pk-dr-x{flex:0 0 auto;width:34px;height:34px;min-height:0;padding:0;border-radius:var(--r-ctl);background:var(--chip);color:var(--ink);font-size:15px;border:0}
+  button.pk-dr-x:hover{background:var(--hover)}
+  .pk-drmsg{margin:0;padding:0 20px;font-size:12.5px;color:var(--brand-ink)}
+  .pk-drmsg:empty{display:none}
+  .pk-drmsg:not(:empty){padding:8px 20px;background:var(--brand-bg)}
+  .pk-dr-body{flex:1;overflow:auto;padding:14px 20px 28px}
+  .pk-dr-lead{margin-bottom:12px}
+  .pk-sec{margin-top:16px}
+  .pk-sec h4{margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .pk-sec-why .pk-secb{font-size:13.5px;line-height:1.55}
+  .pk-sec-act .pk-secb{padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--soft)}
+  .pk-figrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+  .pk-figrow > div{padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
+  .pk-figrow small{display:block;font-size:11px;color:var(--muted)}
+  .pk-figrow b{font-size:15px;font-variant-numeric:tabular-nums}
+  .pk-hist{list-style:none;margin:0;padding:0}
+  .pk-hist li{padding:6px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .pk-hist li small{display:block;color:var(--muted)}
+
+  /* where it runs */
+  .pk-wwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-ctl)}
+  table.pk-where{min-width:1180px;font-size:12px;border-collapse:collapse;width:100%}
+  table.pk-where th{position:sticky;top:0;background:var(--soft);font-size:11px;white-space:nowrap}
+  table.pk-where td,table.pk-where th{padding:5px 7px;vertical-align:top}
+  table.pk-where tr.pk-wr td{border-top:1px solid var(--line)}
+  table.pk-where tr.pk-wr7 td{color:var(--muted)}
+  table.pk-where .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pk-cn{font-weight:600;max-width:26ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pk-sub,.pk-states small,.pk-ract small{color:var(--muted)}
+  .pk-states{white-space:nowrap;line-height:1.9}
+  .pk-ract{min-width:190px}
+  .pk-ract select{width:100%;font-size:12px}
+  .pk-nowafter,.pk-rnote{display:block;margin-top:3px;line-height:1.35}
+  .pk-rnote{color:var(--rev-ink)}
+  .pk-ck{width:26px}
+
+  /* the action bar */
+  .pk-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  .pk-btns{display:inline-flex;flex-wrap:wrap;gap:6px}
+  .pk-what{color:var(--ink);font-weight:500}
+  .pk-locked{flex-basis:100%;color:var(--rev-ink);font-size:12px}
+  .pk-acts-sm .pk-locked{font-size:11.5px}
+  button.pk-apply[disabled]{opacity:.65}
+
+  /* the Apply confirm and the message line */
+  .pk-conf .modalbox{width:min(860px,96vw);max-height:90vh;overflow:auto}
+  .pk-confbody{max-height:52vh;overflow:auto;margin:10px 0}
+  .pk-conflist{width:100%;font-size:12.5px}
+  .pk-dim{color:var(--faint)}
+  .pk-note{font-size:12.5px;color:var(--muted)}
+  .pk-conf-btns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  .pk-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(720px,92vw);display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:var(--r-ctl);background:var(--ink);color:var(--card);box-shadow:var(--sh-3);font-size:13px}
+  .pk-toast.hide{display:none}
+  .pk-toast.pk-bad{background:var(--bad);color:#fff}
+  .pk-toast .sta-linkbtn{color:inherit;text-decoration:underline}
+  @media (max-width:760px){
+    .pk-dr-panel{width:100vw}
+    .pk-dr-head,.pk-dr-body{padding-left:14px;padding-right:14px}
+    .pk-ptitle{max-width:none}
+    .pk-dr-esc{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){ .pk-dr-panel,.pk-spin{animation:none} }

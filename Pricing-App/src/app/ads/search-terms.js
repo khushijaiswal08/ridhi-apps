@@ -3855,84 +3855,13 @@ function staBulkRow(x) {
 function staXlsx(sheet, rows) {
   return staXlsxBook([{ name: sheet, rows }]);
 }
-// An .xlsx of several sheets: [{ name, rows, fmt, total }]. A plain sheet (no fmt) is written as the bulk file always was.
-// fmt: one entry per column — 'money' (2 decimals), 'pct' (1 decimal) or '' — and the sheet then gets column widths from
-// its text and a frozen heading; total: the last row is a total, in bold. The heading is bold either way. A cell can be
-// { v, f } for a format of its own (a sheet of label and value pairs).
+// The writer of several sheets moved to the page kit (core/page-kit.js, pkXlsxBook / pkXlsxSave, 3 Dec 2026): every page's
+// Excel download and the bulk file share it. The bulk file's bytes are what they were (ngram-test checks them).
 function staXlsxBook(sheets) {
-  const fancy = sheets.some(sh => sh.fmt);
-  // Styles: 0 plain, 1 bold; with formats also 2 money, 3 bold money, 4 one decimal, 5 bold one decimal.
-  const styleOf = (sh, v, i, own) => {
-    const bold = i === 0 || (sh.total && i === sh.rows.length - 1);
-    const f = sh.fmt && i > 0 && typeof v === 'number' ? own || sh.fmt[sh._j] : '';
-    return f === 'money' ? (bold ? 3 : 2) : f === 'pct' ? (bold ? 5 : 4) : bold ? 1 : 0;
-  };
-  const cell = (sh, v0, ref, i) => {
-    const own = v0 && typeof v0 === 'object' ? v0.f : '', v = v0 && typeof v0 === 'object' ? v0.v : v0;
-    const s0 = styleOf(sh, v, i, own), st = s0 ? ` s="${s0}"` : '';
-    if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${st}><v>${v}</v></c>`;
-    const s = String(v == null ? '' : v);
-    if (s === '') return '';
-    return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${lcXml(s)}</t></is></c>`;
-  };
-  const x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const sheetXml = sh => {
-    let head = '';
-    if (sh.fmt) {
-      // Widths from the longest text in each column (money and decimals as shown), between 8 and 60 characters.
-      const n = Math.max(...sh.rows.map(r => r.length));
-      const w = [];
-      for (let j = 0; j < n; j++) {
-        const len = Math.max(...sh.rows.map((r, i) => {
-          const v = r[j] && typeof r[j] === 'object' ? r[j].v : r[j];
-          if (typeof v === 'number') return (sh.fmt[j] === 'money' ? v.toFixed(2) : sh.fmt[j] === 'pct' ? v.toFixed(1) : String(v)).length + 2;
-          return String(v == null ? '' : v).length * (i === 0 ? 1.1 : 1);
-        }));
-        w.push(Math.min(60, Math.max(8, Math.ceil(len + 2))));
-      }
-      head = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-        + '<cols>' + w.map((v, j) => `<col min="${j + 1}" max="${j + 1}" width="${v}" customWidth="1"/>`).join('') + '</cols>';
-    }
-    return x + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + head + '<sheetData>'
-      + sh.rows.map((cells, i) => `<row r="${i + 1}">${cells.map((v, j) => { sh._j = j; return cell(sh, v, lcColName(j) + (i + 1), i); }).join('')}</row>`).join('')
-      + '</sheetData></worksheet>';
-  };
-  const fonts = '<fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>'
-    + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
-    + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
-    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>';
-  const xf = (fmt, font) => `<xf numFmtId="${fmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ' applyFont="1"' : ''}${fmt ? ' applyNumberFormat="1"' : ''}/>`;
-  const styles = x + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + (fancy ? '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>' + fonts
-      + '<cellXfs count="6">' + xf(0, 0) + xf(0, 1) + xf(4, 0) + xf(4, 1) + xf(164, 0) + xf(164, 1) + '</cellXfs></styleSheet>'
-      : fonts + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>');
-  const ids = sheets.map((sh, i) => i + 1);
-  return lcZip([
-    ['[Content_Types].xml', x + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
-      + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-      + ids.map(n => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
-      + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
-    ['_rels/.rels', x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml', x + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      + `<sheets>${sheets.map((sh, i) => `<sheet name="${lcXml(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
-    ['xl/_rels/workbook.xml.rels', x + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + ids.map(n => `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`).join('')
-      + `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-  ].concat(sheets.map((sh, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh)]), [
-    ['xl/styles.xml', styles],
-  ]));
+  return pkXlsxBook(sheets);
 }
-// Download an .xlsx made by staXlsxBook; the link's URL is let go after 2 s.
 function staXlsxSave(name, sheets) {
-  const blob = new Blob([staXlsxBook(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  return blob;
+  return pkXlsxSave(name, sheets);
 }
 // A file name from any text: without the characters a file name cannot hold.
 const staFileName = s => String(s == null ? '' : s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 120) || 'export';
