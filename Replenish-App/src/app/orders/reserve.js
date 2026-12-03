@@ -52,8 +52,55 @@ function resTotals(rows) {
 const resSrcText = src => !src ? ''
   : [...src.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + nf(v)).join(' · ');
 
+/* RESERVE FROM THE SERVER (3 Dec). Off unless THIS browser is switched on, so nobody else sees a change:
+ *   localStorage.setItem('erpBackend', '<backend address>')   where the R-one backend is
+ *   localStorage.setItem('reserveServer', '1')        the rows are drawn from the server's answer: no register download
+ *   localStorage.setItem('reserveServer', 'compare')  works as today AND asks the server, and says whether the two agree
+ *   localStorage.removeItem('reserveServer')          off: exactly as before
+ * The server works the rows out with this same page's resRows (the live release), so its answer is this page's answer. */
+const RES_SRV = { data: null, err: '' };
+function resSrvMode() {
+  try {
+    const m = localStorage.getItem('reserveServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+/** Every row from the server (600 a call). Never throws; RES_SRV.err says why. */
+async function resSrvLoad() {
+  RES_SRV.err = '';
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const r = await fetch(flowBackendUrl() + '/erp/read/reserve', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, offset, limit: 600 }) });
+      const out = await r.json();
+      if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+      return out;
+    };
+    const first = await ask(0);
+    const rows = first.rows.slice();
+    for (let off = 600; off < first.total; off += 600) rows.push(...(await ask(off)).rows);
+    RES_SRV.data = Object.assign({}, first, { rows });
+  } catch (e) { RES_SRV.err = e.message || String(e); RES_SRV.data = null; }
+}
+/** The server's rows in the page's own shape (src back to a Map). */
+const resSrvRows = () => (RES_SRV.data.rows || []).map(r => Object.assign({}, r, { src: r.src ? new Map(Object.entries(r.src)) : null }));
+/** COMPARE: the page's own rows against the server's. */
+function resSrvCompare(rows, srv) {
+  const mine = new Map(rows.map(r => [r.sku, r])), diffs = [];
+  (srv.rows || []).forEach(s => {
+    const m = mine.get(s.sku);
+    if (!m) { diffs.push(s.sku + ': only on the server'); return; }
+    ['need', 'on', 'left', 'group'].forEach(f => { if (String(m[f]) !== String(s[f])) diffs.push(`${s.sku}: ${f} page ${m[f]} / server ${s[f]}`); });
+  });
+  if (rows.length !== srv.total) diffs.push(`rows: page ${rows.length} / server ${srv.total}`);
+  return diffs;
+}
+
 /** Every SKU short of a printer order, with what it is and which pile it belongs in. */
 function resRows() {
+  if (resSrvMode() === '1' && RES_SRV.data) return resSrvRows();
   const demand = voDemandMap(), existing = voExistingMap(), src = resSourceMap();
   const out = [];
   demand.forEach((need, sku) => {
@@ -70,6 +117,7 @@ function resRows() {
 
 /** Which printers already hold some of this SKU — so a second order is a knowing choice. */
 function resWho(sku) {
+  if (resSrvMode() === '1' && RES_SRV.data) { const r = RES_SRV.data.rows.find(x => x.sku === sku); return (r && r.who) || []; }
   const s = obUC(sku), names = new Set();
   (VO.rows || []).forEach(o => {
     if (!o || o.status === 'Cancelled' || (o.demandSource || 'bulk') !== 'bulk') return;
@@ -170,9 +218,13 @@ async function resSend() {
 }
 
 async function resOpen() {
-  if (VO.rows === null) await ensureVo();
-  await ptNeed(PTG_ALL, { why: 'reserve', has: 'mdb' });
-  if (SOX.rows === null) { try { SOX.rows = ptList(await ptGet('pt_salesOrders')); } catch (e) { SOX.rows = SOX.rows || []; } }
+  const srv = resSrvMode();
+  if (srv === '1') await resSrvLoad();                 // no register download when the server answered
+  if (srv !== '1' || !RES_SRV.data) {                  // off, compare, or the server failed: exactly as before
+    if (VO.rows === null) await ensureVo();
+    await ptNeed(PTG_ALL, { why: 'reserve', has: 'mdb' });
+    if (SOX.rows === null) { try { SOX.rows = ptList(await ptGet('pt_salesOrders')); } catch (e) { SOX.rows = SOX.rows || []; } }
+  }
   RES_PICK.clear();
   ptOpenDialog({
     title: 'Reserve',
@@ -182,6 +234,14 @@ async function resOpen() {
     html: '<div id="resBody"></div>',
   });
   resRender();
+  if (srv === '1' && RES_SRV.err) ptDlgMsg('server: ' + RES_SRV.err + ' — worked out on this page instead');
+  if (srv === 'compare') {
+    await resSrvLoad();
+    if (RES_SRV.err) { ptDlgMsg('server compare: ' + RES_SRV.err); return; }
+    const diffs = resSrvCompare(resRows(), RES_SRV.data);
+    if (diffs.length) console.warn('Reserve server compare:', diffs);
+    ptDlgMsg(diffs.length ? `server compare: ${diffs.length} difference(s) — see the console` : 'server compare: the same');
+  }
 }
 
 /* The tick boxes are redrawn on every render, so they are caught by delegation rather than bound. */

@@ -19,6 +19,7 @@
  * them; the server only clips them to what was kept, as the page does. A Shopify line's single order is worked out here. */
 
 import type { Sql } from '../../lib/pg.ts';
+import { txKit, requestKey, CHANGED } from './tx-kit.ts';
 
 export interface AcceptItem {
   vendorCode: string;
@@ -108,7 +109,7 @@ export function clipOrders(o: any, l: any, q: number, given: { orderNo: string; 
   return out;
 }
 
-const sameOk = (a: any, b: any) => JSON.stringify({ ...a, at: '', was: undefined }) === JSON.stringify({ ...b, at: '', was: undefined });
+const sameOk = (a: any, b: any) => JSON.stringify({ ...a, at: '', was: undefined, requestKey: undefined }) === JSON.stringify({ ...b, at: '', was: undefined, requestKey: undefined });
 
 export interface PlanResult { next: any; accepted: number; same: number }
 
@@ -117,7 +118,7 @@ export interface PlanResult { next: any; accepted: number; same: number }
  * The record keeps every field as read; only the touched lines' deliveries / vendorQty / dispatchedQty change,
  * plus staffUpdatedAt / staffUpdatedBy, exactly as the page writes it.
  */
-export function planAccept(o: any, items: AcceptItem[], note: string, by: string, nowIso: string): PlanResult | { error: string } {
+export function planAccept(o: any, items: AcceptItem[], note: string, by: string, nowIso: string, rqKey = ''): PlanResult | { error: string } {
   if (!o || typeof o !== 'object') return { error: GONE };
   if (isFlowOrder(o)) return { error: FLOW_REFUSED };
   const lines = voLines(o).map(l => ({ ...l }));
@@ -129,6 +130,10 @@ export function planAccept(o: any, items: AcceptItem[], note: string, by: string
     const dels = voDels(l0).map(d => ({ ...d }));
     const d = dels[it.di];
     if (!d) return { error: GONE };
+    // this very request already accepted it (a repeat after a lost answer or a restart): never re-applied, even when
+    // somebody else has accepted it again since
+    if (rqKey && vlOk(d) && vlOk(d).requestKey === rqKey) { same++; continue; }
+    if (o.status === 'Cancelled' || l0.cancelled) return { error: `Not accepted — ${o.status === 'Cancelled' ? 'order ' + (o.orderNo || o.id || '') : 'that line'} is cancelled. Press Refresh.` };
     const claimed = parseFloat(d.qty);
     const asked = it.kept !== undefined ? it.kept : claimed;
     if (!(asked >= 0)) return { error: 'Put in how many you kept.' };
@@ -139,7 +144,7 @@ export function planAccept(o: any, items: AcceptItem[], note: string, by: string
     const q = lineOrd > 0 ? Math.min(asked, Math.max(0, lineOrd - others)) : asked;
     const beyond = Math.max(0, asked - q);
     const prev = vlOk(d);
-    const ok: any = { qty: q, by, at: nowIso };
+    const ok: any = { qty: q, by, at: nowIso, ...(rqKey ? { requestKey: rqKey } : {}) };
     if (beyond > 0) ok.beyond = Math.round(beyond * 100) / 100;
     const was: any[] = prev && Array.isArray(prev.was) ? prev.was.slice() : [];
     if (prev) {
@@ -186,20 +191,20 @@ export async function acceptPrinterDelivery(email: string, x: AcceptInput, d: Ac
     groups.get(k)!.push(it);
   }
 
+  const rqKey = requestKey(email, 'accept-printer-delivery', x.requestId);
+
   return d.tx(async sql => {
-    const get = async (path: string) => (await sql.query('select core.rt_get($1, null, null, null) as v', [path]))[0]?.v ?? null;
-    const cas = async (path: string, expect: unknown, next: unknown) =>
-      String((await sql.query('select core.rt_cas($1, $2::jsonb, $3::jsonb) as r', [path, JSON.stringify(expect), JSON.stringify(next)]))[0]?.r ?? '');
+    const t = txKit(sql);
     const orders: string[] = [];
     let accepted = 0, same = 0;
     for (const [k, items] of groups) {
       const path = 'pt_vendorOrders/' + k;
-      const o = await get(path);
-      const plan = planAccept(o, items, note, email, nowIso);
+      const o = await t.get(path);
+      const plan = planAccept(o, items, note, email, nowIso, rqKey);
       if ('error' in plan) throw new Error(plan.error);
       accepted += plan.accepted; same += plan.same;
       if (!plan.next) continue;
-      if (await cas(path, o, plan.next) === 'changed') throw new Error(`Order ${o.orderNo || o.id || k} was changed by someone else just now — nothing was saved. Press Refresh and try again.`);
+      if (await t.cas(path, o, plan.next) === CHANGED) throw new Error(`Order ${o.orderNo || o.id || k} was changed by someone else just now — nothing was saved. Press Refresh and try again.`);
       orders.push(k);
     }
     return { ok: true as const, orders, accepted, alreadyAccepted: same };

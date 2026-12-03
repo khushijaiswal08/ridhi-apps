@@ -20,6 +20,7 @@
  * forOrders only when it is a clean list of {orderNo, qty} that adds up to no more than the line's qty. */
 
 import type { Sql } from '../../lib/pg.ts';
+import { txKit, requestKey } from './tx-kit.ts';
 
 export const CHANNELS = ['Shopify', 'CPC Shopify', 'Amazon', 'B2B'] as const;
 export const NO_PLACE_RIGHT = 'Placing a vendor order needs permission. Ask an admin to switch on "Approve vendor order requests" for your account, or send it as a request.';
@@ -200,12 +201,15 @@ export async function placeVendorOrder(email: string, x: PlaceVoInput, d: PlaceV
   if (!p || p.vendor || !(p.admin || p.vreqApprove)) throw new Error(NO_PLACE_RIGHT);
   const code = String(x.vendorCode).trim();
   const now = d.now(), nowIso = new Date(now).toISOString(), day = istDay(now);
-  const rand = d.rand || (() => Math.random().toString(36).slice(2, 7).padEnd(5, '0'));
+  // 3 Dec review: the id's tail comes from the request (no Math.random) — the same request always aims at the same id
+  const rqKey = requestKey(email, 'place-vendor-order', x.requestId);
+  const rand = d.rand || (() => rqKey.slice(0, 5).padEnd(5, '0'));
 
   return d.tx(async sql => {
-    const get = async (path: string) => (await sql.query('select core.rt_get($1, null, null, null) as v', [path]))[0]?.v ?? null;
-    const cas = async (path: string, expect: unknown, next: unknown) =>
-      String((await sql.query('select core.rt_cas($1, $2::jsonb, $3::jsonb) as r', [path, JSON.stringify(expect), JSON.stringify(next)]))[0]?.r ?? '');
+    const t = txKit(sql);
+    const get = (path: string) => t.get(path);
+    const cas = (path: string, expect: unknown, next: unknown) => t.cas(path, expect, next);
+    await t.lock('place-vendor-order|' + x.requestId);     // the same request twice at once: the second sees the first's order
     const changed = () => new Error('Something on this order was changed by someone else just now — nothing was saved. Press Refresh and try again.');
 
     const vend = listOf(await get('pt_masters/vendor')).find(v => v.active !== false && String(v.code) === code);
@@ -239,9 +243,16 @@ export async function placeVendorOrder(email: string, x: PlaceVoInput, d: PlaceV
       if (await cas(path, null, rec) === 'changed') throw changed();
     }
 
-    const n = Number((await sql.query('select core.next_no($1, $2, 0) as n', ['VPO', day.yyyymm]))[0]?.n);
-    if (!(n >= 1)) throw new Error('Could not get an order number. Try again.');
-    const orderNo = `VPO-${day.yymmdd}-${String(n).padStart(3, '0')}`;
+    // the number: one already on an order (made the old way, or another day's counter) is skipped, never used twice
+    const taken = new Set(vos.map(v => String(v.o?.orderNo || '')));
+    let orderNo = '';
+    for (let tries = 0; tries < 5 && !orderNo; tries++) {
+      const n = await t.nextNo('VPO', day.yyyymm);
+      if (!(n >= 1)) throw new Error('Could not get an order number. Try again.');
+      const cand = `VPO-${day.yymmdd}-${String(n).padStart(3, '0')}`;
+      if (!taken.has(cand)) orderNo = cand;
+    }
+    if (!orderNo) throw new Error('Could not get a free order number. Try again.');
     const id = 'vpo_' + now + '_' + rand();
     const order = planOrder(x, vend, id, orderNo, email, nowIso, day.dmy);
     if (await cas(`pt_vendorOrders/${code}/${id}`, null, order) === 'changed') throw changed();

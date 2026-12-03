@@ -41,8 +41,13 @@ export interface PageApp {
 
 const EXPORTS = ['ordLines', 'ordDueIndex', 'ptList', 'oalEntry', 'oalKey', 'mdbYnFix', 'shpInsertProduct', 'ordApply', 'ordSrcOf', 'ordBrandOf',
   // the Order Console's own columns and tiles (Phase C)
-  'ordQcOf', 'ordFgAt', 'ordVendorShown', 'ordQtyAdj', 'ordQtyUnseen', 'odrPendingOf', 'odrId', 'ordOrphans', 'spOf'];
-const STATES = ['PTG', 'PT', 'QC', 'SOX', 'MDBX', 'FLOW', 'ORD', 'FGI', 'VO', 'ODR', 'ORD_IX', 'ORD_KPI_FIELDS'];
+  'ordQcOf', 'ordFgAt', 'ordVendorShown', 'ordQtyAdj', 'ordQtyUnseen', 'odrPendingOf', 'odrId', 'ordOrphans', 'spOf',
+  // 3 Dec — the fast screen reads (erp/reads/*): each name is undefined in an older release, and its read then says so
+  'fgiStock', 'fgiStatus', 'mdbOf', 'fgiMatches', 'lstParse', 'lstOf',    // finished goods
+  'qcInboxStatuses',                                                       // quality control
+  'resRows', 'resWho',                                                     // reserve
+  'soWork', 'soSummary'];                                                  // sales orders
+const STATES = ['PTG', 'PT', 'QC', 'SOX', 'MDBX', 'FLOW', 'ORD', 'FGI', 'VO', 'ODR', 'ORD_IX', 'ORD_KPI_FIELDS', 'LST'];
 
 export function loadPage(htmlPath: string, s: PageSettings = {}): PageApp {
   const html = readFileSync(htmlPath, 'utf8').replace(/\r\n/g, '\n');

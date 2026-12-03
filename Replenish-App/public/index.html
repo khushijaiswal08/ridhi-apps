@@ -23290,8 +23290,60 @@ function jwCorrDiff(r, change) {
   return out;
 }
 
+/* NEW BACKEND SWITCH (3 Dec, off by default): only when localStorage 'erpBackend' is set does a save go to
+ * POST <erpBackend>/erp/action/job-work-correction; the server checks the rights and writes in one transaction.
+ * Off → the old saves below run exactly as before. Returns '' on success or the server's plain error. */
+function jwCorrBackendUrl() {
+  if (typeof flowBackendUrl === 'function') return flowBackendUrl();
+  try { return String(localStorage.getItem('erpBackend') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+}
+/* Only the keys the server takes (the 8 fields, rejWhy, rejNote), as text/number/null — anything else is left out. */
+function jwCorrSendChange(change) {
+  const out = {};
+  const keys = JWC_FIELDS.map(f => f[0]).concat(['rejWhy', 'rejNote']);
+  keys.forEach(k => {
+    const v = change && typeof change === 'object' ? change[k] : undefined;
+    if (v === undefined) return;
+    out[k] = v === null || typeof v === 'string' || typeof v === 'number' ? v : String(v);
+  });
+  return out;
+}
+async function jwCorrByBackend(base, input) {
+  const requestId = 'jwc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = typeof auth !== 'undefined' && auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const lineHold = typeof lineHoldOn === 'function' ? !!lineHoldOn() : false;
+    const r = await fetch(base + '/erp/action/job-work-correction', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(Object.assign({}, input, { idToken, requestId, lineHold })) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Not saved: ' + ((out && out.error) || 'the backend did not answer.');
+  /* the server wrote the request (and, on approve, the entry) in the page's own shape: read them back fresh */
+  if (input.op === 'approve') {
+    const q = (JWC.rows || {})[input.id], rid = q && q.rowId;
+    if (rid && q.kind === 'delete') {
+      PT.base = (PT.base || []).filter(x => x && x.id !== rid);
+      if (typeof ACC !== 'undefined' && ACC && ACC.ledger) { ACC.ledger = ACC.ledger.filter(x => x._id !== 'acc_auto_' + rid); if (typeof PTE !== 'undefined') PTE.accLedger = ACC.ledger; }
+      else if (typeof PTE !== 'undefined' && PTE.accLedger) PTE.accLedger = PTE.accLedger.filter(x => x._id !== 'acc_auto_' + rid);
+      if (typeof FAB !== 'undefined' && FAB && FAB.rows) FAB.rows = FAB.rows.filter(x => x._id !== 'fab_ruf_' + rid);
+    } else if (rid) {
+      try {
+        const v = await ptGet('pt_baseData/' + rid);
+        if (v && typeof v === 'object') PT.base = (PT.base || []).map(x => (x && x.id === rid ? Object.assign({ _key: rid }, v) : x));
+      } catch (e) { /* the saved entry shows after Refresh */ }
+    }
+  }
+  try { await jwCorrLoad(); } catch (e) { /* saved on the server; the list shows it after Refresh */ }
+  if (typeof jwCorrBadge === 'function') jwCorrBadge();
+  return '';
+}
+
 async function jwCorrAsk(rowId, change, why, kind) {
   if (!(ME.tabs || []).includes('pbase')) return 'This screen is not open to your account.';
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'ask', rowId, change: jwCorrSendChange(change), why: String(why || ''), ...(kind === 'delete' ? { kind: 'delete' } : {}) }); }
   const r = (PT.base || []).find(x => x && x.id === rowId);
   if (!r) return 'That entry is gone — press Refresh.';
   if (!String(why || '').trim()) return 'Say what is wrong — the person approving it has to know.';
@@ -23324,6 +23376,8 @@ async function jwCorrAsk(rowId, change, why, kind) {
 /** Approve: the row is changed and the request closed in ONE write. */
 async function jwCorrApprove(id) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'approve', id }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   /* Nobody approves their own request, or asking would be a way round the Edit box's limits. */
@@ -23375,6 +23429,8 @@ async function jwCorrApprove(id) {
 
 async function jwCorrReject(id, note) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'reject', id, note: String(note || '') }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   if (!String(note || '').trim()) return 'Say why it is refused — the person who asked will see it.';
@@ -23414,6 +23470,8 @@ function jwCorrMoney(q, r, L) {
 }
 async function jwCorrClose(id) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'close', id }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   if (q.by === ME.email && !ME.admin) return 'You asked for this change — somebody else has to close it.';
@@ -24431,7 +24489,91 @@ function cutEdit(id) {
  */
 let QC = { checks: null, issue: null, ret: null, err: '', busy: false, at: '' };
 
+/* WAITING FOR QC / QC PASSED FROM THE SERVER (3 Dec, as the Order Console's book). Off unless THIS browser is switched on:
+ *   localStorage.setItem('erpBackend', '<backend address>')            where the R-one backend is
+ *   localStorage.setItem('quality-controlServer', '1')        those two lists are drawn from the server's answer, and opening
+ *                                                              this screen on them does not download the registers
+ *   localStorage.setItem('quality-controlServer', 'compare')  the screen works as today AND asks the server, and says on the
+ *                                                              status line and in the console whether the two agree
+ *   localStorage.removeItem('quality-controlServer')          off: exactly as before
+ * The server works the rows out with this page's own qcInboxStatuses (the live release). */
+const QC_SRV = { key: '', data: null, busy: false, err: '', cmp: '', cmpKey: '' };
+function qcSrvMode() {
+  try {
+    const m = localStorage.getItem('quality-controlServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+const qcSrvView = () => { const v = qcView(); return v === 'inbox' || v === 'passed' ? v : ''; };
+function qcSrvQuery() {
+  const [d1, d2] = ptRangeOf('qcD1', 'qcD2');
+  return { view: qcSrvView() || 'inbox', q: (($('qcQ') || {}).value || '').trim().toLowerCase(), d1: d1 || '', d2: d2 || '' };
+}
+/** Every row of the list asked (600 a call). Never throws; the answer, or null with QC_SRV.err saying why. */
+async function qcSrvAsk(q) {
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const r = await fetch(flowBackendUrl() + '/erp/read/quality-control', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(Object.assign({ idToken }, q, { offset, limit: 600 })) });
+      const out = await r.json();
+      if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+      return out;
+    };
+    const first = await ask(0), rows = first.rows.slice();
+    for (let off = 600; off < first.total && off < 30000; off += 600) rows.push(...(await ask(off)).rows);
+    QC_SRV.err = '';
+    return Object.assign({}, first, { rows });
+  } catch (e) { QC_SRV.err = e.message || String(e); return null; }
+}
+async function qcSrvLoad() {
+  const q = qcSrvQuery();
+  QC_SRV.busy = true;
+  QC_SRV.data = await qcSrvAsk(q); QC_SRV.key = JSON.stringify(q);
+  QC_SRV.busy = false;
+}
+/** COMPARE: the page's own rows against the server's for the same question. */
+const QC_SRV_FIELDS = ['since', 'accepted', 'wait', 'last', 'passed', 'alteration', 'spotting', 'touching', 'rejected', 'done'];
+function qcSrvCompare(rows, srv) {
+  const mine = new Map(rows.map(x => [String(x.r.id), x])), diffs = [];
+  (srv.rows || []).forEach(s => {
+    const m = mine.get(String(s.r && s.r.id));
+    if (!m) { diffs.push((s.r && s.r.id) + ': only on the server'); return; }
+    QC_SRV_FIELDS.forEach(f => { if (String(m[f]) !== String(s[f])) diffs.push(`${s.r.id} ${s.r.sku}: ${f} page ${m[f]} / server ${s[f]}`); });
+  });
+  if (rows.length !== srv.total) diffs.push(`rows: page ${rows.length} / server ${srv.total}`);
+  return diffs;
+}
+/** Compare mode, after the page drew its own rows: ask once per question, then say the verdict on the status line. */
+function qcSrvCompareAfter(rows) {
+  const q = qcSrvQuery(), key = JSON.stringify(q);
+  if (QC_SRV.cmpKey === key) { if (QC_SRV.cmp && $('qcMsg')) $('qcMsg').textContent += ' · ' + QC_SRV.cmp; return; }
+  if (QC_SRV.busy) return;
+  QC_SRV.busy = true; QC_SRV.cmpKey = key; QC_SRV.cmp = 'server compare: asking…';
+  if ($('qcMsg')) $('qcMsg').textContent += ' · ' + QC_SRV.cmp;
+  qcSrvAsk(q).then(srv => {
+    QC_SRV.busy = false;
+    if (!srv) { QC_SRV.cmp = 'server compare: could not ask — ' + QC_SRV.err; console.warn('[quality-control] server compare:', QC_SRV.err); }
+    else {
+      const d = qcSrvCompare(rows, srv);
+      QC_SRV.cmp = d.length ? `server compare: ${d.length} difference(s) — see the console` : 'server compare: the same';
+      if (d.length) console.warn('[quality-control] server compare —', d.length, 'difference(s):', d); else console.info('[quality-control] server compare: the same', srv.total, 'rows');
+    }
+    if (typeof TAB_NOW === 'undefined' || TAB_NOW === 'qc') renderQc();
+  });
+}
+
 async function ensureQc() {
+  /* THE LISTS FROM THE SERVER (switch quality-controlServer = 1): only when this screen itself is open on Waiting for QC or
+   * QC passed — other screens call ensureQc for the registers and still get them. */
+  if (qcSrvMode() === '1' && qcSrvView() && typeof TAB_NOW !== 'undefined' && TAB_NOW === 'qc'
+      && (QC.checks === null || QC.issue === null || QC.ret === null || ptLack(PTG_ALL, 'mdb'))) {
+    QC.busy = true; renderQc();
+    await qcSrvLoad();
+    QC.busy = false; QC.at = ptStamp(); renderQc();
+    return;
+  }
   /* All three lists, not only the checks (18 Nov 2026): Order Console and the flow view fill the checks for their own
    * use, and "Received back" / "Issued for alteration" then stayed empty here until F5. */
   if (QC.checks === null || QC.issue === null || QC.ret === null || ptLack(PTG_ALL, 'mdb')) {
@@ -25418,7 +25560,16 @@ const QC_INBOX_COLS = ['Received', 'Karigar', 'SKU', 'Image', 'Item', 'Order', '
 
 /** Waiting for QC, or QC passed: the same columns, the list's own rows. */
 function renderQcInbox(view) {
-  const rows = qcListRows(view);
+  /* Drawing from the server (switch = 1) while the registers are not here: its rows, asked again when the question changes. */
+  const srvOnly = qcSrvMode() === '1' && QC.checks === null;
+  if (srvOnly && QC_SRV.key !== JSON.stringify(qcSrvQuery())) {
+    if (!QC_SRV.busy) qcSrvLoad().then(() => { if (typeof TAB_NOW === 'undefined' || TAB_NOW === 'qc') renderQc(); });
+    $('qcMsg').className = 'muted'; $('qcMsg').textContent = 'Asking the server…'; ptEmpty('qcTable', 'Loading…'); return;
+  }
+  if (srvOnly && !QC_SRV.data) {
+    $('qcMsg').className = 'err'; $('qcMsg').textContent = 'The server could not answer: ' + QC_SRV.err; ptEmpty('qcTable', 'Nothing to show.'); $('qcKpis').innerHTML = ''; return;
+  }
+  const rows = srvOnly ? QC_SRV.data.rows : qcListRows(view);
   QC.rows = rows.map(x => x.r); QC.inbox = rows;
   $('qcKpis').innerHTML = view === 'passed' ? qcPassedKpis(rows) : qcWaitingKpis(rows);
   const head = '<thead><tr>' + QC_INBOX_COLS.map((h, i) => `<th${i === 0 ? ' class="frz"' : (i >= 6 && i <= 12 ? ' class="num"' : '')}>${h}</th>`).join('') + '</tr></thead>';
@@ -25443,6 +25594,8 @@ function renderQcInbox(view) {
     ? `${nf(rows.length)} entr${rows.length === 1 ? 'y' : 'ies'} finished QC, newest first · every piece passed or rejected, nothing left at spotting, touching or with a karigar`
     : `${nf(rows.length)} entr${rows.length === 1 ? 'y' : 'ies'}, oldest first · QC Accept = QC has received the pieces; then QC pass checks them (passed, alteration, rejected, spotting, touching) · a row stays here until nothing is left waiting, at spotting, at touching or with a karigar, then moves to QC passed`)
     + (rows.length > 600 ? ' · showing the first 600 — narrow the dates or search' : '');
+  if (srvOnly) $('qcMsg').textContent += ' · from the server';
+  else if (qcSrvMode() === 'compare') qcSrvCompareAfter(rows);
 }
 /* Ravi, 19 Nov: "when I do qc Accept it should show me qc accept to get grey but qc pass to stay untouched by system and
  * only work when the user clicks on it" — QC Accept, once pressed, is a grey closed button saying when and by whom; QC pass
@@ -25555,6 +25708,35 @@ function qcCheckRecords(r, entry, date, id) {
   return recs;
 }
 
+/** QC pass through the R-one backend (POST /erp/action/qc-pass): one call, one transaction. Returns '' or the plain reason. */
+async function qcInboxSaveByBackend(base, x, baseId, entry) {
+  const requestId = 'qcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const id = 'qc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // the server's id rule: qc_[a-z0-9]{4,40}
+  const e = entry || {};
+  const input = { baseId, id, ...(x.r.fromCut ? { fromCut: true } : {}),
+    passed: e.passed, forAlteration: e.forAlteration, rejected: e.rejected, spotting: e.spotting, touching: e.touching,
+    checkedBy: e.checkedBy, remarks: e.remarks, rejWhy: e.rejWhy, rejNote: e.rejNote, ...(e.date ? { date: ptIsoDate(e.date) } : {}) };
+  let out;
+  try {
+    const idToken = typeof auth !== 'undefined' && auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const stop = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;   // never wait for ever on a dead backend
+    try {
+      const r = await fetch(base + '/erp/action/qc-pass', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, requestId, ...input }), ...(ctl ? { signal: ctl.signal } : {}) });
+      out = await r.json().catch(() => null);
+    } finally { if (stop) clearTimeout(stop); }
+  } catch (er) { return er && er.name === 'AbortError' ? 'The backend took too long to answer. Press Refresh to see if it saved before trying again.' : 'Could not reach the backend: ' + ((er && er.message) || er); }
+  if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+  // show it at once on this page, as the old save does; the next refresh reads the saved checks anyway
+  const now = ptNow();
+  const recs = qcCheckRecords(x.r, entry, e.date ? ptStampFrom(now, e.date) : now, id);
+  const ids = recs.map(c => c.id);
+  QC.checks = (QC.checks || []).filter(c => !(c && ids.includes(c.id))).concat(recs.map(c => Object.assign({ _key: c.id }, c)));
+  return '';
+}
+
 /**
  * Write one QC check out of Waiting for QC. '' or why not.
  * `entry` = { passed, forAlteration, rejected, spotting, touching, checkedBy, remarks, date } — any may be left out.
@@ -25563,6 +25745,10 @@ async function qcInboxSave(baseId, entry) {
   const x = qcInboxRows().find(e => e.r.id === baseId);
   if (!x) return 'That entry is no longer waiting — press Refresh.';
   const why = qcInboxRefusal(x, entry); if (why) return why;
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js).
+   * On: the check and its spotting/touching sends go in ONE server transaction, the waiting pieces read fresh. */
+  const backend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  if (backend) return qcInboxSaveByBackend(backend, x, baseId, entry);
   const now = ptNow();
   const draft = qcDraftId('qc_', { baseId, entry }, qcNewCheckId);
   const recs = qcCheckRecords(x.r, entry, entry.date ? ptStampFrom(now, entry.date) : now, lineHoldOn() ? draft : '');
@@ -36014,6 +36200,80 @@ function flowPpcSteps(o) {
   return [...printed, 'cutting', 'karigar stitches', ...done];
 }
 
+/* PPC SAVE ON THE NEW BACKEND (3 Dec; switch: localStorage 'erpBackend'). POST <erpBackend>/erp/action/ppc-plan, input
+ * PpcPlanInput (Backend/src/erp/actions/ppc-plan.ts). The page has already run its checks and built the plan, the print
+ * order items and the reservations; the server reads every record fresh and writes it all in one transaction. */
+async function flowPpcByBackend(base, o) {
+  const { rows, plans, pick, patch, pos, cover, locked, said, mneed } = o;
+  const inHand = p => (p.route === 'emb' || p.route === 'stitch') && p.fabric && p.fabric.noRfd;
+  const lines = [];
+  rows.forEach((x, i) => {
+    if (!pick(i)) return;
+    const p = plans[i], c = cover[i] || { fab: 0, unit: 'm', extra: {} }, key = x.s.key;
+    let body = false, ruffle = false, needDir = false;
+    if (flowPrinted(p.route) && !inHand(p)) {
+      const qty = +p.qty || 0, m = flowR2((+p.fabric.perPc || 0) * qty);
+      if (flowPrintsSomething(x.r, Object.assign({}, p, { fabric: Object.assign({}, p.fabric, { fromPrinted: 0, metres: m }) }))) {
+        const bodyLeft = c.unit === 'pcs' ? qty - (c.fab || 0) : m - (c.fab || 0);
+        const rufLeft = !p.ruffleNoPrint && (p.extra || []).some((e, j) => /^Ruffle — /.test(String(e.what || '')) && (+e.qty || 0) - ((c.extra || {})[j] || 0) > 0.01);
+        body = bodyLeft > 0.01; ruffle = !body && rufLeft;
+        try { needDir = !!flowPrintWhat(x.r, p).needDir; } catch (e) { needDir = false; }
+      }
+    }
+    const res = patch['pt_accReserve/' + key];
+    const plan = JSON.parse(JSON.stringify(p));
+    if (p.ruffleNoPrint) plan.rufflePrinter = { code: 'NOPRINT' };   // the server reads "no ruffle print" from this code
+    lines.push({ key, orderNo: x.r.orderNo, sku: obUC(x.r.sku), qty: +p.qty || 0, plan, expectAt: (x.s.plan && x.s.plan.at) || null,
+      cover: { fab: +c.fab || 0, unit: c.unit === 'pcs' ? 'pcs' : 'm', extra: Object.assign({}, c.extra || {}) },
+      prints: { body, ruffle }, needDir, masterFabric: null,   // null: the page's own fabric.how is kept
+      locked: !!(locked && x.s.plan), ruffleLocked: !!(locked && x.s.plan && typeof FLOW_RUF !== 'undefined' && flowChIndex()[key + FLOW_RUF]),
+      reserve: res && res.items ? Object.assign({}, res.items) : undefined, bigOk: true });   // the big-metres question was asked above
+  });
+  /* print orders: a whole new record → printNew (the server gives the number); an item path → printEdit (null = take off) */
+  const printNew = [], edits = {};
+  Object.entries(pos.patch || {}).forEach(([k, v]) => {
+    const m = k.match(/^pt_flowPrintOrders\/([^/]+)(?:\/items\/([^/]+))?$/); if (!m) return;   // .../cancelled: the server does it
+    if (!m[2]) { if (v && v.items) printNew.push({ orderNo: v.orderNo, printer: { code: String(v.printer.code), name: v.printer.name || String(v.printer.code) }, items: Object.assign({}, v.items) }); return; }
+    const e = edits[m[1]] || (edits[m[1]] = { no: m[1], put: {}, remove: [] });
+    if (v == null) e.remove.push(m[2]); else e.put[m[2]] = v;
+  });
+  /* the master BOM's blank fields (flowMasterPatch), grouped per row */
+  let mp = { patch: {}, said: [] }; try { mp = flowMasterPatch(rows, plans, pick, mneed); } catch (e) { mp = { patch: {}, said: [] }; }
+  const byRow = {};
+  Object.entries(mp.patch).forEach(([k, v]) => { const at = k.lastIndexOf('/'), path = k.slice(0, at), f = k.slice(at + 1);
+    if (f === 'updatedAt' || f === 'updatedBy') return; (byRow[path] = byRow[path] || {})[f] = v; });
+  const master = Object.entries(byRow).map(([path, fields]) => ({ path, fields }));
+  const requestId = 'ppc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const r = await fetch(base + '/erp/action/ppc-plan', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ idToken, requestId, test: rows.some(x => !!x.r.__t), voNeeded: false, lines, printNew, printEdit: Object.values(edits), master }) });
+    out = await r.json().catch(() => null);
+    if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+  } catch (e) { return 'Could not save (new backend): ' + (e.message || e); }
+  /* in-memory copy, as the old save does: the plans, reservations and fabric-ready clears; print order numbers come from the server, so reload */
+  FLOW.ppc = Object.assign({}, FLOW.ppc);
+  Object.entries(patch).filter(([k]) => k.startsWith('pt_ppc/')).forEach(([k, rec]) => { FLOW.ppc[k.slice(7)] = rec; });
+  const reserved = new Set(out.reserved || []);
+  if (reserved.size) { FLOW.res = Object.assign({}, FLOW.res); reserved.forEach(k => { if (patch['pt_accReserve/' + k]) FLOW.res[k] = patch['pt_accReserve/' + k]; }); }
+  Object.keys(patch).filter(k => k.startsWith('pt_flowDemand/')).forEach(k => { const key = k.split('/')[1]; FLOW.dem = Object.assign({}, FLOW.dem, { [key]: Object.assign({}, (FLOW.dem || {})[key], { fabricReady: null }) }); });
+  if (out.master === 'saved') { mp.said.forEach(x => Object.assign(x.row, x.vals)); if (typeof CUST_IX !== 'undefined') CUST_IX = { src: null, map: null }; }
+  const msg = [...said.filter(s => !/accessories reserved/.test(s)), ...(out.reserved || []).map(k => `${k.split('__')[1] || k}: accessories reserved`)];
+  if ((out.printOrders || []).length) msg.push('print order(s) ' + out.printOrders.join(', '));
+  if (out.master === 'no right') msg.push('master data NOT updated — ask for the Master Database right');
+  try { await flowLoad(true); } catch (e) { /* the save stands; Refresh shows it */ }
+  const raised = rows.filter((x, i) => pick(i)), left = rows.length - raised.length;
+  clearTimeout(FLOW_DRAFT_T);
+  flowPpcDraftDrop(raised.map(x => x.s.key));
+  if (left) flowPpcDraftSave(rows.map((x, i) => pick(i) ? '' : x.s.key));
+  setTimeout(() => { $('flMsg').className = 'muted'; $('flMsg').textContent = 'Plan saved (new backend)' + (msg.length ? ' · ' + msg.join(' · ') : '')
+    + (left ? ` · ${nf(left)} line(s) left in PPC as a draft` : ''); }, 0);
+  renderFlow();
+  return '';
+}
+
 function flowPpcOpen(orderNo, onlySku, keys) {
   /* SAME SKU, SAME DAY, ONE PLAN (Ravi, 15 Oct: "1 SKU ka same day order aay to wo sare order combine hokar dikhe PPC team
    * ko"): `keys` names lines of several orders, planned in one go — each keeps its own plan, its own print order. */
@@ -36241,6 +36501,10 @@ function flowPpcOpen(orderNo, onlySku, keys) {
       Object.assign(patch, pos.patch); said.push(...pos.said);
       /* …and for a real order, the Vendor Order(s) the printer sees — asked first, because the printer sees it at once. */
       const vop = await flowVoPrepare(pos.local, patch, key => patch['pt_ppc/' + key]);
+      /* NEW BACKEND (off unless localStorage 'erpBackend' is set): one call saves plan, reservations, print orders and master
+       * together. A save that also places a Vendor Order still goes the old way (the server refuses those for now). */
+      const backend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+      if (backend && !vop.placed.length) { vop.undo(); return flowPpcByBackend(backend, { rows, plans, pick, patch, pos, cover, locked, said, mneed }); }
       if (vop.ask && !confirm(vop.ask)) { vop.undo(); return 'Not saved — no Vendor Order was placed or changed.'; }
       /* Reservations made here take from the shared shelf: only if nobody else reserved since this screen read it. */
       if (Object.entries(patch).some(([k, v]) => k.startsWith('pt_accReserve/') && v) && await flowGuard('acc')) {
@@ -39362,6 +39626,41 @@ async function flowDateDecide(no, id, ok, why) {
   FLOW.ch = Object.assign({}, FLOW.ch, { [no]: Object.assign({}, FLOW.ch[no], { receipts: Object.assign({}, FLOW.ch[no].receipts, { [id]: nr }) }) });
   return '';
 }
+/** Due receive through the R-one backend: one call, one transaction. Returns '' or the plain reason. */
+async function flowDueRecvByBackend(base, rows, per, extra, o) {
+  const receipts = [...per.entries()].map(([no, items]) => ({ no, items }));
+  let record;
+  if (extra.length) {
+    const x0 = extra[0].x;
+    record = { test: extra.every(e => e.x.test), orders: [...new Set(extra.map(e => e.x.orderNo))], vendor: { code: x0.code, name: x0.printer }, deduct: o.deduct,
+      lines: extra.map(({ x, q }) => Object.assign({}, x.l, { orderNo: x.orderNo, extras: [], pcs: x.unit === 'pcs' ? q : (x.mPerPc ? Math.round(q / x.mPerPc) : 0), metres: flowR2(x.unit === 'pcs' ? q * x.mPerPc : q) })),
+      items: Object.fromEntries(extra.map(({ x, q }) => [x.l.key, q])) };
+  }
+  const requestId = 'due_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const r = await fetch(base + '/erp/action/due-receive', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ idToken, requestId, typedDate: o.typed, note: o.note, receipts, ...(record ? { record } : {}) }) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+  // show it at once on this page; the next refresh reads the saved challans anyway
+  const chNew = Object.assign({}, FLOW.ch), by = ME.email || '', closed = new Set(out.closed || []);
+  per.forEach((items, no) => {
+    const c = FLOW.ch[no]; if (!c) return;
+    const rc = Object.assign({ date: o.date, items, note: o.note, at: o.now, by, via: 'printed fabric in' }, o.dateAsk ? { dateAsk: o.dateAsk } : {});
+    chNew[no] = Object.assign({}, c, { receipts: Object.assign({}, c.receipts, { ['r_srv_' + requestId]: rc }) }, closed.has(no) ? { closed: { at: o.now, by, why: 'all received' } } : {});
+  });
+  if (out.record && record) chNew[out.record] = { no: out.record, date: o.date, orderNo: record.orders.join(', '), orders: record.orders, vendor: record.vendor, at: o.now, by,
+    recordOnly: true, noChallan: true, deduct: o.deduct, lines: record.lines, note: 'Printed goods received with no RFD challan — the cloth went without one' + (o.note ? ' · ' + o.note : ''),
+    receipts: { r0: Object.assign({ date: o.date, at: o.now, by, items: record.items, note: o.note, via: 'printed fabric in' }, o.dateAsk ? { dateAsk: o.dateAsk } : {}) },
+    closed: { at: o.now, by, why: 'received with no RFD challan — record' } };
+  FLOW.ch = chNew;
+  flowDueRecvSave.said = `Received from ${rows[0].printer}${per.size ? ` on ${[...per.keys()].join(', ')}` : ''}${out.record ? `${per.size ? '; ' : ' — '}no RFD challan for some of it, recorded on ${out.record}` : ''} (via the backend).`;
+  return '';
+}
 async function flowDueRecvSave(key, got, o) {
   const rows = flowDueOf(key); if (!rows.length) return 'Nothing is owed by that printer any more — press Refresh.';
   const typed = (o && o.date) || dToday(), note = (o && o.note) || '', deduct = !(o && o.deduct === false), now = new Date().toISOString();
@@ -39388,6 +39687,10 @@ async function flowDueRecvSave(key, got, o) {
   if (bad.length) return bad.join(' · ');
   if (!per.size && !extra.length) return 'Type what came back for at least one line.';
   for (const no of per.keys()) { const g = await flowGuard('ch_' + no); if (g) return g; }
+  /* THE NEW BACKEND (1 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js).
+   * On: every receipt and the no-challan record go in ONE server transaction, each challan read fresh — all or nothing. */
+  const backend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  if (backend) return flowDueRecvByBackend(backend, rows, per, extra, { typed, note, deduct, date, now, dateAsk });
   const patch = {}, made = [], chNew = Object.assign({}, FLOW.ch);
   per.forEach((items, no) => {
     const c = FLOW.ch[no], recv = flowChRecv(c), id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -41427,7 +41730,8 @@ async function flowEnsureData() {
   /* QC checks and the Finished Goods ledger: the QC bucket and the hand-over read them. */
   if (typeof QC !== 'undefined' && QC.checks == null && PTG.qc && PTG.qc.length) QC.checks = PTG.qc;
   errs.push(...await flowReads([
-    ['the order book and registers', ptLack(PTG_ALL, 'mdb') ? ptNeed(PTG_ALL, { why: 'flow' }) : null],
+    /* flowServer = 1: the lines come from the server (flowSrvLoad), the order book is not downloaded for them */
+    ['the order book and registers', ptLack(PTG_ALL, 'mdb') && flowSrvMode() !== '1' ? ptNeed(PTG_ALL, { why: 'flow' }) : null],
     ['QC checks', typeof QC !== 'undefined' && QC.checks == null ? ptGet('pt_qcChecks').then(v => { QC.checks = ptList(v); }) : null],
     ['Finished Goods', typeof FGI !== 'undefined' && FGI.rows == null && typeof fgiLoad === 'function' ? fgiLoad() : null],
     ['plans and challans', flowLoad()], ['the fabric register', flowFabLoad()],
@@ -41488,7 +41792,7 @@ function renderFlow() {
   const pass = x => (!only || x.r.__t) && (!src || flowSrcOf(x) === src) && flowFiltPass(x, ff)
     && (!q || [x.r.orderNo, x.r.sku, x.r.color, x.r.size, x.r.articleSubtype, x.r.articleType, x.r.shopOrderNo, flowFacet(x).fab, flowFacet(x).prn]
       .join(' ').toLowerCase().includes(q));
-  const shown = all.filter(pass), n = flowCounts(shown);
+  let shown = all.filter(pass), n = flowCounts(shown);
   /* PPC › Demand › Outsourced — Demand is one bucket with its tabs (flowDemandTabs). */
   const dem = allowed.filter(b => b[4] === 'demand'), bar = [];
   const before = allowed.some(x => x[0] === 'ppcdone') ? 'ppcdone' : 'ppc';
@@ -41499,10 +41803,19 @@ function renderFlow() {
    * rakhna h, aur andar PPC and Demand like before — outsource rakhna hi nahi h"). */
   $('flBuckets').innerHTML = bar.map(([k, l, , tip]) => `<button class="fl-b${k === FLOW_VIEW || (k === 'demand' && FLOW_DEMAND.includes(FLOW_VIEW)) ? ' on' : ''}" data-flb="${k}" title="${esc(tip)}">
       <span class="fl-n">${nf(n[k] || 0)}</span><span>${esc(l)}</span></button>`).join('<span class="fl-arrow">›</span>');
-  const rows = FLOW_VIEW === 'new' ? shown.filter(x => x.recent) : shown.filter(x => flowInView(FLOW_VIEW, x.s));
+  let rows = FLOW_VIEW === 'new' ? shown.filter(x => x.recent) : shown.filter(x => flowInView(FLOW_VIEW, x.s));
   /* cloth is given out on Demand → RFD, so that list stands in the order the cloth goes (flowClothOrder) */
   rows.sort((a, b) => (FLOW_VIEW === 'drfd' ? flowClothOrder(a.r, b.r)
     : String(a.r.orderDate || '').localeCompare(String(b.r.orderDate || '')) || String(a.r.orderNo).localeCompare(String(b.r.orderNo))));
+  /* THE SERVER'S LINES (switch flowServer; off → nothing here runs). '1': drawn from the server's answer; 'compare': the page's
+   * own rows stay on screen and are checked against the server's for the same question. */
+  const srvMode = flowSrvMode();
+  if (srvMode) {
+    const sq = { view: FLOW_VIEW, q, filters: Object.assign({}, ff), testOnly: only };
+    if (srvMode === '1' && FLOW_SRV.data && FLOW_SRV.key === JSON.stringify(sq)) {
+      rows = FLOW_SRV.data.rows; shown = rows; n = Object.assign({}, n, FLOW_SRV.data.counts || {});
+    } else flowSrvKick(sq, srvMode === 'compare' ? rows : null);
+  }
   FLOW.panel = ''; FLOW.stock = ''; FLOW.byprint = ''; FLOW.bysize = '';
   // The Accessories tab also lists what is reserved and not issued, so a reservation can be let go (flowTable, 'dacc').
   FLOW.held = FLOW_VIEW === 'dacc' ? shown.filter(x => x.s.res && !x.s.issued && x.s.bucket !== 'done') : [];
@@ -41576,8 +41889,72 @@ function renderFlow() {
     PTG.err ? 'Could not read the order book: ' + PTG.err : '',
     rows.length > 800 ? `${nf(rows.length)} line(s) — showing the oldest 800` : '',
     (FLOW.testOnly != null ? FLOW.testOnly : flowTestOnly()) ? 'Showing test orders only' : '',
-    (nFilt || q) && shown.length < all.length ? `Showing ${nf(shown.length)} of ${nf(all.length)} line(s) — ${[q ? `search “${q}”` : '', nFilt ? nFilt + ' filter(s)' : ''].filter(Boolean).join(' + ')}` : '']
+    (nFilt || q) && shown.length < all.length ? `Showing ${nf(shown.length)} of ${nf(all.length)} line(s) — ${[q ? `search “${q}”` : '', nFilt ? nFilt + ' filter(s)' : ''].filter(Boolean).join(' + ')}` : '',
+    srvMode ? flowSrvSay(srvMode) : '']
     .filter(Boolean).join('\n');
+}
+
+/* ---- THE PRODUCTION FLOW FROM THE SERVER (copy of the Order Console's switch, order-console.js ordSrv*) ----
+ * Off unless THIS browser is switched on:
+ *   localStorage.setItem('erpBackend', '<backend address>')
+ *   localStorage.setItem('flowServer', 'compare')  works as today AND asks the server; the line under the toolbar says
+ *                                                 "server compare: the same" or "N difference(s) — see the console"
+ *   localStorage.setItem('flowServer', '1')        the bucket's lines are drawn from the server; the order book is not downloaded
+ *   localStorage.removeItem('flowServer')          off: exactly as before */
+const FLOW_SRV = { key: '', data: null, busy: '', err: '', cmp: '' };
+function flowSrvMode() {
+  try {
+    const m = localStorage.getItem('flowServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+function flowSrvSay(mode) {
+  if (FLOW_SRV.err) return 'Server: ' + FLOW_SRV.err;
+  if (FLOW_SRV.busy) return 'Server: asking…';
+  return mode === 'compare' ? FLOW_SRV.cmp : (FLOW_SRV.data ? 'Lines from the server' + (FLOW_SRV.data.stale ? ' (old: ' + FLOW_SRV.data.stale + ')' : '') : '');
+}
+/** Ask once per question (600 a call, up to the 800 the screen draws); draw again when it is in. Never throws. */
+function flowSrvKick(sq, mine) {
+  const key = JSON.stringify(sq);
+  if (FLOW_SRV.busy === key || (FLOW_SRV.key === key && (FLOW_SRV.data || FLOW_SRV.err))) return;
+  FLOW_SRV.busy = key; FLOW_SRV.err = '';
+  (async () => {
+    try {
+      const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      if (!idToken) throw new Error('Sign in again.');
+      const ask = async offset => {
+        const r = await fetch(flowBackendUrl() + '/erp/read/flow', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(Object.assign({ idToken }, sq, { offset, limit: 600 })) });
+        const out = await r.json();
+        if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+        return out;
+      };
+      const first = await ask(0), got = first.rows.slice();
+      if (first.total > 600) got.push(...(await ask(600)).rows);
+      FLOW_SRV.data = Object.assign({}, first, { rows: got });
+      if (mine) {
+        const d = flowSrvCompare(mine, FLOW_SRV.data);
+        FLOW_SRV.cmp = d.length ? `server compare: ${d.length} difference(s) — see the console` : 'server compare: the same';
+        if (d.length) console.warn('[flowServer] differences', d);
+      }
+    } catch (e) { FLOW_SRV.err = (e && e.message) || String(e); FLOW_SRV.data = null; }
+    FLOW_SRV.key = key; FLOW_SRV.busy = '';
+    try { renderFlow(); } catch (e) { /* the screen is gone */ }
+  })();
+}
+/** The page's own rows against the server's, for the same question: which lines, in which bucket, in what order. */
+function flowSrvCompare(rows, srv) {
+  const diffs = [], top = rows.slice(0, (srv.rows || []).length);
+  const k = x => x.r.orderNo + '|' + x.r.sku;
+  const mine = new Map(rows.map(x => [k(x), x]));
+  (srv.rows || []).forEach((x, i) => {
+    const m = mine.get(k(x));
+    if (!m) { diffs.push(k(x) + ': only on the server'); return; }
+    if (String(m.s && m.s.bucket) !== String(x.s && x.s.bucket)) diffs.push(`${k(x)}: bucket page ${m.s && m.s.bucket} / server ${x.s && x.s.bucket}`);
+    if (top[i] && k(top[i]) !== k(x)) diffs.push(`row ${i + 1}: page ${k(top[i])} / server ${k(x)}`);
+  });
+  if (rows.length !== srv.total) diffs.push(`lines: page ${rows.length} / server ${srv.total}`);
+  return diffs;
 }
 
 /* ---- SEARCH AND FILTERS (Ravi, 15 Oct: "add a search bar and filter all action") ----
@@ -52235,6 +52612,42 @@ function payFreezeRec(empType, yr, mo) {
   return r ? JSON.parse(JSON.stringify(r)) : { frozen: {}, periods: {}, meta: {} };
 }
 
+/* NEW BACKEND (off by default): only when localStorage 'erpBackend' is set, the freeze / re-open goes to
+ * POST <erpBackend>/erp/action/freeze-payout, which reads the record fresh and saves with compare-and-set.
+ * Returns '' when saved (HR.freezes updated from the server's record), or a plain error. */
+function payFreezeBackendUrl() {
+  if (typeof flowBackendUrl === 'function') return flowBackendUrl();
+  try { return String(localStorage.getItem('erpBackend') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+}
+async function payFreezeByBackend(base, input) {
+  const requestId = 'frz_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const r = await fetch(base + '/erp/action/freeze-payout', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(Object.assign({ idToken, requestId }, input)) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Not saved: ' + ((out && out.error) || 'the backend did not answer.');
+  const next = Object.assign({}, HR.freezes || {});
+  if (out.record && typeof out.record === 'object') next[out.key] = out.record; else delete next[out.key];
+  HR.freezes = next;
+  return '';
+}
+/** Sends one freeze through the backend when it is switched on; null = switched off, use the old save. */
+async function payFreezeTryBackend(input, okText) {
+  const backend = payFreezeBackendUrl();
+  if (!backend) return null;
+  $('hrFreeze').disabled = true;
+  const err = await payFreezeByBackend(backend, input);
+  $('hrFreeze').disabled = false;
+  if (err) { $('hrMsg').className = 'err'; $('hrMsg').textContent = err; return true; }
+  renderHr();
+  $('hrMsg').className = 'muted'; $('hrMsg').textContent = okText;
+  return true;
+}
+
 async function paySetFreeze(on) {
   const kind = $('hrView').value;
   if (kind === 'vpay') return vpaySetFreeze(on);
@@ -52272,6 +52685,8 @@ async function paySetFreeze(on) {
     delete rec.periods[per];
     delete rec.meta[per];
   }
+  if (await payFreezeTryBackend({ kind, yr, mo, per, on, ...(on ? { rows: rec.periods[per] } : {}) },
+    on ? `${PER_LBL[per]} of ${payYM()} is frozen — those figures are settled.` : `${PER_LBL[per]} of ${payYM()} is open again and calculating live.`)) return;
 
   $('hrFreeze').disabled = true;
   try {
@@ -52332,6 +52747,8 @@ async function vpaySetFreeze(on) {
       + 'period goes back to being calculated live, which means it can change.')) return;
     delete rec.frozen[per]; delete rec.periods[per]; delete rec.meta[per];
   }
+  if (await payFreezeTryBackend({ kind: 'vpay', yr, mo, per, on, ...(on ? { rows: rec.periods[per] } : {}) },
+    on ? `${PER_LBL[per]} of ${payYM()} is frozen for vendors.` : `${PER_LBL[per]} of ${payYM()} is live again.`)) return;
   $('hrFreeze').disabled = true;
   try {
     const empty = !Object.keys(rec.frozen).length;
@@ -55037,12 +55454,59 @@ const SO_DLG_DETAIL_HEAD = { size: 'Size', color: 'Colour', material: 'Quality',
 
 let SOX = { rows: null, err: '', busy: false, at: '', shown: [] };
 
+/* THE TABLE FROM THE SERVER (3 Dec, as the Order Console). Off unless THIS browser is switched on:
+ *   localStorage.setItem('erpBackend', '<backend address>')        where the R-one backend is
+ *   localStorage.setItem('sales-ordersServer', '1')        the table's rows come from the server: the registers are not downloaded
+ *   localStorage.setItem('sales-ordersServer', 'compare')  works as today AND asks the server; says whether the two agree
+ *   localStorage.removeItem('sales-ordersServer')          off: exactly as before
+ * The sales orders themselves are still read here (the pop-ups need them); only the 11 MB of registers is skipped. */
+const SO_SRV = { key: '', data: null, err: '', busy: false };
+function soSrvUrl() {
+  try { return (typeof flowBackendUrl === 'function' && flowBackendUrl()) || localStorage.getItem('erpBackend') || ''; } catch (e) { return ''; }
+}
+function soSrvMode() {
+  try { const m = localStorage.getItem('sales-ordersServer'); return (m === '1' || m === 'compare') && soSrvUrl() ? m : ''; } catch (e) { return ''; }
+}
+/** Ask the server for every row these filters give (600 a call). Never throws; SO_SRV.err says why. */
+async function soSrvLoad(filters, key) {
+  SO_SRV.busy = true; SO_SRV.err = '';
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const r = await fetch(soSrvUrl() + '/erp/read/sales-orders', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, filters, offset, limit: 600 }) });
+      const out = await r.json();
+      if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+      return out;
+    };
+    const first = await ask(0), rows = first.rows.slice();
+    for (let off = 600; off < first.total; off += 600) rows.push(...(await ask(off)).rows);
+    SO_SRV.data = Object.assign({}, first, { rows });
+  } catch (e) { SO_SRV.err = e.message || String(e); SO_SRV.data = null; }
+  SO_SRV.key = key; SO_SRV.busy = false;
+}
+/** COMPARE: the page's rows against the server's, order by order. */
+const SO_SRV_FIELDS = ['skus', 'lines', 'qty', 'cut', 'press', 'missing', 'cutPct', 'mfgPct'];
+function soSrvCompare(rows, srv) {
+  const diffs = [], mine = new Map(rows.map(x => [x.o._id, x]));
+  (srv.rows || []).forEach((x, i) => {
+    const m = mine.get(x.o._id);
+    if (!m) { diffs.push(x.o._id + ': only on the server'); return; }
+    if (rows[i] && rows[i].o._id !== x.o._id) diffs.push(`row ${i + 1}: page ${rows[i].o._id} / server ${x.o._id}`);
+    SO_SRV_FIELDS.forEach(f => { if (String(m.s[f]) !== String(x.s[f])) diffs.push(`${x.o._id}: ${f} page ${m.s[f]} / server ${x.s[f]}`); });
+  });
+  if (rows.length !== srv.total) diffs.push(`orders: page ${rows.length} / server ${srv.total}`);
+  return diffs;
+}
+
 async function ensureSox() {
   if (SOX.rows === null) {
     SOX.busy = true; renderSox();
     /* Read together — none of the three needs another's answer. */
+    const fromSrv = soSrvMode() === '1';
     await Promise.all([
-      ptNeed(PTG_ALL, { why: 'sales-orders', has: 'ob' }),
+      fromSrv ? Promise.resolve() : ptNeed(PTG_ALL, { why: 'sales-orders', has: 'ob' }),
       ptGet('pt_salesOrders').then(v => { SOX.rows = ptList(v); SOX.err = ''; },
         e => { SOX.err = e.message || String(e); SOX.rows = SOX.rows || []; }),
       odrLoad(true),
@@ -55123,7 +55587,8 @@ function renderSox() {
   const all = SOX.rows || [];
   if (!all.length) { $('sxMsg').className = 'muted'; $('sxMsg').textContent = ''; $('sxKpis').innerHTML = ''; ptEmpty('sxTable', 'No sales orders.'); return; }
 
-  const w = soWork();
+  const srvMode = soSrvMode();
+  const w = srvMode === '1' ? null : soWork();
   /* BY CHANNEL (Ravi, 2026-09-25). The list is the channels the orders actually carry, named from the channel
    * master where it knows them; the choice survives a redraw. The cards count the channel picked. */
   const chOf = o => String((o && o.channel) || '').trim().toUpperCase();
@@ -55146,7 +55611,14 @@ function renderSox() {
    * the new-order form and day-first from the vendor side, which is why this goes through ptInRange
    * and not through a string compare. */
   const [sxD1, sxD2] = apxOn('so.flt.dates') ? ptRangeOf('sxD1', 'sxD2') : ['', ''];
-  const rows = base
+  /* THE SERVER'S ROWS (switch sales-ordersServer): asked once per set of filters, then drawn. */
+  const srvFilters = { ch, st, md, smo, d1: sxD1 || '', d2: sxD2 || '', q }, srvKey = JSON.stringify(srvFilters);
+  if (srvMode && SO_SRV.key !== srvKey && !SO_SRV.busy) { soSrvLoad(srvFilters, srvKey).then(renderSox); }
+  if (srvMode === '1') {
+    if (SO_SRV.key !== srvKey || SO_SRV.busy) { $('sxMsg').className = 'muted'; $('sxMsg').textContent = 'Reading the sales orders from the server…'; ptEmpty('sxTable', 'Loading…'); return; }
+    if (!SO_SRV.data) { $('sxMsg').className = 'err'; $('sxMsg').textContent = 'The server could not answer: ' + SO_SRV.err; ptEmpty('sxTable', 'Nothing to show.'); $('sxKpis').innerHTML = ''; return; }
+  }
+  const rows = srvMode === '1' ? SO_SRV.data.rows : base
     .filter(o => !st || soStatus(o) === st)
     .filter(o => !md || soShipMode(o) === md)
     .filter(o => !smo || o.saleMonth === smo)
@@ -55208,6 +55680,15 @@ function renderSox() {
   $('sxMsg').className = missing ? 'err' : 'muted';
   $('sxMsg').textContent = `${nf(rows.length)} of ${nf(all.length)} order(s)`
     + (missing ? ` · ${nf(missing)} approved SKU(s) not in the order book` : '');
+  if (srvMode === '1') $('sxMsg').textContent += ' · from the server';
+  if (srvMode === 'compare' && SO_SRV.key === srvKey && !SO_SRV.busy) {
+    if (!SO_SRV.data) $('sxMsg').textContent += ' · server compare: could not ask (' + SO_SRV.err + ')';
+    else {
+      const diffs = soSrvCompare(rows, SO_SRV.data);
+      if (diffs.length) console.warn('[sales-orders server compare] ' + diffs.length + ' difference(s)', diffs.slice(0, 50));
+      $('sxMsg').textContent += diffs.length ? ` · server compare: ${nf(diffs.length)} difference(s) — see the console` : ' · server compare: the same';
+    }
+  }
   $('sxMsg').title = 'Cut and made are counted against this order only, so work booked to another order cannot finish it.'
     + (missing ? ` ${nf(missing)} approved SKU(s) never reached the order book, so nothing can be cut or pressed against them.` : '');
 }
@@ -56688,6 +57169,45 @@ async function vlAcceptWrite(rows, qtyFor, note, rejFor, ordersFor) {
   /* Grouped by order: one write each, however many of its deliveries are being accepted. */
   const byOrder = new Map();
   rows.forEach(r => { const k = r.vendorCode + '/' + r.id; if (!byOrder.has(k)) byOrder.set(k, []); byOrder.get(k).push(r); });
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js).
+   * On: every order is read fresh and saved with compare-and-set in ONE server transaction — all or nothing. The loop
+   * below then only refreshes the page's in-memory copy (no ptPut), exactly as the old save does. */
+  const vlBackend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  let vlSavedBySrv = false;
+  if (vlBackend) {
+    const items = [];
+    for (const r of rows) {
+      const f = vlFind(r);
+      if (!f) return 'That delivery is no longer there — press Refresh.';
+      const asked = qtyFor(r, f.d);
+      if (!(asked >= 0)) continue;
+      const it = { vendorCode: r.vendorCode, orderId: r.id, li: r.li, di: r.di, kept: asked };
+      const rj = rejFor ? rejFor(r, f.d) : 0;
+      if (rj > 0) it.returned = rj;
+      if (voKind(f.l) === 'cut') {
+        const lineOrd = voQty(f.o, f.l);
+        const others = f.dels.reduce((a, x, i) => a + (i === r.di ? 0 : i < r.di ? vlQtyOf(x) : (vlOk(x) ? vlQtyOf(x) : 0)), 0);
+        const q = lineOrd > 0 ? Math.min(asked, Math.max(0, lineOrd - others)) : asked;
+        let ords = ordersFor ? ordersFor(r, f.d, q) : null;
+        if (!Array.isArray(ords)) ords = vlOrderPlan(f.o, f.l, q).filter(o2 => o2.qty > 0).map(o2 => ({ orderNo: o2.orderNo, qty: o2.qty }));
+        ords = ords.map(o2 => ({ orderNo: obUC(o2.orderNo), qty: parseFloat(o2.qty) || 0 })).filter(o2 => o2.orderNo && o2.qty > 0);
+        if (ords.length) it.orders = ords;
+      }
+      items.push(it);
+    }
+    if (!items.length) return '';
+    const requestId = 'vla_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    let out;
+    try {
+      const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      if (!idToken) return 'Sign in again.';
+      const res = await fetch(vlBackend + '/erp/action/accept-printer-delivery', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, requestId, ...(note ? { note: String(note) } : {}), items }) });
+      out = await res.json();
+    } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+    if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+    vlSavedBySrv = true;
+  }
 
   for (const [key, list] of byOrder) {
     const found = vlFind(list[0]);
@@ -56754,7 +57274,7 @@ async function vlAcceptWrite(rows, qtyFor, note, rejFor, ordersFor) {
     const next = Object.assign({}, found.o, { lines, staffUpdatedAt: now, staffUpdatedBy: ME.email });
     delete next.vendorCode;
     const cut = key.indexOf('/');
-    await ptPut('pt_vendorOrders/' + key.slice(0, cut) + '/' + key.slice(cut + 1), next);
+    if (!vlSavedBySrv) await ptPut('pt_vendorOrders/' + key.slice(0, cut) + '/' + key.slice(cut + 1), next);
     VO.rows = (VO.rows || []).map(x => (x.id === found.o.id && x.vendorCode === found.o.vendorCode
       ? Object.assign({ vendorCode: found.o.vendorCode }, next) : x));
   }
@@ -59726,8 +60246,55 @@ function resTotals(rows) {
 const resSrcText = src => !src ? ''
   : [...src.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + nf(v)).join(' · ');
 
+/* RESERVE FROM THE SERVER (3 Dec). Off unless THIS browser is switched on, so nobody else sees a change:
+ *   localStorage.setItem('erpBackend', '<backend address>')   where the R-one backend is
+ *   localStorage.setItem('reserveServer', '1')        the rows are drawn from the server's answer: no register download
+ *   localStorage.setItem('reserveServer', 'compare')  works as today AND asks the server, and says whether the two agree
+ *   localStorage.removeItem('reserveServer')          off: exactly as before
+ * The server works the rows out with this same page's resRows (the live release), so its answer is this page's answer. */
+const RES_SRV = { data: null, err: '' };
+function resSrvMode() {
+  try {
+    const m = localStorage.getItem('reserveServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+/** Every row from the server (600 a call). Never throws; RES_SRV.err says why. */
+async function resSrvLoad() {
+  RES_SRV.err = '';
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const r = await fetch(flowBackendUrl() + '/erp/read/reserve', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, offset, limit: 600 }) });
+      const out = await r.json();
+      if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+      return out;
+    };
+    const first = await ask(0);
+    const rows = first.rows.slice();
+    for (let off = 600; off < first.total; off += 600) rows.push(...(await ask(off)).rows);
+    RES_SRV.data = Object.assign({}, first, { rows });
+  } catch (e) { RES_SRV.err = e.message || String(e); RES_SRV.data = null; }
+}
+/** The server's rows in the page's own shape (src back to a Map). */
+const resSrvRows = () => (RES_SRV.data.rows || []).map(r => Object.assign({}, r, { src: r.src ? new Map(Object.entries(r.src)) : null }));
+/** COMPARE: the page's own rows against the server's. */
+function resSrvCompare(rows, srv) {
+  const mine = new Map(rows.map(r => [r.sku, r])), diffs = [];
+  (srv.rows || []).forEach(s => {
+    const m = mine.get(s.sku);
+    if (!m) { diffs.push(s.sku + ': only on the server'); return; }
+    ['need', 'on', 'left', 'group'].forEach(f => { if (String(m[f]) !== String(s[f])) diffs.push(`${s.sku}: ${f} page ${m[f]} / server ${s[f]}`); });
+  });
+  if (rows.length !== srv.total) diffs.push(`rows: page ${rows.length} / server ${srv.total}`);
+  return diffs;
+}
+
 /** Every SKU short of a printer order, with what it is and which pile it belongs in. */
 function resRows() {
+  if (resSrvMode() === '1' && RES_SRV.data) return resSrvRows();
   const demand = voDemandMap(), existing = voExistingMap(), src = resSourceMap();
   const out = [];
   demand.forEach((need, sku) => {
@@ -59744,6 +60311,7 @@ function resRows() {
 
 /** Which printers already hold some of this SKU — so a second order is a knowing choice. */
 function resWho(sku) {
+  if (resSrvMode() === '1' && RES_SRV.data) { const r = RES_SRV.data.rows.find(x => x.sku === sku); return (r && r.who) || []; }
   const s = obUC(sku), names = new Set();
   (VO.rows || []).forEach(o => {
     if (!o || o.status === 'Cancelled' || (o.demandSource || 'bulk') !== 'bulk') return;
@@ -59844,9 +60412,13 @@ async function resSend() {
 }
 
 async function resOpen() {
-  if (VO.rows === null) await ensureVo();
-  await ptNeed(PTG_ALL, { why: 'reserve', has: 'mdb' });
-  if (SOX.rows === null) { try { SOX.rows = ptList(await ptGet('pt_salesOrders')); } catch (e) { SOX.rows = SOX.rows || []; } }
+  const srv = resSrvMode();
+  if (srv === '1') await resSrvLoad();                 // no register download when the server answered
+  if (srv !== '1' || !RES_SRV.data) {                  // off, compare, or the server failed: exactly as before
+    if (VO.rows === null) await ensureVo();
+    await ptNeed(PTG_ALL, { why: 'reserve', has: 'mdb' });
+    if (SOX.rows === null) { try { SOX.rows = ptList(await ptGet('pt_salesOrders')); } catch (e) { SOX.rows = SOX.rows || []; } }
+  }
   RES_PICK.clear();
   ptOpenDialog({
     title: 'Reserve',
@@ -59856,6 +60428,14 @@ async function resOpen() {
     html: '<div id="resBody"></div>',
   });
   resRender();
+  if (srv === '1' && RES_SRV.err) ptDlgMsg('server: ' + RES_SRV.err + ' — worked out on this page instead');
+  if (srv === 'compare') {
+    await resSrvLoad();
+    if (RES_SRV.err) { ptDlgMsg('server compare: ' + RES_SRV.err); return; }
+    const diffs = resSrvCompare(resRows(), RES_SRV.data);
+    if (diffs.length) console.warn('Reserve server compare:', diffs);
+    ptDlgMsg(diffs.length ? `server compare: ${diffs.length} difference(s) — see the console` : 'server compare: the same');
+  }
 }
 
 /* The tick boxes are redrawn on every render, so they are caught by delegation rather than bound. */
@@ -60155,6 +60735,47 @@ const voChannelWants = (channel, r) => {
   return channel === 'CPC Shopify' ? voSkuIsCpc(r.sku) : channel === 'Shopify' ? !voSkuIsCpc(r.sku) : true;
 };
 
+/** Place a vendor order through the R-one backend: one call, one transaction. Returns '' or the plain reason.
+ * The checks above already ran here (and the same-colour confirm() was answered yes, or there was nothing to ask). */
+async function voPlaceByBackend(base, c) {
+  const { G, code, vend, channel, svcRec, filler } = c;
+  const notes = String(G.notes != null ? G.notes : (($('vof_notes') || {}).value || '')).trim();
+  /* The server wants every line to say its kind and carry a line id; an older or uploaded line may lack either. */
+  let lines = VOF.lines.map((l, i) => Object.assign({}, l, {
+    kind: l && l.kind ? l.kind : VOF.kind,
+    lineId: l && typeof l.lineId === 'string' && l.lineId ? l.lineId : 'ln_' + Date.now() + '_' + i + Math.random().toString(36).slice(2, 6) }));
+  try { await ptNeed(PTG_ALL, { why: 'reserve', has: 'ob' }); lines = voStampOrders(lines, channel); } catch (e) { /* sent unstamped */ }
+  const requestId = 'vpo_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const r = await fetch(base + '/erp/action/place-vendor-order', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ idToken, requestId, vendorCode: code, channel, service: String(VOF.service || 'Block print'),
+        fillService: !!(svcRec && svcRec.fill), filler: svcRec && svcRec.fill ? filler : '', kind: VOF.kind, notes,
+        confirmDuplicate: VOF.kind === 'running', lines }) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+  /* The page's copy, as the old save builds it, under the server's number and id. */
+  const custom = voCustomRecs(VOF.lines);
+  if (typeof MDBX !== 'undefined' && Array.isArray(MDBX.custom)) Object.values(custom).forEach(r => MDBX.custom.push(r));
+  const order = { id: out.id, orderNo: out.orderNo, vendorCode: code, vendorName: vend.desc || vend.name || code,
+    service: String(VOF.service || 'Block print'), ...(channel ? { channel } : {}), orderType: VOF.kind, orderDate: voTodayDMY(),
+    status: 'Placed', ...(svcRec && svcRec.fill ? { filler } : {}), notes, lines,
+    createdBy: ME.email, createdAt: new Date().toISOString(), placeRequestId: requestId };
+  if (VOF.kind === 'cut') order.demandSource = 'bulk';
+  if (vend.email) VO.map[code] = { email: String(vend.email).toLowerCase(), name: vend.name || code };
+  if (!out.repeat) VO.rows = (VO.rows || []).concat(order);
+  VOF = { kind: VOF.kind, lines: [] };
+  renderVo();
+  $('voMsg').className = 'muted';
+  $('voMsg').textContent = out.message || `${out.orderNo} placed with ${order.vendorName}`;
+  $('voMsg').title = vend.email ? ''
+    : `${vend.name || code} has no email in the vendor master, so they cannot be given portal access until one is added.`;
+  return '';
+}
+
 async function voPlace(given) {
   /* GIVEN, the quick Give on the Order Console's totals (Ravi, 2026-09-25): the vendor and notes come in the call
    * rather than from the form; everything after — the checks, request or order, the write — is the same. */
@@ -60194,7 +60815,10 @@ async function voPlace(given) {
 
   /* NEW SKUs FOR A SHOPIFY ORDER JOIN THE CUSTOM SKUs LIST (2026-09-28), request or order alike. A refused write does
    * not stop the order: the SKU can still be added by hand. */
-  { const recs = voCustomRecs(VOF.lines);
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js). Only a direct
+   * order goes there — a request keeps its old path. On: the server writes the custom SKUs itself, in the same transaction. */
+  const voBackend = VOF.mode !== 'request' && typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  if (!voBackend) { const recs = voCustomRecs(VOF.lines);
     if (Object.keys(recs).length) { try { await ptPatch(recs); if (typeof MDBX !== 'undefined' && Array.isArray(MDBX.custom)) Object.values(recs).forEach(r => MDBX.custom.push(r)); } catch (e) { /* added by hand later */ } } }
   /* A FLOW ORDER'S PRINTING IS PPC'S (flow-core.js flowOwnsOrder, test link only): a line that would land on one is refused,
    * request or order alike, so one order never gets two printer orders. */
@@ -60215,6 +60839,7 @@ async function voPlace(given) {
   }
   /* And nobody without the right places an order directly, whatever the form was opened as. */
   if (!vrqCanApprove()) return VRQ_NO_APPROVE;
+  if (voBackend) return voPlaceByBackend(voBackend, { G, code, vend, channel, svcRec, filler });
 
   const now = new Date().toISOString();
   const order = {
@@ -64339,6 +64964,72 @@ function fgLiteSaveFlag(on) {
   try { if (on) localStorage.setItem('fgFlagLast', '1'); else localStorage.removeItem('fgFlagLast'); } catch (e) { /* no storage: stays off */ }
 }
 
+/* THE STOCK LIST FROM THE SERVER (3 Dec, like the Order Console's odServer). Off unless THIS browser is switched on:
+ *   localStorage.setItem('erpBackend', '<backend address>')        where the R-one backend is (flowBackendUrl)
+ *   localStorage.setItem('finished-goodsServer', '1')              the India Store list is drawn from the server's answer and the
+ *                                                                  master database is not downloaded when the screen opens
+ *   localStorage.setItem('finished-goodsServer', 'compare')        works as today AND asks the server; the status line says whether
+ *                                                                  the two agree, the differences go to the console
+ *   localStorage.removeItem('finished-goodsServer')                off: exactly as before
+ * Only the plain stock list (switch storeAlloc off, the old table, not fgTabs' stock tab); every other view is as before. */
+const FGI_SRV = { key: '', data: null, busy: false, err: '' };
+function fgiSrvMode() {
+  try {
+    const m = localStorage.getItem('finished-goodsServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+/** The question the stock list asks right now (the screen's own filters). */
+function fgiSrvQuery() {
+  const v = id => ($(id) && $(id).value) || '';
+  return { zero: !!($('fgZero') && $('fgZero').checked), brand: v('fgBrand'), stat: v('fgStat'), tag: v('fgTag'), amz: v('fgAmz'),
+    q: v('fgQ').trim().toLowerCase() };
+}
+/** Ask the server for the whole filtered list (600 a call, at most 10 calls). Never throws; FGI_SRV.err says why. */
+async function fgiSrvLoad(f, key) {
+  FGI_SRV.busy = true; FGI_SRV.err = '';
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const t = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;
+      try {
+        const r = await fetch(flowBackendUrl() + '/erp/read/finished-goods', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ idToken, filters: f, offset, limit: 600 }), signal: ctl ? ctl.signal : undefined });
+        const out = await r.json();
+        if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+        return out;
+      } finally { if (t) clearTimeout(t); }
+    };
+    const first = await ask(0);
+    const rows = first.rows.slice();
+    for (let off = 600; off < Math.min(6000, first.total); off += 600) rows.push(...(await ask(off)).rows);
+    FGI_SRV.data = Object.assign({}, first, { rows });
+  } catch (e) { FGI_SRV.err = e.message || String(e); FGI_SRV.data = null; }
+  FGI_SRV.key = key; FGI_SRV.busy = false;
+}
+/** COMPARE: the page's list against the server's for the same filters. */
+const FGI_SRV_FIELDS = ['opening', 'received', 'issued', 'fba', 'pending', 'current', 'brand', 'remark', 'price'];
+function fgiSrvCompare(rows, srv) {
+  const diffs = [];
+  if (rows.length !== srv.total) diffs.push(`SKUs: page ${rows.length} / server ${srv.total}`);
+  (srv.rows || []).forEach((s, i) => {
+    const m = rows[i];
+    if (!m || m.sku !== s.sku) { diffs.push(`row ${i + 1}: page ${m ? m.sku : '—'} / server ${s.sku}`); return; }
+    FGI_SRV_FIELDS.forEach(k => { if (String(m[k]) !== String(s[k])) diffs.push(`${s.sku}: ${k} page ${m[k]} / server ${s[k]}`); });
+    if ((m.status || {}).txt !== (s.status || {}).txt) diffs.push(`${s.sku}: status page ${(m.status || {}).txt} / server ${(s.status || {}).txt}`);
+  });
+  return diffs;
+}
+/** Start a server read for this question when none has answered it yet; redraw the list when it lands. */
+function fgiSrvAsk(f) {
+  const key = JSON.stringify(f);
+  if (FGI_SRV.key === key || FGI_SRV.busy) return key;
+  fgiSrvLoad(f, key).then(() => { try { if ($('fgView').value === 'stock') renderFgi(); } catch (e) { /* screen gone */ } });
+  return key;
+}
+
 async function ensureFgi() {
   if (FGI.rows === null) { FGI.busy = true; renderFgi(); await fgiLoad(); }
   renderFgi();
@@ -64380,7 +65071,7 @@ async function fgiLoadRun(quiet) {
   FGI_LEDGER_IN = false;
   try {
     /* The ledger with the order book, not after it — nothing below needs the order book's answer. */
-    const [, [led, rec, set]] = await Promise.all([ptNeed(PTG_ALL, { why: 'finished-goods', has: 'mdb' }),
+    const [, [led, rec, set]] = await Promise.all([fgiSrvMode() === '1' ? null : ptNeed(PTG_ALL, { why: 'finished-goods', has: 'mdb' }),
       Promise.all([ptGet('pt_fgiLedger'), ptGet('pt_issueRecipients'), ptGet('pt_fgiSettings')])]);
     FGI.rows = ptList(led);
     FGI.set = set || {};
@@ -64671,6 +65362,22 @@ function fgiRenderStock(stock) {
    * (28 Nov) holds only the SKUs with stock now or with FBA Packed pieces (fgaListed). With FBA lists on, In Stock and FBA Packed
    * also follow the lists (fgaListRows): pieces packed on a list are FBA Packed, not In Stock. */
   const alloc = typeof fgaOn === 'function' && fgaOn();
+  /* Switch finished-goodsServer (see fgiSrvMode): only for the plain list; anything else is drawn as before. */
+  const srvMode = !alloc && !(typeof fgtStockTab === 'function' && fgtStockTab()) ? fgiSrvMode() : '';
+  if (srvMode === '1') {
+    const key = fgiSrvAsk(fgiSrvQuery());
+    if (FGI_SRV.busy || FGI_SRV.key !== key) { $('fgMsg').className = 'muted'; $('fgMsg').textContent = 'Asking the server for the stock list…'; ptEmpty('fgTable', 'Loading…'); return; }
+    if (!FGI_SRV.data) { $('fgMsg').className = 'err'; $('fgMsg').textContent = 'The server could not give the stock list: ' + FGI_SRV.err; ptEmpty('fgTable', 'Nothing to show.'); return; }
+    const srows = FGI_SRV.data.rows;
+    FGI.shown = srows;
+    ptFillSelect('fgBrand', (FGI_SRV.data.brands || []).map(b => [b, b]), 'All brands');
+    fgiDrawList(srows, false, '');
+    fgiStockNote(srows, $('fgZero').checked, false);
+    if (FGI_SRV.data.total > srows.length) $('fgMsg').textContent += ` · the server sent the first ${nf(srows.length)} of ${nf(FGI_SRV.data.total)}`;
+    $('fgMsg').textContent += ' · from the server';
+    ptImgFill(srows.slice(0, 600).map(r => r.sku), false, ptImgPatch);
+    return;
+  }
   /* SWITCH OFF, THE LIST IS THE STORE'S REGISTER, not its shelf. A SKU that came in and went out the
    * same morning still gets its line, with what came in and where it went; ticking the box narrows
    * the list to what is actually left. */
@@ -64709,6 +65416,16 @@ function fgiRenderStock(stock) {
   else fgiDrawList(rows, alloc, sought);
   fgiStockNote(rows, onlyStock, alloc);
   if (sought) $('fgMsg').textContent = sought + ' · ' + $('fgMsg').textContent;
+  if (srvMode === 'compare') {
+    const key = fgiSrvAsk(fgiSrvQuery());
+    if (FGI_SRV.busy || FGI_SRV.key !== key) $('fgMsg').textContent += ' · server compare: asking…';
+    else if (!FGI_SRV.data) $('fgMsg').textContent += ' · server compare: no answer (' + FGI_SRV.err + ')';
+    else {
+      const diffs = fgiSrvCompare(rows, FGI_SRV.data);
+      if (diffs.length) console.warn('[finished-goods server compare]', diffs);
+      $('fgMsg').textContent += diffs.length ? ` · server compare: ${nf(diffs.length)} difference(s) — see the console` : ' · server compare: the same';
+    }
+  }
   ptImgFill(rows.slice(0, 600).map(r => r.sku), false, ptImgPatch);
 }
 

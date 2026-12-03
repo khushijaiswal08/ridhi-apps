@@ -43,6 +43,8 @@ test('good input: d.ok is built as the page builds it, the line recounted, every
   const out = await acceptPrinterDelivery('staff@x.com', { ...base, items: [{ vendorCode: 'V1', orderId: 'vpo_1', li: 0, di: 0, kept: 6 }] }, deps(db));
   assert.deepEqual([out.orders, out.accepted], [['V1/vpo_1'], 1]);
   const o = db.store[P];
+  assert.equal(typeof o.lines[0].deliveries[0].ok.requestKey, 'string');     // ties the acceptance to its request (repeat-safe)
+  delete o.lines[0].deliveries[0].ok.requestKey;
   assert.deepEqual(o.lines[0].deliveries[0], { qty: 6, at: 'x', ok: { qty: 6, by: 'staff@x.com', at: NOW, orders: [{ orderNo: 'SHP-9', qty: 6 }] } });
   assert.equal(o.lines[0].vendorQty, 11); assert.equal(o.lines[0].dispatchedQty, 11);
   assert.deepEqual([o.staffUpdatedAt, o.staffUpdatedBy, o.vendorCode, o.vRej, o.vendorSent], [NOW, 'staff@x.com', undefined, { keep: 1 }, true]);
@@ -88,6 +90,24 @@ test('a repeat of the same accept does not double: was is not pushed again, noth
   const out = await acceptPrinterDelivery('staff@x.com', x, deps(db));
   assert.deepEqual([out.orders, out.accepted, out.alreadyAccepted], [[], 0, 1]);
   assert.equal(JSON.stringify(db.store[P]), first);
+});
+
+test('the same request twice with no memory writes once (found by its request key, not by equal figures)', async () => {
+  const db = fakeDb({ [P]: order() });
+  const x = { ...base, items: [{ vendorCode: 'V1', orderId: 'vpo_1', li: 0, di: 0, kept: 6 }] };
+  await acceptPrinterDelivery('staff@x.com', x, deps(db));
+  const first = JSON.stringify(db.store[P]);
+  // same requestId, different figure: it is still that one request, so nothing is re-applied
+  const again = await acceptPrinterDelivery('staff@x.com', { ...x, items: [{ ...x.items[0], kept: 4 }] }, deps(db));
+  assert.deepEqual([again.orders, again.accepted, again.alreadyAccepted], [[], 0, 1]);
+  assert.equal(JSON.stringify(db.store[P]), first);
+});
+
+test('a cancelled order or line is refused, nothing saved', async () => {
+  const it = { vendorCode: 'V1', orderId: 'vpo_1', li: 0, di: 0 };
+  assert.match((planAccept(order({ status: 'Cancelled' }), [it], '', 'b', NOW) as any).error, /cancelled/);
+  const o = order(); (o.lines[0] as any).cancelled = true;
+  assert.match((planAccept(o, [it], '', 'b', NOW) as any).error, /cancelled/);
 });
 
 test('rights: refused where the page refuses (no right, or a vendor sign-in even with the right)', async () => {

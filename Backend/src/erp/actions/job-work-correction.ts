@@ -18,13 +18,15 @@
  *     'DD/MM/YYYY, HH:MM' stamps in India time), so every screen and finance-hr.js keep reading them as before
  * Repeat-safety: a repeat of the same ask (same person, same entry, same change, same reason) hands back the waiting
  * request instead of a second one; a repeat of the same answer by the same person is "already done", nothing written.
- * Numbers: none — ids stay 'jwc_' + time + 4 random letters, as on the page.
+ * Numbers: none. Since the 3 Dec review the ask's id is 'jwc_' + the request's key (tx-kit requestKey), not time + random
+ * letters: a repeat finds its own request by path even after it was answered or the server restarted.
  *
  * Lookups the page does from its own memory come in as deps (the coordinator wires them):
  *   skuOf (master SKU, cutSkuOf), orderCapErr (bdGuard), qcTook (qcTookOf), recycle (the recycle-bin copy ptPatch makes).
  * When one is missing and needed, the action refuses in plain words — it never skips a check. */
 
 import type { Sql } from '../../lib/pg.ts';
+import { requestKey, stableId } from './tx-kit.ts';
 
 export type JwcOp = 'ask' | 'approve' | 'reject' | 'close';
 export interface JwcInput {
@@ -304,8 +306,10 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
   if (x.op !== 'ask' && !canEdit) throw new Error(PT_NO_EDIT);
 
   const nowMs = d.now(), nowIso = new Date(nowMs).toISOString(), today = ist(nowMs).toISOString().slice(0, 10);
-  const rnd = () => Math.random().toString(36).slice(2, 6).padEnd(4, '0');
-  const newId = d.newId || (() => d.now().toString(36) + rnd());
+  // 3 Dec review: ids come from the request (no time + Math.random), so a repeat — even after a restart, even after the
+  // request was answered — aims at the very same record and finds it
+  const askId = x.op !== 'ask' ? '' : 'jwc_' + (d.newId ? d.newId() : requestKey(email, 'jwc-ask', x.requestId));
+  const rejIdFor = (reqId: string) => 'rej_' + (d.newId ? d.newId() : stableId(reqId + '|approve'));
   const hold = x.lineHold === true;
 
   return d.tx(async sql => {
@@ -330,6 +334,12 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
       const rowId = String(x.rowId);
       const r: any = await get('pt_baseData/' + rowId);
       if (!r || typeof r !== 'object') throw new Error('That entry is gone — press Refresh.');
+      // this very request was already saved (whatever has happened to it since): hand it back, write nothing
+      const mine: any = await get('pt_jwCorrReqs/' + askId);
+      if (mine && typeof mine === 'object') {
+        if (mine.by !== email || mine.rowId !== rowId) throw new Error('Could not make a request id. Refresh the page and try again.');
+        return { ok: true as const, op: x.op, id: askId, repeat: true };
+      }
       const why = String(x.why || '').trim();
       if (!why) throw new Error('Say what is wrong — the person approving it has to know.');
       const del = x.kind === 'delete';
@@ -355,7 +365,7 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
         const plan = planJwc(r, clean, { lineHold: hold, today, nowMs, nowIso, rejId: 'rej_check', ...(await lookups(r, clean)) });
         if ('err' in plan) throw new Error(plan.err);
       }
-      const id = 'jwc_' + newId();
+      const id = askId;
       if (!KEY_OK.test(id)) throw new Error('Could not make a request id. Try again.');
       const snapshot: any = { ...r }; delete snapshot._key;
       const rec = { id, rowId, sku: r.sku || '', empName: r.empName || '', orderNo: r.orderNo || '',
@@ -423,7 +433,7 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
 
     if (rejWhyNeeded(ptNum((q.change || {}).rejectionPieces) - ptNum(r.rejectionPieces), hold) && !rejWhyOf(q.change).why)
       throw new Error(`This request was sent before a reason was asked for rejected pieces — reject it and ask ${String(q.by || '').split('@')[0]} to send it again with the reason.`);
-    const plan = planJwc(r, q.change, { by: q.by, lineHold: hold, today, nowMs, nowIso, rejId: 'rej_' + newId(), ...(await lookups(r, q.change)) });
+    const plan = planJwc(r, q.change, { by: q.by, lineHold: hold, today, nowMs, nowIso, rejId: rejIdFor(id), ...(await lookups(r, q.change)) });
     if ('err' in plan) throw new Error('Cannot be applied as it stands now: ' + plan.err);
     if (ptNum(plan.next.receivedPieces) < took)
       throw new Error(`Cannot be applied: QC has already taken ${nf(took)} piece(s) of this entry — received cannot be less than that.`);
