@@ -30,7 +30,7 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
   C.cwSync(); await C.cnGenerate(); await C.cnUse();
   await click(C, { cw: 'next' });
   ok('step 3', C.getCL().step === 3, C.getCL().step);
-  Object.assign(C.ffS(), { prefix: 'CPC', exempt: true, fulfil: 'FBA' });
+  Object.assign(C.ffS(), { prefix: 'CPC', parentSku: 'CPC-P', exempt: true, fulfil: 'FBA' }); C.ffMakeSkus();     // SKUs typed (2 Dec 2026): Make SKUs for me
   C.ffChanged(); await wait(10);
   const rows = C.ffRows(), kids = rows.filter(r => !r.parent), par = rows.find(r => r.parent);
   ok('a parent and 4 children', !!par && kids.length === 4, rows.map(r => r.sku).join(' '));
@@ -54,14 +54,14 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
     [cellOf(r90, /^item_length_width.*length\.value$/), cellOf(r90, /^item_length_width.*width\.value$/)]);
   ok('their unit: Inches', /inch/i.test(cellOf(r90, /^item_length_width.*length\.unit$/)), cellOf(r90, /^item_length_width.*length\.unit$/));
   ok('never guessed: Item Weight, the package', ['', undefined].includes(C.ffSmartOf(col(/^item_weight.*#1\.value$/), r132, tpl)) && !C.ffSmartOf(col(/^item_package_weight.*#1\.value$/), r132, tpl), C.ffSmartOf(col(/^item_weight.*#1\.value$/), r132, tpl));
-  ok('Style / Pattern / Occasion are not put in by themselves', !cellOf(r132, /^style/) && !cellOf(r132, /^pattern/) && !cellOf(r132, /^occasion_type.*#1\.value$/),
+  ok('Style / Pattern are not put in by themselves; Occasion is (2 Dec 2026: the team\'s defaults from the list)', !cellOf(r132, /^style/) && !cellOf(r132, /^pattern/) && !!cellOf(r132, /^occasion_type.*#1\.value$/),
     [cellOf(r132, /^style/), cellOf(r132, /^pattern/), cellOf(r132, /^occasion_type.*#1\.value$/)]);
 
   console.log('== what is still red ==');
   const left = redOf(r132);
-  ['Style', 'Pattern', 'Occasion', 'Item Package Length', 'Item Package Width', 'Item Package Height', 'Package Weight']
+  ['Style', 'Pattern', 'Item Package Length', 'Item Package Width', 'Item Package Height', 'Package Weight']
     .forEach(l => ok(`red, asked: ${l}`, left.includes(l), left.join(', ')));
-  ok('nothing else on a child', left.every(l => /^(Style|Pattern|Occasion|Item Package (Length|Width|Height)|Package Weight)$/.test(l)), left.join(', '));
+  ok('nothing else on a child', left.every(l => /^(Style|Pattern|Item Package (Length|Width|Height)|Package Weight)$/.test(l)), left.join(', '));
   ok('the parent row too: its red cells are counted', Array.isArray(redOf(par)), redOf(par).join(', '));
 
   console.log('== Fill for all rows: always at the top of step 3 ==');
@@ -71,9 +71,12 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
     [h.indexOf('id="ffBox"'), h.indexOf('id="ffFillAll"'), h.indexOf('Prices and stock')]);
   ok('"X red cells left" = the rows\' red cells', F0.red > 0 && strip(h).includes(`${F0.red} red cells left`), F0.red);
   ok('red dots on the empty ones', (h.match(/class="ff-dot"/g) || []).length >= 7, (h.match(/class="ff-dot"/g) || []).length);
-  ok('our defaults listed with their value (Manufacturer, Model Name "mixed" per colour)', F0.cols.some(e => e.col.label === 'Manufacturer' && e.vals.has('Cotton Print Club')) && /mixed/.test(h), F0.cols.map(e => e.col.label).join(', '));
+  // (3 Dec 2026) filled by Sellora → folded under "Filled automatically"; rows that differ show each one's value, never "mixed"
+  const autoPart = (h.match(/data-ff-auto>[\s\S]*?<\/details>/) || [''])[0];
+  ok('our defaults listed with their value, folded (Manufacturer; Model Name per colour, never "mixed")', F0.cols.some(e => e.col.label === 'Manufacturer' && e.vals.has('Cotton Print Club')) && /data-ff-fa="manufacturer[^"]*"/.test(autoPart)
+    && /data-ff-per[^>]*>each row its own — (Autumn Vine|Rustic Brown) Marigold Tablecloth/.test(autoPart) && !/mixed/.test((h.match(/id="ffFillAll"[\s\S]*?<\/details>/) || [''])[0]), F0.cols.map(e => e.col.label).join(', '));
   const sug = l => (F0.cols.find(e => e.col.label === l) || {}).suggest;
-  ok('suggestions from the template\'s own lists: Pattern Floral (MariGold), Style and Occasion offered', sug('Pattern') === 'Floral' && !!sug('Style') && !!sug('Occasion'), [sug('Pattern'), sug('Style'), sug('Occasion')]);
+  ok('suggestions from the template\'s own lists: Pattern Floral (MariGold), Style offered (Occasion is filled by default now)', sug('Pattern') === 'Floral' && !!sug('Style') && !sug('Occasion 1'), [sug('Pattern'), sug('Style'), sug('Occasion 1')]);
   ok('the suggestions are buttons ("Use …?"), not values', /data-ff="usev"[^>]*data-ff-v="Floral"/.test(h));
   const pkg = F0.cols.find(e => /^item_package_dimensions.*length\.value$/.test(e.col.name));
   ok('the package: one line per size', pkg && pkg.bySize && Object.keys(pkg.sizes).length === 2 && /data-ff-fz="[^"]*\|132 round"/.test(h) && /data-ff-fz="[^"]*\|90x60"/.test(h), pkg && Object.keys(pkg.sizes));
@@ -111,11 +114,11 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
     Object.assign(N.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Indigo Garden = 050', sizes: '132 Round\n70 Round', price: '44.99', design: 'MariGold' });
     N.cwSync(); await N.cnGenerate(); await N.cnUse();
     await click(N, { cw: 'next' });
-    Object.assign(N.ffS(), { prefix: 'CPC', exempt: true, fulfil: 'FBA' });
+    Object.assign(N.ffS(), { prefix: 'CPC', parentSku: 'CPC-P', exempt: true, fulfil: 'FBA' }); N.ffMakeSkus();
     N.ffChanged(); await wait(10);
     const t2 = N.getFF().tpl.TABLECLOTH, nr = N.ffRows(), np = nr.find(r => r.parent), k132 = nr.find(r => !r.parent && /132/.test(r.size)), k70 = nr.find(r => !r.parent && /70/.test(r.size));
     const cell2 = (r, re) => N.ffCells(r, t2, {}, np.sku)[t2.cols.findIndex(c => re.test(c.name))];
-    ok('next time, 132 Round (a new colour): package 24 / 16 / 3, 3.1 lb and item weight 2.8 filled from memory', cell2(k132, /^item_package_dimensions.*length\.value$/) === '24' && cell2(k132, /^item_package_dimensions.*width\.value$/) === '16' && cell2(k132, /^item_package_weight.*#1\.value$/) === '3.1' && cell2(k132, /^item_weight.*#1\.value$/) === '2.8',
+    ok('next time, 132 Round (a new colour): package 24 / 16 / 3 and item weight 2.8 filled from memory; the package weight = the item weight 2.8 (2 Dec 2026)', cell2(k132, /^item_package_dimensions.*length\.value$/) === '24' && cell2(k132, /^item_package_dimensions.*width\.value$/) === '16' && cell2(k132, /^item_package_weight.*#1\.value$/) === '2.8' && cell2(k132, /^item_weight.*#1\.value$/) === '2.8',
       [cell2(k132, /^item_package_dimensions.*length\.value$/), cell2(k132, /^item_package_weight.*#1\.value$/), cell2(k132, /^item_weight.*#1\.value$/)]);
     ok('…70 Round (never typed): empty, still red', !cell2(k70, /^item_package_dimensions.*length\.value$/));
     const h2 = (N.clDraw(), N.el('clPane').innerHTML);
@@ -156,7 +159,7 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
   h = (C.clDraw(), C.el('clPane').innerHTML);
   ok('the row\'s own box is in its open panel ("this row only")', /class="ff-own"/.test(C.ffNeedPanelHtml(now(kids[0].key), C.ffRows())));
   ok('one row changed (click the row) → that row only', cellOf(now(kids[0].key), /^style/) === 'Bohemian' && cellOf(now(kids[1].key), /^style/) === 'Farmhouse', [cellOf(now(kids[0].key), /^style/), cellOf(now(kids[1].key), /^style/)]);
-  ok('… and the panel shows "mixed"', st && st.vals.size > 1 && new RegExp(`data-ff-fill="${name(/^style/).replace(/[[\]().*+?^$|\\]/g, '\\$&')}"><option value="">mixed`).test(h), st && [...st.vals]);
+  ok('… and the folded list shows each row\'s value ("keep each row\'s own"), never "mixed"', st && st.vals.size > 1 && new RegExp(`data-ff-per[^>]*>[^<]*Bohemian[^<]*</small><select data-ff-fill="${name(/^style/).replace(/[[\]().*+?^$|\\]/g, '\\$&')}"><option value="">— keep each row's own —`).test(h) && !/mixed/.test((h.match(/id="ffFillAll"[\s\S]*?<\/details>/) || [''])[0]), st && [...st.vals]);
 
   console.log('== Check rows · the download ==');
   let chk = C.ffCheck();

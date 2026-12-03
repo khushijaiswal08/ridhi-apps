@@ -481,6 +481,47 @@ const voChannelWants = (channel, r) => {
   return channel === 'CPC Shopify' ? voSkuIsCpc(r.sku) : channel === 'Shopify' ? !voSkuIsCpc(r.sku) : true;
 };
 
+/** Place a vendor order through the R-one backend: one call, one transaction. Returns '' or the plain reason.
+ * The checks above already ran here (and the same-colour confirm() was answered yes, or there was nothing to ask). */
+async function voPlaceByBackend(base, c) {
+  const { G, code, vend, channel, svcRec, filler } = c;
+  const notes = String(G.notes != null ? G.notes : (($('vof_notes') || {}).value || '')).trim();
+  /* The server wants every line to say its kind and carry a line id; an older or uploaded line may lack either. */
+  let lines = VOF.lines.map((l, i) => Object.assign({}, l, {
+    kind: l && l.kind ? l.kind : VOF.kind,
+    lineId: l && typeof l.lineId === 'string' && l.lineId ? l.lineId : 'ln_' + Date.now() + '_' + i + Math.random().toString(36).slice(2, 6) }));
+  try { await ptNeed(PTG_ALL, { why: 'reserve', has: 'ob' }); lines = voStampOrders(lines, channel); } catch (e) { /* sent unstamped */ }
+  const requestId = 'vpo_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const r = await fetch(base + '/erp/action/place-vendor-order', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ idToken, requestId, vendorCode: code, channel, service: String(VOF.service || 'Block print'),
+        fillService: !!(svcRec && svcRec.fill), filler: svcRec && svcRec.fill ? filler : '', kind: VOF.kind, notes,
+        confirmDuplicate: VOF.kind === 'running', lines }) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+  /* The page's copy, as the old save builds it, under the server's number and id. */
+  const custom = voCustomRecs(VOF.lines);
+  if (typeof MDBX !== 'undefined' && Array.isArray(MDBX.custom)) Object.values(custom).forEach(r => MDBX.custom.push(r));
+  const order = { id: out.id, orderNo: out.orderNo, vendorCode: code, vendorName: vend.desc || vend.name || code,
+    service: String(VOF.service || 'Block print'), ...(channel ? { channel } : {}), orderType: VOF.kind, orderDate: voTodayDMY(),
+    status: 'Placed', ...(svcRec && svcRec.fill ? { filler } : {}), notes, lines,
+    createdBy: ME.email, createdAt: new Date().toISOString(), placeRequestId: requestId };
+  if (VOF.kind === 'cut') order.demandSource = 'bulk';
+  if (vend.email) VO.map[code] = { email: String(vend.email).toLowerCase(), name: vend.name || code };
+  if (!out.repeat) VO.rows = (VO.rows || []).concat(order);
+  VOF = { kind: VOF.kind, lines: [] };
+  renderVo();
+  $('voMsg').className = 'muted';
+  $('voMsg').textContent = out.message || `${out.orderNo} placed with ${order.vendorName}`;
+  $('voMsg').title = vend.email ? ''
+    : `${vend.name || code} has no email in the vendor master, so they cannot be given portal access until one is added.`;
+  return '';
+}
+
 async function voPlace(given) {
   /* GIVEN, the quick Give on the Order Console's totals (Ravi, 2026-09-25): the vendor and notes come in the call
    * rather than from the form; everything after — the checks, request or order, the write — is the same. */
@@ -520,7 +561,10 @@ async function voPlace(given) {
 
   /* NEW SKUs FOR A SHOPIFY ORDER JOIN THE CUSTOM SKUs LIST (2026-09-28), request or order alike. A refused write does
    * not stop the order: the SKU can still be added by hand. */
-  { const recs = voCustomRecs(VOF.lines);
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js). Only a direct
+   * order goes there — a request keeps its old path. On: the server writes the custom SKUs itself, in the same transaction. */
+  const voBackend = VOF.mode !== 'request' && typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  if (!voBackend) { const recs = voCustomRecs(VOF.lines);
     if (Object.keys(recs).length) { try { await ptPatch(recs); if (typeof MDBX !== 'undefined' && Array.isArray(MDBX.custom)) Object.values(recs).forEach(r => MDBX.custom.push(r)); } catch (e) { /* added by hand later */ } } }
   /* A FLOW ORDER'S PRINTING IS PPC'S (flow-core.js flowOwnsOrder, test link only): a line that would land on one is refused,
    * request or order alike, so one order never gets two printer orders. */
@@ -541,6 +585,7 @@ async function voPlace(given) {
   }
   /* And nobody without the right places an order directly, whatever the form was opened as. */
   if (!vrqCanApprove()) return VRQ_NO_APPROVE;
+  if (voBackend) return voPlaceByBackend(voBackend, { G, code, vend, channel, svcRec, filler });
 
   const now = new Date().toISOString();
   const order = {

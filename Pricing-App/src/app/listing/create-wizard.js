@@ -204,7 +204,7 @@ function cwBasicsHtml() {
   return `<div class="cw-card"><div class="cw-h">Our basics <small class="muted">only what is true for OUR product — empty until you type it</small></div><div class="cw-basics">${brand}`
     + box('product', 'Product name', textile ? 'e.g. Tablecloth' : 'e.g. Moisture Absorber', { need: true })
     + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
-    + box('colours', 'Colour(s)', 'one per line (add "= 305" for its own SKU code)', { area: true, need: textile, opt: !textile })
+    + box('colours', 'Colour(s)', 'one per line (add "= 305" for its own SKU code)', { area: true, need: textile, opt: !textile, sug: cwCodeMiss() })
     + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) })
     + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
     + box('price', 'Price (US $)', '0.00')
@@ -243,6 +243,12 @@ function cwSkuHtml() {
     + (CL.srcMsg ? `<div class="cw-msg" data-cw-srcmsg role="status">${cwEsc(CL.srcMsg)}</div>` : '')
     + (CL.asinPick && CL.asinPick.hits ? `<div class="cw-row" data-cw-asinpick>${CL.asinPick.hits.map(h => `<button type="button" class="ghost im-b" data-cl="asinpick" data-cl-v="${cwEsc(h.sku)}" data-cl-b="${cwEsc(h.brand)}" title="${cwEsc(h.t)}">${cwEsc(h.sku)} <small class="muted">${h.brand === 'CPC' ? 'CPC' : 'Ridhi'}${h.qty ? ` · ${h.qty} in stock` : ''}</small></button>`).join('')}</div>` : '')
     + (CL.cloned ? `<div class="cw-found">✓ Copied ${cwEsc(CL.cloned)} — product type <b>${cwEsc(CL.pt || '—')}</b>${CL.parentSku ? ` · parent ${cwEsc(CL.parentSku)}` : ''}${CL.theme ? ` · variation type: ${cwEsc(cwTheme(CL.theme))}` : ''}</div>` : '') + '</div>';
+}
+// (2 Dec 2026) the SKUs are made from each colour's code ("Amber Gold = 305"): a colour without one is said in red here
+function cwCodeMiss() {
+  const miss = cwLines(cwWb().colours).filter(l => !/=\s*\S/.test(l)).map(l => l.split('=')[0].trim()).filter(Boolean);
+  if (!miss.length) return '';
+  return `<span class="err" data-cw-codemiss style="font-size:12px">add the colour code (e.g. ${cwEsc(miss[0])} = 305)${miss.length > 1 ? ` — ${miss.length} colours have none: ${cwEsc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' …' : ''}` : ''} — the SKU is made from it</span>`;
 }
 const cwTheme = t => { const k = String(t || '').toLowerCase().replace(/[^a-z]/g, ''); return /size/.test(k) && /colo/.test(k) ? 'Size & colour' : /colo/.test(k) ? 'Colour' : /size/.test(k) ? 'Size' : t; };
 function cwWriteHtml() {
