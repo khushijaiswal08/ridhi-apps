@@ -33,6 +33,11 @@ import { livePageSource } from './erp/deployed-page.ts';
 import { RegistersCache } from './erp/registers-cache.ts';
 import { SOURCES, CONSOLE_SOURCES } from './erp/order-alerts.ts';
 import { OrderLinesService } from './erp/order-lines.ts';
+import { FlowReadService, flowSources } from './erp/reads/flow.ts';
+import { FinishedGoodsService, finishedGoodsSources } from './erp/reads/finished-goods.ts';
+import { QualityControlService, qualityControlPaths } from './erp/reads/quality-control.ts';
+import { SalesOrdersService, salesOrdersSources } from './erp/reads/sales-orders.ts';
+import { ReserveService, reserveSources } from './erp/reads/reserve.ts';
 import { makeAlerter, isHealthy } from './lib/alerts.ts';
 
 const env = processEnv;
@@ -77,19 +82,39 @@ const startedAt = new Date().toISOString();
 const timersOff = env('TIMERS') === 'off';
 const alertsMode = timersOff ? 'off' : alertsModeOf(env('ALERTS_JOB'));
 const linesOn = env('ORDER_LINES') === 'on';
+/* FAST SCREEN READS (3 Dec, erp/reads/*): each screen answers only when its own switch is 'on'; all off by default.
+ * Each adds the registers it needs to the ONE shared cache. */
+const READS = {
+  flow:              { on: env('READ_FLOW') === 'on',              paths: flowSources },
+  'finished-goods':  { on: env('READ_FINISHED_GOODS') === 'on',    paths: finishedGoodsSources.map(s => s.path) },
+  'quality-control': { on: env('READ_QUALITY_CONTROL') === 'on',   paths: qualityControlPaths },
+  'sales-orders':    { on: env('READ_SALES_ORDERS') === 'on',      paths: salesOrdersSources },
+  reserve:           { on: env('READ_RESERVE') === 'on',           paths: reserveSources },
+};
+const anyRead = Object.values(READS).some(r => r.on);
 const jobs = { ...JOBS };
 const timerList = timersOff ? [] : [...TIMERS];
 const fsPath = (rel: string) => new URL(rel, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 // ONE copy of the registers and ONE live-page source, shared by the alert job and the Order Console read
-const erpCache = pgdb && (alertsMode !== 'off' || linesOn)
-  ? new RegistersCache(pgdb, [...SOURCES.map(s => s.path), 'pt_baseDone', 'pt_orderAlerts',
-    ...(linesOn ? CONSOLE_SOURCES.map(s => s.path) : [])]) : null;
+const erpCache = pgdb && (alertsMode !== 'off' || linesOn || anyRead)
+  ? new RegistersCache(pgdb, [...new Set([...SOURCES.map(s => s.path), 'pt_baseDone', 'pt_orderAlerts',
+    ...(linesOn ? CONSOLE_SOURCES.map(s => s.path) : []),
+    ...Object.values(READS).flatMap(r => (r.on ? r.paths : []))])]) : null;
 const erpPage = env('ERP_PAGE') ? env('ERP_PAGE') : livePageSource(fsPath('../..'), fsPath('../.erp-pages'),
   { onError: e => log({ warn: 'could not read the live ERP release; using the last one', error: String((e as Error)?.message || e).slice(0, 200) }) });
 const erpPageFn = () => (typeof erpPage === 'string' ? { path: erpPage, sha: '' } : erpPage());
 const erpStorage: Record<string, string> = env('ALERTS_LINE_HOLD') === '1' ? { lineHold: '1' } : {};
 /* ORDER CONSOLE READ (erp/order-lines.ts): POST /erp/read/order-lines answers only when ORDER_LINES=on. Read only. */
 const orderLines = erpCache && linesOn ? new OrderLinesService({ cache: erpCache, page: erpPageFn, storage: erpStorage }) : undefined;
+const readDeps = erpCache ? { cache: erpCache, page: erpPageFn, storage: erpStorage } : null;
+const screenReads: Record<string, { query(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }> }> = {};
+if (readDeps) {
+  if (READS.flow.on) screenReads.flow = new FlowReadService(readDeps);
+  if (READS['finished-goods'].on) screenReads['finished-goods'] = new FinishedGoodsService(readDeps);
+  if (READS['quality-control'].on) screenReads['quality-control'] = new QualityControlService(readDeps);
+  if (READS['sales-orders'].on) screenReads['sales-orders'] = new SalesOrdersService(readDeps);
+  if (READS.reserve.on) screenReads.reserve = new ReserveService(readDeps);
+}
 if (alertsMode !== 'off' && pgdb && erpCache) {
   jobs['order-alerts'] = makeOrderAlertsJob({
     pg: pgdb, mode: alertsMode, log, cache: erpCache,
@@ -150,6 +175,7 @@ await startServer({
   apiRoutes: ROUTES,
   saveRoutes: SAVE_ROUTES,
   orderLines,
+  screenReads,
   // all-or-nothing actions (due receive) run as the signed-in person over the direct link; off without DATABASE_URL
   erpTx: pgdb ? (work, email) => pgdb.tx(work, email) : undefined,
   health: () => {

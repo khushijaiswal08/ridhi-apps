@@ -30,6 +30,8 @@ export interface ServerDeps extends Omit<Deps, 'routes'> {
   erpTx?: DoorDeps['tx'];
   /** The Order Console's lines worked out on the server (erp/order-lines.ts). Without it the route says it is off. */
   orderLines?: { query(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }>; book?(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }> };
+  /** The fast screen reads (erp/reads/*), by screen name; a screen not in here says it is switched off. */
+  screenReads?: Record<string, { query(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }> }>;
 }
 
 // 3 Dec (security review): no '*' any more — each answer names the ERP site that asked, or no site at all (guard.ts)
@@ -90,6 +92,42 @@ export async function orderLinesRead(d: ServerDeps, method: string, raw: string)
   }
 }
 
+/** POST /erp/read/<screen>  { idToken, ...the screen's query }  →  the screen's rows worked out on the server (erp/reads/*).
+ *  The same door as the Order Console read: a signed-in ERP person only, never a vendor; never throws. */
+export async function screenRead(d: ServerDeps, name: string, method: string, raw: string): Promise<object> {
+  if (method !== 'POST') return { ok: false, error: 'This read takes POST only.' };
+  const svc = d.screenReads?.[name];
+  if (!svc || !d.verifyIdToken) return { ok: false, error: `The ${name} read is not switched on on this server.` };
+  let p: any;
+  try { p = JSON.parse(raw || '{}'); } catch { return { ok: false, error: 'Body was not JSON.' }; }
+  const token = String(p?.idToken || '');
+  const email = token ? await d.verifyIdToken(token).catch(() => null) : null;
+  if (!email) return { ok: false, error: 'Sign in again — the server could not confirm who you are.' };
+  try {
+    if (d.erpRules?.isVendor && await d.erpRules.isVendor(email)) return { ok: false, error: 'This screen is not open to vendor logins.' };
+  } catch { return { ok: false, error: 'Could not check your access — try again.' }; }
+  const t0 = Date.now();
+  try {
+    delete p.idToken;
+    const out = await svc.query(p);
+    d.log?.({ read: name, who: email, ok: out.ok, total: (out as any).total, ms: Date.now() - t0 });
+    return out;
+  } catch (e) {
+    const full = String((e as Error)?.message || e).slice(0, 500), shown = publicError(full);
+    d.log?.({ read: name, who: email, ok: false, error: full, ref: shown.ref });
+    return { ok: false, error: shown.error };
+  }
+}
+
+/** Send a read's answer as JSON, gzipped when the browser takes it and it is worth it. */
+function sendJson(req: IncomingMessage, res: ServerResponse, out: object): void {
+  const body = JSON.stringify(out);
+  if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) && body.length > 2048) {
+    res.writeHead(200, { ...JSON_HEADERS, ...corsOf(res), 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding, Origin' });
+    res.end(gzipSync(body));
+  } else send(res, { status: 200, headers: JSON_HEADERS, body });
+}
+
 export function requestHandler(d: ServerDeps) {
   const repeat = new RepeatGuard();   // one per running server: a repeated action request writes nothing twice
   const setting = (k: string) => { try { return d.env ? d.env(k) : ''; } catch { return ''; } };
@@ -112,7 +150,9 @@ export function requestHandler(d: ServerDeps) {
         return;
       }
       if (path === '/health') {
-        send(res, { status: 200, headers: JSON_HEADERS, body: JSON.stringify({ ok: true, ...(d.health ? d.health() : {}) }) });
+        // 503 when the server says it is not healthy, so an outside monitor or the deploy check sees it from the status alone
+        const h: any = { ok: true, ...(d.health ? d.health() : {}) };
+        send(res, { status: h.ok === false ? 503 : 200, headers: JSON_HEADERS, body: JSON.stringify(h) });
         return;
       }
       if (path === '/erp/try' && /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '')) {
@@ -132,6 +172,12 @@ export function requestHandler(d: ServerDeps) {
           res.writeHead(200, { ...JSON_HEADERS, ...corsOf(res), 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding, Origin' });
           res.end(z);
         } else send(res, { status: 200, headers: JSON_HEADERS, body });
+        return;
+      }
+      const read = path.match(/^\/erp\/read\/(flow|finished-goods|quality-control|sales-orders|reserve)$/);
+      if (read) {
+        if (req.method === 'OPTIONS') { preflight('POST'); return; }
+        sendJson(req, res, await screenRead(d, read[1], req.method || 'GET', req.method === 'POST' ? await readBody(req) : ''));
         return;
       }
       const door = path.match(/^\/erp\/(save|read|action\/rfd-challan|action\/receive-challan|action\/approve-sales-order|action\/approve-vendor-order|action\/due-receive|action\/ppc-plan|action\/place-vendor-order|action\/accept-printer-delivery|action\/qc-pass|action\/job-work-correction|action\/freeze-payout)$/);

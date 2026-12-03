@@ -15,6 +15,7 @@ function fakeDb(start: any, o: { changedAt?: string; counter?: number } = {}) {
     const draft = clone(tree), queries: string[] = [];
     const sql = { query: async (t: string, p: any[]) => {
       queries.push(t);
+      if (t.includes('pg_advisory_xact_lock')) return [{}];
       if (t.includes('rt_get')) return [{ v: clone(at(draft, p[0])) }];
       if (t.includes('rt_cas')) {
         if (o.changedAt === p[0] || JSON.stringify(clone(at(draft, p[0]))) !== p[1]) return [{ r: 'changed' }];
@@ -109,4 +110,25 @@ test('rights: a vendor login, or staff without the right, is refused like the pa
   assert.equal(db.commits(), 0);
   const ok = await placeVendorOrder('boss@x.com', x, deps(db, async () => ({ vreqApprove: true })));
   assert.equal(ok.repeat, false);
+});
+
+test('the same request twice with no memory writes once (id from the request, not random)', async () => {
+  const db = fakeDb(START);
+  const d = { tx: db.tx as any, perms: ADMIN, now: () => NOW };
+  const x = { ...base, lines: [cut('CUS-1', 2)] } as any;
+  const a = await placeVendorOrder('boss@x.com', x, d);
+  const before = JSON.stringify(db.tree());
+  const b = await placeVendorOrder('boss@x.com', x, d);
+  assert.equal(a.repeat, false);
+  assert.deepEqual([b.repeat, b.id, b.orderNo], [true, a.id, a.orderNo]);
+  assert.equal(JSON.stringify(db.tree()), before);
+  assert.match(a.id, /^vpo_\d+_[0-9a-z]{5}$/);
+});
+
+test('a counter number already on an order is skipped', async () => {
+  const start = clone(START);
+  start.pt_vendorOrders.V2.vpo_x = { id: 'vpo_x', orderNo: 'VPO-261203-001', status: 'Cancelled', lines: [] };
+  const db = fakeDb(start);
+  const out = await placeVendorOrder('boss@x.com', { ...base, lines: [cut('CUS-1', 2)] } as any, deps(db));
+  assert.equal(out.orderNo, 'VPO-261203-002');
 });

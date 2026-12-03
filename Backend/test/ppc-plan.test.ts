@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { savePpcPlan, checkPpcInput, planPpcLine, ppcKey, NO_PPC_RIGHT } from '../src/erp/actions/ppc-plan.ts';
+import { fakeTx } from './fake-tx.ts';
 
 const NOW = Date.parse('2026-12-03T06:00:00Z'), ISO = new Date(NOW).toISOString();
 
@@ -13,6 +14,7 @@ function fakeDb(start: Record<string, any>, o: { changedBy?: string; counter?: n
     const pending: Record<string, any> = {};
     const read = (p: string) => (p in pending ? pending[p] : store[p] ?? null);
     const sql = { query: async (t: string, p: any[]) => {
+      if (t.includes('pg_advisory_xact_lock')) return [{}];
       if (t.includes('rt_get')) return [{ v: JSON.parse(JSON.stringify(read(p[0]))) }];
       if (t.includes('rt_cas')) {
         if (o.changedBy === p[0]) return [{ r: 'changed' }];
@@ -100,7 +102,7 @@ test('bad input is refused in plain words, nothing saved', async () => {
 });
 
 test('a changed compare-and-set undoes everything: no plan, no print order, no reservation', async () => {
-  const db = fakeDb({}, { changedBy: 'pt_flowPrintOrders/PRN-202612-001' });
+  const db = fakeDb({}, { changedBy: 'pt_accReserve/' + KEY });
   await assert.rejects(savePpcPlan('ppc@x.com', { ...base, lines: [line({ reserve: { BTN: 40 } })],
     printNew: [{ orderNo: 'PO-1', printer: { code: 'P1', name: 'Printer One' }, items: { [KEY]: { sku: 'SKU.A' } } }] }, deps(db)), /changed by someone else — nothing was saved/);
   assert.equal(db.commits(), 0);
@@ -122,6 +124,24 @@ test('the same work sent twice does not double: no second print order, no second
   assert.deepEqual([again.saved, again.same, again.printOrders, again.reserved], [[], [KEY], [], []]);
   assert.equal(JSON.stringify(db.store), before);
   assert.equal(db.store['pt_flowPrintOrders/PRN-202612-002'], undefined);
+});
+
+test('a print order number that already exists is skipped, never written over', async () => {
+  const db = fakeDb({ 'pt_flowPrintOrders/PRN-202612-001': { no: 'PRN-202612-001', old: true } });
+  const out = await savePpcPlan('ppc@x.com', { ...base, lines: [line()], printNew: [{ orderNo: 'PO-1', printer: { code: 'P1', name: 'P' }, items: { [KEY]: { sku: 'SKU.A' } } }] }, deps(db));
+  assert.deepEqual(out.printOrders, ['PRN-202612-002']);
+  assert.deepEqual(db.store['pt_flowPrintOrders/PRN-202612-001'], { no: 'PRN-202612-001', old: true });
+});
+
+test('the same request twice with no memory writes once (print order for items that are not lines of this plan)', async () => {
+  const db = fakeTx({});
+  const d = { tx: db.tx as any, perms: async () => ({ ppc: true }), now: () => NOW };
+  const x = { ...base, lines: [line()], printNew: [{ orderNo: 'PO-1', printer: { code: 'P1', name: 'P' }, items: { 'PO-1__OTHER': { sku: 'OTHER' } } }] };
+  const a = await savePpcPlan('ppc@x.com', x, d);
+  const before = JSON.stringify(db.store);
+  const b = await savePpcPlan('ppc@x.com', x, d);
+  assert.deepEqual([a.printOrders, b.printOrders, b.saved], [['PRN-202612-001'], ['PRN-202612-001'], []]);
+  assert.equal(JSON.stringify(db.store), before);
 });
 
 test('rights: a vendor login or an account without the PPC page is refused before anything is read', async () => {

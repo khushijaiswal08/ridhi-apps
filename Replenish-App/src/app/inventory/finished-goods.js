@@ -54,6 +54,72 @@ function fgLiteSaveFlag(on) {
   try { if (on) localStorage.setItem('fgFlagLast', '1'); else localStorage.removeItem('fgFlagLast'); } catch (e) { /* no storage: stays off */ }
 }
 
+/* THE STOCK LIST FROM THE SERVER (3 Dec, like the Order Console's odServer). Off unless THIS browser is switched on:
+ *   localStorage.setItem('erpBackend', '<backend address>')        where the R-one backend is (flowBackendUrl)
+ *   localStorage.setItem('finished-goodsServer', '1')              the India Store list is drawn from the server's answer and the
+ *                                                                  master database is not downloaded when the screen opens
+ *   localStorage.setItem('finished-goodsServer', 'compare')        works as today AND asks the server; the status line says whether
+ *                                                                  the two agree, the differences go to the console
+ *   localStorage.removeItem('finished-goodsServer')                off: exactly as before
+ * Only the plain stock list (switch storeAlloc off, the old table, not fgTabs' stock tab); every other view is as before. */
+const FGI_SRV = { key: '', data: null, busy: false, err: '' };
+function fgiSrvMode() {
+  try {
+    const m = localStorage.getItem('finished-goodsServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+/** The question the stock list asks right now (the screen's own filters). */
+function fgiSrvQuery() {
+  const v = id => ($(id) && $(id).value) || '';
+  return { zero: !!($('fgZero') && $('fgZero').checked), brand: v('fgBrand'), stat: v('fgStat'), tag: v('fgTag'), amz: v('fgAmz'),
+    q: v('fgQ').trim().toLowerCase() };
+}
+/** Ask the server for the whole filtered list (600 a call, at most 10 calls). Never throws; FGI_SRV.err says why. */
+async function fgiSrvLoad(f, key) {
+  FGI_SRV.busy = true; FGI_SRV.err = '';
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const t = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;
+      try {
+        const r = await fetch(flowBackendUrl() + '/erp/read/finished-goods', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ idToken, filters: f, offset, limit: 600 }), signal: ctl ? ctl.signal : undefined });
+        const out = await r.json();
+        if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+        return out;
+      } finally { if (t) clearTimeout(t); }
+    };
+    const first = await ask(0);
+    const rows = first.rows.slice();
+    for (let off = 600; off < Math.min(6000, first.total); off += 600) rows.push(...(await ask(off)).rows);
+    FGI_SRV.data = Object.assign({}, first, { rows });
+  } catch (e) { FGI_SRV.err = e.message || String(e); FGI_SRV.data = null; }
+  FGI_SRV.key = key; FGI_SRV.busy = false;
+}
+/** COMPARE: the page's list against the server's for the same filters. */
+const FGI_SRV_FIELDS = ['opening', 'received', 'issued', 'fba', 'pending', 'current', 'brand', 'remark', 'price'];
+function fgiSrvCompare(rows, srv) {
+  const diffs = [];
+  if (rows.length !== srv.total) diffs.push(`SKUs: page ${rows.length} / server ${srv.total}`);
+  (srv.rows || []).forEach((s, i) => {
+    const m = rows[i];
+    if (!m || m.sku !== s.sku) { diffs.push(`row ${i + 1}: page ${m ? m.sku : '—'} / server ${s.sku}`); return; }
+    FGI_SRV_FIELDS.forEach(k => { if (String(m[k]) !== String(s[k])) diffs.push(`${s.sku}: ${k} page ${m[k]} / server ${s[k]}`); });
+    if ((m.status || {}).txt !== (s.status || {}).txt) diffs.push(`${s.sku}: status page ${(m.status || {}).txt} / server ${(s.status || {}).txt}`);
+  });
+  return diffs;
+}
+/** Start a server read for this question when none has answered it yet; redraw the list when it lands. */
+function fgiSrvAsk(f) {
+  const key = JSON.stringify(f);
+  if (FGI_SRV.key === key || FGI_SRV.busy) return key;
+  fgiSrvLoad(f, key).then(() => { try { if ($('fgView').value === 'stock') renderFgi(); } catch (e) { /* screen gone */ } });
+  return key;
+}
+
 async function ensureFgi() {
   if (FGI.rows === null) { FGI.busy = true; renderFgi(); await fgiLoad(); }
   renderFgi();
@@ -95,7 +161,7 @@ async function fgiLoadRun(quiet) {
   FGI_LEDGER_IN = false;
   try {
     /* The ledger with the order book, not after it — nothing below needs the order book's answer. */
-    const [, [led, rec, set]] = await Promise.all([ptNeed(PTG_ALL, { why: 'finished-goods', has: 'mdb' }),
+    const [, [led, rec, set]] = await Promise.all([fgiSrvMode() === '1' ? null : ptNeed(PTG_ALL, { why: 'finished-goods', has: 'mdb' }),
       Promise.all([ptGet('pt_fgiLedger'), ptGet('pt_issueRecipients'), ptGet('pt_fgiSettings')])]);
     FGI.rows = ptList(led);
     FGI.set = set || {};
@@ -386,6 +452,22 @@ function fgiRenderStock(stock) {
    * (28 Nov) holds only the SKUs with stock now or with FBA Packed pieces (fgaListed). With FBA lists on, In Stock and FBA Packed
    * also follow the lists (fgaListRows): pieces packed on a list are FBA Packed, not In Stock. */
   const alloc = typeof fgaOn === 'function' && fgaOn();
+  /* Switch finished-goodsServer (see fgiSrvMode): only for the plain list; anything else is drawn as before. */
+  const srvMode = !alloc && !(typeof fgtStockTab === 'function' && fgtStockTab()) ? fgiSrvMode() : '';
+  if (srvMode === '1') {
+    const key = fgiSrvAsk(fgiSrvQuery());
+    if (FGI_SRV.busy || FGI_SRV.key !== key) { $('fgMsg').className = 'muted'; $('fgMsg').textContent = 'Asking the server for the stock list…'; ptEmpty('fgTable', 'Loading…'); return; }
+    if (!FGI_SRV.data) { $('fgMsg').className = 'err'; $('fgMsg').textContent = 'The server could not give the stock list: ' + FGI_SRV.err; ptEmpty('fgTable', 'Nothing to show.'); return; }
+    const srows = FGI_SRV.data.rows;
+    FGI.shown = srows;
+    ptFillSelect('fgBrand', (FGI_SRV.data.brands || []).map(b => [b, b]), 'All brands');
+    fgiDrawList(srows, false, '');
+    fgiStockNote(srows, $('fgZero').checked, false);
+    if (FGI_SRV.data.total > srows.length) $('fgMsg').textContent += ` · the server sent the first ${nf(srows.length)} of ${nf(FGI_SRV.data.total)}`;
+    $('fgMsg').textContent += ' · from the server';
+    ptImgFill(srows.slice(0, 600).map(r => r.sku), false, ptImgPatch);
+    return;
+  }
   /* SWITCH OFF, THE LIST IS THE STORE'S REGISTER, not its shelf. A SKU that came in and went out the
    * same morning still gets its line, with what came in and where it went; ticking the box narrows
    * the list to what is actually left. */
@@ -424,6 +506,16 @@ function fgiRenderStock(stock) {
   else fgiDrawList(rows, alloc, sought);
   fgiStockNote(rows, onlyStock, alloc);
   if (sought) $('fgMsg').textContent = sought + ' · ' + $('fgMsg').textContent;
+  if (srvMode === 'compare') {
+    const key = fgiSrvAsk(fgiSrvQuery());
+    if (FGI_SRV.busy || FGI_SRV.key !== key) $('fgMsg').textContent += ' · server compare: asking…';
+    else if (!FGI_SRV.data) $('fgMsg').textContent += ' · server compare: no answer (' + FGI_SRV.err + ')';
+    else {
+      const diffs = fgiSrvCompare(rows, FGI_SRV.data);
+      if (diffs.length) console.warn('[finished-goods server compare]', diffs);
+      $('fgMsg').textContent += diffs.length ? ` · server compare: ${nf(diffs.length)} difference(s) — see the console` : ' · server compare: the same';
+    }
+  }
   ptImgFill(rows.slice(0, 600).map(r => r.sku), false, ptImgPatch);
 }
 

@@ -24,6 +24,8 @@
  * or ruffle is on a challan (locked / ruffleLocked), the shelf check for reservations, the print-order items, and the
  * Vendor Order writes (flowVoPrepare — not handled here: the page must send voNeeded=false, else it is refused). */
 
+import { txKit, requestKey, stableId, valuesOf, CHANGED } from './tx-kit.ts';
+
 export interface PpcCover { fab?: number; unit?: 'm' | 'pcs'; extra?: Record<string, number> }
 export interface PpcLineIn {
   key: string;
@@ -228,12 +230,15 @@ export async function savePpcPlan(email: string, x: PpcPlanInput, d: PpcDeps)
   if (!pr || pr.vendor || (pr.ppc === false && !pr.admin)) throw new Error(NO_PPC_RIGHT);
   const now = d.now(), nowIso = new Date(now).toISOString();
 
+  const rqKey = requestKey(email, 'ppc-plan', x.requestId);
+
   return d.tx(async sql => {
-    const get = async (p: string) => (await sql.query('select core.rt_get($1, null, null, null) as v', [p]))[0]?.v ?? null;
+    const t = txKit(sql);
+    const get = (p: string) => t.get(p);
     const cas = async (p: string, expect: unknown, next: unknown, what: string) => {
-      const r = String((await sql.query('select core.rt_cas($1, $2::jsonb, $3::jsonb) as r', [p, JSON.stringify(expect), JSON.stringify(next)]))[0]?.r ?? '');
-      if (r === 'changed') throw new Error(`${what} was changed by someone else — nothing was saved. Press Refresh and try again.`);
+      if (await t.cas(p, expect ?? null, next) === CHANGED) throw new Error(`${what} was changed by someone else — nothing was saved. Press Refresh and try again.`);
     };
+    await t.lock('ppc-plan|' + rqKey);                          // the same request twice at once: one waits for the other
     const saved: string[] = [], same: string[] = [], reserved: string[] = [], skip = new Set<string>();
 
     for (const l of x.lines) {
@@ -269,25 +274,32 @@ export async function savePpcPlan(email: string, x: PpcPlanInput, d: PpcDeps)
       if (!Object.keys(put).length && !rm.length) continue;
       const items = { ...(o.items || {}), ...put };
       for (const k of rm) delete items[k];
+      if (o.cancelled && Object.keys(put).length) throw new Error(`Print order ${e.no} is cancelled — lines cannot be added to it. Press Refresh.`);
       const next: any = { ...o, items };
       if (!Object.keys(items).length && !o.cancelled) next.cancelled = { at: nowIso, by: email, why: 'no line left' };
+      if (JSON.stringify(next) === JSON.stringify(o)) continue;                 // already so (a repeat): nothing to write
       await cas(path, o, next, `Print order ${e.no}`);
       printOrders.push(e.no);
     }
     const period = indiaMonth(now), pre = x.test ? 'TPRN' : 'PRN';
-    for (const o of x.printNew || []) {
+    for (const [i, o] of (x.printNew || []).entries()) {
       const items = live(o.items);
       if (!Object.keys(items).length) continue;
+      // durable repeat-safety (3 Dec review): each new print order carries a key from the request; a repeat — even after a
+      // restart, even when its items are not lines of this plan — finds it and writes nothing again
+      const poKey = stableId(rqKey + '|po|' + i);
+      const had = valuesOf(await t.get('pt_flowPrintOrders', 'requestKey', poKey))[0];
+      if (had) { printOrders.push(String(had.no)); continue; }
       let no = '';
       for (let tries = 0; tries < 5 && !no; tries++) {
-        const n = Number((await sql.query('select core.next_no($1, $2, 0) as n', [pre, period]))[0]?.n);
+        const n = await t.nextNo(pre, period);
         if (!(n >= 1)) throw new Error('Could not get a print order number. Try again.');
         const cand = `${pre}-${period}-${String(n).padStart(3, '0')}`;
-        if (await get('pt_flowPrintOrders/' + cand) == null) no = cand;
+        const rec = { no: cand, date: indiaToday(now), orderNo: o.orderNo, printer: { code: o.printer.code, name: o.printer.name || o.printer.code }, items, at: nowIso, by: email, test: !!x.test, requestKey: poKey };
+        // create-only: a number that already exists (made the old way) is skipped, never written over
+        if (await t.cas('pt_flowPrintOrders/' + cand, null, rec) !== CHANGED) no = cand;
       }
       if (!no) throw new Error('Could not get a free print order number. Try again.');
-      const rec = { no, date: indiaToday(now), orderNo: o.orderNo, printer: { code: o.printer.code, name: o.printer.name || o.printer.code }, items, at: nowIso, by: email, test: !!x.test };
-      await cas('pt_flowPrintOrders/' + no, null, rec, `Print order ${no}`);
       printOrders.push(no);
     }
 

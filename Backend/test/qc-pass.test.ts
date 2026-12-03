@@ -98,6 +98,18 @@ test('the same request again writes nothing twice', async () => {
   assert.deepEqual([b.repeat, b.ids, keys(db).length], [true, a.ids, 1]);
 });
 
+test('the same request twice with no memory writes once — spotting only, and after the entry\'s SKU changed', async () => {
+  const db = fakeDb({ 'pt_baseData/b1': row('b1') });
+  const x = { requestId: 'req-zyxwvuts', baseId: 'b1', spotting: 2 };
+  const a = await qcPass('qc@x.com', x, deps(db));
+  assert.deepEqual(a.ids, [idFromRequest('req-zyxwvuts') + 's']);
+  db.store['pt_baseData/b1'] = row('b1', { sku: 'cush-blue-s' });
+  const before = JSON.stringify(db.store);
+  const b = await qcPass('qc@x.com', x, deps(db));
+  assert.deepEqual([b.repeat, b.ids], [true, a.ids]);
+  assert.equal(JSON.stringify(db.store), before);
+});
+
 test('rights refused where the page refuses; a cut row straight to QC works', async () => {
   const db = fakeDb({ 'pt_baseData/b1': row('b1') });
   await assert.rejects(qcPass('qc@x.com', { ...base, passed: 1 }, deps(db, { tabs: ['jobwork'] })), new RegExp(NO_RIGHT.slice(0, 20)));
