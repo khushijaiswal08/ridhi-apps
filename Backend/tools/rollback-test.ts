@@ -11,6 +11,12 @@ import { makeRfdChallan } from '../src/erp/actions/rfd-challan.ts';
 import { dueReceive } from '../src/erp/actions/due-receive.ts';
 import { approveSalesOrder } from '../src/erp/actions/approve-sales-order.ts';
 import { approveVendorOrder } from '../src/erp/actions/approve-vendor-order.ts';
+import { savePpcPlan } from '../src/erp/actions/ppc-plan.ts';
+import { placeVendorOrder } from '../src/erp/actions/place-vendor-order.ts';
+import { acceptPrinterDelivery } from '../src/erp/actions/accept-printer-delivery.ts';
+import { qcPass } from '../src/erp/actions/qc-pass.ts';
+import { jobWorkCorrection } from '../src/erp/actions/job-work-correction.ts';
+import { freezePayout } from '../src/erp/actions/freeze-payout.ts';
 
 const email = String(process.argv[2] || '').toLowerCase();
 const pg = pgFromEnv(processEnv);
@@ -64,6 +70,30 @@ await run('approve-sales-order (an order that does not exist)', () => approveSal
 await run('approve-vendor-order (a request that does not exist)', () => approveVendorOrder(email, {
   requestId: 'rollback-test-vo-0001', reqId: 'TEST-ROLLBACK-NO-SUCH',
 } as any, { tx: rbTx, now, perms }));
+
+/* 3 Dec: the six newer actions. Each aims at a record that does not exist (or a far-future period), so the honest answer is a
+ * refusal in plain words — which still proves the real role, rights and SQL run. Anything they did try to write is undone. */
+const perms2 = async (e: string) => { const p: any = await rules.fsDoc!('perms', e); return { ...(p || {}), vendor: await rules.isVendor!(e) }; };
+const d2 = { tx: rbTx, now, perms: perms2 } as any;
+await run('ppc-plan (test line, no such order)', () => savePpcPlan(email, {
+  requestId: 'rollback-test-ppc-0001', test: true,
+  lines: [{ key: 'TEST-ROLLBACK__SKU1', orderNo: 'TEST-ROLLBACK', sku: 'SKU1', qty: 1, plan: {}, expectAt: null }],
+} as any, d2));
+await run('place-vendor-order (no such vendor)', () => placeVendorOrder(email, {
+  requestId: 'rollback-test-pvo-0001', vendorCode: 'TEST-ROLLBACK-NO-SUCH', channel: 'TEST', kind: 'running', lines: [{ sku: 'SKU1', qty: 1 }],
+} as any, d2));
+await run('accept-printer-delivery (no such order)', () => acceptPrinterDelivery(email, {
+  requestId: 'rollback-test-apd-0001', items: [{ vendorCode: 'TEST-V', orderId: 'TEST-ROLLBACK-NO-SUCH', li: 0, di: 0 }],
+} as any, d2));
+await run('qc-pass (no such entry)', () => qcPass(email, {
+  requestId: 'rollback-test-qc-0001', baseId: 'TEST-ROLLBACK-NO-SUCH', passed: 1,
+} as any, d2));
+await run('job-work-correction (ask, no such entry)', () => jobWorkCorrection(email, {
+  requestId: 'rollback-test-jwc-0001', op: 'ask', rowId: 'TEST-ROLLBACK-NO-SUCH', change: { pieces: 1 }, why: 'rollback test',
+} as any, d2));
+await run('freeze-payout (re-open a 2099 period)', () => freezePayout(email, {
+  requestId: 'rollback-test-fp-0001', kind: 'karigar', yr: 2099, mo: 1, per: 1, on: false,
+} as any, d2));
 
 // PROOF: read from outside, after everything — nothing the tests touched may exist
 const proof: Record<string, string> = {};
