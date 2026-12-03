@@ -763,8 +763,8 @@ function p1SrvCompare(rows, srv) {
 function p1SrvKick(rows) {
   const ask = { q: P1.q, ch: P1.ch, prn: P1.prn, kar: P1.kar, due: P1.due, tab: P1.tab === 'done' ? '' : P1.tab, stage: P1.stage, limit: 600 };
   const key = JSON.stringify(ask);
-  if (P1_SRV.key === key && !P1_SRV.busy && P1_SRV.data) { const d = p1SrvCompare(rows.slice(0, 600), P1_SRV.data);
-    if (d.length && P1_SRV.cmp.indexOf('difference') < 0) console.warn('[ppcServer] differences', d);
+  if (P1_SRV.key === key && !P1_SRV.busy && P1_SRV.data) { const d = p1SrvCompare(rows, P1_SRV.data);   // all the page's lots: the server says its total
+    if (d.length && P1_SRV.cmp.indexOf('difference') < 0) console.warn('[ppcServer] differences: ' + JSON.stringify(d));   // as text, to copy
     P1_SRV.cmp = d.length ? `server compare: ${d.length} difference(s) — see the console` : 'server compare: the same'; return; }
   if (P1_SRV.busy) return;
   P1_SRV.busy = true; P1_SRV.key = key; P1_SRV.data = null; P1_SRV.err = ''; P1_SRV.cmp = 'server compare: asking…';
