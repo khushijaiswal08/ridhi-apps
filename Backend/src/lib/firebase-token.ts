@@ -17,7 +17,7 @@ let cache: { keys: Map<string, KeyObject>; until: number } | null = null;
 /** Google's public keys for Firebase sign-in, by key id. */
 export async function googleKeys(now = Date.now()): Promise<Map<string, KeyObject>> {
   if (cache && cache.until > now) return cache.keys;
-  const r = await fetch(GOOGLE_JWK_URL);
+  const r = await fetch(GOOGLE_JWK_URL, { signal: AbortSignal.timeout(5_000) });   // Google stuck: "not signed in", never a hung request
   if (!r.ok) throw new Error('Google sign-in keys ' + r.status);
   const body = await r.json() as { keys?: (NodeJwk & { kid?: string })[] };
   const keys = new Map<string, KeyObject>();
