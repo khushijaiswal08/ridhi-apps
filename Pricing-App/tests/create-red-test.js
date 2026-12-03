@@ -71,7 +71,10 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
     [h.indexOf('id="ffBox"'), h.indexOf('id="ffFillAll"'), h.indexOf('Prices and stock')]);
   ok('"X red cells left" = the rows\' red cells', F0.red > 0 && strip(h).includes(`${F0.red} red cells left`), F0.red);
   ok('red dots on the empty ones', (h.match(/class="ff-dot"/g) || []).length >= 7, (h.match(/class="ff-dot"/g) || []).length);
-  ok('our defaults listed with their value (Manufacturer, Model Name "mixed" per colour)', F0.cols.some(e => e.col.label === 'Manufacturer' && e.vals.has('Cotton Print Club')) && /mixed/.test(h), F0.cols.map(e => e.col.label).join(', '));
+  // (3 Dec 2026) filled by Sellora → folded under "Filled automatically"; rows that differ show each one's value, never "mixed"
+  const autoPart = (h.match(/data-ff-auto>[\s\S]*?<\/details>/) || [''])[0];
+  ok('our defaults listed with their value, folded (Manufacturer; Model Name per colour, never "mixed")', F0.cols.some(e => e.col.label === 'Manufacturer' && e.vals.has('Cotton Print Club')) && /data-ff-fa="manufacturer[^"]*"/.test(autoPart)
+    && /data-ff-per[^>]*>each row its own — (Autumn Vine|Rustic Brown) Marigold Tablecloth/.test(autoPart) && !/mixed/.test((h.match(/id="ffFillAll"[\s\S]*?<\/details>/) || [''])[0]), F0.cols.map(e => e.col.label).join(', '));
   const sug = l => (F0.cols.find(e => e.col.label === l) || {}).suggest;
   ok('suggestions from the template\'s own lists: Pattern Floral (MariGold), Style offered (Occasion is filled by default now)', sug('Pattern') === 'Floral' && !!sug('Style') && !sug('Occasion 1'), [sug('Pattern'), sug('Style'), sug('Occasion 1')]);
   ok('the suggestions are buttons ("Use …?"), not values', /data-ff="usev"[^>]*data-ff-v="Floral"/.test(h));
@@ -156,7 +159,7 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
   h = (C.clDraw(), C.el('clPane').innerHTML);
   ok('the row\'s own box is in its open panel ("this row only")', /class="ff-own"/.test(C.ffNeedPanelHtml(now(kids[0].key), C.ffRows())));
   ok('one row changed (click the row) → that row only', cellOf(now(kids[0].key), /^style/) === 'Bohemian' && cellOf(now(kids[1].key), /^style/) === 'Farmhouse', [cellOf(now(kids[0].key), /^style/), cellOf(now(kids[1].key), /^style/)]);
-  ok('… and the panel shows "mixed"', st && st.vals.size > 1 && new RegExp(`data-ff-fill="${name(/^style/).replace(/[[\]().*+?^$|\\]/g, '\\$&')}"><option value="">mixed`).test(h), st && [...st.vals]);
+  ok('… and the folded list shows each row\'s value ("keep each row\'s own"), never "mixed"', st && st.vals.size > 1 && new RegExp(`data-ff-per[^>]*>[^<]*Bohemian[^<]*</small><select data-ff-fill="${name(/^style/).replace(/[[\]().*+?^$|\\]/g, '\\$&')}"><option value="">— keep each row's own —`).test(h) && !/mixed/.test((h.match(/id="ffFillAll"[\s\S]*?<\/details>/) || [''])[0]), st && [...st.vals]);
 
   console.log('== Check rows · the download ==');
   let chk = C.ffCheck();

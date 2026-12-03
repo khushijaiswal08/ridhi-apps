@@ -29,7 +29,7 @@ const FF_CHUNK = 700000;                          // base64 characters per histo
 const FF_PATTERN = '{PREFIX}{DESIGN}-{L}{B}', FF_PARENT_PATTERN = '{PREFIX}{DESIGN}-P';
 const FF_TITLE_MAX = 200;
 // tpl / bytes: the template IN USE per product type (for the listing's brand); tplBy / bytesBy: every template read, by product type + account
-let FF = { tpl: {}, bytes: {}, tplBy: {}, bytesBy: {}, miss: null, loading: {}, msg: '', index: [], pendingTpl: null, checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false };
+let FF = { tpl: {}, bytes: {}, tplBy: {}, bytesBy: {}, miss: null, loading: {}, msg: '', index: [], pendingTpl: null, checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false, open: {} };
 
 const ffEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 const ffLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -1332,23 +1332,38 @@ function ffSmartOf(col, row, t) {
 // The smart defaults put in on every child of our textiles, red in Excel or not (the rest only where Excel shows red)
 const FF_SMART_ALL = /^(model_number#1\.value|part_number#1\.value|model_name#1\.value|manufacturer#1\.value|number_of_items#1\.value|unit_count#1\.(value|type\.value)|included_components#1\.value|condition_type#1\.value|package_contains_sku#1\.quantity|list_price#1\.value|item_length_width#1\.(length|width)\.value|item_length#1\.value|item_width#1\.value)$/;
 const ffSmartAll = col => ffTextile() && FF_SMART_ALL.test(ffBare(col.name).toLowerCase());
-// The kind of a pattern by its name (only a suggestion — the person confirms it)
+// The kind of a pattern by its name (only a suggestion — the person confirms it): the words → the template's values to look for, in order
 const FF_PATTERN_KIND = [
-  [/\b(marigold|rose|rosette|lotus|bloom|blossom|flower|floral|jasmine|lily|daisy|peony|tulip|petal|hibiscus|orchid|poppy|sunflower)\w*\b/, 'Floral'],
-  [/\bpaisley\b/, 'Paisley'], [/\b(stripe|striped|stripes)\b/, 'Striped'], [/\b(check|checked|checkered|gingham)\b/, 'Checkered'], [/\bplaid\b/, 'Plaid'],
-  [/\b(geometric|ikat|diamond|mosaic)\b/, 'Geometric'], [/\b(leaf|leaves|fern|vine)\b/, 'Leaf'], [/\b(solid|plain)\b/, 'Solid'], [/\b(polka|dot|dots)\b/, 'Polka Dot'],
+  [/\b(marigold|rose|rosette|lotus|bloom|blossom|flower|floral|jasmine|lily|daisy|peony|tulip|petal|hibiscus|orchid|poppy|sunflower)\w*\b/, ['Floral', 'Flowers', 'Flower']],
+  [/\bpaisley\b/, ['Paisley']], [/\b(stripe|striped|stripes)\b/, ['Striped', 'Stripes', 'Stripe']], [/\b(check|checked|checkered|checks|gingham)\b/, ['Checkered', 'Gingham', 'Plaid']], [/\bplaid\b/, ['Plaid']],
+  [/\bikat\b/, ['Ikat', 'Geometric']], [/\bmandala\b/, ['Mandala', 'Geometric']], [/\b(geometric|diamond|mosaic|chevron|trellis|lattice)\b/, ['Geometric']],
+  [/\b(botanical|leaf|leaves|fern|vine|vines|tree|trees|palm|herb|herbs)\b/, ['Botanical', 'Leaf', 'Leaves', 'Floral']], [/\b(solid|plain)\b/, ['Solid']],
+  [/\b(polka|dot|dots)\b/, ['Polka Dot', 'Polka Dots', 'Dots']], [/\bdamask\b/, ['Damask']],
 ];
-/** A suggestion (never put in by itself — "Use" in the panel): a value of the template's list our own words name (Party, Holiday …), the
- *  pattern name for Pattern, our print words for Style. */
-function ffSuggestOf(col) {
-  const bare = ffBare(col.name).toLowerCase();
-  // Pattern: the pattern's kind in the template's list (a flower name → Floral, paisley → Paisley …); with no list, the pattern name itself
-  if (/^pattern#1\.value$/.test(bare)) {
-    if (!col.valid) return ffPatternWord();
-    const words = ' ' + [ffPatternWord(), CL.title].join(' ').toLowerCase() + ' ';
-    const kind = FF_PATTERN_KIND.find(([re]) => re.test(words));
-    if (kind && col.valid.includes(kind[1])) return kind[1];
+// (3 Dec 2026) Pattern: never our copied SKU's own value (another design's — "Ghost") and never any list word our text happens to hold
+const ffPatternCol = col => !ffConcept(col.name).other && /^pattern(_name|_type)?(#1\.value)?$/.test(ffBare(col.name).toLowerCase());
+/** Pattern's suggestion: the kind our design name / colours / print words name (else the title), as the template's list writes it — only when
+ *  exactly one kind is named; not sure → '' (left empty, asked). No list: the design name itself. */
+function ffPatternSuggest(col) {
+  if (!col.valid) return ffPatternWord();
+  const kinds = text => {
+    const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
+    return [...new Set(FF_PATTERN_KIND.filter(([re]) => re.test(t)).map(([, want]) => want.map(w => col.valid.find(v => v.toLowerCase() === w.toLowerCase())).find(Boolean)).filter(Boolean))];
+  };
+  const colours = typeof ffColours === 'function' ? ffColours(ffS().colours).map(c => c.colour) : [];
+  const print = typeof cwWb === 'function' && CL.wb ? cwWb().print : '';
+  // the design name first (it names the pattern), then the print words, the colour names, the title: the first that names a kind decides;
+  // two kinds there → not sure
+  for (const words of [ffPatternWord(), print, colours.join(' '), CL.title]) {
+    const k = kinds(words);
+    if (k.length) return k.length === 1 ? k[0] : '';
   }
+  return '';
+}
+/** A suggestion (never put in by itself — "Use" in the panel): a value of the template's list our own words name (Party, Holiday …), the
+ *  pattern's kind for Pattern, our print words for Style. */
+function ffSuggestOf(col) {
+  if (ffPatternCol(col)) return ffPatternSuggest(col);
   if (!col.valid) return '';
   const text = ' ' + [CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join(' ').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' ';
   const hit = col.valid.find(v => { const w = v.toLowerCase(); return text.includes(' ' + w + ' ') || text.includes(' ' + w + 's ') || (w.endsWith('y') && text.includes(' ' + w.slice(0, -1) + 'ies ')); });
@@ -1377,6 +1392,7 @@ function ffOtherVal(col, cc, plain) {
   const basic = ffBasicOf(col);
   if (basic) return basic;
   if (ffCareCol(col)) return '';                                            // Care Instructions: by hand only (2 Dec 2026)
+  if (ffPatternCol(col)) return '';                                         // Pattern: asked, with a suggestion from our words (3 Dec 2026)
   const multi = ffMultiOf(col);                                             // Special Features / Occasion: ours, every value apart
   if (multi) return multi.v;
   const own = (cc.first || 1) > 1 ? '' : plain[cc.base];
@@ -1468,8 +1484,10 @@ function ffFillCols(tpl, rows) {
       // (2 Dec 2026) Special Features / Occasion: every value column, each its own control; Care Instructions (#1): always there, empty, never red
       const ours = !r.parent && (ffMultiOf(c) || (care && (ffConcept(c.name).first || 1) === 1));
       if (!asked && !ours && !ffDefaultOf(c) && !(ffSmartAll(c) && !r.parent) && !(ffBySize(c) && !r.parent)) return;   // package / weight: always, per size
-      const e = out.get(c.i) || { col: c, bySize: ffBySize(c), vals: new Set(), empty: 0, sizes: {} };
+      const e = out.get(c.i) || { col: c, bySize: ffBySize(c), vals: new Set(), empty: 0, sizes: {}, per: new Map() };
       e.vals.add(cells[j]);
+      // (3 Dec 2026) each child's value by its size — shown as "120 / 60 / 60" where the rows differ
+      if (!r.parent) { const z = String(r.size).toLowerCase(), p = e.per.get(z) || { label: ffSizeText(r.size), vals: new Set() }; p.vals.add(cells[j]); e.per.set(z, p); }
       if (reds.has(c.i)) e.empty++;
       if (e.bySize && !r.parent) { const z = String(r.size).toLowerCase(); e.sizes[z] = e.sizes[z] || { label: ffSizeText(r.size), v: cells[j], red: false }; if (reds.has(c.i)) e.sizes[z].red = true; }
       out.set(c.i, e);
@@ -1495,33 +1513,114 @@ function ffFillGroups(cols) {
   });
   return out;
 }
-function ffFillAllHtml(tpl, rows) {
-  const F = ffFillCols(tpl, rows);
+/* (3 Dec 2026) STEP 3 MADE SIMPLE — only what is SHOWN changes (every value is worked out as before and stays in the file): the panel shows
+ * only what still needs the person — an empty / red cell (Item Weight per size …), a value not in Amazon's list, Care Instructions (by hand);
+ * everything Sellora filled by itself is folded under "Filled automatically (N) — check or change"; a column Amazon does not ask of these rows
+ * and nothing filled sits there too, apart. Never a "mixed — per row" box on top: the folded list shows each size's value ("120 / 60 / 60"). */
+const ffIsItemW = e => /^item_weight#1\.value$/.test(ffBare(e.col.name).toLowerCase());
+const ffIsPkgW = e => /^item_package_weight#1\.value$/.test(ffBare(e.col.name).toLowerCase());
+// The sizes of a per-size entry that have no value yet
+const ffFaSizesEmpty = e => Object.values(e.sizes || {}).filter(x => !String(x.v || '').trim()).length;
+// A value that does not look right: not in the template's own list (a free-text column or a price list of commands never counts)
+const ffFaOdd = e => { const c = e.col; return !e.bySize && !!c.valid && !c.loose && !ffCmdOnly(c) && [...e.vals].some(v => v !== '' && !c.valid.includes(v)); };
+const ffFaHas = e => (e.bySize ? ffFaSizesEmpty(e) < Object.keys(e.sizes || {}).length : [...e.vals].some(v => String(v).trim() !== ''));
+/** The panel's entries in three: { need (the person's — on top), auto (filled by Sellora — folded), opt (not asked, empty — folded) }. */
+function ffFaSplit(F) {
+  const groups = ffFillGroups(F.cols), out = { need: [], auto: [], opt: [] };
+  const hasIW = groups.some(ffIsItemW);
+  groups.forEach(e => {
+    let need;
+    // the package weight follows the Item Weight of its size: only the Item Weight is asked (unless the template has none)
+    if (e.bySize) need = ffIsPkgW(e) && hasIW ? false : e.empty > 0 || (ffIsItemW(e) && ffFaSizesEmpty(e) > 0);
+    else need = e.empty > 0 || ffFaOdd(e) || (ffCareCol(e.col) && !ffFaHas(e));
+    if (need) out.need.push(e);
+    else if (ffFaHas(e)) out.auto.push(e);
+    else out.opt.push(e);
+  });
+  return out;
+}
+/** Each child's value of an entry, by size: { text: "120 / 60 / 60", title } — one value per size; else "each row its own — …". */
+function ffFaPer(e) {
+  const per = [...((e.per && e.per.values()) || [])];
+  if (per.length && per.every(p => p.vals.size === 1)) {
+    const v = p => [...p.vals][0] || '—';
+    return { text: per.map(v).join(' / '), title: per.map(p => `${p.label}: ${v(p)}`).join(' · ') };
+  }
+  const all = [...e.vals].filter(v => v !== '');
+  if (ffModelPart(e.col)) return { text: "each row's own SKU", title: all.slice(0, 6).join(', ') };
+  return { text: `each row its own — ${all.slice(0, 3).join(', ')}${all.length > 3 ? ' …' : ''}`, title: all.join(', ') };
+}
+/** The words of what is left for the person (the top of step 3): ["Parent SKU", "Item Weight (3 sizes)" …] */
+function ffYouNeed(rows, F) {
+  const s = ffS(), out = [];
+  const kids = rows.filter(r => !r.parent), part = r => r.imp && typeof sfPartial === 'function' && sfPartial(r);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (rows.some(r => r.parent && !r.imp) && !String(s.parentSku || '').trim()) out.push('Parent SKU');
+  const impPar = [...new Set(kids.filter(r => r.imp && r.pasin && typeof sfParentSku === 'function' && !sfParentSku(r)).map(r => r.pasin))];
+  if (impPar.length) out.push(`Parent SKU of ${impPar.join(', ')}`);
+  const noCode = [...new Set(kids.filter(r => r.noCode).map(r => r.colour))];
+  if (noCode.length) out.push(`colour code of ${noCode.join(', ')} (Step 2)`);
+  if (kids.some(r => !r.imp && !r.sku && !r.noCode)) out.push('Prefix (Change SKUs)');
+  const used = rows.filter(r => r.dup || r.taken).length;
+  if (used) out.push(`${plural(used, 'SKU')} already used — change ${used === 1 ? 'it' : 'them'}`);
+  const noPrice = new Set(kids.filter(r => !(Number(r.price) > 0) && !(r.imp && r.amzPrice)).map(r => String(r.size).toLowerCase()));
+  if (noPrice.size) out.push(`Price (${plural(noPrice.size, 'size')})`);
+  if (!ffFulfil() && kids.some(r => !part(r))) out.push('Fulfilment (FBA / FBM)');
+  if (F) ffFaSplit(F).need.forEach(e => {
+    const l = ffFillLabel(e.col);
+    if (e.bySize) { const n = Object.values(e.sizes).filter(x => x.red || !String(x.v || '').trim()).length; out.push(`${l} (${plural(n || Object.keys(e.sizes).length, 'size')})`); }
+    else if (ffFaOdd(e) && !e.empty) out.push(`check ${l}`);
+    else out.push(l);
+  });
+  return out;
+}
+/** One line at the top of step 3: "You need to fill: Parent SKU, Item Weight (3 sizes)" — or "✓ Nothing left — Check rows". */
+function ffYouNeedHtml(rows, F) {
+  if (!rows.length) return '';
+  const l = ffYouNeed(rows, F);
+  return `<div class="ff-you${l.length ? '' : ' is-done'}" data-ff-you>${l.length ? `<b>You need to fill:</b> ${ffEsc(l.join(', '))}`
+    : `<b class="ff-ok">✓ Nothing left</b> — <button type="button" class="ghost im-b" data-ff="check">Check rows</button>`}</div>`;
+}
+function ffFillAllHtml(tpl, rows, F) {
+  F = F || ffFillCols(tpl, rows);
   if (!F.cols.length && !F.red) return '';
-  const s = ffS();
+  const s = ffS(), S = ffFaSplit(F);
   const dot = on => (on ? '<span class="ff-dot" title="Empty — shows red in Excel"></span>' : '');
-  const ctl = e => {
+  // auto: in the folded list — rows that differ show their values per size beside the box (never "mixed")
+  const ctl = (e, auto) => {
     const c = e.col, typed = s.fills[c.name];
     const list = [...e.vals].filter(v => v !== ''), mixed = list.length > 1;
     const cur = typed != null && typed !== '' ? typed : list.length === 1 ? list[0] : '';
     const all = e.same ? ffFillsAttr(e.same) : '';
-    if (c.valid && c.valid.length <= 400 && !ffCmdOnly(c)) return `<select data-ff-fill="${ffEsc(c.name)}"${all}>${mixed ? '<option value="">mixed (per row)</option>' : `<option value="">${cur ? '—' : '— choose —'}</option>`}${c.valid.map(v => `<option${v === cur ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}${cur && !c.valid.includes(cur) ? `<option selected>${ffEsc(cur)}</option>` : ''}</select>`;
-    return `<input data-ff-fill="${ffEsc(c.name)}"${all} value="${ffEsc(mixed ? '' : cur)}" placeholder="${ffEsc(mixed ? 'mixed — per row (e.g. ' + list[0] + ')' : 'fill this')}"${mixed ? ' title="The rows differ: a value typed here goes to every row that has no value of its own"' : ''}>`;
+    const first = mixed ? (auto ? "— keep each row's own —" : '— choose —') : cur ? '—' : '— choose —';
+    if (c.valid && c.valid.length <= 400 && !ffCmdOnly(c)) return `<select data-ff-fill="${ffEsc(c.name)}"${all}><option value="">${first}</option>${c.valid.map(v => `<option${v === cur ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}${cur && !c.valid.includes(cur) ? `<option selected>${ffEsc(cur)}</option>` : ''}</select>`;
+    return `<input data-ff-fill="${ffEsc(c.name)}"${all} value="${ffEsc(mixed ? '' : cur)}" placeholder="${mixed ? (auto ? 'type one value for every row' : 'fill this') : 'fill this'}">`;
   };
-  const item = e => {
+  const item = (e, auto) => {
     const c = e.col, sug = e.suggest ? ` <button type="button" class="ghost im-b ff-fa-sug" data-ff="usev" data-ff-c="${ffEsc(c.name)}" data-ff-v="${ffEsc(e.suggest)}" title="A suggestion from our own words — check it">Use “${ffEsc(e.suggest)}”?</button>` : '';
-    const care = ffCareCol(c), pkgW = /^item_package_weight#1\.value$/.test(ffBare(c.name).toLowerCase());
-    const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(ffFillLabel(c))}${care ? ' <small class="muted">by hand</small>' : c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}</span>`;
+    const care = ffCareCol(c), pkgW = ffIsPkgW(e);
+    const odd = !auto && ffFaOdd(e) ? ` <small class="err" data-ff-odd>not in Amazon's list — choose one</small>` : '';
+    const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(ffFillLabel(c))}${care ? ' <small class="muted">by hand</small>' : c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}${odd}</span>`;
     if (e.bySize) return `<div class="ff-fa-i ff-fa-size${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}<span class="ff-fa-sz">${Object.entries(e.sizes).map(([z, x]) => `<label><small>${dot(x.red)}${ffEsc(x.label)}</small><input data-ff-fz="${ffEsc(c.name + '|' + z)}" value="${ffEsc((s.bySize[c.name] || {})[z] || x.v || '')}" placeholder="${pkgW ? 'type the Item Weight' : 'fill this'}"${!pkgW && !(s.bySize[c.name] || {})[z] && x.v && x.v === ffSizeMemOf(c.name, z) ? ' title="Remembered from last time for this size" data-ff-mem' : ''}></label>`).join('')}</span><small class="muted">${pkgW ? 'the same as the Item Weight of the size (number and unit) — type one here only if the package weighs more' : 'one value per size — every colour of it; remembered for this size next time'}</small></div>`;
-    return `<label class="ff-fa-i${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}${ctl(e)}${sug}</label>`;
+    const mixed = [...e.vals].filter(v => v !== '').length > 1;
+    const per = mixed ? ffFaPer(e) : null;
+    const perHtml = per ? `<small class="ff-fa-per${auto ? '' : ' muted'}" data-ff-per title="${ffEsc(per.title)}">${auto ? '' : 'now: '}${ffEsc(per.text)}</small>` : '';
+    return `<label class="ff-fa-i${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}${auto ? perHtml : ''}${ctl(e, auto)}${auto ? '' : perHtml}${sug}</label>`;
   };
   // (2 Dec 2026) Business price = Your Price less this discount (every row; a row's own: its Business price cell)
   const b2b = tpl.cols.some(ffB2bCol) ? `<label class="ff-fa-i" data-ff-b2b><span class="ff-fa-l">Business discount % <small class="muted">B2B price = Your Price − ${ffEsc(ffB2bPct())}%</small></span><input data-ff-in="b2bPct" value="${ffEsc(s.b2bPct != null && s.b2bPct !== '' ? s.b2bPct : FF_B2B_PCT)}" inputmode="decimal"></label>` : '';
   const notes = ffMultiNotes(tpl);
+  const nAuto = S.auto.length + (b2b ? 1 : 0);
+  const open = (FF.open || {}).auto ? ' open' : '';
+  const autoBox = nAuto || S.opt.length || notes.length ? `<details class="ff-fa-auto" data-ff-open="auto"${open}><summary>Filled automatically (${nAuto}) — check or change</summary>`
+    + (notes.length ? `<div class="ff-warn" style="font-size:12px;margin:4px 0 6px" data-ff-multinote>${notes.map(ffEsc).join('<br>')}</div>` : '')
+    + `<div class="ff-fa-grid" data-ff-auto>${b2b}${S.auto.map(e => item(e, true)).join('')}</div>`
+    + (S.opt.length ? `<div class="muted ff-fa-sub">Not asked by Amazon for these rows — empty, fill only if you want</div><div class="ff-fa-grid" data-ff-opt>${S.opt.map(e => item(e, true)).join('')}</div>` : '')
+    + '</details>' : '';
   return `<div class="ff-fillall" id="ffFillAll" data-ff-fillall><div class="ff-fa-h"><b>Fill for all rows</b> <span class="${F.red ? 'err' : 'ff-ok'}" data-ff-redleft>${F.red ? `${F.red} red cell${F.red === 1 ? '' : 's'} left` : '✓ 0 red cells'}</span>`
-    + `<small class="muted">what Amazon's template asks of these ${F.rows} row${F.rows === 1 ? '' : 's'} — a value here goes to every row (a row's own: click the row); red dot = still empty${F.other ? ` · ${F.other} red cell${F.other === 1 ? '' : 's'} in BR / MX columns stay empty (we sell in the US only)` : ''}</small></div>`
-    + (notes.length ? `<div class="ff-warn" style="font-size:12px;margin-bottom:6px" data-ff-multinote>${notes.map(ffEsc).join('<br>')}</div>` : '')
-    + `<div class="ff-fa-grid">${b2b}${ffFillGroups(F.cols).map(item).join('')}</div></div>`;
+    + `<small class="muted">only what still needs you — a value here goes to every row (a row's own: click the row); red dot = still empty${F.other ? ` · ${F.other} red cell${F.other === 1 ? '' : 's'} in BR / MX columns stay empty (we sell in the US only)` : ''}</small></div>`
+    + (S.need.length ? `<div class="ff-fa-grid" data-ff-need-grid>${S.need.map(e => item(e, false)).join('')}</div>` : '<div class="ff-ok" style="font-size:12px;margin:2px 0 4px" data-ff-fa-none>✓ Nothing to fill here</div>')
+    + autoBox + '</div>';
 }
 // The required columns the family gives no value for (a column of the table: fill all / per row).
 function ffExtraCols(tpl) {
@@ -1939,7 +2038,8 @@ function ffHtml(o) {
   const s = ffS(), pt = ffPt(), tpl = FF.tpl[pt];
   if (!tpl && !FF.loading[pt]) ffTemplateLoad(pt);
   const rows = ffRows(), extra = ffExtraCols(tpl);
-  const fillPanel = tpl && tpl.cf ? ffFillAllHtml(tpl, rows) : '';        // "Fill for all rows": the top of step 3, always there
+  const fillF = tpl && tpl.cf ? ffFillCols(tpl, rows) : null;
+  const fillPanel = fillF ? ffFillAllHtml(tpl, rows, fillF) : '';        // "Fill for all rows": the top of step 3, always there
   const nKids = rows.filter(r => !r.parent).length, dups = rows.filter(r => r.dup || r.taken).length;
   const tplLine = tpl ? `<b>Amazon template for ${ffEsc(pt)}</b> — template from ${ffDate((tpl.meta && tpl.meta.at) || Date.now())}${tpl.meta && tpl.meta.file ? ` (${ffEsc(tpl.meta.file)})` : ''}: ${tpl.cols.length} columns, ${tpl.nReq} required, ${tpl.nValid} with a list of values`
     : FF.loading[pt] ? `<span class="spin"></span> Looking for the saved template of ${ffEsc(pt)}…` : `<b>No template for ${ffEsc(pt)} yet</b>`;
@@ -1964,13 +2064,18 @@ function ffHtml(o) {
   const codeMiss = r => `<span class="err">${ffEsc(r.colour)}: add the colour code (e.g. ${ffEsc(r.colour)} = 305)</span>`;
   const order = kidRows.map((r, i) => `<li>${i + 1}. ${ffEsc([r.colour, ffSizeText(r.size)].filter(Boolean).join(' · ') || 'row ' + (i + 1))} — ${r.sku ? `<span class="ui-mono">${ffEsc(r.sku)}</span>${r.auto ? ' ' + autoTag : ''}` : r.noCode ? codeMiss(r) : '<span class="cw-fill">type its SKU</span>'}</li>`).join('');
   const pfx = ffPrefixDef();
-  const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>${ffHelp('Child SKUs are made by themselves: Prefix-colour code-size, the smaller number first (RTC + "Amber Gold = 305" + 140x60 → RTC-305-60140; round sizes by their Round sizes code: 90 Round → RTC-305-6R). A SKU you type for a row is used instead. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
+  // (3 Dec 2026) on screen: the Parent SKU box and the rows with their automatic SKUs; Prefix, Round sizes and Your own SKUs folded under
+  // "Change SKUs (advanced)" — open by itself when a child has no SKU (no prefix)
+  const advOpen = (FF.open || {}).adv || kidRows.some(r => !r.sku && !r.noCode);
+  const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>`
+    + (hasPar ? `<div class="cn-row"><label title="Used exactly as typed for the parent row — never part of the child SKUs">Parent SKU ${inp('parentSku', s.parentSku || '', CL.parentSku ? 'e.g. ' + CL.parentSku : 'type the parent SKU', 200)}</label>${String(s.parentSku || '').trim() ? '' : ' <span class="cw-fill">fill this</span>'}</div>` : '')
+    + `<div><small class="muted">The rows, in order — their SKUs (made automatically)</small><ol class="muted" style="font-size:11.5px;margin:2px 0;padding-left:4px;list-style:none;max-height:180px;overflow:auto" data-ff-order>${order}</ol></div>`
+    + (dups ? `<div style="font-size:11.5px;margin-top:4px"><b class="err">${dups} SKU${dups === 1 ? '' : 's'} already used — change them</b></div>` : '')
+    + `<details class="ff-adv" data-ff-open="adv"${advOpen ? ' open' : ''}><summary>Change SKUs (advanced)</summary>${ffHelp('Child SKUs are made by themselves: Prefix-colour code-size, the smaller number first (RTC + "Amber Gold = 305" + 140x60 → RTC-305-60140; round sizes by their Round sizes code: 90 Round → RTC-305-6R). A SKU you type for a row is used instead. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
     + `<div class="cn-row"><label title="By brand and product — change it if this family uses another">Prefix ${inp('prefix', s.prefix || pfx, pfx || 'RTC', 80)}</label>`
-    + `<label title="Round sizes in SKUs: diameter = code (our stock file's style). A diameter not listed: its number." data-ff-roundrow>Round sizes ${inp('round', s.round || '', ffRoundText(), 300)}</label>`
-    + (hasPar ? `<label title="Used exactly as typed for the parent row — never part of the child SKUs">Parent SKU ${inp('parentSku', s.parentSku || '', CL.parentSku ? 'e.g. ' + CL.parentSku : 'type the parent SKU', 200)}</label>` : '') + '</div>'
-    + `<div class="ff-grid" data-ff-skus><label>Your own SKUs <small class="muted">optional — line N = row N; an empty line keeps the automatic one; paste a list</small><textarea data-ff-in="skus" rows="${Math.min(10, Math.max(3, kidRows.length))}" placeholder="leave empty to use the automatic SKUs">${ffEsc(s.skus || '')}</textarea></label>`
-    + `<div><small class="muted">The rows, in order — their SKUs</small><ol class="muted" style="font-size:11.5px;margin:2px 0;padding-left:4px;list-style:none;max-height:180px;overflow:auto" data-ff-order>${order}</ol></div></div>`
-    + (prev ? `<div class="muted" style="font-size:11.5px;margin-top:4px">Preview: ${ffEsc(prev)}${rows.length > 3 ? ' …' : ''}${dups ? ` · <b class="err">${dups} SKU${dups === 1 ? '' : 's'} already used — change them</b>` : ''}</div>` : '') + '</div>';
+    + `<label title="Round sizes in SKUs: diameter = code (our stock file's style). A diameter not listed: its number." data-ff-roundrow>Round sizes ${inp('round', s.round || '', ffRoundText(), 300)}</label></div>`
+    + `<div data-ff-skus><label>Your own SKUs <small class="muted">optional — line N = row N; an empty line keeps the automatic one; paste a list</small><textarea data-ff-in="skus" rows="${Math.min(10, Math.max(3, kidRows.length))}" placeholder="leave empty to use the automatic SKUs" style="width:100%;max-width:520px">${ffEsc(s.skus || '')}</textarea></label></div>`
+    + (prev ? `<div class="muted" style="font-size:11.5px;margin-top:4px">Preview: ${ffEsc(prev)}${rows.length > 3 ? ' …' : ''}</div>` : '') + '</details></div>';
   const impRows = rows.filter(r => r.imp);
   const unknownPar = [...new Set(impRows.filter(r => r.pasin && typeof sfParentSku === 'function' && !sfNow(r).psku && !((s.impParent || {})[r.pasin]) && !sfParentSku(r)).map(r => r.pasin))];
   const typedPar = Object.keys(s.impParent || {}).filter(k => impRows.some(r => r.pasin === k));
@@ -2002,7 +2107,7 @@ function ffHtml(o) {
     + (chk ? `<span class="${errs.length ? 'err' : 'ff-ok'}" data-ff-sum>${errs.length ? `✕ ${errs.length} error${errs.length === 1 ? '' : 's'}` : '✓ No errors'}${chk.red != null ? ` · ${chk.red} red cell${chk.red === 1 ? '' : 's'} in Excel` : ''}${warns.length ? ` · ⚠ ${warns.length} warning${warns.length === 1 ? '' : 's'}` : ''} in ${chk.rows} rows</span>` : FF.checked ? '<span class="muted">Changed since the last check — check again</span>' : '') + '</div>'
     + (list ? `<ul class="ff-list">${list}${errs.length + warns.length > 40 ? `<li class="muted">… and ${errs.length + warns.length - 40} more</li>` : ''}</ul>` : '') + '</div>';
   const saved = s.savedAt ? `<span class="muted" style="font-size:11.5px">Draft saved ${new Date(s.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${ffTest() ? ' (this browser — test site)' : FF.draftAt ? ' — yours, on any computer' : ''}</span>` : '';
-  if (o.wizard) return `<div id="ffBox" class="cw-ff">${fillPanel}${FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : ''}${step2w}${step3imp || step3.replace('3 · SKUs', 'SKUs')}${step4.replace('4 · Rows', 'Rows')}${step5.replace('5 · Check and download', 'Check and download')}${typeof jfHtml === 'function' ? jfHtml() : ''}</div>`;
+  if (o.wizard) return `<div id="ffBox" class="cw-ff">${ffYouNeedHtml(rows, fillF)}${fillPanel}${FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : ''}${step2w}${step3imp || step3.replace('3 · SKUs', 'SKUs')}${step4.replace('4 · Rows', 'Rows')}${step5.replace('5 · Check and download', 'Check and download')}${typeof jfHtml === 'function' ? jfHtml() : ''}</div>`;
   return `<div id="ffBox"><div class="card cl-card" style="padding:10px 14px;margin-bottom:10px" id="clSecBulk"><div style="font-weight:600;font-size:13px;margin-bottom:6px;display:flex;gap:8px;align-items:center">Bulk variations — flat file <span class="muted" style="font-weight:400;font-size:11.5px">every colour × size in one file for Seller Central</span><span style="margin-left:auto">${saved}</span></div>`
     + (FF.msg ? `<div class="muted" style="font-size:12px;margin-bottom:4px" data-ff-msg>${ffEsc(FF.msg)}</div>` : '') + step1 + step2 + step3 + step4 + step5 + '</div></div>';
 }
@@ -2094,6 +2199,9 @@ function ffSelect(key) {
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', e => {
+    // a folded part of step 3 opened / closed by the person: kept so through every redraw
+    const sum = e.target && e.target.closest ? e.target.closest('details[data-ff-open] > summary') : null;
+    if (sum) { FF.open = FF.open || {}; FF.open[sum.parentElement.dataset.ffOpen] = !sum.parentElement.open; return; }
     const el = e.target && e.target.closest ? e.target.closest('[data-ff]') : null;
     if (el && !el.disabled) return ffClick(el);
     const row = e.target && e.target.closest ? e.target.closest('[data-ff-row]') : null;
