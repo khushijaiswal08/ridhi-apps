@@ -147,7 +147,7 @@ if (require.main === module) (async () => {
 
   console.log('== 3. rows: 12 colours × 10 sizes → 120 + the parent; each size as typed, once; shapes ==');
   const s = C.ffS();
-  Object.assign(s, { colours: COLOURS.join('\n'), sizes: SIZES10.concat(['80x120']).join('\n'), prefix: 'RTC', design: '305' });
+  Object.assign(s, { colours: COLOURS.join('\n'), sizes: SIZES10.concat(['80x120']).join('\n'), prefix: 'RTC', design: '305', parentSku: 'RTC305-P' }); C.ffMakeSkus();     // SKUs typed (2 Dec 2026)
   let rows = C.ffRows();
   ok('121 rows: the parent first, then 120 children (80x120 typed after 120x80 = the same size, counted once — the first one typed is kept, 2 Dec 2026)', rows.length === 121 && rows[0].parent && rows.filter(r => !r.parent).length === 120, rows.length);
   ok('…each size as first typed (120x80 — the later 80x120 is the same size); shapes from the size (Rectangle / Square / Round)', rows.find(r => r.size === '120x80') && !rows.some(r => r.size === '80x120') && rows.find(r => r.size === '54x54').shape === 'Square'
@@ -161,11 +161,12 @@ if (require.main === module) (async () => {
     ok('…12 colours with one design code: the same SKU 12 times per size — all 120 children red as duplicates', dups === 120, dups);
     ok('…shown in the preview line', /120 SKUs already used — fix the pattern/.test(C.ffHtml()) || /SKUs? already used/.test(C.ffHtml()));
     s.colours = COLOURS.map((c, i) => `${c} = ${i === 0 ? 211 : 300 + i}`).join('\n');
+    C.ffMakeSkus();                                   // Make SKUs for me again (the codes changed)
     C.getFF().memo.k = '';
     rows = C.ffRows();
     ok('each colour its own design code ("Indigo = 301"): no duplicates in the file', rows.filter(r => r.dup).length === 0 && rows.find(r => r.colour === 'Indigo' && r.size === '90x60').sku === 'RTC301-9060');
     ok('…but "Natural Sage = 211" makes RTC211-12080 — already a listing of ours (Ridhi): red', rows.find(r => r.sku === 'RTC211-12080').taken === true && rows.filter(r => r.taken).length === 1);
-    ok('…CPC SKUs count too (both brands)', C.ffRows && (() => { s.pattern = 'CPC9-{L}{B}'; C.getFF().memo.k = ''; const x = C.ffRows().some(r => r.sku === 'CPC9-9060' && r.taken); s.pattern = '{PREFIX}{DESIGN}-{L}{B}'; C.getFF().memo.k = ''; return x; })());
+    ok('…CPC SKUs count too (both brands)', C.ffRows && (() => { s.pattern = 'CPC9-{L}{B}'; C.ffMakeSkus(); C.getFF().memo.k = ''; const x = C.ffRows().some(r => r.sku === 'CPC9-9060' && r.taken); s.pattern = '{PREFIX}{DESIGN}-{L}{B}'; C.ffMakeSkus(); C.getFF().memo.k = ''; return x; })());
     // (2 Dec 2026) round sizes: our stock file's codes, the diameter never repeated (never CPC305-120120)
     const rs = z => C.ffSku('{PREFIX}{DESIGN}-{L}{B}', { prefix: 'CPC', design: '305', size: z });
     ok('round sizes in SKUs, our style: 60 Round → CPC305-4R · 90 → 6R · 110 → 8R · 132 → 12R · 72 → 72 · 120 → 120 (never 120120)',
@@ -174,13 +175,14 @@ if (require.main === module) (async () => {
     ok('…"120x120 Round" and {SIZE}: one code too (CPC305-120, CPC-4R-IND); a diameter not listed: its number (70 Round → 70); rectangles unchanged',
       rs('120x120 Round') === 'CPC305-120' && C.ffSku('{PREFIX}-{SIZE}-{COLOR_CODE}', { prefix: 'CPC', size: '60 Round', colour: 'Indigo' }) === 'CPC-4R-IND' && rs('70 Round') === 'CPC305-70' && rs('120x80') === 'CPC305-12080' && rs('54x54') === 'CPC305-5454' && rs('10.5 oz') === 'CPC305-105');
     ok('…the "Round sizes" box in the SKUs step, our codes as its placeholder', /data-ff-in="round" value="" placeholder="60=4R, 90=6R, 110=8R, 132=12R, 72=72, 120=120"/.test(C.ffHtml()));
-    C.ffInput({ dataset: { ffIn: 'round' }, value: '60=4R, 70=5R, 120=10R', type: 'text' });
+    C.ffInput({ dataset: { ffIn: 'round' }, value: '60=4R, 70=5R, 120=10R', type: 'text' }); C.ffMakeSkus();     // Make SKUs for me again
     ok('…edited ("70=5R, 120=10R"): 70 Round → CPC305-5R, 120 Round → CPC305-10R; the rows follow', rs('70 Round') === 'CPC305-5R' && rs('120 Round') === 'CPC305-10R' && (C.getFF().memo.k = '', C.ffRows().find(r => r.size === '70 Round').sku.endsWith('-5R')), rs('70 Round'));
-    C.ffInput({ dataset: { ffIn: 'round' }, value: '', type: 'text' });
+    C.ffInput({ dataset: { ffIn: 'round' }, value: '', type: 'text' }); C.ffMakeSkus();
     C.getFF().memo.k = '';
     rows = C.ffRows();
     ok('{COLOR_CODE}, {SIZE}, {N} tokens', C.ffSku('{PREFIX}-{COLOR_CODE}-{SIZE}-{N}', { prefix: 'RT', colour: 'Natural Sage', size: '80x120', n: 7 }) === 'RT-NS-12080-07' && C.ffSku('{COLOR_CODE}', { colour: 'Indigo' }) === 'IND');
     s.colours = COLOURS.map((c, i) => `${c} = ${400 + i}`).join('\n');
+    C.ffMakeSkus();
     C.getFF().memo.k = '';
     rows = C.ffRows();
   }

@@ -35,6 +35,7 @@ function jfSegs(code) {
   return out.length ? out : null;
 }
 // put one value at its path (arrays for #n, the selectors as fields of the entry they qualify)
+const JF_AT = new WeakMap();                       // an array → its entries by selectors + #n
 function jfPut(root, segs, value) {
   let node = root;
   segs.forEach((sg, i) => {
@@ -42,6 +43,16 @@ function jfPut(root, segs, value) {
     if (sg.idx) {
       const arr = node[sg.name] = Array.isArray(node[sg.name]) ? node[sg.name] : [];
       if (last) { arr[sg.idx - 1] = value; return; }
+      // (2 Dec 2026) an entry with selectors is its own entry per selector set: the US offer (audience ALL) and the Business offer (audience
+      // B2B, the Business price) are two offers, never one — #n counts among the entries of the same selectors
+      if (Object.keys(sg.sel).length) {
+        const at = JF_AT.get(arr) || new Map(), k = JSON.stringify(sg.sel) + '#' + sg.idx;
+        JF_AT.set(arr, at);
+        let e = at.get(k);
+        if (!e) { e = Object.assign({}, sg.sel); arr.push(e); at.set(k, e); }
+        node = e;
+        return;
+      }
       arr[sg.idx - 1] = Object.assign(arr[sg.idx - 1] && typeof arr[sg.idx - 1] === 'object' ? arr[sg.idx - 1] : {}, sg.sel);
       node = arr[sg.idx - 1];
     } else {

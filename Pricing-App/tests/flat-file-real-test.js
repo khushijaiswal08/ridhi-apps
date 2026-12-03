@@ -150,7 +150,8 @@ const rowRaw = (xml, r) => (xml.match(new RegExp(`<row r="${r}"[^>]*?(?:/>|>[\\s
       fields: { item_type_keyword: 'tablecloths', title_differentiation: 'Natural Sage Hand Block Print Tablecloth' } });
     await C.ffTemplateUpload(file('TABLECLOTH_2.xlsm', bytes));
     const s = C.ffS();
-    Object.assign(s, { colours: 'Natural Sage = 501\nIndigo = 502', sizes: '120x80\n90x60', prefix: 'RTC', design: '500', qty: '5', exempt: true, fills: { [`color${MP}${LT}#1.standardized_values#1`]: 'Green', [`country_of_origin${MP}#1.value`]: 'IN' } });
+    Object.assign(s, { colours: 'Natural Sage = 501\nIndigo = 502', sizes: '120x80\n90x60', prefix: 'RTC', design: '500', parentSku: 'RTC500-P', qty: '5', exempt: true, fills: { [`color${MP}${LT}#1.standardized_values#1`]: 'Green', [`country_of_origin${MP}#1.value`]: 'IN' } });
+    C.ffMakeSkus();                                  // SKUs typed (2 Dec 2026): Make SKUs for me
     C.getFF().memo.k = '';
     const chk = C.ffCheck();
     ok('2 × 2 → the parent + 4 rows; Check rows: no error (the template\'s own spellings used)', C.ffRows().length === 5 && chk.errs.length === 0, JSON.stringify(chk.errs.slice(0, 4)));
