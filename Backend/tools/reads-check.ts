@@ -2,6 +2,7 @@
  *   node --env-file=.env tools/reads-check.ts
  * Loads the registers once (as the server does), then asks each screen read twice: the first time includes the page code
  * loading, the second is what a person waits for after that. Prints ok / rows / answer size / time. Writes nothing. */
+process.env.TZ = process.env.TZ || 'Asia/Kolkata';   // as the server (standalone.ts): the page's day counts are India days
 import { pgFromEnv } from '../src/lib/pg.ts';
 import { processEnv } from '../src/lib/env.ts';
 import { RegistersCache } from '../src/erp/registers-cache.ts';
@@ -12,12 +13,13 @@ import { FinishedGoodsService, finishedGoodsSources } from '../src/erp/reads/fin
 import { QualityControlService, qualityControlPaths } from '../src/erp/reads/quality-control.ts';
 import { SalesOrdersService, salesOrdersSources } from '../src/erp/reads/sales-orders.ts';
 import { ReserveService, reserveSources } from '../src/erp/reads/reserve.ts';
+import { PpcBoardService, ppcSources } from '../src/erp/reads/ppc.ts';
 
 const pg = pgFromEnv(processEnv);
 if (!pg) { console.log('DATABASE_URL is not set in Backend/.env'); process.exit(1); }
 const page = new URL('../../Replenish-App/public/index.html', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const paths = [...new Set([...SOURCES.map(s => s.path), 'pt_baseDone', 'pt_orderAlerts', ...CONSOLE_SOURCES.map(s => s.path),
-  ...flowSources, ...finishedGoodsSources.map(s => s.path), ...qualityControlPaths, ...salesOrdersSources, ...reserveSources])];
+  ...flowSources, ...finishedGoodsSources.map(s => s.path), ...qualityControlPaths, ...salesOrdersSources, ...reserveSources, ...ppcSources])];
 const cache = new RegistersCache(pg, paths);
 const deps = { cache, page: () => ({ path: page, sha: 'local' }), storage: {} };
 
@@ -33,6 +35,7 @@ const reads: [string, { query(r: unknown): Promise<any> }, object][] = [
   ['Quality control', new QualityControlService(deps as any), {}],
   ['Sales orders', new SalesOrdersService(deps as any), {}],
   ['Reserve', new ReserveService(deps as any), {}],
+  ['PPC board', new PpcBoardService(deps as any), {}],
 ];
 const out: object[] = [];
 for (const [name, svc, q] of reads) {

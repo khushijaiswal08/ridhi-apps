@@ -41,7 +41,10 @@ function stub(): any {
   });
 }
 const EXPORTS = ['ordLines', 'ptList', 'mdbYnFix', 'flowRows', 'flowInView', 'flowFiltPass', 'flowSrcOf', 'flowFacet', 'flowCounts',
-  'flowClothOrder', 'flowTestOnly', 'flowTestsOn', 'flowEmbSplit', 'flowDropTests', 'flowDropReal'];
+  'flowClothOrder', 'flowTestOnly', 'flowTestsOn', 'flowEmbSplit', 'flowDropTests', 'flowDropReal',
+  'p1Board', 'p1DoneRead'];                               // the PPC board (ppc-one.js)
+const FILE_MARK = '/* ============================== FILE: ';
+const EXTRA_FILES = ['src/app/core/ppc-one.js'];
 const STATES = ['PTG', 'PT', 'QC', 'SOX', 'MDBX', 'FLOW', 'ORD', 'FGI', 'VO', 'ODR', 'ORD_IX', 'FAB', 'STORE', 'FLOW_C', 'FLOW_TC',
   'FLOW_REAL', 'FLOW_BUCKETS'];
 
@@ -51,7 +54,16 @@ export function loadFlowPage(htmlPath: string, storage: Record<string, string> =
   if (!mod) throw new Error('flow read: the page has no module script');
   const a = mod.indexOf(START), b = mod.indexOf(END);
   if (a < 0) throw new Error('flow read: the production block marker moved');
-  const block = b > a ? mod.slice(a, b) : mod.slice(a);
+  let block = b > a ? mod.slice(a, b) : mod.slice(a);
+  /* PPC ONE (3 Dec): the PPC board people see today (ppc-one.js, p1Board) is drawn from these same flow lines but sits further
+   * down the page, outside the production block. Its own file is cut out by the assembler's file marker and added after. */
+  for (const f of EXTRA_FILES) {
+    const at = mod.indexOf(FILE_MARK + f + ' ');
+    if (at < 0) continue;                                   // an older release without it: its read then says so
+    const next = mod.indexOf(FILE_MARK, at + 1);
+    if (at >= a && (b < 0 || at < b)) continue;             // already inside the block
+    block += '\n' + (next > at ? mod.slice(at, next) : mod.slice(at));
+  }
   const real: Record<string, unknown> = {
     console, setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
     localStorage: { getItem: (k: string) => (k in storage ? storage[k] : null), setItem: () => {}, removeItem: () => {} },

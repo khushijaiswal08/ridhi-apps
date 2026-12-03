@@ -174,7 +174,7 @@ export function requestHandler(d: ServerDeps) {
         } else send(res, { status: 200, headers: JSON_HEADERS, body });
         return;
       }
-      const read = path.match(/^\/erp\/read\/(flow|finished-goods|quality-control|sales-orders|reserve)$/);
+      const read = path.match(/^\/erp\/read\/(flow|finished-goods|quality-control|sales-orders|reserve|ppc)$/);
       if (read) {
         if (req.method === 'OPTIONS') { preflight('POST'); return; }
         sendJson(req, res, await screenRead(d, read[1], req.method || 'GET', req.method === 'POST' ? await readBody(req) : ''));

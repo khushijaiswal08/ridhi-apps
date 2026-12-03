@@ -12,6 +12,11 @@
  * Safe by default: listens on this computer only (HOST 127.0.0.1), and every Amazon dataset stays owned by Apps
  * Script until a switch in backend.controls says otherwise, so nothing is fetched from Amazon. */
 
+/* INDIA TIME (3 Dec): the ERP page's own code, run here for the screen reads, counts days from "YYYY-MM-DDT00:00:00" read as
+ * local time, as a browser in India does. On a server in UTC that midnight is 5½ h off and a few lots' "days late / stuck"
+ * came out one apart (PPC compare: 2 of 1,368). Node takes a TZ set before the first date is worked out. */
+process.env.TZ = process.env.TZ || 'Asia/Kolkata';
+
 import { processEnv, SUPABASE_URL } from './lib/env.ts';
 import { Db } from './lib/db.ts';
 import { pgFromEnv } from './lib/pg.ts';
@@ -34,6 +39,7 @@ import { RegistersCache } from './erp/registers-cache.ts';
 import { SOURCES, CONSOLE_SOURCES } from './erp/order-alerts.ts';
 import { OrderLinesService } from './erp/order-lines.ts';
 import { FlowReadService, flowSources } from './erp/reads/flow.ts';
+import { PpcBoardService, ppcSources } from './erp/reads/ppc.ts';
 import { FinishedGoodsService, finishedGoodsSources } from './erp/reads/finished-goods.ts';
 import { QualityControlService, qualityControlPaths } from './erp/reads/quality-control.ts';
 import { SalesOrdersService, salesOrdersSources } from './erp/reads/sales-orders.ts';
@@ -90,6 +96,7 @@ const READS = {
   'quality-control': { on: env('READ_QUALITY_CONTROL') === 'on',   paths: qualityControlPaths },
   'sales-orders':    { on: env('READ_SALES_ORDERS') === 'on',      paths: salesOrdersSources },
   reserve:           { on: env('READ_RESERVE') === 'on',           paths: reserveSources },
+  ppc:               { on: env('READ_PPC') === 'on',               paths: ppcSources },   // the PPC board (ppc-one.js)
 };
 const anyRead = Object.values(READS).some(r => r.on);
 const jobs = { ...JOBS };
@@ -114,6 +121,7 @@ if (readDeps) {
   if (READS['quality-control'].on) screenReads['quality-control'] = new QualityControlService(readDeps);
   if (READS['sales-orders'].on) screenReads['sales-orders'] = new SalesOrdersService(readDeps);
   if (READS.reserve.on) screenReads.reserve = new ReserveService(readDeps);
+  if (READS.ppc.on) screenReads.ppc = new PpcBoardService(readDeps);
 }
 if (alertsMode !== 'off' && pgdb && erpCache) {
   jobs['order-alerts'] = makeOrderAlertsJob({

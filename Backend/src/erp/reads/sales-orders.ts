@@ -141,7 +141,7 @@ export interface SoDeps {
 export class SalesOrdersService {
   private d: SoDeps;
   private app: { app: PageApp; key: string; sha: string } | null = null;
-  private state: { orders: any[]; w: SoWork; ob: any[] } | null = null;
+  private state: { orders: any[]; w: SoWork; ob: any[]; sums: WeakMap<object, any> } | null = null;
   private at = 0;
   private release = '';
   private running: Promise<void> | null = null;
@@ -172,7 +172,7 @@ export class SalesOrdersService {
     let w: SoWork;
     try { w = p.app.has('soWork') ? p.app.call<SoWork>('soWork') : soWork(cutRows, lines); }
     catch { w = soWork(cutRows, lines); }
-    this.state = { orders: Array.isArray(orders) ? orders : [], w, ob };
+    this.state = { orders: Array.isArray(orders) ? orders : [], w, ob, sums: new WeakMap() };   // summaries kept until the next refresh
     this.at = (this.d.now || Date.now)(); this.release = p.sha;
   }
 
@@ -195,8 +195,15 @@ export class SalesOrdersService {
       const { q } = chk;
       const cur = await this.current();
       const app = this.app?.app;
-      const pageSummary = app && app.has('soSummary') ? (o: any) => app.call('soSummary', o, cur.w) : undefined;
-      const rows = soRows(cur.orders, q.filters, cur.w, cur.ob, { summary: pageSummary });
+      const one = app && app.has('soSummary') ? (o: any) => app.call('soSummary', o, cur.w) : (o: any) => soSummary(o, cur.w, cur.ob);
+      // an order's summary depends only on this refresh's data, so it is worked out once and kept (was ~1.5 s on every ask)
+      const summary = (o: any) => {
+        if (!o || typeof o !== 'object') return one(o);
+        let s = cur.sums.get(o);
+        if (!s) { s = one(o); cur.sums.set(o, s); }
+        return s;
+      };
+      const rows = soRows(cur.orders, q.filters, cur.w, cur.ob, { summary });
       const page = rows.slice(q.offset, q.offset + q.limit).map(({ o, s }) => {
         const { groups: _g, ...sum } = s;
         return { o: slimOrder(o), s: sum };
