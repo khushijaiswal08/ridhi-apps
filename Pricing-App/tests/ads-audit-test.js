@@ -439,6 +439,46 @@ if (require.main === module) (async () => {
     ok('15. ad clicks fell more than sessions: Ad spend takes the clicks\' part, Traffic shows the organic rise', z.ads < 0 && z.traffic > 0 && Math.abs(total - (-100)) < 0.01, JSON.stringify(z));
   }
 
+  /* ================= fixes from the screens (3 Dec 2026): a product drawer's title and Numbers ================= */
+  console.log('== the details drawer of a product: its full title, its Numbers = Where it runs ==');
+  {
+    const FULL = 'Ridhi White with White Scalloped 100% Cotton Throw Pillow Cover, 18 x 18 Inch, Hidden Zipper, Set of 2';
+    const O = ads();
+    O.run('ST.set = null');
+    stAccount(O.run('ST'), O.run('STS'), O.run('STA_SET_DEF'));
+    O.run(`ST.ag.SP.rows.push({ ag: 'a9', cid: 'c9', a: 'B0DEAD0001', sku: 'DEAD-1', i: 1200, c: 90, sp: 70, s: 0, o: 0, st: 'E' }, { ag: 'a7', cid: 'c7', a: 'B0DEAD0001', sku: 'DEAD-1', i: 393, c: 13, sp: 9.5, s: 30, o: 1, st: 'a' });
+      ST.ag.SP.names = Object.assign(ST.ag.SP.names || {}, { c9: 'SP - Dead - Auto', c7: 'SP - Dead - Exact' });
+      HEALTH.SP.rows = [{ asin: 'B0DEAD0001', sku: 'DEAD-1', title: '${FULL}', parent: 'B0PARENT01' }];`);
+    trendStore(O, '2026-11-29', '2026-11-28');
+    O.run('STM = null; renderTrends(); ADSH.draw()');
+    for (let i = 0; i < 20; i++) await tick();
+    // one product suggestion as the Overview builds them (its running ads of one SKU: the c9 row)
+    O.run(`(() => { const L = ADSH.list(); for (let i = L.length - 1; i >= 0; i--) if (L[i].id === 'sup') L.splice(i, 1);
+      L.push({ id: 'sup', st: 'found', sev: 'high', cat: 'Fix listing', title: 'Ads are spending on 1 listing Amazon has taken out of search', act: 'Fix the listing.', why: 'Why.',
+        ev: { rows: [{ d: { brand: 'SP', sku: 'DEAD-1', a: 'B0DEAD0001', o: 0, s: 0, sp: 70, camps: new Set(['SP - Dead - Auto']), per: { 'SP|c9': 70 }, wk: null, amzSt: 'BUYABLE' } }] } }); })();
+      ADSH.drOpen('sup', '0');`);
+    const body = O.els.pkDrBody.innerHTML, num = body.slice(body.indexOf('data-pksec="numbers"'), body.indexOf('data-pksec="product"') > 0 ? body.indexOf('data-pksec="product"') : body.indexOf('data-pksec="history"'));
+    ok('Overview: a product suggestion\'s drawer is titled with the product\'s full title (was its SKU), the SKU in the line under it', O.els.pkDrTitle.textContent === FULL && /SKU DEAD-1/.test(O.els.pkDrSub.innerHTML), O.els.pkDrTitle.textContent);
+    const want = O.run(`(() => { const m = pkFigs(pkSumFigs(PK.where['dr:adh:sup|0'].map(r => r.w))); return [['Impr.', pkCell('int', m.i)], ['Clicks', pkCell('int', m.c)], ['Spend', pkCell('money', m.sp)], ['Ad sales', pkCell('money', m.s)], ['Orders', pkCell('int', m.o)]]; })()`);
+    const row0 = num.slice(num.indexOf('pk-figrow'), num.indexOf('pk-figrow', num.indexOf('pk-figrow') + 9) > 0 ? num.indexOf('pk-figrow', num.indexOf('pk-figrow') + 9) : undefined);
+    ok('…its Numbers = the sum of Where it runs\' rows (both campaigns: 1,200 + 393 impressions, 90 + 13 clicks, $79.50), from Amazon\'s advertised-product report, said', O.run(`PK.where['dr:adh:sup|0'].length`) === 2
+      && want.every(([l, v]) => row0.includes(`<small>${l}</small><b>${v}</b>`)) && /<small>Impr\.<\/small><b>1,593<\/b>/.test(row0) && /<small>Clicks<\/small><b>103<\/b>/.test(row0) && /Amazon&#39;s advertised-product report \(Where it runs, added up\)/.test(num), row0.slice(0, 400));
+    ok('…and the suggestion\'s own sums (its running ads only) said under it, not mixed in', /The suggestion itself counts only the running ads of DEAD-1: spend \$70/.test(num), (num.match(/pk-nnote[^]*?<\/p>/) || [''])[0]);
+    ok('…the 7 days block names its dates and source', /Last 7 days · \d+ \w+–\d+ \w+ · the product, all its campaigns · PPC &amp; Organic&#39;s daily figures/.test(num), (num.match(/Last 7 days[^<]*/) || [''])[0]);
+
+    // Product Performance: a family row titled with its hand-typed name ("Hidden Zipp") shows its size's full title instead
+    const C = ads({ now: '2026-11-30T03:00:00Z' });
+    const today = C.run('pxToday()');
+    C.run(`HEALTH.SP.rows = [{ asin: 'B0A', sku: 'A-1', title: '${FULL}', parent: 'B0PAR' }];
+      ST.ag = { SP: { rows: [{ ag: 'a1', cid: 'c1', a: 'B0A', sku: 'A-1', i: 393, c: 13, sp: 40, s: 0, o: 0, st: 'E' }], names: { c1: 'SP - A - Auto', a1: 'A auto' } } };
+      PX.recLast = { plan: pxPlan('${today}', '${today}'), dTxt: 'Today', found: [{ id: 'nosale', sev: 'high', cat: 'Ads', title: '1 product with ad spend and no ad sales',
+        act: 'Pause or rework these ads.', why: 'Why.', rows: [{ e: { key: 'B0PAR', brand: 'SP', asins: ['B0A'], title: 'Hidden Zipp', sku: '' }, cells: [] }] }] };`);
+    C.run(`pxDrOpen('nosale', '0')`);
+    ok('Product Performance: a family\'s drawer is titled with its size\'s full title (was its typed name "Hidden Zipp"), wrapped', C.els.pkDrTitle.textContent === FULL && /pk-ptitle" title="[^"]*">Ridhi White with White Scalloped/.test(C.run('PK.dr.o.head')), C.els.pkDrTitle.textContent);
+    ok('…the family\'s own name kept, in the line under it', /family name “Hidden Zipp”/.test(C.els.pkDrSub.innerHTML), C.els.pkDrSub.innerHTML);
+    ok('…its Numbers: Amazon\'s report (393 impressions) and PPC & Organic\'s daily figures, each with its source and dates', /Amazon&#39;s advertised-product report \(Where it runs, added up\)/.test(C.els.pkDrBody.innerHTML) && /<small>Impr\.<\/small><b>393<\/b>/.test(C.els.pkDrBody.innerHTML)
+      && /Ads · Today · this product · [^<]*PPC &amp; Organic&#39;s daily figures \(Sponsored Products\)/.test(C.els.pkDrBody.innerHTML), (C.els.pkDrBody.innerHTML.match(/<h5 class="pk-h5">[^<]+/g) || []).join(' | '));
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   if (fail) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

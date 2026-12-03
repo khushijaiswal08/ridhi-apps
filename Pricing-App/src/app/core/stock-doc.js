@@ -21,7 +21,18 @@ async function saveStockDoc(brand, map, inMap) {
   const data = { m: map, n, at: serverTimestamp() };
   if (inMap && typeof inMap === 'object') data.in = inMap;
   await setDoc(doc(db, 'stock', brand), data);
+  stockDocInMemory(brand, map, inMap);
   return n;
+}
+// THE COPY THE PAGES READ (3 Dec 2026): the Forecast and Inventory Guard read the stock once per visit into VI.data.stock. A save
+// here puts the new figures and time straight into that copy (the Forecast's own foRsPut, as its Refresh stock does), so a refresh
+// in Listing Health or Parent Listing Review moves "Stock read …" on Inventory Guard at once — before, it stayed on the old
+// time until a reload. The document as saved is what the copy says: m, in, and now (it holds no reserved / on-hand).
+function stockDocInMemory(brand, map, inMap) {
+  try {
+    if (typeof VI === 'undefined' || !VI.data || typeof foRsPut !== 'function') return;
+    foRsPut(brand, { m: map, in: inMap && typeof inMap === 'object' ? inMap : null, at: new Date().toISOString(), rs: null, oh: null }, (VI.data.stock || {})[brand]);
+  } catch (e) { /* the saved document is what counts; the copy is read again on the next visit */ }
 }
 
 // The report's rows → { sku: [working, shipped, receiving] } for the SKUs with units on the way (a SKU left out has

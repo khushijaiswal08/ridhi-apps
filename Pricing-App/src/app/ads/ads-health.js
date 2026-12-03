@@ -1141,10 +1141,26 @@ const ADSH = (() => {
     if (isProd && d0.stock != null && !all) extra.push(['FBA stock', pkUnits(d0.stock)], ['Days left', d0.stock <= 0 ? 'Out now' : d0.exact != null ? pkDays(d0.exact) : pkNa('Pace not known')]);
     if (fid === 'tacos') extra.push(['Total sales', pkMoney(sumOf('rev'))], ['TACoS', sumOf('rev') > 0 ? pkPct(sumOf('sp') / sumOf('rev') * 100) : 'no sales']);
     if (fid === 'sup' && !all) extra.push(['At Amazon', esc(d0.amzSt || '')]);
-    const numbers = pkNumbersHtml({ label: `${win} · ${all ? 'these rows' : 'this row'}`, m },
-      isProd && asins.length === 1 ? { label: 'Last 7 days · the product, all its campaigns (PPC & Organic)', m: p7 ? pkFigs({ sp: p7.sp, s: p7.s, u: p7.u }) : null, why: 'PPC & Organic\'s daily figures are not loaded on this screen' }
+    // NUMBERS (3 Dec 2026): a product's window is Amazon's advertised-product report — Where it runs' rows added up, so the two
+    // agree, impressions included; its dates said. The suggestion's own sums (its running ads) are said under it when they
+    // differ. TACoS reads the weekly store (other days): its own block beside the report's, never added together.
+    const wspec = isProd ? { asins, stock: PROD[fid] } : null, wrows = wspec ? pkWhereRows(Object.assign({ brand: b }, wspec)) : null;
+    const rep = wrows ? pkWhereSum(wrows) : null;
+    let winB = { label: `${win} · ${all ? 'these rows' : 'this row'}${isProd ? ' · Amazon\'s advertised-product report' : ''}`, m }, note = '';
+    if (isProd && fid === 'tacos') {
+      const W = pkWinBlocks(pkAgPack(b) ? wrows : null, pkAgSpan(b), { src: 'the weekly store (TACoS)', from: HS.w4 ? sdShift(HS.w4.end, -27) : '', to: HS.w4 ? HS.w4.end : '', m, na: { i: 'The weekly store holds no impressions', s: 'TACoS reads total sales', o: 'Not in the weekly store' } });
+      winB = W.win; note = W.note;
+    } else if (rep) {
+      const W = pkWinBlocks(wrows, pkAgSpan(b), null);
+      winB = W.win;
+      const own = [['spend', sumOf('sp'), rep.sp, 'money'], ['ad sales', sumOf('s'), rep.s, 'money'], ['orders', sumOf('o'), rep.o, 'int']];
+      if (own.some(([, a, z]) => Math.abs((a || 0) - (z || 0)) > 0.005)) note = `The suggestion itself counts only ${all ? 'the running ads of its rows' : `the running ads of ${esc(d0.sku || d0.a || 'this row')}`}: ${own.map(([l, a, , t]) => `${l} ${t === 'money' ? pkMoney(a) : pkInt(a)}`).join(' · ')}.`;
+    }
+    const today = typeof sdToday === 'function' ? sdToday() : '';
+    const numbers = pkNumbersHtml(winB,
+      isProd && asins.length === 1 ? { label: `Last 7 days · ${today ? pkRange(sdShift(today, -7), sdShift(today, -1)) : ''} · the product, all its campaigns · PPC & Organic's daily figures (units: ads + organic)`, m: p7 ? pkFigs({ sp: p7.sp, s: p7.s, u: p7.u }) : null, why: 'PPC & Organic\'s daily figures are not loaded on this screen', na: { i: 'The daily figures hold no impressions', c: 'Not summed here', o: 'Not summed here' } }
         : { label: 'Last 7 days', m: null, why: 'Per ad group in Where it runs' },
-      extra.length ? Object.assign(extra, { label: win }) : null);
+      extra.length ? Object.assign(extra, { label: win }) : null, note);
     const title = typeof staTitle === 'function' ? staTitle : () => '';
     const product = isProd ? asins.slice(0, 8).map(a => pkProduct(a, (ds.find(d => String(d.a || '').toUpperCase() === a) || {}).sku || '', title(a), '', { small: asins.length > 1 })).join('') : '';
     const keys = new Set(asins.concat(ds.map(d => d.sku).filter(Boolean)));
@@ -1152,10 +1168,11 @@ const ADSH = (() => {
       'No change by Sellora here yet.');
     const why = `<p><b>${esc(f.title)}</b></p><p>${f.act}</p><p class="pk-dim">${esc(f.why)}</p>`
       + (f.link && f.link.tab === 'St' ? '<p><button type="button" class="sta-linkbtn" data-pkgo="st">Open Search Term Analysis → its keyword bids and negatives</button></p>' : '');
-    const name = all ? f.title : isProd ? (d0.sku || d0.a) : fid === 'burn' ? `"${d0.t}"` : (d0.name || cnameOf(b, d0.cid));
-    return pkRecOpen({ key: `adh:${fid}|${idx}`, brand: b, reason: 'overview', title: name, sub: `${esc(BRAND_NAME[b] || b)} · ${esc(f.cat)} · ${win}`,
+    // a product: its full listing title (Listing Health's), the SKU only when no title is known (3 Dec 2026: the SKU stood as the title)
+    const name = all ? f.title : isProd ? ((asins.length === 1 && title(asins[0])) || d0.sku || d0.a) : fid === 'burn' ? `"${d0.t}"` : (d0.name || cnameOf(b, d0.cid));
+    return pkRecOpen({ key: `adh:${fid}|${idx}`, brand: b, reason: 'overview', title: name, sub: `${esc(BRAND_NAME[b] || b)} · ${esc(f.cat)} · ${win}${isProd && !all && d0.sku ? ' · SKU ' + esc(d0.sku) : ''}`,
       head: isProd && asins.length === 1 ? pkProduct(asins[0], d0.sku || '', title(asins[0]), '', { small: true }) : '', why, own,
-      where: isProd ? { asins, stock: PROD[fid] } : { cids }, win: `${win} (the advertised-product report's window)`, d7: 'Last 7 days, per ad group',
+      rows: wrows || undefined, where: isProd ? wspec : { cids }, win: `${win} · Amazon's advertised-product report`, d7: 'Last 7 days, per ad group',
       numbers, product, history, advertised: isProd ? null : cids, winShort: '30 d', whyText: f.title, done: () => { HS.sig = ''; paint(); }, reopen: () => drOpen(fid, idx) });
   }
   function wire() {

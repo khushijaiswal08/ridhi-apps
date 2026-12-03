@@ -7047,6 +7047,13 @@
   #paneInvguard .ig-c-over{color:var(--brand-ink)}
   #paneInvguard table.xl tr.ig-tr{cursor:pointer}
   #paneInvguard table.xl tr.ig-tr:hover td{background:var(--hover)}
+  #paneInvguard button.ig-tdet{display:inline-block;margin-top:3px;font-size:12px}
+  #paneInvguard button.rb-st.ig-stbtn{border:0;box-shadow:none;min-height:0;font-family:inherit;cursor:pointer}
+  #paneInvguard button.rb-st.ig-stbtn:hover{box-shadow:inset 0 0 0 1px currentColor}
+  /* stale stock: when it was read, and the refresh right there (the data line, a card's banner, the drawer) */
+  .ig-rsrow{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  .ig-rsrow .ig-rsmsg{font-size:12px;font-weight:600}
+  .ads-asof-f.ig-rs{display:flex}
   #paneInvguard .rb-st{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--chip);color:var(--chip-ink)}
   #paneInvguard .ig-st-oos,#paneInvguard .ig-st-low{background:var(--bad-bg);color:var(--bad-ink)}
   #paneInvguard .ig-st-fc{background:var(--rev-bg);color:var(--rev-ink)}
@@ -7948,6 +7955,11 @@
   .pk-drmsg:not(:empty){padding:8px 20px;background:var(--brand-bg)}
   .pk-dr-body{flex:1;overflow:auto;padding:14px 20px 28px}
   .pk-dr-lead{margin-bottom:12px}
+  /* a product's title in the drawer: whole, wrapped (the lists elsewhere keep one line) */
+  .pk-dr-lead .pk-ptitle,.pk-sec-product .pk-ptitle{white-space:normal;overflow:visible;max-width:none;overflow-wrap:anywhere;line-height:1.35}
+  /* Numbers: what the window's blocks are (two sources on different days, a suggestion's own sums) */
+  .pk-nnote{margin:8px 0 2px;padding:7px 10px;border-radius:var(--r-sm);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;line-height:1.45;color:var(--ink)}
+  .pk-nnote b{color:var(--act-ink)}
   .pk-sec{margin-top:16px}
   .pk-sec h4{margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
   .pk-sec-why .pk-secb{font-size:13.5px;line-height:1.55}

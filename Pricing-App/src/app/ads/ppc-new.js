@@ -2292,10 +2292,15 @@ function pxDrOpen(fid, idx) {
   const o = pxStats(asins, R.plan), p7 = pxPlan(sdShift(t, -7), sdShift(t, -1)), o7 = pxStats(asins, p7);
   const figs = x => pkFigs({ i: null, c: x.cl, sp: x.spend, s: x.adSales, o: x.adO, u: x.adU });
   const st = pxStockOf({ asins });
-  const numbers = pkNumbersHtml({ label: `${R.dTxt} · ${all ? 'these products' : 'this product'}, Sponsored Products`, m: figs(o) },
-    { label: `Last 7 days, ${pxFmtRange(p7.lo, p7.hi)}`, m: o7.spend == null ? null : figs(o7), why: 'No ad report for these days yet' },
+  // NUMBERS (3 Dec 2026): the dates in view from PPC & Organic's daily figures and Amazon's advertised-product report (Where it
+  // runs' rows added up, impressions included), each with its source and dates; on the same dates one block (pkWinBlocks)
+  const DAY = 'PPC & Organic\'s daily figures (Sponsored Products)', na = { i: 'The daily figures hold no impressions', u: 'No ad units for these dates' };
+  const upTo = (x, hi) => (x.adTo && x.adTo < hi ? x.adTo : hi);
+  const W = pkWinBlocks(pkAgPack(b) ? rows : null, pkAgSpan(b), { src: DAY, what: `${R.dTxt} · ${all ? 'these products' : 'this product'}`, from: R.plan.lo, to: upTo(o, R.plan.hi), m: o.spend == null && o.cl == null ? null : figs(o), why: 'No ad report for these dates', na });
+  const numbers = pkNumbersHtml(W.win,
+    { label: `Last 7 days, ${pxFmtRange(p7.lo, upTo(o7, p7.hi))} · ${DAY}`, m: o7.spend == null ? null : figs(o7), why: 'No ad report for these days yet', na },
     Object.assign([['Total sales', pkMoney(o.rev)], ['Units (ads + organic)', pkUnits(o.u)], ['TACoS', o.spend != null && o.rev > 0 ? pkPct(o.spend / o.rev * 100) : o.spend > 0 ? 'no sales' : pkNa('No ad spend read')]],
-      { label: `${R.dTxt} · ads + organic` }));
+      { label: `${R.dTxt} · ads + organic · PPC & Organic's daily figures` }), W.note);
   const product = (list.length > 1 ? list.slice(0, 8).map(e => pkProduct(e.key, e.sku || '', String(e.title || '').replace(/^~\s*/, ''), '', { small: true })).join('') : '')
     + pkFigTiles([['FBA stock', st.known ? pkUnits(st.qty) : pkNa('Not in Listing Health\'s snapshot')], ['Units a day, 30 days', pkHas(st.u30) ? (st.u30 / 30).toFixed(1) : PK_NA],
       ['Days of stock', st.cover != null ? pkDays(st.cover) : pkNa('Pace or stock not known')], ['Sizes at 0 (selling)', `${st.out} of ${st.sold}`]]);
@@ -2303,10 +2308,14 @@ function pxDrOpen(fid, idx) {
   const history = pkHistoryHtml(x => x.brand === b && x.stock && keys.has(String(x.stock.asin || '').toUpperCase()), 'No change by Sellora for this product yet.');
   const why = `<p><b>${pxEsc(f.title)}</b></p><p>${pxEsc(f.act)}</p><p class="pk-dim">${pxEsc(f.why)}</p>`
     + (f.cat === 'Ads' ? '<p><button type="button" class="sta-linkbtn" data-pkgo="st">Open Search Term Analysis → keyword bids and negatives</button></p>' : '');
-  const name = String(e0.title || e0.key).replace(/^~\s*/, '');
-  return pkRecOpen({ key: `px:${fid}|${idx}`, brand: b, reason: 'product performance', title: all ? f.title : name, sub: `${pxEsc(BRAND_NAME[b] || b)} · ${pxEsc(f.cat)} · ${pxEsc(R.dTxt)}`,
+  // the product's full listing title (Listing Health's; a family: its first size's). A family's own name (typed in Sellora, e.g.
+  // "Hidden Zipp") stood as the title: it is said in the line under it now.
+  const own = /^~/.test(String(e0.title || '')) ? '' : String(e0.title || '').trim();
+  const name = wTitle(e0.key) || (e0.asins || []).map(a => wTitle(a)).find(Boolean) || String(e0.title || e0.key).replace(/^~\s*/, '');
+  return pkRecOpen({ key: `px:${fid}|${idx}`, brand: b, reason: 'product performance', title: all ? f.title : name,
+    sub: `${pxEsc(BRAND_NAME[b] || b)} · ${pxEsc(f.cat)} · ${pxEsc(R.dTxt)}${!all && own && own !== name ? ` · family name “${pxEsc(own)}”` : ''}`,
     head: all ? '' : pkProduct(e0.key, e0.sku || '', name, ''), why, rows,
-    win: 'The advertised-product report\'s window (30 days)', d7: 'Last 7 days, per ad group', numbers, product, history, whyText: f.title,
+    win: `Window · Amazon's advertised-product report · ${pkSpanTxt(pkAgSpan(b))}`, d7: 'Last 7 days, per ad group', numbers, product, history, whyText: f.title,
     done: () => pxRender(), reopen: () => pxDrOpen(fid, idx), whereEmpty: 'Not in any campaign Sellora has read (the advertised-product report loads with Search Term Analysis or the Ad Console).' });
 }
 // The bar.

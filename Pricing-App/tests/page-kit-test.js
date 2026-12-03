@@ -281,6 +281,47 @@ function wellFormed(xml) {
   ok('the bulk file\'s writer lives in the kit; Search Term Analysis forwards to it (no second copy)', /function staXlsxBook\(sheets\) \{\r?\n  return pkXlsxBook\(sheets\);/.test(fs.readFileSync(path.join(APP, 'ads', 'search-terms.js'), 'utf8'))
     && (fs.readFileSync(path.join(APP, 'ads', 'search-terms.js'), 'utf8').match(/<cellXfs count=/g) || []).length === 0);
 
+  console.log('== Numbers from two stores, never one figure from two windows (3 Dec 2026, fixes from the screens) ==');
+  const NR = [{ ag: 'g1', cid: 'c1', a: 'B0N', sku: 'N-1', i: 393, c: 13, sp: 9.5, o: 1, s: 30, st: 'E' }, { ag: 'g2', cid: 'c2', a: 'B0N', sku: 'N-1', i: 607, c: 20, sp: 20.25, o: 2, s: 70, st: 'a' },
+    { ag: 'g3', cid: 'c3', a: 'B0OTHER', sku: 'O-1', i: 50, c: 1, sp: 1, o: 0, s: 0, st: 'E' }];
+  const NK = app({ ST: { ag: { SP: { rows: NR } }, terms: { SP: { from: '2026-11-03', to: '2026-12-02' } }, tgts: {}, ent: null, rec: null } });
+  NK.run(`var NW = pkWhereRows({ brand: 'SP', asins: ['B0N'] });`);
+  ok('the advertised-product report\'s dates: the search-term report\'s read with it (one nightly window)', NK.run(`JSON.stringify(pkAgSpan('SP'))`) === '{"from":"2026-11-03","to":"2026-12-02"}');
+  ok('…a page\'s own report (a demo\'s): only its own dates, never the account\'s', NK.run(`pkAgSpan('SP', { rows: [] })`) === null && NK.run(`JSON.stringify(pkAgSpan('SP', { rows: [], from: '2026-11-01', to: '2026-11-30' }))`) === '{"from":"2026-11-01","to":"2026-11-30"}');
+  const S1 = NK.run(`(() => { const W = pkWinBlocks(NW, pkAgSpan('SP'), { src: 'the daily figures', what: '30 d', from: '2026-11-03', to: '2026-12-02', m: pkFigs({ c: 31, sp: 29, s: 99, o: 3, u: 4 }) });
+    return JSON.parse(JSON.stringify({ n: W.win.length, m: W.win[0].m, label: W.win[0].label, note: W.note, sum: pkSumFigs(NW.map(r => r.w)) })); })()`);
+  ok('same dates: ONE block, and Numbers = Where it runs\' rows added up (393 + 607 impressions, 13 + 20 clicks, spend, ad sales, orders)', S1.n === 1 && ['i', 'c', 'sp', 's', 'o'].every(k => S1.m[k] === S1.sum[k])
+    && S1.m.i === 1000 && S1.m.c === 33 && S1.m.sp === 29.75 && S1.m.s === 100 && S1.m.o === 3 && !S1.note, S1);
+  ok('…the figure the report does not hold (units) from the daily figures of the same days, and the label says so', S1.m.u === 4
+    && /^Ads · 30 d · 3 Nov–2 Dec · Amazon's advertised-product report \(Where it runs, added up\) · units from the daily figures \(the same days\)$/.test(S1.label), S1.label);
+  ok('…its ratios from those totals (CTR 33 ÷ 1,000 = 3.3%, ACoS 29.75 ÷ 100)', Math.abs(S1.m.ctr - 3.3) < 1e-9 && Math.abs(S1.m.acos - 29.75) < 1e-9);
+  const S2 = NK.run(`(() => { const W = pkWinBlocks(NW, pkAgSpan('SP'), { src: 'the daily figures', from: '2026-11-02', to: '2026-12-01', m: pkFigs({ c: 31, sp: 29, s: 99, o: 3, u: 4 }) });
+    return JSON.parse(JSON.stringify({ labels: W.win.map(b => b.label), ms: W.win.map(b => b.m), note: W.note })); })()`);
+  ok('different dates: two blocks, each its source and dates; the report\'s figures and the daily ones kept apart', S2.labels.length === 2 && /^Ads · 3 Nov–2 Dec · Amazon's advertised-product report/.test(S2.labels[0])
+    && S2.labels[1] === 'Ads · 2 Nov–1 Dec · the daily figures' && S2.ms[0].i === 1000 && S2.ms[0].c === 33 && S2.ms[0].u === null && S2.ms[1].c === 31 && S2.ms[1].i === null, S2);
+  ok('…and the screen says the dates differ', /^<b>Different dates:<\/b> the report covers 3 Nov–2 Dec, the daily figures 2 Nov–1 Dec — each block keeps its own days; no figure adds the two\.$/.test(S2.note), S2.note);
+  const NH = NK.run(`(() => { const W = pkWinBlocks(NW, pkAgSpan('SP'), { src: 'the daily figures', from: '2026-11-02', to: '2026-12-01', m: pkFigs({ c: 31 }), na: { i: 'The daily figures hold no impressions' } });
+    return pkNumbersHtml(W.win, { label: 'Last 7 days · 26 Nov–2 Dec · the daily figures', m: null, why: 'Not loaded' }, null, W.note); })()`);
+  ok('pkNumbersHtml: the window\'s blocks in order, the note under them, then the 7 days; a missing figure says why', NH.indexOf('3 Nov–2 Dec · Amazon') < NH.indexOf('2 Nov–1 Dec · the daily') && NH.indexOf('2 Nov–1 Dec · the daily') < NH.indexOf('class="pk-nnote" role="note"')
+    && NH.indexOf('pk-nnote') < NH.indexOf('Last 7 days') && /title="The daily figures hold no impressions"/.test(NH) && /title="The advertised-product report holds no units"/.test(NH) && /title="Not loaded"/.test(NH));
+  ok('…one block passed as before still works (the other pages)', /<h5 class="pk-h5">Only<\/h5>/.test(NK.run(`pkNumbersHtml({ label: 'Only', m: pkFigs({ c: 1 }) }, null, null)`)));
+  const NU = app({ ST: { ag: { SP: { rows: NR } }, terms: {}, tgts: {}, ent: null, rec: null } });
+  const S3 = NU.run(`(() => { const W = pkWinBlocks(pkWhereRows({ brand: 'SP', asins: ['B0N'] }), pkAgSpan('SP'), { src: 'the daily figures', from: '2026-11-03', to: '2026-12-02', m: pkFigs({ c: 31 }) }); return JSON.parse(JSON.stringify({ l: W.win.map(b => b.label), note: W.note })); })()`);
+  ok('the report\'s dates not stored: never merged (two blocks), "its dates are not stored" said', S3.l.length === 2 && /^Ads · its dates are not stored · Amazon's/.test(S3.l[0]) && /^<b>Dates not matched:<\/b> the report's dates are not stored with it, the daily figures cover 3 Nov–2 Dec — /.test(S3.note), S3);
+  const S4 = NU.run(`(() => { const W = pkWinBlocks(null, null, { src: 'the daily figures', from: '2026-11-03', to: '2026-12-02', m: pkFigs({ c: 31 }) }); return JSON.parse(JSON.stringify({ l: W.win.map(b => b.label), note: W.note })); })()`);
+  ok('no report loaded: the daily block alone, and why there are no impressions', S4.l.length === 1 && S4.l[0] === 'Ads · 3 Nov–2 Dec · the daily figures' && /not loaded on this screen \(Search Term Analysis loads it\)/.test(S4.note), S4);
+  const S5 = NU.run(`(() => { const W = pkWinBlocks([], null, null); return JSON.parse(JSON.stringify({ l: W.win.map(b => b.label), m: W.win[0].m, note: W.note })); })()`);
+  ok('…in no campaign of the report and no daily figures: one "not read" block, said so', S5.l.length === 1 && S5.m === null && /No row of Amazon's advertised-product report for it/.test(S5.note) && !/not loaded/.test(S5.note), S5);
+  ok('one day: "3 Dec", not "3 Dec–3 Dec"', NK.run(`pkSpanTxt({ from: '2026-12-03', to: '2026-12-03' })`) === '3 Dec');
+  const NR2 = app({ ST: { ag: { SP: { rows: NR } }, terms: { SP: { from: '2026-11-03', to: '2026-12-02' } }, tgts: {}, ent: null, rec: null } });
+  NR2.run(`pkRecOpen({ key: 'n1', brand: 'SP', title: 'Ridhi White with White Scalloped 100% Cotton Throw Pillow Cover', where: { asins: ['B0N'] }, win: 'Window (advertised-product report, 30 d)', numbers: 'x' })`);
+  ok('Where it runs\' window line carries the report\'s dates', /Window \(advertised-product report, 30 d\) · 3 Nov–2 Dec/.test(NR2.els.pkDrBody.innerHTML));
+  ok('the drawer\'s title: the whole title, as text', NR2.els.pkDrTitle.textContent === 'Ridhi White with White Scalloped 100% Cotton Throw Pillow Cover');
+  const cssK = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+  ok('…and a product title in the drawer wraps whole (lists elsewhere keep one line)', /\.pk-dr-lead \.pk-ptitle,\.pk-sec-product \.pk-ptitle\{white-space:normal;overflow:visible;max-width:none;overflow-wrap:anywhere/.test(cssK)
+    && /\.pk-ptitle\{[^}]*white-space:nowrap/.test(cssK));
+  const SX = NK.run(`JSON.parse(JSON.stringify(pkWhereSum([{ w: pkFigs({ i: 393, c: 13, sp: 9.5, s: 30, o: 1 }) }, { w: pkFigs({ c: 90, sp: 70, s: 0, o: 0 }) }])))`);
+  ok('Where it runs added up: a figure one row lacks stays "—" in the total, and so do its ratios (no CTR of 103 clicks over 393 impressions)', SX.i === null && SX.ctr === null && SX.c === 103 && SX.sp === 79.5 && SX.cpc !== null, SX);
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

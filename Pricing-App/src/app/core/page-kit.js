@@ -352,10 +352,65 @@ function pkWhereTicked(id) {
 /* ---------- one recommendation in the drawer: why, Act, Where it runs, Numbers, Product, History ---------- */
 // Figure tiles: [[label, html]].
 const pkFigTiles = list => `<div class="pk-figrow">${list.map(([l, v]) => `<div><small>${pkEsc(l)}</small><b>${v}</b></div>`).join('')}</div>`;
-// The Numbers section: the window and the last 7 days, the ten figures each; extra tiles after (totals, TACoS…).
-function pkNumbersHtml(win, d7, extra) {
-  const block = (x, why) => `<h5 class="pk-h5">${pkEsc(x.label)}</h5>${pkFigTiles(PK_FIGS.map(([k, l, t]) => [l, x.m ? pkCell(t, x.m[k], 'Not in this report') : pkNa(why)]))}`;
-  return block(win, 'Not read') + (d7 ? block(d7, d7.why || 'No 7-day figures read') : '') + (extra && extra.length ? `<h5 class="pk-h5">${pkEsc(extra.label || 'For the window')}</h5>${pkFigTiles(extra)}` : '');
+// The Numbers section: the window (one block, or a list of them: one per source when their dates differ) and the last 7 days,
+// the ten figures each; a note under the window's blocks (html, e.g. that two sources cover different days); extra tiles after
+// (totals, TACoS…). A block: { label (its source and dates), m (pkFigs), why (m null), na: { figure: why it is missing } }.
+function pkNumbersHtml(win, d7, extra, note) {
+  const block = (x, why) => `<h5 class="pk-h5">${pkEsc(x.label)}</h5>${pkFigTiles(PK_FIGS.map(([k, l, t]) => [l, x.m ? pkCell(t, x.m[k], (x.na && x.na[k]) || 'Not in this report') : pkNa(x.why || why)]))}`;
+  return (Array.isArray(win) ? win : [win]).map(w => block(w, 'Not read')).join('') + (note ? `<p class="pk-nnote" role="note">${note}</p>` : '')
+    + (d7 ? block(d7, d7.why || 'No 7-day figures read') : '') + (extra && extra.length ? `<h5 class="pk-h5">${pkEsc(extra.label || 'For the window')}</h5>${pkFigTiles(extra)}` : '');
+}
+/* ---------- a product's window from two stores, never one figure from two windows (3 Dec 2026) ----------
+ * Where it runs reads Amazon's advertised-product report (impressions, clicks, spend, ad sales, orders: no units); a page's
+ * daily store (PPC & Organic's) holds clicks, spend, ad sales, orders and ad units by day. The Numbers of a product say both,
+ * each with its source and dates; on the same dates they are one block (the report's figures, a figure it lacks from the
+ * daily store), so Numbers = Where it runs' rows added up. */
+// The advertised-product report's dates (the adGroup cache): its own when it carries them, else the search-term report's read
+// with it — the nightly job makes the search-term, targeting, advertised-product and placement reports over the same 30 days
+// (Search Term Analysis's Campaign × Product reads them so too). A page's own pack (a demo's): only its own dates. null: unknown.
+function pkAgSpan(b, pack) {
+  const ok = x => (x && x.from && x.to ? { from: String(x.from).slice(0, 10), to: String(x.to).slice(0, 10) } : null);
+  if (pack) return ok(pack);
+  try {
+    const own = pkAgPack(b);
+    if (own && typeof ST !== 'undefined' && ST.ag && ST.ag[b] === own) return ok(own) || ok(ST.terms && ST.terms[b]) || ok(ST.tgts && ST.tgts[b]);
+    return ok(own);
+  } catch (e) { return null; }
+}
+const pkSameSpan = (a, z) => !!(a && z && a.from && a.to && a.from === z.from && a.to === z.to);
+const pkSpanTxt = s => (s && s.from && s.to ? (s.from === s.to ? pkDay(s.from) : pkRange(s.from, s.to)) : 'its dates are not stored');
+const PK_FIG_KEYS = ['i', 'c', 'sp', 's', 'o', 'u'];
+// Where it runs' rows added up (the advertised-product report for what the drawer shows), or null when there is no row. A figure
+// some row lacks stays "—" in the total (a CTR of every row's clicks over some rows' impressions would be wrong).
+function pkWhereSum(rows) {
+  if (!rows || !rows.length) return null;
+  const s = pkSumFigs(rows.map(r => r.w));
+  PK_FIG_KEYS.forEach(k => { if (rows.some(r => !r.w || !pkHas(r.w[k]))) s[k] = null; });
+  return pkFigs(s);
+}
+const pkFigName = k => ((PK_FIGS.find(f => f[0] === k) || [k, k])[1]).replace(/\.$/, 'essions').toLowerCase();
+/**
+ * A product's window for pkNumbersHtml. rows: its Where it runs rows; span: their report's dates (pkAgSpan); day: the page's
+ * daily figures { m (pkFigs, null: not read), from, to, src, what (its name on the page, e.g. "30 d"), why, na } or null. → { win: [blocks], note: html }.
+ */
+function pkWinBlocks(rows, span, day) {
+  const rep = pkWhereSum(rows), dm = day ? day.m : null;
+  const dSpan = day && day.from && day.to ? { from: String(day.from).slice(0, 10), to: String(day.to).slice(0, 10) } : null, what = day && day.what ? day.what + ' · ' : '';
+  const REP = 'Amazon\'s advertised-product report (Where it runs, added up)';
+  if (rep && dm && pkSameSpan(span, dSpan)) {
+    const took = PK_FIG_KEYS.filter(k => !pkHas(rep[k]) && pkHas(dm[k])), m = {};
+    PK_FIG_KEYS.forEach(k => { m[k] = pkHas(rep[k]) ? rep[k] : dm[k]; });
+    return { win: [{ label: `Ads · ${what}${pkSpanTxt(span)} · ${REP}${took.length ? ` · ${took.map(pkFigName).join(', ')} from ${day.src} (the same days)` : ''}`, m: pkFigs(m), na: { u: 'Neither store holds ad units for these days' } }], note: '' };
+  }
+  const win = [];
+  if (rep) win.push({ label: `Ads · ${pkSpanTxt(span)} · ${REP}`, m: rep, na: { u: 'The advertised-product report holds no units' } });
+  if (day) win.push({ label: `Ads · ${what}${pkSpanTxt(dSpan)} · ${day.src}`, m: dm, why: day.why || 'Not read', na: day.na });
+  if (!win.length) win.push({ label: 'Ads · the window', m: null, why: 'Not read' });
+  const note = rep && dm ? (span && dSpan ? `<b>Different dates:</b> the report covers ${pkEsc(pkSpanTxt(span))}, ${pkEsc(day.src)} ${pkEsc(pkSpanTxt(dSpan))}`
+    : `<b>Dates not matched:</b> ${span ? `the report covers ${pkEsc(pkSpanTxt(span))}` : 'the report\'s dates are not stored with it'}, ${pkEsc(day.src)} ${dSpan ? 'cover ' + pkEsc(pkSpanTxt(dSpan)) : 'have no dates'}`)
+    + ' — each block keeps its own days; no figure adds the two.'
+    : !rep ? `No row of Amazon's advertised-product report for it (Where it runs) — impressions come only from that report${rows ? '' : ', which is not loaded on this screen (Search Term Analysis loads it)'}.` : '';
+  return { win, note };
 }
 // History: the review list's changes that match f (PPC History reads the same list), newest first.
 function pkHistoryHtml(f, emptyText) {
@@ -411,7 +466,9 @@ function pkRecOpen(o) {
     review: o.review || (l => pkReviewItems(l.map(c => c.item).filter(Boolean))),
     bulk: o.bulk || (l => pkBulkItems(l.map(c => c.item).filter(Boolean), o.reason)),
     changed: () => pkDrawerSet('act', pkRecActHtml(id)) });
-  const where = pkWhereHtml(rows, { id, win: o.win, d7: o.d7, bidH: o.bidH, empty: o.whereEmpty }) + (o.advertised ? `<h5 class="pk-h5">Advertised ASINs</h5>${pkAdvertisedHtml(o.brand, o.advertised, o.winShort, o.where && o.where.pack)}` : '');
+  // rows read from the advertised-product report: its window's dates on each row's first line
+  const win = o.where && o.win && !o.winDated ? `${o.win} · ${pkSpanTxt(pkAgSpan(o.brand, o.where.pack))}` : o.win;
+  const where = pkWhereHtml(rows, { id, win, d7: o.d7, bidH: o.bidH, empty: o.whereEmpty }) + (o.advertised ? `<h5 class="pk-h5">Advertised ASINs</h5>${pkAdvertisedHtml(o.brand, o.advertised, o.winShort, o.where && o.where.pack)}` : '');
   pkDrawerOpen({ key: o.key, title: o.title, sub: o.sub, head: o.head, why: o.why, act: pkRecActHtml(id), where, numbers: o.numbers, product: o.product, history: o.history,
     titles: o.titles, onClose: () => { delete PK_REC[id]; delete PK.acts[id]; delete PK.where[id]; } });
   return id;
