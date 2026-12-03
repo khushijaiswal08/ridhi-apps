@@ -15,6 +15,7 @@ import { erpDoor, type DoorDeps } from '../erp/door.ts';
 import { RepeatGuard } from '../erp/actions/rfd-challan.ts';
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
+import { allowedOrigin, RateLimiter, callerAddress, publicError } from './guard.ts';
 
 export interface ServerDeps extends Omit<Deps, 'routes'> {
   apiRoutes: Route[];
@@ -31,12 +32,19 @@ export interface ServerDeps extends Omit<Deps, 'routes'> {
   orderLines?: { query(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }>; book?(raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }> };
 }
 
-const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+// 3 Dec (security review): no '*' any more — each answer names the ERP site that asked, or no site at all (guard.ts)
+const JSON_HEADERS: Record<string, string> = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const MAX_BODY = 1_000_000;
-const MAX_ERP_BODY = 8_000_000;   // the same cap the database puts on one save
+const MAX_ERP_BODY = 2_000_000;   // was 8 MB; a page's biggest save is far under this (the server's own saves are not bodies)
 
+/** CORS for one request, kept on its own response (never shared between requests): only an ERP site gets its own origin
+ *  back; any other site gets nothing, and the browser then keeps the answer from that page. */
+const CORS = Symbol('cors');
+const corsOf = (res: ServerResponse): Record<string, string> => (res as any)[CORS] || {};
 function send(res: ServerResponse, a: Answer): void {
-  res.writeHead(a.status, a.headers);
+  const h: Record<string, string> = { ...a.headers };
+  delete h['Access-Control-Allow-Origin'];          // the old '*' from the Apps-Script-style router
+  res.writeHead(a.status, { ...h, ...corsOf(res) });
   res.end(a.body);
 }
 
@@ -76,18 +84,33 @@ export async function orderLinesRead(d: ServerDeps, method: string, raw: string)
     d.log?.({ read: 'order-lines', who: email, ok: out.ok, total: (out as any).total, ms: Date.now() - t0 });
     return out;
   } catch (e) {
-    const error = String((e as Error)?.message || e).slice(0, 300);
-    d.log?.({ read: 'order-lines', who: email, ok: false, error });
-    return { ok: false, error };
+    const full = String((e as Error)?.message || e).slice(0, 500), shown = publicError(full);
+    d.log?.({ read: 'order-lines', who: email, ok: false, error: full, ref: shown.ref });
+    return { ok: false, error: shown.error };
   }
 }
 
 export function requestHandler(d: ServerDeps) {
   const repeat = new RepeatGuard();   // one per running server: a repeated action request writes nothing twice
+  const setting = (k: string) => { try { return d.env ? d.env(k) : ''; } catch { return ''; } };
+  // speed limits (requests a minute). An office shares one address, so the address limit is generous; the person limit
+  // is the real one. 0 = off.
+  const perIp = new RateLimiter(Number(setting('RATE_PER_MIN_IP') || 1200));
+  const perPerson = new RateLimiter(Number(setting('RATE_PER_MIN_PERSON') || 300));
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
       const url = new URL(req.url || '/', 'http://localhost');
       const path = url.pathname.replace(/\/+$/, '') || '/';
+      const origin = allowedOrigin(req.headers.origin, setting('ERP_ORIGINS'));
+      (res as any)[CORS] = origin ? { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin' } : {};
+      const preflight = (methods: string) => send(res, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Allow-Methods': methods,
+        'Access-Control-Allow-Headers': 'Content-Type',
+        // a page on our own https site may call this backend on the same PC (127.0.0.1): only our sites get this yes
+        ...(origin ? { 'Access-Control-Allow-Private-Network': 'true' } : {}) }, body: '' });
+      if (path !== '/health' && !perIp.take(callerAddress(req.socket.remoteAddress, req.headers['x-forwarded-for']))) {
+        send(res, { status: 429, headers: { ...JSON_HEADERS, 'Retry-After': '60' }, body: JSON.stringify({ ok: false, error: 'Too many requests from this address — wait a minute and try again.' }) });
+        return;
+      }
       if (path === '/health') {
         send(res, { status: 200, headers: JSON_HEADERS, body: JSON.stringify({ ok: true, ...(d.health ? d.health() : {}) }) });
         return;
@@ -100,26 +123,23 @@ export function requestHandler(d: ServerDeps) {
         return;
       }
       if (path === '/erp/read/order-lines') {
-        if (req.method === 'OPTIONS') { send(res, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type',
-          'Access-Control-Allow-Private-Network': 'true' }, body: '' }); return; }
+        if (req.method === 'OPTIONS') { preflight('POST'); return; }
         const out = await orderLinesRead(d, req.method || 'GET', req.method === 'POST' ? await readBody(req) : '');
         const body = JSON.stringify(out);
         // ~500 KB of JSON per 600 lines shrinks to a fraction gzipped; every browser asks for it
         if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) && body.length > 2048) {
           const z = gzipSync(body);
-          res.writeHead(200, { ...JSON_HEADERS, 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' });
+          res.writeHead(200, { ...JSON_HEADERS, ...corsOf(res), 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding, Origin' });
           res.end(z);
         } else send(res, { status: 200, headers: JSON_HEADERS, body });
         return;
       }
       const door = path.match(/^\/erp\/(save|read|action\/rfd-challan|action\/receive-challan|action\/approve-sales-order|action\/approve-vendor-order|action\/due-receive|action\/ppc-plan|action\/place-vendor-order|action\/accept-printer-delivery|action\/qc-pass|action\/job-work-correction|action\/freeze-payout)$/);
       if (door) {
-        if (req.method === 'OPTIONS') { send(res, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type',
-          // a page on our https site may call this backend on the same PC (127.0.0.1): Chrome asks first, this says yes
-          'Access-Control-Allow-Private-Network': 'true' }, body: '' }); return; }
+        if (req.method === 'OPTIONS') { preflight('POST'); return; }
         if (req.method !== 'POST' || !d.verifyIdToken) { send(res, { status: 200, headers: JSON_HEADERS, body: JSON.stringify({ ok: false, error: 'The ERP door takes POST only.' }) }); return; }
         const raw = await readBody(req, MAX_ERP_BODY);
-        const out = await erpDoor({ verifyIdToken: d.verifyIdToken, rules: d.erpRules, repeat, log: d.log, now: d.now, fetch: d.erpFetch, tx: d.erpTx }, door[1], raw);
+        const out = await erpDoor({ verifyIdToken: d.verifyIdToken, rules: d.erpRules, repeat, perPerson, log: d.log, now: d.now, fetch: d.erpFetch, tx: d.erpTx }, door[1], raw);
         send(res, { status: 200, headers: JSON_HEADERS, body: JSON.stringify(out) });
         return;
       }

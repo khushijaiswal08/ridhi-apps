@@ -43,6 +43,7 @@ if (!env('SUPABASE_SERVICE_KEY')) {
 }
 
 const db = new Db(SUPABASE_URL, env('SUPABASE_SERVICE_KEY'), 'backend');
+const unverifiedSeen = new Map<string, number>();   // sign-ins with an unverified email, last reported (EMAIL_VERIFIED)
 const pgdb = pgFromEnv(env);   // direct database link for all-or-nothing saves (DATABASE_URL in .env)
 let dbCheck: object = { ok: false, error: 'DATABASE_URL is not set' };
 const checkDb = async () => { if (pgdb) dbCheck = await pgdb.ping(); };
@@ -109,7 +110,11 @@ const port = Number(env('PORT')) || 8080;
 const host = env('HOST') || '127.0.0.1';
 await startServer({
   env, db, gateway, log,
-  verifyIdToken: t => verifyFirebaseIdToken(t, projectId),
+  // EMAIL_VERIFIED=refuse turns away emails Firebase has not verified; until then they are logged (once an hour each)
+  verifyIdToken: t => verifyFirebaseIdToken(t, projectId, {
+    unverified: env('EMAIL_VERIFIED') === 'refuse' ? 'refuse' : 'log',
+    onUnverified: e => { const k = e.toLowerCase(), n = Date.now(); if ((unverifiedSeen.get(k) || 0) < n - 3_600_000) { unverifiedSeen.set(k, n); log({ signIn: 'email not verified', who: e }); } },
+  }),
   erpRules: rulesFromDb(new Db(SUPABASE_URL, env('SUPABASE_SERVICE_KEY'), 'core')),
   apiRoutes: ROUTES,
   saveRoutes: SAVE_ROUTES,
