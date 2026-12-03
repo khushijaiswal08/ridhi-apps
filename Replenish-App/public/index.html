@@ -23405,8 +23405,60 @@ function jwCorrDiff(r, change) {
   return out;
 }
 
+/* NEW BACKEND SWITCH (3 Dec, off by default): only when localStorage 'erpBackend' is set does a save go to
+ * POST <erpBackend>/erp/action/job-work-correction; the server checks the rights and writes in one transaction.
+ * Off → the old saves below run exactly as before. Returns '' on success or the server's plain error. */
+function jwCorrBackendUrl() {
+  if (typeof flowBackendUrl === 'function') return flowBackendUrl();
+  try { return String(localStorage.getItem('erpBackend') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+}
+/* Only the keys the server takes (the 8 fields, rejWhy, rejNote), as text/number/null — anything else is left out. */
+function jwCorrSendChange(change) {
+  const out = {};
+  const keys = JWC_FIELDS.map(f => f[0]).concat(['rejWhy', 'rejNote']);
+  keys.forEach(k => {
+    const v = change && typeof change === 'object' ? change[k] : undefined;
+    if (v === undefined) return;
+    out[k] = v === null || typeof v === 'string' || typeof v === 'number' ? v : String(v);
+  });
+  return out;
+}
+async function jwCorrByBackend(base, input) {
+  const requestId = 'jwc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = typeof auth !== 'undefined' && auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const lineHold = typeof lineHoldOn === 'function' ? !!lineHoldOn() : false;
+    const r = await fetch(base + '/erp/action/job-work-correction', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(Object.assign({}, input, { idToken, requestId, lineHold })) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Not saved: ' + ((out && out.error) || 'the backend did not answer.');
+  /* the server wrote the request (and, on approve, the entry) in the page's own shape: read them back fresh */
+  if (input.op === 'approve') {
+    const q = (JWC.rows || {})[input.id], rid = q && q.rowId;
+    if (rid && q.kind === 'delete') {
+      PT.base = (PT.base || []).filter(x => x && x.id !== rid);
+      if (typeof ACC !== 'undefined' && ACC && ACC.ledger) { ACC.ledger = ACC.ledger.filter(x => x._id !== 'acc_auto_' + rid); if (typeof PTE !== 'undefined') PTE.accLedger = ACC.ledger; }
+      else if (typeof PTE !== 'undefined' && PTE.accLedger) PTE.accLedger = PTE.accLedger.filter(x => x._id !== 'acc_auto_' + rid);
+      if (typeof FAB !== 'undefined' && FAB && FAB.rows) FAB.rows = FAB.rows.filter(x => x._id !== 'fab_ruf_' + rid);
+    } else if (rid) {
+      try {
+        const v = await ptGet('pt_baseData/' + rid);
+        if (v && typeof v === 'object') PT.base = (PT.base || []).map(x => (x && x.id === rid ? Object.assign({ _key: rid }, v) : x));
+      } catch (e) { /* the saved entry shows after Refresh */ }
+    }
+  }
+  try { await jwCorrLoad(); } catch (e) { /* saved on the server; the list shows it after Refresh */ }
+  if (typeof jwCorrBadge === 'function') jwCorrBadge();
+  return '';
+}
+
 async function jwCorrAsk(rowId, change, why, kind) {
   if (!(ME.tabs || []).includes('pbase')) return 'This screen is not open to your account.';
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'ask', rowId, change: jwCorrSendChange(change), why: String(why || ''), ...(kind === 'delete' ? { kind: 'delete' } : {}) }); }
   const r = (PT.base || []).find(x => x && x.id === rowId);
   if (!r) return 'That entry is gone — press Refresh.';
   if (!String(why || '').trim()) return 'Say what is wrong — the person approving it has to know.';
@@ -23439,6 +23491,8 @@ async function jwCorrAsk(rowId, change, why, kind) {
 /** Approve: the row is changed and the request closed in ONE write. */
 async function jwCorrApprove(id) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'approve', id }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   /* Nobody approves their own request, or asking would be a way round the Edit box's limits. */
@@ -23490,6 +23544,8 @@ async function jwCorrApprove(id) {
 
 async function jwCorrReject(id, note) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'reject', id, note: String(note || '') }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   if (!String(note || '').trim()) return 'Say why it is refused — the person who asked will see it.';
@@ -23529,6 +23585,8 @@ function jwCorrMoney(q, r, L) {
 }
 async function jwCorrClose(id) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'close', id }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   if (q.by === ME.email && !ME.admin) return 'You asked for this change — somebody else has to close it.';
@@ -25670,6 +25728,35 @@ function qcCheckRecords(r, entry, date, id) {
   return recs;
 }
 
+/** QC pass through the R-one backend (POST /erp/action/qc-pass): one call, one transaction. Returns '' or the plain reason. */
+async function qcInboxSaveByBackend(base, x, baseId, entry) {
+  const requestId = 'qcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const id = 'qc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // the server's id rule: qc_[a-z0-9]{4,40}
+  const e = entry || {};
+  const input = { baseId, id, ...(x.r.fromCut ? { fromCut: true } : {}),
+    passed: e.passed, forAlteration: e.forAlteration, rejected: e.rejected, spotting: e.spotting, touching: e.touching,
+    checkedBy: e.checkedBy, remarks: e.remarks, rejWhy: e.rejWhy, rejNote: e.rejNote, ...(e.date ? { date: ptIsoDate(e.date) } : {}) };
+  let out;
+  try {
+    const idToken = typeof auth !== 'undefined' && auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const stop = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;   // never wait for ever on a dead backend
+    try {
+      const r = await fetch(base + '/erp/action/qc-pass', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, requestId, ...input }), ...(ctl ? { signal: ctl.signal } : {}) });
+      out = await r.json().catch(() => null);
+    } finally { if (stop) clearTimeout(stop); }
+  } catch (er) { return er && er.name === 'AbortError' ? 'The backend took too long to answer. Press Refresh to see if it saved before trying again.' : 'Could not reach the backend: ' + ((er && er.message) || er); }
+  if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+  // show it at once on this page, as the old save does; the next refresh reads the saved checks anyway
+  const now = ptNow();
+  const recs = qcCheckRecords(x.r, entry, e.date ? ptStampFrom(now, e.date) : now, id);
+  const ids = recs.map(c => c.id);
+  QC.checks = (QC.checks || []).filter(c => !(c && ids.includes(c.id))).concat(recs.map(c => Object.assign({ _key: c.id }, c)));
+  return '';
+}
+
 /**
  * Write one QC check out of Waiting for QC. '' or why not.
  * `entry` = { passed, forAlteration, rejected, spotting, touching, checkedBy, remarks, date } — any may be left out.
@@ -25678,6 +25765,10 @@ async function qcInboxSave(baseId, entry) {
   const x = qcInboxRows().find(e => e.r.id === baseId);
   if (!x) return 'That entry is no longer waiting — press Refresh.';
   const why = qcInboxRefusal(x, entry); if (why) return why;
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js).
+   * On: the check and its spotting/touching sends go in ONE server transaction, the waiting pieces read fresh. */
+  const backend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  if (backend) return qcInboxSaveByBackend(backend, x, baseId, entry);
   const now = ptNow();
   const draft = qcDraftId('qc_', { baseId, entry }, qcNewCheckId);
   const recs = qcCheckRecords(x.r, entry, entry.date ? ptStampFrom(now, entry.date) : now, lineHoldOn() ? draft : '');
@@ -36170,6 +36261,80 @@ function flowPpcSteps(o) {
   return [...printed, 'cutting', 'karigar stitches', ...done];
 }
 
+/* PPC SAVE ON THE NEW BACKEND (3 Dec; switch: localStorage 'erpBackend'). POST <erpBackend>/erp/action/ppc-plan, input
+ * PpcPlanInput (Backend/src/erp/actions/ppc-plan.ts). The page has already run its checks and built the plan, the print
+ * order items and the reservations; the server reads every record fresh and writes it all in one transaction. */
+async function flowPpcByBackend(base, o) {
+  const { rows, plans, pick, patch, pos, cover, locked, said, mneed } = o;
+  const inHand = p => (p.route === 'emb' || p.route === 'stitch') && p.fabric && p.fabric.noRfd;
+  const lines = [];
+  rows.forEach((x, i) => {
+    if (!pick(i)) return;
+    const p = plans[i], c = cover[i] || { fab: 0, unit: 'm', extra: {} }, key = x.s.key;
+    let body = false, ruffle = false, needDir = false;
+    if (flowPrinted(p.route) && !inHand(p)) {
+      const qty = +p.qty || 0, m = flowR2((+p.fabric.perPc || 0) * qty);
+      if (flowPrintsSomething(x.r, Object.assign({}, p, { fabric: Object.assign({}, p.fabric, { fromPrinted: 0, metres: m }) }))) {
+        const bodyLeft = c.unit === 'pcs' ? qty - (c.fab || 0) : m - (c.fab || 0);
+        const rufLeft = !p.ruffleNoPrint && (p.extra || []).some((e, j) => /^Ruffle — /.test(String(e.what || '')) && (+e.qty || 0) - ((c.extra || {})[j] || 0) > 0.01);
+        body = bodyLeft > 0.01; ruffle = !body && rufLeft;
+        try { needDir = !!flowPrintWhat(x.r, p).needDir; } catch (e) { needDir = false; }
+      }
+    }
+    const res = patch['pt_accReserve/' + key];
+    const plan = JSON.parse(JSON.stringify(p));
+    if (p.ruffleNoPrint) plan.rufflePrinter = { code: 'NOPRINT' };   // the server reads "no ruffle print" from this code
+    lines.push({ key, orderNo: x.r.orderNo, sku: obUC(x.r.sku), qty: +p.qty || 0, plan, expectAt: (x.s.plan && x.s.plan.at) || null,
+      cover: { fab: +c.fab || 0, unit: c.unit === 'pcs' ? 'pcs' : 'm', extra: Object.assign({}, c.extra || {}) },
+      prints: { body, ruffle }, needDir, masterFabric: null,   // null: the page's own fabric.how is kept
+      locked: !!(locked && x.s.plan), ruffleLocked: !!(locked && x.s.plan && typeof FLOW_RUF !== 'undefined' && flowChIndex()[key + FLOW_RUF]),
+      reserve: res && res.items ? Object.assign({}, res.items) : undefined, bigOk: true });   // the big-metres question was asked above
+  });
+  /* print orders: a whole new record → printNew (the server gives the number); an item path → printEdit (null = take off) */
+  const printNew = [], edits = {};
+  Object.entries(pos.patch || {}).forEach(([k, v]) => {
+    const m = k.match(/^pt_flowPrintOrders\/([^/]+)(?:\/items\/([^/]+))?$/); if (!m) return;   // .../cancelled: the server does it
+    if (!m[2]) { if (v && v.items) printNew.push({ orderNo: v.orderNo, printer: { code: String(v.printer.code), name: v.printer.name || String(v.printer.code) }, items: Object.assign({}, v.items) }); return; }
+    const e = edits[m[1]] || (edits[m[1]] = { no: m[1], put: {}, remove: [] });
+    if (v == null) e.remove.push(m[2]); else e.put[m[2]] = v;
+  });
+  /* the master BOM's blank fields (flowMasterPatch), grouped per row */
+  let mp = { patch: {}, said: [] }; try { mp = flowMasterPatch(rows, plans, pick, mneed); } catch (e) { mp = { patch: {}, said: [] }; }
+  const byRow = {};
+  Object.entries(mp.patch).forEach(([k, v]) => { const at = k.lastIndexOf('/'), path = k.slice(0, at), f = k.slice(at + 1);
+    if (f === 'updatedAt' || f === 'updatedBy') return; (byRow[path] = byRow[path] || {})[f] = v; });
+  const master = Object.entries(byRow).map(([path, fields]) => ({ path, fields }));
+  const requestId = 'ppc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const r = await fetch(base + '/erp/action/ppc-plan', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ idToken, requestId, test: rows.some(x => !!x.r.__t), voNeeded: false, lines, printNew, printEdit: Object.values(edits), master }) });
+    out = await r.json().catch(() => null);
+    if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+  } catch (e) { return 'Could not save (new backend): ' + (e.message || e); }
+  /* in-memory copy, as the old save does: the plans, reservations and fabric-ready clears; print order numbers come from the server, so reload */
+  FLOW.ppc = Object.assign({}, FLOW.ppc);
+  Object.entries(patch).filter(([k]) => k.startsWith('pt_ppc/')).forEach(([k, rec]) => { FLOW.ppc[k.slice(7)] = rec; });
+  const reserved = new Set(out.reserved || []);
+  if (reserved.size) { FLOW.res = Object.assign({}, FLOW.res); reserved.forEach(k => { if (patch['pt_accReserve/' + k]) FLOW.res[k] = patch['pt_accReserve/' + k]; }); }
+  Object.keys(patch).filter(k => k.startsWith('pt_flowDemand/')).forEach(k => { const key = k.split('/')[1]; FLOW.dem = Object.assign({}, FLOW.dem, { [key]: Object.assign({}, (FLOW.dem || {})[key], { fabricReady: null }) }); });
+  if (out.master === 'saved') { mp.said.forEach(x => Object.assign(x.row, x.vals)); if (typeof CUST_IX !== 'undefined') CUST_IX = { src: null, map: null }; }
+  const msg = [...said.filter(s => !/accessories reserved/.test(s)), ...(out.reserved || []).map(k => `${k.split('__')[1] || k}: accessories reserved`)];
+  if ((out.printOrders || []).length) msg.push('print order(s) ' + out.printOrders.join(', '));
+  if (out.master === 'no right') msg.push('master data NOT updated — ask for the Master Database right');
+  try { await flowLoad(true); } catch (e) { /* the save stands; Refresh shows it */ }
+  const raised = rows.filter((x, i) => pick(i)), left = rows.length - raised.length;
+  clearTimeout(FLOW_DRAFT_T);
+  flowPpcDraftDrop(raised.map(x => x.s.key));
+  if (left) flowPpcDraftSave(rows.map((x, i) => pick(i) ? '' : x.s.key));
+  setTimeout(() => { $('flMsg').className = 'muted'; $('flMsg').textContent = 'Plan saved (new backend)' + (msg.length ? ' · ' + msg.join(' · ') : '')
+    + (left ? ` · ${nf(left)} line(s) left in PPC as a draft` : ''); }, 0);
+  renderFlow();
+  return '';
+}
+
 function flowPpcOpen(orderNo, onlySku, keys) {
   /* SAME SKU, SAME DAY, ONE PLAN (Ravi, 15 Oct: "1 SKU ka same day order aay to wo sare order combine hokar dikhe PPC team
    * ko"): `keys` names lines of several orders, planned in one go — each keeps its own plan, its own print order. */
@@ -36397,6 +36562,10 @@ function flowPpcOpen(orderNo, onlySku, keys) {
       Object.assign(patch, pos.patch); said.push(...pos.said);
       /* …and for a real order, the Vendor Order(s) the printer sees — asked first, because the printer sees it at once. */
       const vop = await flowVoPrepare(pos.local, patch, key => patch['pt_ppc/' + key]);
+      /* NEW BACKEND (off unless localStorage 'erpBackend' is set): one call saves plan, reservations, print orders and master
+       * together. A save that also places a Vendor Order still goes the old way (the server refuses those for now). */
+      const backend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+      if (backend && !vop.placed.length) { vop.undo(); return flowPpcByBackend(backend, { rows, plans, pick, patch, pos, cover, locked, said, mneed }); }
       if (vop.ask && !confirm(vop.ask)) { vop.undo(); return 'Not saved — no Vendor Order was placed or changed.'; }
       /* Reservations made here take from the shared shelf: only if nobody else reserved since this screen read it. */
       if (Object.entries(patch).some(([k, v]) => k.startsWith('pt_accReserve/') && v) && await flowGuard('acc')) {
@@ -52600,6 +52769,42 @@ function payFreezeRec(empType, yr, mo) {
   return r ? JSON.parse(JSON.stringify(r)) : { frozen: {}, periods: {}, meta: {} };
 }
 
+/* NEW BACKEND (off by default): only when localStorage 'erpBackend' is set, the freeze / re-open goes to
+ * POST <erpBackend>/erp/action/freeze-payout, which reads the record fresh and saves with compare-and-set.
+ * Returns '' when saved (HR.freezes updated from the server's record), or a plain error. */
+function payFreezeBackendUrl() {
+  if (typeof flowBackendUrl === 'function') return flowBackendUrl();
+  try { return String(localStorage.getItem('erpBackend') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+}
+async function payFreezeByBackend(base, input) {
+  const requestId = 'frz_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const r = await fetch(base + '/erp/action/freeze-payout', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(Object.assign({ idToken, requestId }, input)) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Not saved: ' + ((out && out.error) || 'the backend did not answer.');
+  const next = Object.assign({}, HR.freezes || {});
+  if (out.record && typeof out.record === 'object') next[out.key] = out.record; else delete next[out.key];
+  HR.freezes = next;
+  return '';
+}
+/** Sends one freeze through the backend when it is switched on; null = switched off, use the old save. */
+async function payFreezeTryBackend(input, okText) {
+  const backend = payFreezeBackendUrl();
+  if (!backend) return null;
+  $('hrFreeze').disabled = true;
+  const err = await payFreezeByBackend(backend, input);
+  $('hrFreeze').disabled = false;
+  if (err) { $('hrMsg').className = 'err'; $('hrMsg').textContent = err; return true; }
+  renderHr();
+  $('hrMsg').className = 'muted'; $('hrMsg').textContent = okText;
+  return true;
+}
+
 async function paySetFreeze(on) {
   const kind = $('hrView').value;
   if (kind === 'vpay') return vpaySetFreeze(on);
@@ -52637,6 +52842,8 @@ async function paySetFreeze(on) {
     delete rec.periods[per];
     delete rec.meta[per];
   }
+  if (await payFreezeTryBackend({ kind, yr, mo, per, on, ...(on ? { rows: rec.periods[per] } : {}) },
+    on ? `${PER_LBL[per]} of ${payYM()} is frozen — those figures are settled.` : `${PER_LBL[per]} of ${payYM()} is open again and calculating live.`)) return;
 
   $('hrFreeze').disabled = true;
   try {
@@ -52697,6 +52904,8 @@ async function vpaySetFreeze(on) {
       + 'period goes back to being calculated live, which means it can change.')) return;
     delete rec.frozen[per]; delete rec.periods[per]; delete rec.meta[per];
   }
+  if (await payFreezeTryBackend({ kind: 'vpay', yr, mo, per, on, ...(on ? { rows: rec.periods[per] } : {}) },
+    on ? `${PER_LBL[per]} of ${payYM()} is frozen for vendors.` : `${PER_LBL[per]} of ${payYM()} is live again.`)) return;
   $('hrFreeze').disabled = true;
   try {
     const empty = !Object.keys(rec.frozen).length;
@@ -57053,6 +57262,45 @@ async function vlAcceptWrite(rows, qtyFor, note, rejFor, ordersFor) {
   /* Grouped by order: one write each, however many of its deliveries are being accepted. */
   const byOrder = new Map();
   rows.forEach(r => { const k = r.vendorCode + '/' + r.id; if (!byOrder.has(k)) byOrder.set(k, []); byOrder.get(k).push(r); });
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js).
+   * On: every order is read fresh and saved with compare-and-set in ONE server transaction — all or nothing. The loop
+   * below then only refreshes the page's in-memory copy (no ptPut), exactly as the old save does. */
+  const vlBackend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  let vlSavedBySrv = false;
+  if (vlBackend) {
+    const items = [];
+    for (const r of rows) {
+      const f = vlFind(r);
+      if (!f) return 'That delivery is no longer there — press Refresh.';
+      const asked = qtyFor(r, f.d);
+      if (!(asked >= 0)) continue;
+      const it = { vendorCode: r.vendorCode, orderId: r.id, li: r.li, di: r.di, kept: asked };
+      const rj = rejFor ? rejFor(r, f.d) : 0;
+      if (rj > 0) it.returned = rj;
+      if (voKind(f.l) === 'cut') {
+        const lineOrd = voQty(f.o, f.l);
+        const others = f.dels.reduce((a, x, i) => a + (i === r.di ? 0 : i < r.di ? vlQtyOf(x) : (vlOk(x) ? vlQtyOf(x) : 0)), 0);
+        const q = lineOrd > 0 ? Math.min(asked, Math.max(0, lineOrd - others)) : asked;
+        let ords = ordersFor ? ordersFor(r, f.d, q) : null;
+        if (!Array.isArray(ords)) ords = vlOrderPlan(f.o, f.l, q).filter(o2 => o2.qty > 0).map(o2 => ({ orderNo: o2.orderNo, qty: o2.qty }));
+        ords = ords.map(o2 => ({ orderNo: obUC(o2.orderNo), qty: parseFloat(o2.qty) || 0 })).filter(o2 => o2.orderNo && o2.qty > 0);
+        if (ords.length) it.orders = ords;
+      }
+      items.push(it);
+    }
+    if (!items.length) return '';
+    const requestId = 'vla_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    let out;
+    try {
+      const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      if (!idToken) return 'Sign in again.';
+      const res = await fetch(vlBackend + '/erp/action/accept-printer-delivery', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, requestId, ...(note ? { note: String(note) } : {}), items }) });
+      out = await res.json();
+    } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+    if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+    vlSavedBySrv = true;
+  }
 
   for (const [key, list] of byOrder) {
     const found = vlFind(list[0]);
@@ -57119,7 +57367,7 @@ async function vlAcceptWrite(rows, qtyFor, note, rejFor, ordersFor) {
     const next = Object.assign({}, found.o, { lines, staffUpdatedAt: now, staffUpdatedBy: ME.email });
     delete next.vendorCode;
     const cut = key.indexOf('/');
-    await ptPut('pt_vendorOrders/' + key.slice(0, cut) + '/' + key.slice(cut + 1), next);
+    if (!vlSavedBySrv) await ptPut('pt_vendorOrders/' + key.slice(0, cut) + '/' + key.slice(cut + 1), next);
     VO.rows = (VO.rows || []).map(x => (x.id === found.o.id && x.vendorCode === found.o.vendorCode
       ? Object.assign({ vendorCode: found.o.vendorCode }, next) : x));
   }
@@ -60643,6 +60891,47 @@ const voChannelWants = (channel, r) => {
   return channel === 'CPC Shopify' ? voSkuIsCpc(r.sku) : channel === 'Shopify' ? !voSkuIsCpc(r.sku) : true;
 };
 
+/** Place a vendor order through the R-one backend: one call, one transaction. Returns '' or the plain reason.
+ * The checks above already ran here (and the same-colour confirm() was answered yes, or there was nothing to ask). */
+async function voPlaceByBackend(base, c) {
+  const { G, code, vend, channel, svcRec, filler } = c;
+  const notes = String(G.notes != null ? G.notes : (($('vof_notes') || {}).value || '')).trim();
+  /* The server wants every line to say its kind and carry a line id; an older or uploaded line may lack either. */
+  let lines = VOF.lines.map((l, i) => Object.assign({}, l, {
+    kind: l && l.kind ? l.kind : VOF.kind,
+    lineId: l && typeof l.lineId === 'string' && l.lineId ? l.lineId : 'ln_' + Date.now() + '_' + i + Math.random().toString(36).slice(2, 6) }));
+  try { await ptNeed(PTG_ALL, { why: 'reserve', has: 'ob' }); lines = voStampOrders(lines, channel); } catch (e) { /* sent unstamped */ }
+  const requestId = 'vpo_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const r = await fetch(base + '/erp/action/place-vendor-order', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ idToken, requestId, vendorCode: code, channel, service: String(VOF.service || 'Block print'),
+        fillService: !!(svcRec && svcRec.fill), filler: svcRec && svcRec.fill ? filler : '', kind: VOF.kind, notes,
+        confirmDuplicate: VOF.kind === 'running', lines }) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+  /* The page's copy, as the old save builds it, under the server's number and id. */
+  const custom = voCustomRecs(VOF.lines);
+  if (typeof MDBX !== 'undefined' && Array.isArray(MDBX.custom)) Object.values(custom).forEach(r => MDBX.custom.push(r));
+  const order = { id: out.id, orderNo: out.orderNo, vendorCode: code, vendorName: vend.desc || vend.name || code,
+    service: String(VOF.service || 'Block print'), ...(channel ? { channel } : {}), orderType: VOF.kind, orderDate: voTodayDMY(),
+    status: 'Placed', ...(svcRec && svcRec.fill ? { filler } : {}), notes, lines,
+    createdBy: ME.email, createdAt: new Date().toISOString(), placeRequestId: requestId };
+  if (VOF.kind === 'cut') order.demandSource = 'bulk';
+  if (vend.email) VO.map[code] = { email: String(vend.email).toLowerCase(), name: vend.name || code };
+  if (!out.repeat) VO.rows = (VO.rows || []).concat(order);
+  VOF = { kind: VOF.kind, lines: [] };
+  renderVo();
+  $('voMsg').className = 'muted';
+  $('voMsg').textContent = out.message || `${out.orderNo} placed with ${order.vendorName}`;
+  $('voMsg').title = vend.email ? ''
+    : `${vend.name || code} has no email in the vendor master, so they cannot be given portal access until one is added.`;
+  return '';
+}
+
 async function voPlace(given) {
   /* GIVEN, the quick Give on the Order Console's totals (Ravi, 2026-09-25): the vendor and notes come in the call
    * rather than from the form; everything after — the checks, request or order, the write — is the same. */
@@ -60682,7 +60971,10 @@ async function voPlace(given) {
 
   /* NEW SKUs FOR A SHOPIFY ORDER JOIN THE CUSTOM SKUs LIST (2026-09-28), request or order alike. A refused write does
    * not stop the order: the SKU can still be added by hand. */
-  { const recs = voCustomRecs(VOF.lines);
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js). Only a direct
+   * order goes there — a request keeps its old path. On: the server writes the custom SKUs itself, in the same transaction. */
+  const voBackend = VOF.mode !== 'request' && typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  if (!voBackend) { const recs = voCustomRecs(VOF.lines);
     if (Object.keys(recs).length) { try { await ptPatch(recs); if (typeof MDBX !== 'undefined' && Array.isArray(MDBX.custom)) Object.values(recs).forEach(r => MDBX.custom.push(r)); } catch (e) { /* added by hand later */ } } }
   /* A FLOW ORDER'S PRINTING IS PPC'S (flow-core.js flowOwnsOrder, test link only): a line that would land on one is refused,
    * request or order alike, so one order never gets two printer orders. */
@@ -60703,6 +60995,7 @@ async function voPlace(given) {
   }
   /* And nobody without the right places an order directly, whatever the form was opened as. */
   if (!vrqCanApprove()) return VRQ_NO_APPROVE;
+  if (voBackend) return voPlaceByBackend(voBackend, { G, code, vend, channel, svcRec, filler });
 
   const now = new Date().toISOString();
   const order = {
