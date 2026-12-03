@@ -4027,7 +4027,7 @@ function cuGroupHtml(g) {
     : '<span style="color:var(--bad);font-weight:700">needs ' + m1(g.need) + ' m · only ' + m1(g.shelf) + ' m on the shelf · cannot go as a whole</span>';
   var over = g.fabric && ticked > g.shelf + 0.05 ? '<div style="font-size:11.5px;color:var(--bad)">' + m1(ticked) + ' m ticked, the shelf holds ' + m1(g.shelf) + ' m — untick lines first.</div>' : '';
   return '<tr class="cugrp" style="background:var(--soft)"><td class="frz" style="width:30px"><input type="checkbox" data-cugrp="' + esc(g.fabric) + '"' + (all ? ' checked' : '') + (g.can.length && fits ? '' : ' disabled')
-    + ' aria-label="Tick every line of ' + esc(g.fabric || 'no fabric') + ' that can go"></td><td class="tl" colspan="9"><b>' + esc(g.fabric || 'No fabric') + '</b> <span class="muted">· ' + plural(g.rows.length, 'line') + '</span> &nbsp; ' + say + over + '</td></tr>';
+    + ' aria-label="Tick every line of ' + esc(g.fabric || 'no fabric') + ' that can go"></td><td class="tl" colspan="9" style="text-align:left"><b>' + esc(g.fabric || 'No fabric') + '</b> <span class="muted">· ' + plural(g.rows.length, 'line') + '</span> &nbsp; ' + say + over + '</td></tr>';
 }
 /** The lines under the filters on screen: board, date range, printer, search. */
 function cuFiltered(all) {
@@ -4102,30 +4102,33 @@ function cuMake() {
     review: { note: '' }, after: function () { UI.cuSel = {}; if (UI.tab === 'inv') render(); } };
   flowShReviewOpen();
 }
-/* the filters and ticks of the custom list */
-document.addEventListener('change', function (ev) {
-  var t = ev.target; if (!t || !t.getAttribute || UI.invView !== 'custom') return;
-  var f = t.getAttribute('data-cuf');
-  if (f) { UI[f] = t.value; render(); return; }
-  var grp = t.getAttribute('data-cugrp');
-  if (grp !== null) {
-    var every = cuLines(); if (!every) return;
-    cuFiltered(every).forEach(function (c) { if (c.fabric === grp && !cuWhyNot(c)) { if (t.checked) UI.cuSel[c.ln.key] = true; else delete UI.cuSel[c.ln.key]; } });
-    render(); return;
-  }
-  var one = t.getAttribute('data-cusel');
-  if (one) { if (t.checked) UI.cuSel[one] = true; else delete UI.cuSel[one]; render(); return; }
-  if (t.getAttribute('data-cuall')) {
-    var all = cuLines(); if (!all) return;
-    cuFiltered(all).forEach(function (c) { if (!cuWhyNot(c)) { if (t.checked) UI.cuSel[c.ln.key] = true; else delete UI.cuSel[c.ln.key]; } });
-    render();
-  }
-});
-document.addEventListener('click', function (ev) {
-  var t = ev.target && ev.target.closest ? ev.target.closest('[data-cumake],[data-cuclear]') : null; if (!t || UI.invView !== 'custom') return;
-  if (t.getAttribute('data-cuclear')) { UI.cuFrom = ''; UI.cuTo = ''; UI.cuPrn = ''; render(); return; }
-  cuMake();
-});
+/** The filters, ticks and Make challan of the custom list. Wired from open() with the rest of the desk: the desk's "document" is its
+ *  shadow root, which does not exist while this file loads, so a listener added at load was dropped and none of these worked (found 3 Dec). */
+function wireCustomOrders() {
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t || !t.getAttribute || UI.invView !== 'custom') return;
+    var f = t.getAttribute('data-cuf');
+    if (f) { UI[f] = t.value; render(); return; }
+    var grp = t.getAttribute('data-cugrp');
+    if (grp !== null) {
+      var every = cuLines(); if (!every) return;
+      cuFiltered(every).forEach(function (c) { if (c.fabric === grp && !cuWhyNot(c)) { if (t.checked) UI.cuSel[c.ln.key] = true; else delete UI.cuSel[c.ln.key]; } });
+      render(); return;
+    }
+    var one = t.getAttribute('data-cusel');
+    if (one) { if (t.checked) UI.cuSel[one] = true; else delete UI.cuSel[one]; render(); return; }
+    if (t.getAttribute('data-cuall')) {
+      var all = cuLines(); if (!all) return;
+      cuFiltered(all).forEach(function (c) { if (!cuWhyNot(c)) { if (t.checked) UI.cuSel[c.ln.key] = true; else delete UI.cuSel[c.ln.key]; } });
+      render();
+    }
+  });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-cumake],[data-cuclear]') : null; if (!t || UI.invView !== 'custom') return;
+    if (t.getAttribute('data-cuclear')) { UI.cuFrom = ''; UI.cuTo = ''; UI.cuPrn = ''; render(); return; }
+    cuMake();
+  });
+}
 /** What PPC's demand asks of this fabric: 'short' (greige to order), 'ok' (covered, or covered by what is on its way),
  *  or 'none' (PPC does not need it). */
 function invNeedState(r) {
@@ -6423,7 +6426,7 @@ function gdSendToPrinter(fabric) {
     if (GD_STATE !== 'ok') { $('lmPane').innerHTML = '<div class="card" style="color:#b91c1c">The Greige Desk could not be read just now (' + esc(GD_STATE.replace(/^err: /, '')) + '). Nothing was changed. Open it again in a moment.</div>'; return; }
     lmLoad();
     if (typeof gdLinkMasters === 'function') gdLinkMasters();   // the Master Data's fabrics and vendors, read fresh each time
-    if (!GD_WIRED) { GD_WIRED = true; wireShell(); wirePurchaseOrders(); wireInventory(); wireLedger(); wireMasterData(); wireEntry(); wireUsersRfd(); wireCutToSize(); wireDateAsks(); wireGd(); }
+    if (!GD_WIRED) { GD_WIRED = true; wireShell(); wirePurchaseOrders(); wireInventory(); wireCustomOrders(); wireLedger(); wireMasterData(); wireEntry(); wireUsersRfd(); wireCutToSize(); wireDateAsks(); wireGd(); }
     render();
     /* the priorities for the cutting and transit lists; the desk redraws when they are in */
     if (typeof flowPriLoad === 'function') flowPriLoad().then(render);

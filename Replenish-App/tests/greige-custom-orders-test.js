@@ -19,7 +19,9 @@ const mk = (rows, ready) => {
   const dm = fs.readFileSync(__dirname + '/../src/app/flow/flow-demand.js', 'utf8');
   vm.runInContext(dm.slice(dm.indexOf('const flowIsShpOrder'), dm.indexOf('function flowRfdCover(')), ctx);
   vm.runInContext("var UI_ = UI; function render() { calls.rendered = (calls.rendered || 0) + 1; }", ctx);
-  vm.runInContext(src.slice(src.indexOf('var CU_BOARDS'), b), ctx); return ctx;
+  vm.runInContext(src.slice(src.indexOf('var CU_BOARDS'), b), ctx);
+  ctx.loadedWith = Object.keys(listeners).length;   // listeners added while the file loads: the real desk drops these
+  vm.runInContext('wireCustomOrders()', ctx); return ctx;
 };
 const R = (no, key, qty, o) => ({ r: Object.assign({ orderNo: no, sku: 'S-' + key, qty, orderDate: '2026-11-2' + key.slice(1), prn: 'p1', prnName: 'RBP-Bagru' }, o || {}), s: { key, route: 'print', plan: { fabric: { name: key === 'k5' ? 'Percale' : 'Sheeting 62' } } } });
 let ok = 0; const t = (c, m) => { assert(c, m); ok++; };
@@ -53,6 +55,7 @@ t(!/data-cugrp/.test(vm.runInContext("UI.cuPrn=''; cuHtml()", c)), 'no printer p
 vm.runInContext("UI.cuPrn='p1'", c); h = vm.runInContext('cuHtml()', c);
 t(/data-cugrp="Sheeting 62"/.test(h) && /data-cugrp="Percale"/.test(h) && h.indexOf('data-cugrp="Sheeting 62"') < h.indexOf('data-cusel="k1"'), 'a printer picked: each fabric has its own header row, lines under it');
 t(/8.0 m needed · 20.0 m on the shelf · enough/.test(h), 'the header says the metres needed against the shelf: enough');
+t(/<tr class="cugrp"[^]*?colspan="9" style="text-align:left"/.test(h), 'the fabric header starts at the left: the table centres its cells, which put it off screen (3 Dec)');
 t(/nothing here can go yet/.test(h) && /data-cugrp="Percale"[^>]* disabled/.test(h), 'a fabric with no line that can go: said, and its tick is off');
 c.listeners.change({ target: { getAttribute: k => (k === 'data-cugrp' ? 'Sheeting 62' : null), checked: true } });
 t(Object.keys(vm.runInContext('UI.cuSel', c)).join() === 'k1', 'one tick for the whole fabric ticks its lines that can go (p1 only: k2 is another printer)');
@@ -68,6 +71,16 @@ vm.runInContext('cuMake()', c); t(c.calls.review === before && /Sheeting 62: 8.0
 c.flowRfdStock = n => ({ 'Sheeting 62': 20 }[n] || 0); vm.runInContext('cuMake()', c);
 t(c.calls.review === before + 1, 'with enough on the shelf the same ticks go through to the review');
 t(/Loading the custom orders/.test(vm.runInContext('cuHtml()', mk([], false))), 'loading state');
+// ---- the filters and ticks are wired when the desk opens, not while the file loads (3 Dec: the printer filter did nothing on the test site) ----
+t(c.loadedWith === 0, 'no Custom orders listener is added while the file loads: the desk has no page yet and would drop it');
+const open = src.slice(src.indexOf('async function open(tab)'), src.indexOf('render();', src.indexOf('async function open(tab)')));
+t(/wireCustomOrders\(\)/.test(open), 'the desk wires the Custom orders filters and ticks when it opens');
+t(!/^(window\.)?document\.addEventListener/m.test(src), 'no listener anywhere in the desk is added at load, outside a wire step');
+const c3 = mk(rows, true); vm.runInContext("UI.cuPrn=''", c3); const drawn = c3.calls.rendered || 0;
+c3.listeners.change({ target: { getAttribute: k => (k === 'data-cuf' ? 'cuPrn' : null), value: 'p1' } });
+t(vm.runInContext('UI.cuPrn', c3) === 'p1' && c3.calls.rendered === drawn + 1, 'picking a printer sets the filter and redraws');
+c3.listeners.click({ target: { closest: () => ({ getAttribute: k => (k === 'data-cuclear' ? '1' : null) }) } });
+t(vm.runInContext('UI.cuPrn', c3) === '', 'Clear filters clears the printer');
 // the tick of one fabric ticks that fabric only, not the printer's other fabrics
 const k6 = R('SHP-5', 'k6', 1); k6.s.plan.fabric.name = 'Percale';
 const c2 = mk([R('SHP-7862', 'k1', 4), k6], true); vm.runInContext("UI.cuPrn='p1'", c2); vm.runInContext('cuHtml()', c2);
