@@ -13,7 +13,7 @@
  *   5. the number comes from the counter (core.next_no 'VPO' — the same one approve-vendor-order uses): VPO-YYMMDD-NNN
  *   6. custom SKUs, the order and the vendor's login are written with compare-and-set: anything changed in between,
  *      or any failure, and NOTHING is saved
- * Repeat-safe: the order carries placeRequestId; the same request again finds it and writes nothing.
+ * Repeat-safe: the order carries placeRequestId; the same request from the same person (createdBy) again finds it and writes nothing.
  *
  * Still on the page (it needs the whole order book): stamping the cut lines with the sales orders they are for
  * (voStampOrders → forOrders) and the "Production flow order" refusal. The page sends its stamped lines; the server keeps
@@ -201,7 +201,8 @@ export async function placeVendorOrder(email: string, x: PlaceVoInput, d: PlaceV
   if (!p || p.vendor || !(p.admin || p.vreqApprove)) throw new Error(NO_PLACE_RIGHT);
   const code = String(x.vendorCode).trim();
   const now = d.now(), nowIso = new Date(now).toISOString(), day = istDay(now);
-  // 3 Dec review: the id's tail comes from the request (no Math.random) — the same request always aims at the same id
+  // 3 Dec review: the id's tail comes from the request (no Math.random). The id still carries the time, so a repeat does
+  // NOT aim at the same id — repeat-safety comes from placeRequestId + createdBy (below), not from the id.
   const rqKey = requestKey(email, 'place-vendor-order', x.requestId);
   const rand = d.rand || (() => rqKey.slice(0, 5).padEnd(5, '0'));
 
@@ -209,7 +210,7 @@ export async function placeVendorOrder(email: string, x: PlaceVoInput, d: PlaceV
     const t = txKit(sql);
     const get = (path: string) => t.get(path);
     const cas = (path: string, expect: unknown, next: unknown) => t.cas(path, expect, next);
-    await t.lock('place-vendor-order|' + x.requestId);     // the same request twice at once: the second sees the first's order
+    await t.lock('place-vendor-order|' + rqKey);           // the same person's same request twice at once: the second sees the first's order
     const changed = () => new Error('Something on this order was changed by someone else just now — nothing was saved. Press Refresh and try again.');
 
     const vend = listOf(await get('pt_masters/vendor')).find(v => v.active !== false && String(v.code) === code);
@@ -220,7 +221,7 @@ export async function placeVendorOrder(email: string, x: PlaceVoInput, d: PlaceV
     // 3 Dec (speed): the whole register is read ONCE and the vendor's own orders taken from it — reading
     // pt_vendorOrders/<code> first and then pt_vendorOrders again built the same big register twice
     const all = await get('pt_vendorOrders');
-    const before = listOf((all as any)?.[code]).find(o => o.placeRequestId === x.requestId);
+    const before = listOf((all as any)?.[code]).find(o => o.placeRequestId === x.requestId && low(o.createdBy) === low(email));   // tied to the person who placed it
     if (before) return { ok: true as const, orderNo: String(before.orderNo), id: String(before.id), vendor: vname, lines: linesOf(before).length,
       noEmail: !vend.email, repeat: true, message: `${before.orderNo} was already placed with ${vname} — nothing saved twice.` };
 

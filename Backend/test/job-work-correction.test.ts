@@ -183,3 +183,33 @@ test('REJECT needs a note; CLOSE records the pay difference on the request only'
   assert.equal(db.store['pt_baseData/b1'].receivedPieces, 4);            // the entry is left as it is
   assert.deepEqual(jwcMoney({ kind: 'delete' }, row(), []), { pcs: -4, rate: 0, amount: -0, oldRecv: 4, newRecv: 0 });
 });
+
+test('a completed entry (pt_baseDone/<day>/<id>) is found and patched where it lives, its day _ver moved', async () => {
+  const done = row({ receivedPieces: 10, pendingPieces: 0, frozen: true, receivingDate: '01/12/2026, 18:00' });
+  const db = fakeDb({ 'pt_baseDone/2026-12-01/b1': done, 'pt_baseDone/_ver/2026-12-01': 111, 'pt_baseDone/_ver/2026-11-30': 99,
+    'pt_jwCorrReqs/jwc_q1': pend({ snapshot: done, change: { receivedPieces: '9', rejectionPieces: '1', rejWhy: 'Stain' } }) });
+  await jobWorkCorrection('boss@x.com', { requestId: RID, op: 'approve', id: 'jwc_q1' }, deps(db));
+  assert.equal(db.store['pt_baseData/b1'], undefined);                 // never written to the open part
+  const r = db.store['pt_baseDone/2026-12-01/b1'];
+  assert.deepEqual([r.receivedPieces, r.rejectionPieces], [9, 1]);
+  assert.equal(db.store['pt_baseDone/_ver/2026-12-01'], NOW);
+  assert.equal(db.store['pt_baseDone/_ver/2026-11-30'], 99);
+  assert.equal(db.store['pt_jwCorrReqs/jwc_q1'].status, 'approved');
+});
+
+test('a completed entry is found through _ver when the snapshot names no day; ASK finds it too', async () => {
+  const done = row({ receivedPieces: 10, pendingPieces: 0, frozen: true, receivingDate: '30/11/2026, 18:00' });
+  const db = fakeDb({ 'pt_baseDone/2026-11-30/b1': done, 'pt_baseDone/_ver/2026-11-30': 5 });
+  const a = await jobWorkCorrection('staff@x.com', { requestId: RID, op: 'ask', rowId: 'b1', why: 'w', change: { remarks: 'x' } }, deps(db));
+  assert.equal(a.repeat, false);
+  db.store['pt_jwCorrReqs/' + a.id].snapshot = {};
+  await jobWorkCorrection('boss@x.com', { requestId: RID, op: 'approve', id: a.id }, deps(db));
+  assert.equal(db.store['pt_baseDone/2026-11-30/b1'].remarks, 'x');
+  assert.equal(db.store['pt_baseDone/_ver/2026-11-30'], NOW);
+});
+
+test('an entry in neither part is still refused as deleted', async () => {
+  const db = fakeDb({ 'pt_baseDone/_ver/2026-11-30': 5, 'pt_jwCorrReqs/jwc_q1': pend() });
+  await assert.rejects(jobWorkCorrection('boss@x.com', { requestId: RID, op: 'approve', id: 'jwc_q1' }, deps(db)), /has been deleted/);
+  assert.equal(db.commits(), 0);
+});

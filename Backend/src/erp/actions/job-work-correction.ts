@@ -99,7 +99,10 @@ function ptNumErr(raw: unknown, label: string, zeroOk: boolean): string {
   if (n === 0 && !zeroOk) return `${label} must be more than 0.`;
   return '';
 }
-const dayWords = (t: string) => { const [y, m, d] = t.split('-'); return `${d}/${m}/${y}`; };
+const BASE_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** "DD/MM/YYYY, HH:MM" → "YYYY-MM-DD" (job-work-split.js baseDayOf); '' when it is not such a stamp. */
+export const baseDayOf = (s: unknown) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s ?? '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
+const dayWords =(t: string) => { const [y, m, d] = t.split('-'); return `${d}/${m}/${y}`; };
 function ptDateErr(ds: unknown, label: string, today: string): string {
   const t = String(ds == null ? '' : ds).trim().slice(0, 10);
   if (!t) return '';
@@ -321,6 +324,30 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
     };
     const cas = async (path: string, _read: unknown, next: unknown) =>
       String((await sql.query('select core.rt_cas($1, $2::jsonb, $3::jsonb) as r', [path, JSON.stringify(raw.has(path) ? raw.get(path) : null), JSON.stringify(next ?? null)]))[0]?.r ?? '');
+    /* Where the entry lives, as the page finds it (job-work-split.js baseReadAll / baseRoutePath): pt_baseData/<id> when it
+     * is there (the open part wins), else the completed part pt_baseDone/<day>/<id>. The day is tried first from the
+     * entry's receivingDate (the day it was moved under, baseDayOf), then every day listed in pt_baseDone/_ver. */
+    const findRow = async (rowId: string, hint?: unknown): Promise<{ path: string; r: any; day: string } | null> => {
+      const open = await get('pt_baseData/' + rowId);
+      if (open && typeof open === 'object') return { path: 'pt_baseData/' + rowId, r: open, day: '' };
+      const days: string[] = [];
+      const h = baseDayOf(hint);
+      if (h) days.push(h);
+      const ver = await get('pt_baseDone/_ver');
+      for (const k of Object.keys(ver && typeof ver === 'object' ? ver : {}).sort().reverse()) if (BASE_DAY.test(k) && !days.includes(k)) days.push(k);
+      for (const day of days) {
+        const path = `pt_baseDone/${day}/${rowId}`, v = await get(path);
+        if (v && typeof v === 'object') return { path, r: v, day };
+      }
+      return null;
+    };
+    /* A write to a completed entry moves that day's _ver, as the page's ptPatch (baseRouteUpdates) does. */
+    const bumpDay = async (day: string) => {
+      if (!day) return;
+      const vp = 'pt_baseDone/_ver/' + day;
+      const cur = await get(vp);
+      if (await cas(vp, cur, nowMs) === 'changed') throw new Error('The completed entries of ' + day + ' ' + CHANGED);
+    };
     const lookups = async (r: any, change: any) => {
       const need = jwcNeeds(r, change);
       let skuMaster: SkuMaster | null | undefined, capErr: string | undefined;
@@ -332,7 +359,7 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
     /* ---------------- ASK ---------------- */
     if (x.op === 'ask') {
       const rowId = String(x.rowId);
-      const r: any = await get('pt_baseData/' + rowId);
+      const r: any = (await findRow(rowId))?.r ?? null;
       if (!r || typeof r !== 'object') throw new Error('That entry is gone — press Refresh.');
       // this very request was already saved (whatever has happened to it since): hand it back, write nothing
       const mine: any = await get('pt_jwCorrReqs/' + askId);
@@ -391,7 +418,7 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
 
     if (x.op === 'close') {
       if (q.by === email && !admin) throw new Error('You asked for this change — somebody else has to close it.');
-      const r: any = q.rowId && KEY_OK.test(String(q.rowId)) ? await get('pt_baseData/' + q.rowId) : null;
+      const r: any = q.rowId && KEY_OK.test(String(q.rowId)) ? ((await findRow(String(q.rowId), q.snapshot?.receivingDate))?.r ?? null) : null;
       let L: any[][];
       try { L = rateRows(await get('pt_rateList')); }
       catch (e) { throw new Error('The job work rates could not be read, so the debit cannot be worked out: ' + ((e as Error).message || e)); }
@@ -410,9 +437,9 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
     if (Object.keys(q.change || {}).some(k => JWC_ADMIN_ONLY.includes(k)) && !admin)
       throw new Error('It changes the SKU or a date, which only an admin may change — an admin has to approve it.');
     if (!KEY_OK.test(String(q.rowId || ''))) throw new Error('The entry it is about has been deleted — reject the request.');
-    const rPath = 'pt_baseData/' + q.rowId;
-    const r: any = await get(rPath);
-    if (!r || typeof r !== 'object') throw new Error('The entry it is about has been deleted — reject the request.');
+    const found = await findRow(String(q.rowId), q.snapshot?.receivingDate);
+    if (!found) throw new Error('The entry it is about has been deleted — reject the request.');
+    const rPath = found.path, r: any = found.r;
     const rowId = String(r.id ?? q.rowId);
     if (!d.qcTook) throw new Error('What QC has taken off this entry cannot be read on this server yet — nothing was saved.');
     const took = ptNum(await d.qcTook(sql, rowId));
@@ -423,6 +450,7 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
       if (!d.recycle) throw new Error('Deleting an entry is not switched on on this server yet — nothing was deleted.');
       await d.recycle(sql, rPath, r);
       if (await cas(rPath, r, null) === 'changed') throw new Error('The entry ' + CHANGED);
+      await bumpDay(found.day);
       for (const path of ['pt_accLedger/acc_auto_' + rowId, 'pt_fabInvLedger/fab_ruf_' + rowId]) {
         const v = await get(path);                     // a ledger line that was never posted is simply nothing to delete
         if (v != null && await cas(path, v, null) === 'changed') throw new Error('The stock ledger ' + CHANGED);
@@ -440,6 +468,7 @@ export async function jobWorkCorrection(email: string, x: JwcInput, d: JwcDeps):
     const next = Object.assign(plan.next, { editedBy: email, editedAt: nowIso, correctedBy: q.by, correctionId: id });
     const done = { ...q, status: 'approved', answeredBy: email, answeredAt: nowIso };
     if (await cas(rPath, r, next) === 'changed') throw new Error('The entry ' + CHANGED);
+    await bumpDay(found.day);
     if (await cas(qPath, q, done) === 'changed') throw new Error('The request ' + CHANGED);
     return { ok: true as const, op: x.op, id, repeat: false };
   }, email);

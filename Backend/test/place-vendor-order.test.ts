@@ -101,6 +101,20 @@ test('the same request again does not make a second order', async () => {
   assert.equal(Object.keys(db.at('pt_vendorOrders/V1')).length, 1);
 });
 
+test('the repeat check is tied to the person: another person\'s order with the same requestId is not taken as a repeat', async () => {
+  const start = clone(START);
+  start.pt_vendorOrders.V1 = { vpo_other: { id: 'vpo_other', orderNo: 'VPO-261202-009', status: 'Placed', orderType: 'cut', service: 'Stitching',
+    createdBy: 'other@x.com', placeRequestId: base.requestId, lines: [] } };
+  const db = fakeDb(start);
+  const x = { ...base, service: 'Stitching', lines: [cut('CUS-1', 2)] } as any;
+  const a = await placeVendorOrder('boss@x.com', x, deps(db));
+  assert.equal(a.repeat, false);
+  assert.notEqual(a.id, 'vpo_other');
+  assert.equal(Object.keys(db.at('pt_vendorOrders/V1')).length, 2);
+  const b = await placeVendorOrder('boss@x.com', x, deps(db));          // the same person's repeat still finds their own
+  assert.deepEqual([b.repeat, b.id], [true, a.id]);
+});
+
 test('rights: a vendor login, or staff without the right, is refused like the page (VRQ_NO_APPROVE)', async () => {
   const db = fakeDb(START);
   const x = { ...base, lines: [cut('CUS-1', 1)] } as any;
