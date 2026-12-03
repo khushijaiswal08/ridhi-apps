@@ -33,6 +33,7 @@ import { livePageSource } from './erp/deployed-page.ts';
 import { RegistersCache } from './erp/registers-cache.ts';
 import { SOURCES, CONSOLE_SOURCES } from './erp/order-alerts.ts';
 import { OrderLinesService } from './erp/order-lines.ts';
+import { makeAlerter, isHealthy } from './lib/alerts.ts';
 
 const env = processEnv;
 const log = (line: object) => console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
@@ -45,8 +46,23 @@ if (!env('SUPABASE_SERVICE_KEY')) {
 const db = new Db(SUPABASE_URL, env('SUPABASE_SERVICE_KEY'), 'backend');
 const unverifiedSeen = new Map<string, number>();   // sign-ins with an unverified email, last reported (EMAIL_VERIFIED)
 const pgdb = pgFromEnv(env);   // direct database link for all-or-nothing saves (DATABASE_URL in .env)
-let dbCheck: object = { ok: false, error: 'DATABASE_URL is not set' };
-const checkDb = async () => { if (pgdb) dbCheck = await pgdb.ping(); };
+// optional TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID: alerts go to Telegram; without them they are only logged
+const sendAlert = makeAlerter({ env, log });
+// public health shows only ok + ms; the error text goes to the log
+let dbCheck: { ok: boolean; ms?: number } = { ok: false };
+let dbLastOkAt: number | null = null;
+let dbWasOk: boolean | null = null;
+const checkDb = async () => {
+  if (!pgdb) return;
+  let r: { ok: boolean; ms: number; error?: string };
+  try { r = await pgdb.ping(); } catch (e) { r = { ok: false, ms: 0, error: String((e as Error)?.message || e) }; }
+  dbCheck = { ok: r.ok, ms: r.ms };
+  if (r.ok) dbLastOkAt = Date.now();
+  else log({ warn: 'database ping failed', error: String(r.error || '').slice(0, 200) });
+  if (dbWasOk === true && !r.ok) void sendAlert('R-one backend: database link is failing');
+  if (dbWasOk === false && r.ok) void sendAlert('R-one backend: database link recovered');
+  dbWasOk = r.ok;
+};
 await checkDb();
 setInterval(checkDb, 60_000).unref();
 const gateway = async () => new AmazonGateway({ env, limiter: new DbLimiter(db), controls: await loadControls(db) });
@@ -55,10 +71,14 @@ const startedAt = new Date().toISOString();
 
 /* ORDER ALERT LIST (jobs/order-alerts-job.ts): scheduled only when ALERTS_JOB is 'dry' or 'write' and the database link is
  * there. Off by default. 'write' changes live ERP data: never set it without Umesh's yes. */
-const alertsMode = alertsModeOf(env('ALERTS_JOB'));
+/* THE TEST SERVER (3 Dec): TIMERS=off = no timed jobs at all, no order-alert job, and never the durable queue (its
+ * schema is shared with the live server). Only ONE server may run the timers — the live one; a second copy (the test
+ * server on `dev`) answers requests and nothing else. */
+const timersOff = env('TIMERS') === 'off';
+const alertsMode = timersOff ? 'off' : alertsModeOf(env('ALERTS_JOB'));
 const linesOn = env('ORDER_LINES') === 'on';
 const jobs = { ...JOBS };
-const timerList = [...TIMERS];
+const timerList = timersOff ? [] : [...TIMERS];
 const fsPath = (rel: string) => new URL(rel, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 // ONE copy of the registers and ONE live-page source, shared by the alert job and the Order Console read
 const erpCache = pgdb && (alertsMode !== 'off' || linesOn)
@@ -88,7 +108,8 @@ const runAtStart = env('RUN_AT_START') !== 'no';
 let timers: string[];
 let queueStats: () => object;
 const dbUrl = env('DATABASE_URL') || env('SUPABASE_DB_URL');
-if (env('QUEUE') === 'durable' && dbUrl) {
+if (timersOff) log({ msg: 'TIMERS=off: no timed jobs on this server (a test server)' });
+if (env('QUEUE') === 'durable' && dbUrl && !timersOff) {
   const pq = new PgQueue(dbUrl, runOne, qOpts);
   await pq.start();
   timers = await pq.startTimers(timerList, { runAtStart, log });
@@ -106,6 +127,16 @@ if (env('QUEUE') === 'durable' && dbUrl) {
   queueStats = () => ({ durable: false, ...lq.stats() });
 }
 
+// alert when the queue's failed count goes up (checked every 30 s; counts start at this process's start)
+let lastFailed = 0;
+setInterval(() => {
+  try {
+    const failed = Number((queueStats() as { failed?: unknown }).failed) || 0;
+    if (failed > lastFailed) void sendAlert(`R-one backend: job queue failed count rose to ${failed}`);
+    lastFailed = Math.max(lastFailed, failed);
+  } catch { /* never let the watcher stop the server */ }
+}, 30_000).unref();
+
 const port = Number(env('PORT')) || 8080;
 const host = env('HOST') || '127.0.0.1';
 await startServer({
@@ -121,7 +152,11 @@ await startServer({
   orderLines,
   // all-or-nothing actions (due receive) run as the signed-in person over the direct link; off without DATABASE_URL
   erpTx: pgdb ? (work, email) => pgdb.tx(work, email) : undefined,
-  health: () => ({ startedAt, timers, queue: queueStats(), database: dbCheck }),
+  health: () => {
+    const queue = queueStats();
+    const ok = isHealthy({ dbConfigured: !!pgdb, lastOk: dbCheck.ok, lastOkAt: dbLastOkAt, now: Date.now() });
+    return { ok, startedAt, timers, queue, database: pgdb ? dbCheck : { ok: false, configured: false } };
+  },
 }, port, host);
 
 log({ msg: `R-one backend running on http://${host}:${port}`, timers, check: `http://${host}:${port}/health` });
