@@ -39,7 +39,8 @@ const PPCH_VERB = {
 // Steps made by Amazon's own record, not a person.
 const PPCH_SYS = new Set(['seen-at-amazon']);
 // The change types (chips and the filter): key, label, the chip colour Search Term Analysis already has.
-const PPCH_KINDS = [['bid', 'Bid', 'reduce'], ['neg', 'Negative', 'neg'], ['pause', 'Pause', 'pause'], ['kw', 'New keyword', 'exact'], ['plc', 'Placement', 'review']];
+const PPCH_KINDS = [['bid', 'Bid', 'reduce'], ['neg', 'Negative', 'neg'], ['pause', 'Pause', 'pause'], ['kw', 'New keyword', 'exact'], ['plc', 'Placement', 'review'],
+  ['stock', 'Stock (Inventory Guard)', 'pause'], ['daypart', 'Dayparting', 'review']];
 const PPCH_REACHED = ['done', 'applied', 'undone'];
 const PPCH_WAITING = ['review', 'approved', 'exported', 'applying', 'failed'];
 // Formatters made once.

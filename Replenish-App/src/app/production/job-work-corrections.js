@@ -95,8 +95,60 @@ function jwCorrDiff(r, change) {
   return out;
 }
 
+/* NEW BACKEND SWITCH (3 Dec, off by default): only when localStorage 'erpBackend' is set does a save go to
+ * POST <erpBackend>/erp/action/job-work-correction; the server checks the rights and writes in one transaction.
+ * Off → the old saves below run exactly as before. Returns '' on success or the server's plain error. */
+function jwCorrBackendUrl() {
+  if (typeof flowBackendUrl === 'function') return flowBackendUrl();
+  try { return String(localStorage.getItem('erpBackend') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+}
+/* Only the keys the server takes (the 8 fields, rejWhy, rejNote), as text/number/null — anything else is left out. */
+function jwCorrSendChange(change) {
+  const out = {};
+  const keys = JWC_FIELDS.map(f => f[0]).concat(['rejWhy', 'rejNote']);
+  keys.forEach(k => {
+    const v = change && typeof change === 'object' ? change[k] : undefined;
+    if (v === undefined) return;
+    out[k] = v === null || typeof v === 'string' || typeof v === 'number' ? v : String(v);
+  });
+  return out;
+}
+async function jwCorrByBackend(base, input) {
+  const requestId = 'jwc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = typeof auth !== 'undefined' && auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const lineHold = typeof lineHoldOn === 'function' ? !!lineHoldOn() : false;
+    const r = await fetch(base + '/erp/action/job-work-correction', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(Object.assign({}, input, { idToken, requestId, lineHold })) });
+    out = await r.json();
+  } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+  if (!out || !out.ok) return 'Not saved: ' + ((out && out.error) || 'the backend did not answer.');
+  /* the server wrote the request (and, on approve, the entry) in the page's own shape: read them back fresh */
+  if (input.op === 'approve') {
+    const q = (JWC.rows || {})[input.id], rid = q && q.rowId;
+    if (rid && q.kind === 'delete') {
+      PT.base = (PT.base || []).filter(x => x && x.id !== rid);
+      if (typeof ACC !== 'undefined' && ACC && ACC.ledger) { ACC.ledger = ACC.ledger.filter(x => x._id !== 'acc_auto_' + rid); if (typeof PTE !== 'undefined') PTE.accLedger = ACC.ledger; }
+      else if (typeof PTE !== 'undefined' && PTE.accLedger) PTE.accLedger = PTE.accLedger.filter(x => x._id !== 'acc_auto_' + rid);
+      if (typeof FAB !== 'undefined' && FAB && FAB.rows) FAB.rows = FAB.rows.filter(x => x._id !== 'fab_ruf_' + rid);
+    } else if (rid) {
+      try {
+        const v = await ptGet('pt_baseData/' + rid);
+        if (v && typeof v === 'object') PT.base = (PT.base || []).map(x => (x && x.id === rid ? Object.assign({ _key: rid }, v) : x));
+      } catch (e) { /* the saved entry shows after Refresh */ }
+    }
+  }
+  try { await jwCorrLoad(); } catch (e) { /* saved on the server; the list shows it after Refresh */ }
+  if (typeof jwCorrBadge === 'function') jwCorrBadge();
+  return '';
+}
+
 async function jwCorrAsk(rowId, change, why, kind) {
   if (!(ME.tabs || []).includes('pbase')) return 'This screen is not open to your account.';
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'ask', rowId, change: jwCorrSendChange(change), why: String(why || ''), ...(kind === 'delete' ? { kind: 'delete' } : {}) }); }
   const r = (PT.base || []).find(x => x && x.id === rowId);
   if (!r) return 'That entry is gone — press Refresh.';
   if (!String(why || '').trim()) return 'Say what is wrong — the person approving it has to know.';
@@ -129,6 +181,8 @@ async function jwCorrAsk(rowId, change, why, kind) {
 /** Approve: the row is changed and the request closed in ONE write. */
 async function jwCorrApprove(id) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'approve', id }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   /* Nobody approves their own request, or asking would be a way round the Edit box's limits. */
@@ -180,6 +234,8 @@ async function jwCorrApprove(id) {
 
 async function jwCorrReject(id, note) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'reject', id, note: String(note || '') }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   if (!String(note || '').trim()) return 'Say why it is refused — the person who asked will see it.';
@@ -219,6 +275,8 @@ function jwCorrMoney(q, r, L) {
 }
 async function jwCorrClose(id) {
   if (!ptCanEdit()) return PT_NO_EDIT;
+  { const backend = jwCorrBackendUrl();
+    if (backend) return jwCorrByBackend(backend, { op: 'close', id }); }
   const q = (JWC.rows || {})[id];
   if (!q || q.status !== 'pending') return 'That request has already been answered.';
   if (q.by === ME.email && !ME.admin) return 'You asked for this change — somebody else has to close it.';

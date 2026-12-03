@@ -14669,7 +14669,8 @@ function packFbaOptions() {
   }).join("");
 }
 /** The packing list of an FBA list, holding the list's SKUs and pieces as they are now: { p } or { err }.
- * head: { title, invoice, handoverTo }, used when it is made. */
+ * head: { title, invoice, handoverTo }. The title is used when it is made; an invoice or handover given (not undefined) is
+ * also put on one already made, so a packer who opens it again can still fill them (Ravi, 2 Dec). */
 async function packFbaSession(listId, head) {
   const blocked = packFbaBlocked();
   if (blocked) return { err: blocked };
@@ -14681,8 +14682,9 @@ async function packFbaSession(listId, head) {
     if (had.exists()) {
       const saved = Object.assign({ id }, had.data());
       const scan = Object.assign({}, saved.scan, { plan: lines, packed: packFbaPackedOf(saved, listId) });
-      const p = Object.assign({}, saved, { account: open.account, scan });
-      PK = [p].concat(PK.filter((x) => x.id !== id));
+      const p = packFbaWithHead(Object.assign({}, saved, { account: open.account, scan }), head);
+      if (packFbaHeadChanged(saved, p)) await savePkOne(p);
+      else PK = [p].concat(PK.filter((x) => x.id !== id));
       return { p };
     }
     const p = {
@@ -14703,6 +14705,34 @@ async function packFbaSession(listId, head) {
     return { p };
   } catch (e) {
     return { err: "Could not open the packing list of this FBA list: " + (e.message || e) + " — try again." };
+  }
+}
+/** A copy of the packing list with the invoice and handover typed at Start; a box not offered (undefined) leaves it as saved. */
+function packFbaWithHead(p, head) {
+  const out = Object.assign({}, p, { scan: Object.assign({}, p.scan) });
+  if (head.invoice !== undefined) out.invoice = String(head.invoice).trim();
+  if (head.handoverTo !== undefined) out.scan.handoverTo = String(head.handoverTo).trim();
+  return out;
+}
+const packFbaHeadChanged = (saved, p) => (saved.invoice || "") !== (p.invoice || "")
+  || ((saved.scan || {}).handoverTo || "") !== (p.scan.handoverTo || "");
+/** The packing list of an FBA list follows its shipment: Completed ("done") when the list ships, In progress again when the
+ * shipment is undone (Ravi, 2 Dec: shipped lists stayed In progress). The shipment is saved by then, so a failure is said,
+ * never thrown, with a console line: '' or the sentence to show. */
+async function packFbaMarkStatus(listId, status) {
+  const id = packFbaIdOf(listId);
+  try {
+    const had = await getDoc(doc(db, "packlist", id));
+    if (!had.exists()) {
+      console.warn("Packing list: FBA list " + listId + " has no packing list to mark " + PK_STATUS[status] + ".");
+      return "";
+    }
+    const p = Object.assign({ id }, had.data());
+    if (p.status !== status) await savePkOne(Object.assign(p, { status }));
+    return "";
+  } catch (e) {
+    console.warn("Packing list: " + id + " was not marked " + PK_STATUS[status] + ":", e.message || e);
+    return `The packing list was not marked ${PK_STATUS[status]} (${e.message || e}) — change its Status on the Packing List tab.`;
   }
 }
 /** The pieces in the boxes, per SKU. */
@@ -37441,6 +37471,7 @@ async function flowChallanWrite(ch, v, how) {
   const inCut = !how.fromCut && typeof flowCpActive === 'function' && (ch.lines || []).find(l => !l.ruffleOnly && flowCpActive(l.key));
   if (inCut) return `${inCut.sku} is in Cut to size — send it from the Greige Desk's Cut to size.`;
   if (how.fromCut) ch.fromCut = how.fromCut;
+  if (how.fromCutNos) ch.fromCutNos = how.fromCutNos;
   const tooMuch = flowClothOver(ch.lines || []);
   if (tooMuch) return wpRefuse(tooMuch);
   let no = await flowServerNo(flowChallanNo(ch.date, how.isTest)); ch.no = no;   // the number comes from the server counter (27 Nov), the same format; the local number if the server does not answer
@@ -37573,6 +37604,8 @@ function flowShLines(fabric) {
     .map(flowShLine).filter(l => l.pcs > 0)
     /* and the lines with no printing: cutting is allotted from this card (flow-cutpiece.js) */
     .concat(typeof flowCpCardSave === 'function' ? flowCpNoPrintLines(fabric) : [])
+    /* a line already on the cutting list lives in Cut to size now, and one with a challan has left Demand: neither stays here (Vishesh, 3 Dec) */
+    .filter(l => !(typeof flowCpActive === 'function' && flowCpActive(l.key)))
     .sort((a, b) => flowClothOrder(a.x.r, b.x.r));
   if (typeof flowPriSort !== 'function') return oldest;
   /* most urgent first: P1 → P4 → no priority (Vishesh, 27 Nov) */
@@ -38249,6 +38282,37 @@ function flowChallanPrint(no) {
  * On for everybody, no switch (Vishesh, 27 Nov).
  * Errors: every save is stock, so a refusal or failure is said in words and nothing is guessed. The priority reads are quiet
  * (console line; lines then show "No priority"). */
+/* THE APP'S OWN YES / NO BOX (Vishesh, 3 Dec: pressing "Make cutting list" gave "No cutting list was made." with no box to answer):
+ * the browser's own confirm box can be blocked by the browser or the window the ERP sits in, and then answers "no" without
+ * showing anything. Every question and notice of the cutting list is asked in a box the app draws itself. Resolves true on the
+ * yes button, false on no / Escape; with no: '' it is a notice with one button and always resolves true.
+ * Errors: if the page cannot draw (no document) it resolves false, which only ever means "do nothing". */
+function flowAskBox(text, o) {
+  const opt = Object.assign({ yes: 'Yes', no: 'No' }, o);
+  if (typeof document === 'undefined' || !document.body || !document.createElement) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const shade = document.createElement('div'), box = document.createElement('div'), msg = document.createElement('div'), row = document.createElement('div');
+    shade.setAttribute('role', 'alertdialog'); shade.setAttribute('aria-modal', 'true');
+    shade.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    box.style.cssText = 'background:#fff;color:#0f172a;border-radius:12px;padding:18px 20px;max-width:460px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);font:14px/1.5 system-ui,sans-serif';
+    msg.style.cssText = 'white-space:pre-wrap;margin-bottom:16px'; msg.textContent = String(text);
+    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+    const done = yes => { document.removeEventListener('keydown', key, true); shade.remove(); resolve(yes); };
+    const key = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); done(!opt.no); } };
+    const button = (words, yes, primary) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = words; b.onclick = () => done(yes);
+      b.style.cssText = 'padding:8px 16px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;font:inherit;' + (primary ? 'background:#0f172a;color:#fff;border-color:#0f172a' : 'background:#fff;color:#0f172a');
+      return b;
+    };
+    if (opt.no) row.appendChild(button(opt.no, false, false));
+    const yes = button(opt.yes, true, true); row.appendChild(yes);
+    box.appendChild(msg); box.appendChild(row); shade.appendChild(box); document.body.appendChild(shade);
+    document.addEventListener('keydown', key, true); yes.focus();
+  });
+}
+/** A notice with one button. */
+const flowSayBox = text => flowAskBox(text, { yes: 'OK', no: '' });
+
 /* ---- priority: the order line's own P1–P4, else the SKU's tag, else none (which goes last) ---- */
 async function flowPriLoad() {
   try {
@@ -38298,7 +38362,7 @@ function flowCpLineCut(key) {
 /** A send that was cut short (page closed): gone if its challan was written, else 'cut' again after ten minutes. */
 const FLOW_CP_SEND_MS = 600e3;
 function flowCpSending(key, r) {
-  const written = Object.values(FLOW.ch || {}).some(c => c && !c.cancelled && c.fromCut === r.no && c.at >= r.sendingAt && (c.lines || []).some(l => l.key === key));
+  const written = Object.values(FLOW.ch || {}).some(c => c && !c.cancelled && (c.fromCut === r.no || (c.fromCutNos || []).includes(r.no)) && c.at >= r.sendingAt && (c.lines || []).some(l => l.key === key));
   if (written) return null;
   return Date.now() - Date.parse(r.sendingAt) > FLOW_CP_SEND_MS ? Object.assign({}, r, { status: 'cut' }) : r;
 }
@@ -38422,7 +38486,7 @@ async function flowCpAllot(fabric, lines, note) {
 async function flowCpCardSave(S) {
   const picked = flowCpPicked(S); if (picked.err) return picked.err;
   const pcs = picked.lines.reduce((a, l) => a + l.pcs, 0), m = flowR2(picked.lines.reduce((a, l) => a + l.metres, 0));
-  if (!window.confirm(`Put ${picked.lines.length} product(s), ${nf(pcs)} pcs, ${nf(m)} m on the cutting list? The cloth leaves RFD on shelf now.`)) return 'No cutting list was made.';
+  if (!(await flowAskBox(`Put ${picked.lines.length} product(s), ${nf(pcs)} pcs, ${nf(m)} m on the cutting list? The cloth leaves RFD on shelf now.`, { yes: 'Yes, make the cutting list', no: 'Cancel' }))) return 'No cutting list was made — you pressed Cancel.';
   const made = await flowCpAllot(S.fabric, picked.lines, S.note); if (made.err) return made.err;
   FLOW_SH = null;
   const said = `${made.rows.length} product(s) are yet to be cut.`;
@@ -38449,25 +38513,65 @@ async function flowCpTakeBack(key) {
   const er = await flowCpPut(key, null);
   return er || GD.cutReturn(r.no, key, r.noPrint ? { was: r.was || null } : null);
 }
-/** One cut piece goes to its printer on the usual RFD challan. Claimed first, so two people cannot both send it. */
+/** One cut piece goes to its printer on the usual RFD challan. */
 async function flowCpSend(key) {
+  const sent = await flowCpSendMany([key]);
+  return sent.errs.length ? { err: sent.errs[0] } : { no: sent.made[0].no };
+}
+/* ONE CHALLAN FOR MANY CUT PIECES (Vishesh, 3 Dec: "give an option of make challan after cutting list was made and send to printer
+ * from the cut to size list"): the pieces ticked in Cut to size go on ONE RFD challan to each printer they belong to (a challan
+ * has one printer). Each piece is claimed first (status 'sending'), so two people cannot both send it; the challan takes no more
+ * cloth (ch.fromCut), and a piece leaves Cut to size when its challan is written.
+ * Errors: a refusal is said in words per printer and nothing of that printer's is left half-claimed; a challan that was saved
+ * counts as sent even if marking a piece failed (sending again would make a second one), and that is said. */
+async function flowCpSendMany(keys) {
   await flowEnsureData();
-  const r = flowCpActive(key);
-  if (!r || r.status !== 'cut') return { err: 'Only a cut piece can be sent — press Refresh.' };
-  const x = flowRows().find(y => y.s.key === key);
-  if (!x) return { err: `${r.orderNo} ${r.sku}: the order line is no longer open, so no challan was made.` };
-  const v = flowShVen(r.printer.code);
-  if (!v) return { err: `${r.printer.name} is not a printer in the vendor master any more.` };
-  const claim = await flowCpPut(key, Object.assign({}, r, { status: 'sending', sendingAt: new Date().toISOString() }));
-  if (claim) return { err: claim };
-  const line = Object.assign(flowShLine(x), { pcs: r.pcs, metres: r.metres, to: r.printer.code });
-  const made = await flowShMake(v, [line], 'Cut pieces', r.fabric, { fromCut: r.no });
+  const made = [], errs = [], byPrinter = new Map();
+  [...new Set(keys)].forEach(key => {
+    const r = flowCpActive(key);
+    if (!r || r.status !== 'cut') { errs.push('Only a cut piece can be sent — press Refresh.'); return; }
+    const x = flowRows().find(y => y.s.key === key);
+    if (!x) { errs.push(`${r.orderNo} ${r.sku}: the order line is no longer open, so no challan was made.`); return; }
+    const code = String((r.printer || {}).code || '');
+    if (!flowShVen(code)) { errs.push(`${(r.printer || {}).name || 'The printer'} is not a printer in the vendor master any more.`); return; }
+    if (!byPrinter.has(code)) byPrinter.set(code, []);
+    byPrinter.get(code).push({ key, r, x });
+  });
+  for (const [code, pieces] of byPrinter) {
+    const sent = await flowCpSendTo(code, pieces);
+    if (sent.err) errs.push(sent.err); else made.push(sent);
+  }
+  return { made, errs };
+}
+/** The pieces of one printer: claimed, on one challan, marked sent. { no, printer, pieces } or { err }. */
+async function flowCpSendTo(code, pieces) {
+  const v = flowShVen(code), claimed = [], stamp = new Date().toISOString();
+  for (const p of pieces) {
+    const claim = await flowCpPut(p.key, Object.assign({}, p.r, { status: 'sending', sendingAt: stamp }));
+    if (claim) { await flowCpRelease(claimed); return { err: claim }; }
+    claimed.push(p);
+  }
+  const lines = pieces.map(p => Object.assign(flowShLine(p.x), { pcs: p.r.pcs, metres: p.r.metres, to: code }));
+  const nos = [...new Set(pieces.map(p => p.r.no))];
+  const made = await flowShMake(v, lines, 'Cut pieces', pieces[0].r.fabric, { fromCut: nos[0], fromCutNos: nos });
   /* a challan that was saved counts as sent even if marking the lines failed: sending again would make a second one */
   const no = made.no || made.claimed;
-  const now = (FLOW.dem[key] || {}).cutPc;
-  const er = await flowCpPut(key, Object.assign({}, now, no ? { status: 'sent', challan: no } : { status: 'cut' }));
+  if (!no) await flowCpRelease(claimed);
+  const failed = [];
+  for (const p of (no ? pieces : [])) {
+    const now = (FLOW.dem[p.key] || {}).cutPc;
+    const er = await flowCpPut(p.key, Object.assign({}, now, { status: 'sent', challan: no }));
+    if (er) failed.push(`${p.r.sku}: ${er}`);
+  }
   if (made.err) return { err: made.err };
-  return er ? { err: `Challan ${no} is made, but the piece could not be marked sent: ${er}` } : { no };
+  return failed.length ? { err: `Challan ${no} is made, but these pieces could not be marked sent: ${failed.join(' ')}` } : { no, printer: (pieces[0].r.printer || {}).name || '', pieces };
+}
+/** Puts claimed pieces back to Cut done (the challan was not made). Quiet: the next Refresh shows the truth. */
+async function flowCpRelease(claimed) {
+  for (const p of claimed) {
+    const now = (FLOW.dem[p.key] || {}).cutPc;
+    if (now && now.status === 'sending') await flowCpPut(p.key, Object.assign({}, now, { status: 'cut' }));
+  }
 }
 
 /* ---- yet to be cut, and cut: the two lists of the desk ---- */
@@ -38487,23 +38591,26 @@ const flowCpDay = at => (at ? new Date(at).toLocaleDateString('en-GB', { timeZon
 const FLOW_CP_FILTERS = [['', 'All'], ['wait', 'Waiting'], ['cut', 'Cut done']];
 function flowCpRowHtml(r) {
   const sub = t => `<div class="muted" style="font-size:11px">${esc(t)}</div>`;
-  return `<tr data-cprow="1" data-cpkey="${esc(r.key)}" data-cpst="${flowCpUncut(r) ? 'wait' : 'cut'}"><td><b>${esc(flowPriText(r.priority))}</b></td>`
+  const tick = r.status === 'cut' ? `<input type="checkbox" data-cptick="${esc(r.key)}" aria-label="Tick ${esc(r.sku)} to send to its printer">` : '';
+  return `<tr data-cprow="1" data-cpkey="${esc(r.key)}" data-cpst="${flowCpUncut(r) ? 'wait' : 'cut'}"><td>${tick}</td><td><b>${esc(flowPriText(r.priority))}</b></td>`
     + `<td class="gdx-keep">${esc(r.orderNo)}${sub(r.orderDate || '')}</td><td class="gdx-wrap"><b>${esc(r.sku)}</b>${sub([r.article, r.item].filter(Boolean).join(' · '))}</td>`
     + `<td>${esc(r.size || '—')}</td><td class="num">${nf(r.pcs)}</td><td class="num">${nf(r.perPc)} m</td><td class="num">${nf(r.metres)} m</td>`
     + `<td>${esc(r.noPrint ? 'No printing' : (r.printer || {}).name || '')}</td><td class="gdx-keep">${esc(flowCpDay(r.at))}</td><td>${esc(FLOW_CP_LABEL[r.status] || r.status)}</td>`
     + `<td>${flowCpButtons(r)}</td></tr>`;
 }
 function flowCpTableHtml(rows) {
-  const heads = ['Priority', 'Order', 'SKU / product', 'Piece size', 'Pieces to cut', 'Length of each piece', 'Total length', 'Printer', 'Allotted', 'Status', 'Next step'];
+  const anyCut = rows.some(r => r.status === 'cut');
+  const heads = [anyCut ? '<input type="checkbox" data-cptickall="1" aria-label="Tick every cut piece">' : '', 'Priority', 'Order', 'SKU / product', 'Piece size', 'Pieces to cut', 'Length of each piece', 'Total length', 'Printer', 'Allotted', 'Status', 'Next step'];
   const filters = FLOW_CP_FILTERS.filter(([k]) => !k || rows.some(r => (k === 'wait') === flowCpUncut(r)));
   const total = flowR2(rows.reduce((a, r) => a + r.metres, 0)), pcs = rows.reduce((a, r) => a + r.pcs, 0);
   return `<div data-cpwrap="${esc((rows[0] || {}).fabric || '')}"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px">`
     + '<button type="button" class="jw-btn" data-cpdl="1" style="width:auto">Download List</button>'
+    + (anyCut ? '<button type="button" class="jw-btn jw-primary" data-cp="many" style="width:auto" title="One challan to each printer for the cut pieces ticked">Make challan for ticked</button><span class="muted" data-cpsel="1" style="font-size:12px"></span>' : '')
     + (filters.length > 2 ? filters : []).map(([k, words]) => `<button type="button" class="jw-btn${k ? '' : ' jw-primary'}" data-cpf="${k}" aria-pressed="${!k}" style="width:auto">${words}</button>`).join('')
     + '<input type="search" data-cpq="1" placeholder="Search order, SKU or printer" aria-label="Search cut to size" style="width:auto;flex:0 1 280px"></div>'
-    + `<div class="box scroll"><table class="ct li"><thead><tr>${heads.map(h => `<th${/Pieces|length/i.test(h) ? ' class="num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>`
+    + `<div class="box scroll"><table class="ct li"><thead><tr>${heads.map(h => `<th${/^(Pieces|Length|Total)/i.test(h) ? ' class="num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>`
     + rows.map(flowCpRowHtml).join('')
-    + `<tr><td colspan="4"><b>Total · ${nf(rows.length)} product${rows.length === 1 ? '' : 's'}</b></td><td class="num"><b>${nf(pcs)}</b></td><td></td><td class="num"><b>${nf(total)} m</b></td><td colspan="4"></td></tr>`
+    + `<tr><td colspan="5"><b>Total · ${nf(rows.length)} product${rows.length === 1 ? '' : 's'}</b></td><td class="num"><b>${nf(pcs)}</b></td><td></td><td class="num"><b>${nf(total)} m</b></td><td colspan="4"></td></tr>`
     + '</tbody></table></div></div>';
 }
 /** Shows the rows that match the status picked and every word typed. */
@@ -38547,11 +38654,32 @@ function flowCpResultOpen(fabric, no, said, after) {
 function flowCpDraw() { const box = $('flcpBody'); if (box && FLOW_CP) box.innerHTML = flowCpTableHtml(flowCpShownRows()); }
 
 /** One press of a Cut to size button. Returns { ok, text } to say; null when the person said no. */
-async function flowCpPress(act, key) {
+/** Ticks: the header box ticks or clears every cut piece on screen; the line beside the buttons says what is ticked. */
+function flowCpTick(box) {
+  const wrap = box.closest('[data-cpwrap]'); if (!wrap) return;
+  if (box.hasAttribute('data-cptickall')) wrap.querySelectorAll('[data-cprow]:not([hidden]) [data-cptick]').forEach(b => { b.checked = box.checked; });
+  const keys = [...wrap.querySelectorAll('[data-cptick]:checked')].map(b => b.getAttribute('data-cptick'));
+  const rows = keys.map(k => flowCpActive(k)).filter(Boolean), say = wrap.querySelector('[data-cpsel]');
+  if (say) say.textContent = rows.length ? ` ${nf(rows.length)} ticked · ${nf(rows.reduce((a, r) => a + r.pcs, 0))} pcs · ${nf(flowR2(rows.reduce((a, r) => a + r.metres, 0)))} m` : '';
+}
+/** Make challan for the ticked pieces: asks first, then one challan per printer, each opened to print. null when the person said no. */
+async function flowCpPressMany(wrap) {
+  const keys = wrap ? [...wrap.querySelectorAll('[data-cptick]:checked')].map(b => b.getAttribute('data-cptick')) : [];
+  const rows = keys.map(k => flowCpActive(k)).filter(r => r && r.status === 'cut');
+  if (!rows.length) return { ok: false, text: 'Tick the cut pieces to send first.' };
+  const by = new Map(); rows.forEach(r => { const n = (r.printer || {}).name || '—'; by.set(n, (by.get(n) || []).concat(r)); });
+  const lines = [...by].map(([n, rs]) => `• ${n}: ${nf(rs.length)} product(s) · ${nf(rs.reduce((a, r) => a + r.pcs, 0))} pcs · ${nf(flowR2(rs.reduce((a, r) => a + r.metres, 0)))} m`);
+  if (!(await flowAskBox(`Make ${by.size > 1 ? by.size + ' challans, one to each printer' : 'the challan'}?\n\n${lines.join('\n')}\n\nThe pieces go to the printer and show as in transit until it presses "Cloth received".`, { yes: 'Yes, make the challan', no: 'Cancel' }))) return null;
+  const sent = await flowCpSendMany(keys);
+  const made = sent.made.map(m => { const pe = flowChallanPrint(m.no); return `Challan ${m.no} made: ${nf(m.pieces.length)} piece(s) in transit to ${m.printer}. ${pe}`.trim(); });
+  return { ok: !sent.errs.length, text: made.concat(sent.errs).join(' ') };
+}
+async function flowCpPress(act, key, wrap) {
   if (!flowScreenAllowed().some(b => b[0] === 'drfd')) return { ok: false, text: 'Cut to size needs Demand → RFD access.' };
+  if (act === 'many') return flowCpPressMany(wrap);
   const r = flowCpActive(key) || {}, what = `${r.orderNo || ''} · ${r.sku || ''} · ${nf(r.pcs || 0)} pcs ${r.size || ''}`;
-  if (act === 'send' && !window.confirm(`Send ${what} to ${(r.printer || {}).name}?`)) return null;
-  if (act === 'back' && !window.confirm(`Take back ${what} from Cut to size? The cloth goes back on RFD on shelf.`)) return null;
+  if (act === 'send' && !(await flowAskBox(`Send ${what} to ${(r.printer || {}).name}?`, { yes: 'Yes, make the challan', no: 'Cancel' }))) return null;
+  if (act === 'back' && !(await flowAskBox(`Take back ${what} from Cut to size? The cloth goes back on RFD on shelf.`, { yes: 'Yes, take it back', no: 'Cancel' }))) return null;
   if (act === 'send') {
     const sent = await flowCpSend(key);
     if (sent.err) return { ok: false, text: sent.err };
@@ -38567,13 +38695,14 @@ let FLOW_CP_WIRED = false;
 function flowCpWire() {
   if (FLOW_CP_WIRED) return; FLOW_CP_WIRED = true;
   document.addEventListener('input', ev => { if (ev.target && ev.target.matches && ev.target.matches('[data-cpq]')) flowCpFilter(ev.target.closest('[data-cpwrap]')); });
+  document.addEventListener('change', ev => { if (ev.target && ev.target.matches && ev.target.matches('[data-cptick],[data-cptickall]')) flowCpTick(ev.target); });
   document.addEventListener('click', async ev => {
     const t = ev.target && ev.target.closest ? ev.target.closest('[data-cp],[data-cpf],[data-cpdl]') : null; if (!t || !FLOW_CP) return;
     if (t.hasAttribute('data-cpf')) { flowCpPickStatus(t); return; }
-    if (t.hasAttribute('data-cpdl')) { const er = flowCpDownload(t.closest('[data-cpwrap]')); if (er) window.alert(er); return; }
+    if (t.hasAttribute('data-cpdl')) { const er = flowCpDownload(t.closest('[data-cpwrap]')); if (er) flowSayBox(er); return; }
     t.disabled = true;
-    const said = await flowCpPress(t.dataset.cp, t.dataset.cpkey);
-    if (said && !said.ok) window.alert(said.text);
+    const said = await flowCpPress(t.dataset.cp, t.dataset.cpkey, t.closest('[data-cpwrap]'));
+    if (said && !said.ok) await flowSayBox(said.text);
     flowCpDraw();
     if (typeof FLOW_CP.after === 'function') FLOW_CP.after('', said ? said.text : '');
   });
@@ -43342,7 +43471,7 @@ const GD = (function () {
   };
   var localStorage = { getItem: function () { return null; }, setItem: function () {} };
   var GD_CSS = "[hidden]{display:none!important} img{max-width:100%} \n/* Layout: the Replenish app's own frame -- a bar of screens across the top, soft cards on a tinted\n   ground -- with the greige work at its centre: each PO opens into its challans, each challan into its\n   bales, and receiving is a drawer from the right, opened from the PO itself. */\n:host{display:block;\n  --bg:#F3F5F8; --card:#ffffff; --soft:#F7F9FB; --chip:#EFF2F6; --hover:#EFF2F6; --zebra:#FBFCFE; --line:#E8EDF3;\n  --ink:#14181F; --muted:#5A6472; --faint:#98A1AE;\n  --brand:#4A6A92; --brand-bg:#E9EFF6; --brand-ink:#3A5573; --on-brand:#ffffff;\n  --accent:#4A5A3C; --accent-bg:#EDF0E7; --ok-ink:#2F6B33;\n  --bad:#9B1C1C; --bad-bg:#FBE9E9; --bad-line:#EBB9B9;\n  --warn-ink:#8A5A12; --warn-bg:#FFF3D6; --proc-ink:#7F6000;\n  --pink:#9B3F86; --pink-bg:#F7E8F3;\n  --c-greige:#9A6410; --c-proc:#2F6DB5; --c-rfd:#3F7D3A; --wa:#128C3E;\n  --scrim:rgba(15,23,42,.45); --toast-bg:#14181F; --toast-fg:#ffffff;\n  --sh-1:0 2px 10px rgba(20,24,31,.05); --sh-2:0 4px 16px rgba(20,24,31,.09); --sh-3:0 24px 64px rgba(20,24,31,.22);\n  --ring:0 0 0 3px rgba(110,144,181,.32); --ring-line:#6E90B5;\n  --r-card:18px; --r-ctl:12px; --r-sm:10px; --r-pill:999px; --ctl:40px;\n  --sans:\"Plus Jakarta Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;\n  --serif:\"Libre Caslon Text\",\"Iowan Old Style\",Baskerville,\"Times New Roman\",serif;\n  --mono:ui-monospace,\"Cascadia Mono\",Consolas,\"Courier New\",monospace;\n}\n\n\n\n*{box-sizing:border-box}\n.gdroot{background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;border-radius:18px}\n.pill,.tnum,.metric .v,.dfig,.gk-v,.num,.prog,.pc-m,.pc input,.pr input{font-variant-numeric:tabular-nums}\nh1,h2{letter-spacing:-.02em;text-wrap:balance}\n.muted{color:var(--muted)} .b{font-weight:700} .sub{font-size:12px;color:var(--muted)} .grow{flex:1}\n.mono{font-family:var(--mono);font-size:12.5px} .hide{display:none!important}\n.sel{user-select:text}\n\n/* ---- the frame ---- */\n.shell{display:flex;flex-direction:column;min-height:100%}\n.side{position:static;border-radius:18px 18px 0 0;display:flex;align-items:center;gap:2px;flex-wrap:wrap;\n  background:var(--card);box-shadow:var(--sh-1);padding:8px 16px}\n.brand{padding:0 14px 0 2px}\n.brandname{font-family:var(--serif);font-size:16px;letter-spacing:.06em;text-transform:uppercase;display:flex;flex-direction:column;line-height:1}\n.brandsub{font-family:var(--sans);font-size:7.5px;font-weight:600;letter-spacing:.22em;color:var(--muted);margin-top:3px}\n.navgrp{background:transparent;color:var(--muted);box-shadow:none;border:0;font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:var(--r-sm);cursor:pointer}\n.navgrp:hover{color:var(--ink);background:var(--hover)}\n.navgrp.here{color:var(--brand);background:var(--brand-bg);font-weight:800}\n.sidefoot{margin-left:auto;display:flex;align-items:center;gap:8px}\n.lm-tag{display:inline-block;padding:2px 9px;border-radius:var(--r-pill);background:var(--warn-bg);color:var(--warn-ink);font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}\n.main{flex:1;min-width:0;width:100%;max-width:1560px;margin:0 auto;padding-inline:22px;padding-block:18px 48px}\n@media (max-width:640px){.main{padding-inline:16px}.side{padding:8px 12px;position:static}.brandsub{display:none}.frow select{flex:1 1 100%}}\n.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}\n.lm-h{font-family:var(--serif);font-weight:400;font-size:25px;margin:0}\n.topacts{margin-left:auto;display:flex;gap:8px;min-width:0;flex:0 1 480px;align-items:center}.toppick:empty{display:none}.histday-end td{border-bottom:2px solid var(--line)}.toppick{flex:0 0 auto}.toppick select{width:auto;min-width:150px;max-width:240px;height:var(--ctl)}\n.topacts input{width:100%}\n\n/* ---- controls ---- */\nlabel{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px}\ninput,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;width:100%;min-width:0}\ninput:focus,select:focus,textarea:focus{outline:none;border-color:var(--ring-line);box-shadow:var(--ring)}\ninput[readonly]{background:var(--soft);color:var(--muted)}\ninput::placeholder,textarea::placeholder{color:var(--faint)}\nbutton{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:var(--r-ctl);padding:10px 18px;background:var(--brand);color:var(--on-brand);\n  box-shadow:0 4px 12px rgba(74,106,146,.25);transition:background .12s,box-shadow .12s,transform .06s;white-space:nowrap}\nbutton:hover{background:var(--brand-ink)}\nbutton:active{transform:translateY(1px);box-shadow:none}\nbutton:focus-visible,a:focus-visible{outline:none;box-shadow:var(--ring)}\nbutton.ghost{background:var(--card);color:var(--muted);font-weight:600;box-shadow:var(--sh-1)}\nbutton.ghost:hover{color:var(--ink);box-shadow:var(--sh-2)}\nbutton.armed,button.ghost.armed{background:var(--bad);color:#fff}\n.btnlink{display:inline-flex;align-items:center;padding:10px 18px;border-radius:var(--r-ctl);background:var(--card);color:var(--brand-ink);font-weight:700;text-decoration:none;box-shadow:var(--sh-1)}\n.btnlink:hover{box-shadow:var(--sh-2)}\n.btnlink{gap:7px}\n.btnlink.wa,.jw-btn.wa{color:var(--wa)}\n.jw-btn.ico{width:32px;padding:0;display:inline-grid;place-items:center}\na.jw-btn{text-decoration:none}\n.frozen{padding:8px 11px;border-radius:var(--r-ctl);background:var(--soft);color:var(--ink);font-size:12.5px;min-width:200px}\n@media print{body *{visibility:hidden}#docPaper,#docPaper *{visibility:visible}#docPaper{position:absolute;left:0;top:0;box-shadow:none;margin:0;padding:0}}\n.jw-btn{height:32px;padding:0 13px;font-size:12.5px;border-radius:var(--r-sm);background:var(--chip);color:var(--muted);font-weight:700;box-shadow:none}\n.jw-btn:hover{background:var(--line);color:var(--ink)}\n.jw-btn.jw-primary{background:var(--brand-bg);color:var(--brand-ink)}\n.jw-btn.jw-wa{background:var(--accent-bg);color:var(--accent)}\n.row{display:flex;gap:10px;flex-wrap:wrap}\n.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}\n.seg{display:inline-flex;background:var(--chip);border-radius:var(--r-sm);padding:3px;gap:2px}\n.segbtn{background:transparent;color:var(--muted);box-shadow:none;border-radius:8px;padding:6px 14px;font-size:12.5px;font-weight:600}\n.segbtn:hover{background:transparent;color:var(--ink)}\n.segbtn.on{background:var(--card);color:var(--ink);box-shadow:var(--sh-1)}\n.segbtn .n{color:var(--faint);font-weight:500;margin-left:3px}\n\n/* ---- cards, figures, tables ---- */\n.card{background:var(--card);border-radius:var(--r-card);padding:16px 18px;margin-bottom:14px;box-shadow:var(--sh-1);min-width:0}\n.kpis{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}\n.kpi{flex:1 1 300px;background:var(--card);border-radius:var(--r-card);padding:13px 16px;box-shadow:var(--sh-1)}\n.kpihead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;flex-wrap:wrap}\n.kpiname{font-size:13px;font-weight:700} .kpiwhen{font-size:11px;color:var(--muted)}\n.metrics{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}\n.metric .v{font-size:19px;font-weight:700;line-height:1.2} .metric .l{font-size:11px;color:var(--muted);margin-top:2px}\n.ff-cap{font-size:12.5px;color:var(--muted);margin:0 0 8px;line-height:1.5;max-width:110ch}\n.ff-grid,.scroll{overflow-x:auto}\n.ok{background:var(--accent-bg);color:var(--accent);padding:11px 14px;border-radius:var(--r-sm);font-size:13.5px;border-left:3px solid var(--accent)}\n.err{background:var(--bad-bg);color:var(--bad);padding:10px 14px;border-radius:var(--r-sm);font-size:13px;border-left:3px solid var(--bad);margin-bottom:10px;line-height:1.5}\n.warn{background:var(--warn-bg);color:var(--warn-ink);padding:10px 14px;border-radius:var(--r-sm);font-size:13px;border-left:3px solid var(--warn-ink)}\ntable.xl{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}\ntable.xl th,table.xl td{border-bottom:1px solid var(--line);padding:9px 11px;white-space:nowrap;background:var(--card);text-align:center;vertical-align:middle}\ntable.xl thead th{position:sticky;top:0;z-index:2;font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--faint);text-transform:uppercase}\ntable.xl .frz{position:sticky;left:0;z-index:1;border-right:1px solid var(--line)}\ntable.xl thead th.frz{z-index:3}\ntable.xl tbody tr:nth-child(even) td{background:var(--zebra)}\ntable.xl tbody tr:hover td{background:var(--soft)}\ntable.xl tfoot td{background:var(--soft);font-weight:800}\ntable.xl.xl-dense th,table.xl.xl-dense td{padding:6px 8px;font-size:12.5px}\n.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:var(--r-pill);font-size:11.5px;font-weight:700;line-height:17px;white-space:nowrap}\n.pill-ok{background:var(--accent-bg);color:var(--accent)} .pill-low{background:var(--warn-bg);color:var(--warn-ink)}\n.pill-out{background:var(--bad-bg);color:var(--bad)} .pill-sea{background:var(--brand-bg);color:var(--brand-ink)} .pill-mute{background:var(--chip);color:var(--muted)}\n.lm-note{font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.5}\n.lm-why{font-size:12px;color:var(--muted);line-height:1.55;margin-top:8px}\n.lm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}\n.lm-lines td{padding:5px 6px} .lm-lines input,.lm-lines select{padding:6px 8px;font-size:12.5px}\n.lm-x{background:transparent;color:var(--bad);box-shadow:none;padding:4px 8px;font-size:15px}\n.lm-x:hover{background:var(--bad-bg)}\n\n/* ---- the dashboard ---- */\n.dashcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:14px;margin-bottom:14px}\n.dcard{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border-radius:var(--r-card);box-shadow:var(--sh-1);padding:14px 16px;font-weight:400;white-space:normal}\n.dcard:hover{background:var(--card);box-shadow:var(--sh-2)}\n.dhead{display:flex;align-items:center;gap:8px;margin-bottom:9px}\n.dicon{width:22px;height:22px;border-radius:7px;background:var(--chip);color:var(--brand-ink);display:inline-flex;align-items:center;justify-content:center;flex:none}\n.dtitle{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}\n.dchip{margin-left:auto;font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:var(--r-pill);background:var(--accent-bg);color:var(--accent);white-space:nowrap}\n.dfig{font-size:26px;font-weight:800;line-height:1.1;letter-spacing:-.01em}\n.dsub{font-size:12px;color:var(--muted);margin-top:2px}\n.dsplit{display:flex;gap:30px;flex-wrap:wrap}\n.dnote{font-size:12px;color:var(--muted);margin-left:auto;padding-bottom:3px}\n.dash2col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:14px;align-items:stretch;margin-bottom:14px}\n\n/* ---- Greige POs: the figures, each one a filter ---- */\n.pobar{display:flex;gap:10px;flex-wrap:wrap;margin:-4px 0 14px}\n.gk-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}\n.gk{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto auto;column-gap:8px;text-align:left;background:var(--card);color:var(--ink);\n  border-radius:var(--r-card);box-shadow:var(--sh-1);padding:14px 16px;font-weight:400;white-space:normal;outline:1.5px solid transparent}\n.gk:hover{background:var(--card);box-shadow:var(--sh-2)}\n.gk.on{outline-color:var(--brand)}\n.gk-ic{grid-column:2;grid-row:1/3;width:34px;height:34px;border-radius:10px;display:grid;place-items:center}\n.gk-v{grid-column:1;font-size:21px;font-weight:800;letter-spacing:-.01em}\n.gk-l{grid-column:1;font-size:12.5px;color:var(--muted);font-weight:600}\n.gk-s{grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:9px}\n.tone-blue{background:var(--brand-bg);color:var(--brand-ink)} .tone-amber{background:var(--warn-bg);color:var(--warn-ink)}\n.tone-green{background:var(--accent-bg);color:var(--accent)} .tone-red{background:var(--bad-bg);color:var(--bad)}\n.filters{padding:12px 14px;display:flex;flex-direction:column;gap:10px}\n.frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}\n.frow select{flex:0 1 200px;width:auto;height:38px;padding-block:0}\n.pair{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}\n.frow input[type=date]{width:160px;max-width:100%;height:38px;padding-block:0}\nlabel.inl{margin:0;font-size:12px}\n.frow2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}\n.count{font-size:12.5px}\n.tablecard{padding:0;overflow:hidden}\n.t{width:100%;min-width:1080px;border-collapse:collapse}\n.t > thead th,.ct > thead th{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--faint);text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--card)}\n.t > tbody > tr > td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}\nth.num,td.num{text-align:right;white-space:nowrap} th.ra{text-align:right} td.tl,th.tl{text-align:left}\n.xrow{cursor:pointer}\n.xrow:hover > td,.xrow.open > td{background:var(--soft)}\n.plus{color:var(--muted);font-weight:600}\n.w-chev{width:40px;padding-left:12px!important;padding-right:0!important}\n.chev{width:26px;height:26px;padding:0;background:transparent;box-shadow:none;border-radius:7px;display:grid;place-items:center;color:var(--muted)}\n.chev:hover{background:var(--line);color:var(--ink)}\n.chev svg{transition:transform .15s ease}\n.open > td .chev svg{transform:rotate(90deg)}\n.mill{display:flex;gap:10px;align-items:center}\n.av{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800}\n.av-a{background:var(--brand-bg);color:var(--brand-ink)} .av-b{background:var(--pink-bg);color:var(--pink)}\n.av-c{background:var(--accent-bg);color:var(--accent)} .av-d{background:var(--warn-bg);color:var(--warn-ink)}\n.prog{display:flex;align-items:center;gap:8px;font-weight:700}\n.actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;min-width:230px}\n.plate{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:5px;padding:1px 7px;background:var(--card);white-space:nowrap}\n.detail > td{padding:0!important;background:var(--soft);border-bottom:1px solid var(--line)}\n.panel{padding:6px 18px 18px 52px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:640px){.panel{padding-left:14px}}\n.panel-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}\n.panel-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px}\n.lsum{display:flex;gap:10px;flex-wrap:wrap}\n.lchip{background:var(--card);border-radius:12px;padding:10px 13px;min-width:min(270px,100%);box-shadow:var(--sh-1)}\n.lchip .top2{display:flex;justify-content:space-between;gap:12px;font-size:13px}\n.lchip .due{color:var(--warn-ink)}\n.bar{height:5px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}\n.bar i{display:block;height:100%;background:var(--brand);border-radius:3px}\n.bar i.full{background:var(--accent)}\n.ct.li th{background:var(--card)}\n.ct.li td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}\n.ct.li tr.tot td{border-bottom:0;font-weight:700;background:var(--soft)}\n.bar.sm{height:4px;margin-top:5px;min-width:70px}\n.box{background:var(--card);border-radius:12px;overflow:hidden;box-shadow:var(--sh-1)}\n.ct{width:100%;border-collapse:collapse}\n.ct > tbody > tr > td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}\n.ct .xrow:hover > td,.ct .xrow.open > td{background:var(--brand-bg)}\n.empty{padding:18px;color:var(--muted);font-size:13.5px}\n.pieces{padding:12px 14px 14px;display:flex;flex-direction:column;gap:12px;background:var(--soft)}\n.pieces-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}\n.pl-h{font-size:13px;margin-bottom:7px}\n.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}\n.pc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;gap:3px}\n.pc.short{border-color:var(--bad-line);background:var(--bad-bg)}\n.pc-top{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}\n.pc-m{font-weight:700}\n.pc input{padding:4px 7px;font-size:13px;border-radius:7px}\n.pc-lab{font-size:11px;font-weight:500;color:var(--faint);margin:0}\n.d{font-weight:700} .d.short{color:var(--bad)} .d.extra{color:var(--ok-ink)} .d.ok{color:var(--faint);font-weight:500}\n.foot{font-size:12.5px;color:var(--muted);max-width:90ch;margin:4px 2px 0;line-height:1.55}\n\n/* ---- the receive drawer ---- */\n.scrim{position:fixed;inset:0;background:var(--scrim);z-index:1010}\n.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--card);z-index:1011;display:flex;flex-direction:column;box-shadow:var(--sh-3);\n  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}\n.dr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 22px;border-bottom:1px solid var(--line)}\n.dr-head h2{font-size:19px;margin:2px 0 0}\n.crumb{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}\n.dr-body{flex:1;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:16px}\n.dr-foot{border-top:1px solid var(--line);padding:14px 22px;display:flex;flex-direction:column;gap:10px}\n@media (max-width:520px){.dr-head,.dr-body,.dr-foot{padding-inline:16px}}\n.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}\n@media (max-width:520px){.grid2{grid-template-columns:1fr}}\n.fld{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted);margin:0}\n.fld small{font-weight:400;font-size:12px}\n.fld.wide{grid-column:1/-1}\n.sect{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}\n.sect span{font-weight:500;letter-spacing:0;text-transform:none}\n.dl{border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}\n.prh,.pr{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 32px;gap:8px;align-items:center}\n.prh{font-size:11.5px;color:var(--faint);font-weight:600}\n.pr input{padding:7px 10px}\n.pr-i{font-size:12px;color:var(--faint);text-align:right}\n.x{width:32px;height:32px;padding:0;background:transparent;box-shadow:none;color:var(--muted);font-size:18px;line-height:1;border-radius:8px}\n.x:hover{background:var(--line);color:var(--ink)}\n.dl-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}\n.dl-sum{margin-left:auto;font-weight:700;font-size:13px}\n.link{background:none;box-shadow:none;color:var(--brand-ink);font-size:13px;font-weight:700;padding:2px 0}\n.link:hover{background:none;text-decoration:underline}\n.paste{display:flex;flex-direction:column;gap:8px}\n.paste textarea{min-height:84px;resize:vertical;font-family:var(--mono);font-size:13px}\n.warnline{font-size:12.5px;color:var(--warn-ink)}\n.note{font-size:12.5px;color:var(--muted)}\n.empty-sm{border:1px dashed var(--line);border-radius:12px;padding:16px;color:var(--muted);font-size:13.5px}\n.pohead{background:var(--soft);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}\n.pohead-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}\n.ct.mini th{padding:7px 8px;background:transparent}\n.ct.mini td{padding:7px 8px;font-size:12.5px}\n.ct.mini tr.tot td{border-bottom:0;font-weight:700}\n.due{color:var(--warn-ink)}\n.dl-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}\n.lotf{flex:0 0 150px}\n.lotf input{font-family:var(--mono);font-weight:700}\n.supline{background:var(--brand-bg);color:var(--brand-ink);padding:10px 12px;border-radius:var(--r-sm);font-size:12.5px;line-height:1.55}\n.cellbtn{background:transparent;box-shadow:none;color:inherit;font:inherit;font-weight:inherit;padding:4px 8px;border-radius:8px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}\n.cellbtn:hover,.cellbtn.on{background:var(--brand-bg);color:var(--brand-ink);text-decoration:none}\n.cellbtn .caret{font-size:10px;opacity:.7}\ntr.invdet > td{background:var(--soft)!important;padding:4px 12px 14px!important;white-space:normal!important;text-align:left!important}\n.invdrop{display:flex;flex-direction:column;gap:8px}\n.balegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}\n.bale{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer}\n.bale input{width:15px;height:15px;flex:none}.bale b{margin-left:auto;font-variant-numeric:tabular-nums}\n.bale.on{border-color:var(--brand);background:var(--brand-bg);color:var(--brand-ink)}\n.okline{background:var(--accent-bg);color:var(--accent);padding:8px 12px;border-radius:var(--r-sm);font-size:12.5px}\n.approvals{border-left:4px solid var(--warn-ink)}\n.closeline{display:flex;align-items:center;gap:9px;margin:0;font-size:13px;font-weight:600;color:var(--ink);background:var(--warn-bg);border-radius:var(--r-sm);padding:9px 12px}\n.closeline input{width:16px;height:16px;flex:none}\n.dr-total{display:flex;justify-content:space-between;gap:12px;font-weight:700;flex-wrap:wrap}\n.dr-btns{display:flex;justify-content:flex-end;gap:8px}\n\n/* ---- dialogs ---- */\n.modal{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px}\n.modalbox{background:var(--card);border-radius:var(--r-card);padding:20px;width:min(720px,100%);max-height:92vh;overflow:auto;box-shadow:var(--sh-3)}\n.en-groups{display:flex;flex-direction:column;gap:7px;margin:4px 0 16px}\n.en-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}\n.en-gname{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);width:82px;flex:none}\n.en-chip{display:inline-flex;align-items:center;gap:7px;background:var(--chip);color:var(--ink);box-shadow:none;border-radius:var(--r-pill);padding:6px 13px;font-size:12.5px;font-weight:600}\n.en-chip:hover{background:var(--line);color:var(--ink)}\n.en-chip.on{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--ink),var(--sh-1);font-weight:800}\n.en-dot{width:8px;height:8px;border-radius:50%;flex:none}\n.en-after{background:var(--brand-bg);color:var(--brand-ink);border-radius:var(--r-sm);padding:10px 14px;font-size:13px;line-height:1.7;margin-bottom:10px}\n.en-after-h{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.75;margin-bottom:2px}\n.en-after .bad{color:var(--bad)}\n.docbox{width:min(860px,100%)}\n.docpaper{background:#ffffff;color:#000000;border-radius:8px;padding:16px;overflow-x:auto;box-shadow:inset 0 0 0 1px var(--line);margin:12px 0 16px}\n.mailbox{background:var(--soft);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:13px;margin:8px 0 12px}\n.mailbox pre{margin:6px 0 0;white-space:pre-wrap;font:13px/1.5 var(--sans);color:var(--ink)}\n.err-in{color:var(--bad);font-weight:600}\n\n.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-fg);\n  padding:11px 16px;border-radius:12px;font-size:13.5px;z-index:80;width:max-content;max-width:calc(100% - 32px);box-shadow:var(--sh-3);border-left:4px solid var(--brand);z-index:1100}\n.toast.ok{border-left-color:var(--c-rfd)} .toast.warn{border-left-color:var(--c-greige)} .toast.err{border-left-color:var(--bad)}\n@media (prefers-reduced-motion: reduce){*{transition:none!important}}\n";
-  var GD_HTML = "<div class=\"shell\">\n  <div class=\"side\">\n    <div class=\"brand\"><span class=\"brandname\">Greige Desk<span class=\"brandsub\">Greige · RFD · POs</span></span></div>\n    <button type=\"button\" class=\"navgrp\" data-tab=\"po\">Greige POs</button>\n    <button type=\"button\" class=\"navgrp\" data-tab=\"inv\">Inventory</button>\n    <button type=\"button\" class=\"navgrp\" data-tab=\"ledger\">Fabric ledger</button>\n    <button type=\"button\" class=\"navgrp\" data-tab=\"mst\">Master data</button>\n    <div class=\"sidefoot\">\n      <span id=\"meName\" class=\"muted\" style=\"font-size:12px\"></span>\n    </div>\n  </div>\n\n  <div class=\"main\">\n    <div class=\"topbar\">\n      <h1 class=\"lm-h\" id=\"lmTitle\">Greige POs</h1>\n      <div class=\"topacts\"><span id=\"lmTopPick\" class=\"toppick\"></span><input id=\"lmQ\" type=\"search\" placeholder=\"Search PO, supplier, challan, lot, LR…\" aria-label=\"Search\"></div>\n    </div>\n    <div id=\"lmPane\"></div>\n  </div>\n</div>\n\n<!-- ENTRY. One dialog for every movement: the kind decides which fields matter. -->\n<div class=\"modal hide\" id=\"lmEntry\">\n  <div class=\"modalbox\">\n    <h2 style=\"margin:0 0 4px;font-size:18px\" id=\"lmEnTitle\">Fabric entry</h2>\n    <div class=\"lm-note\" id=\"lmEnNote\"></div>\n    <div id=\"lmEnErr\" class=\"err hide\"></div>\n    <div id=\"enChips\" class=\"en-groups\"></div>\n    <select id=\"enKind\" class=\"hide\" aria-label=\"Movement\"></select>\n    <div class=\"lm-fields\">\n      <div><label for=\"enLot\">Lot *</label><input id=\"enLot\" list=\"enLots\" placeholder=\"LOT-005\"><datalist id=\"enLots\"></datalist></div>\n      <div><label for=\"enDate\">Date *</label><input type=\"date\" id=\"enDate\"></div>\n      <div><label for=\"enFab\">Fabric *</label><input id=\"enFab\" list=\"enFabs\" placeholder=\"Greige Sheeting 67\"><datalist id=\"enFabs\"></datalist></div>\n      <div><label for=\"enQty\">Metres *</label><input id=\"enQty\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" data-num=\"7\" placeholder=\"1200\"></div>\n      <div><label id=\"enPartyL\" for=\"enParty\">Party</label><input id=\"enParty\" list=\"enParties\" placeholder=\"Shri Balaji Mills\"><datalist id=\"enParties\"></datalist></div>\n      <div><label for=\"enBill\" id=\"enBillL\">Bill / challan</label><input id=\"enBill\" placeholder=\"Optional\"></div>\n      <div id=\"enFinalWrap\"><label>Is that the lot?</label>\n        <label style=\"display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink);margin:0;height:var(--ctl)\">\n          <input type=\"checkbox\" id=\"enFinal\" checked style=\"width:16px;height:16px\">\n          <span>Yes, close the lot</span></label></div>\n      <div id=\"enReturnedWrap\"><label for=\"enReturned\">Sent back (optional)</label>\n        <input id=\"enReturned\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" data-num=\"7\" placeholder=\"0\" title=\"Metres refused at the door and returned\"></div>\n      <div id=\"enPoWrap\"><label for=\"enPo\">Against greige PO</label><input id=\"enPo\" list=\"enPos\" placeholder=\"Optional\"><datalist id=\"enPos\"></datalist></div>\n    </div>\n    <div style=\"margin-bottom:12px\"><label id=\"enRemarkL\" for=\"enRemark\">Remark (optional)</label>\n      <input id=\"enRemark\" placeholder=\"Anything worth remembering about this entry\"></div>\n    <div id=\"enAfter\" class=\"en-after hide\"></div>\n    <div class=\"lm-why hide\" id=\"enSpec\" style=\"background:var(--soft);border-radius:var(--r-sm);padding:9px 11px\"></div>\n    <div class=\"lm-why\" id=\"lmEnWhy\"></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\">\n      <button type=\"button\" class=\"ghost hide\" id=\"enDelete\" style=\"color:var(--bad);margin-right:auto\">Remove this entry</button>\n      <button type=\"button\" class=\"ghost\" data-close=\"lmEntry\">Cancel</button>\n      <button type=\"button\" id=\"enSave\">Save the entry</button>\n    </div>\n  </div>\n</div>\n\n<!-- A GREIGE PO. Written in the greige name, priced per line. -->\n<div class=\"modal hide\" id=\"lmPo\">\n  <div class=\"modalbox\" style=\"width:min(1060px,100%)\">\n    <h2 style=\"margin:0 0 4px;font-size:18px\" id=\"poTitle\">New greige PO</h2>\n    <div class=\"lm-note\">The cloth is ordered by its <b>greige</b> name, because greige comes wider than the RFD it becomes.\n      Each line’s description is written from Master data and can be changed by hand.</div>\n    <div id=\"lmPoErr\" class=\"err hide\"></div>\n    <div id=\"poCoNote\" class=\"warn hide\" style=\"margin-bottom:12px\"></div>\n    <div class=\"lm-fields\">\n      <div><label for=\"poNo\">PO number</label><input id=\"poNo\" readonly></div>\n      <div><label for=\"poDate\">Date</label><input type=\"date\" id=\"poDate\" readonly title=\"The day the PO is raised; it is not changed\"></div>\n      <div><label for=\"poMill\">Supplier *</label><input id=\"poMill\" list=\"poMills\" placeholder=\"Shri Balaji Mills\"><datalist id=\"poMills\"></datalist>\n        <div id=\"poMillNote\" class=\"muted\" style=\"font-size:11px;margin-top:4px\"></div><div id=\"poMillLock\" class=\"muted\" style=\"font-size:11px\"></div></div>\n    </div>\n    <details id=\"poMore\" style=\"margin:0 0 12px\">\n      <summary style=\"cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted)\">Payment, dispatch &amp; delivery terms (optional)</summary>\n      <div class=\"lm-fields\" style=\"margin-top:10px\">\n        <div><label for=\"poPay\">Mode / terms of payment</label><input id=\"poPay\" placeholder=\"e.g. 30 days\"></div>\n        <div><label for=\"poDisp\">Dispatched through</label><input id=\"poDisp\" placeholder=\"Transporter\"></div>\n        <div><label for=\"poDest\">Destination</label><input id=\"poDest\" placeholder=\"Jaipur\"></div>\n        <div><label for=\"poOther\">Other references</label><input id=\"poOther\"></div>\n      </div>\n      <div><label for=\"poTerms\">Terms of delivery</label><input id=\"poTerms\" placeholder=\"Delivered to our godown, freight paid\"></div>\n    </details>\n    <div class=\"ff-grid\"><table class=\"xl lm-lines\" id=\"poLines\"></table></div>\n    <div class=\"row\" style=\"margin-top:8px\"><button type=\"button\" class=\"ghost\" id=\"poAdd\">+ Add a line</button></div>\n    <div id=\"poTot\" class=\"lm-why\"></div>\n    <div style=\"margin-top:12px\"><label for=\"poTc\">Terms &amp; conditions (optional)</label><textarea id=\"poTc\" rows=\"4\" style=\"width:100%\" placeholder=\"Quality, delivery, payment and any other conditions the supplier must follow\"></textarea><div class=\"muted\" style=\"font-size:11px;margin-top:3px\">Starts with your standard terms from the PO settings; change them for this PO if needed. Printed on the PO and put in the mail.</div></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\">\n      <button type=\"button\" class=\"ghost\" data-close=\"lmPo\">Cancel</button>\n      <button type=\"button\" class=\"ghost\" id=\"poSaveDoc\">Save &amp; open the PO</button>\n      <button type=\"button\" id=\"poSave\">Save the PO</button>\n    </div>\n  </div>\n</div>\n\n<!-- ISSUE TO RFD: from a PO, its lots with greige in the store, to one RFD processor. -->\n<div class=\"modal hide\" id=\"lmIss\">\n  <div class=\"modalbox\" style=\"width:min(900px,100%)\">\n    <div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:12px\">\n      <div><div class=\"crumb\">Issue to RFD</div><h2 style=\"margin:2px 0 0;font-size:19px\" id=\"issTitle\"></h2></div>\n      <button type=\"button\" class=\"x\" data-close=\"lmIss\" aria-label=\"Close\">×</button>\n    </div>\n    <div id=\"issErr\" class=\"err hide\" style=\"margin-top:12px\"></div>\n    <div class=\"lm-fields\" style=\"margin-top:12px\">\n      <div><label for=\"issProc\">RFD processor *</label><select id=\"issProc\"></select></div>\n      <div><label for=\"issDate\">Date</label><input type=\"date\" id=\"issDate\" readonly title=\"Today\"></div>\n      <div><label for=\"issNo\">Our RFD challan no.</label><input id=\"issNo\" readonly title=\"Given automatically, in its own series\"></div>\n      <div><label for=\"issLr\">Transport / LR no.</label><input id=\"issLr\" autocomplete=\"off\" placeholder=\"Optional\"></div>\n      <div><label for=\"issRate\">Processing rate / m</label><input id=\"issRate\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" data-num=\"7\" placeholder=\"Optional\" title=\"The RFD processor’s charge per metre. Leave blank and the RFD PO shows quantities only.\"></div>\n      <div><label for=\"issRem\">Remark</label><input id=\"issRem\" autocomplete=\"off\" placeholder=\"Optional\"></div>\n    </div>\n    <div class=\"sect\">Bales going out</div>\n    <div class=\"lm-why\" style=\"margin-top:4px\">Tick a bale to send all of it, or type fewer metres beside it: the rest stays in the greige store.</div>\n    <div id=\"issLots\" style=\"display:flex;flex-direction:column;gap:12px;margin-top:8px\"></div>\n    <div id=\"issTot\" class=\"lm-why\"></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\"><button type=\"button\" class=\"ghost\" data-close=\"lmIss\">Cancel</button><button type=\"button\" id=\"issSave\">Issue to RFD</button></div>\n  </div>\n</div>\n\n<!-- SEND TO CUTTING: RFD thans of one lot, off the shelf to the cutting table. -->\n<div class=\"modal hide\" id=\"lmCut\">\n  <div class=\"modalbox\" style=\"width:min(820px,100%)\">\n    <div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:12px\">\n      <div><div class=\"crumb\">Send to cutting</div><h2 style=\"margin:2px 0 0;font-size:19px\" id=\"cutTitle\"></h2></div>\n      <button type=\"button\" class=\"x\" data-close=\"lmCut\" aria-label=\"Close\">×</button>\n    </div>\n    <div id=\"cutMode\" class=\"seg\" role=\"tablist\" aria-label=\"Kind of cutting\" style=\"margin-top:12px\"></div>\n    <div id=\"cutErr\" class=\"err hide\" style=\"margin-top:12px\"></div>\n    <div class=\"lm-fields\" style=\"margin-top:12px\">\n      <div><label for=\"cutTo\">Cutting master / table</label><input id=\"cutTo\" autocomplete=\"off\" placeholder=\"Optional\"></div>\n      <div><label for=\"cutDate\">Date</label><input type=\"date\" id=\"cutDate\" readonly title=\"Today\"></div>\n      <div><label for=\"cutRem\">Remark</label><input id=\"cutRem\" autocomplete=\"off\" placeholder=\"Optional\"></div>\n    </div>\n    <div class=\"sect\" id=\"cutSect\">Thans going to cutting</div>\n    <div id=\"cutBody\" style=\"display:flex;flex-direction:column;gap:12px;margin-top:8px\"></div>\n    <div id=\"cutTot\" class=\"lm-why\"></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\"><button type=\"button\" class=\"ghost\" data-close=\"lmCut\">Cancel</button><button type=\"button\" id=\"cutSave\">Send to cutting</button></div>\n  </div>\n</div>\n\n<!-- RECEIVE RFD: thans back from the RFD processor, against the lots of one PO. -->\n<div class=\"modal hide\" id=\"lmRr\">\n  <div class=\"modalbox\" style=\"width:min(820px,100%)\">\n    <div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:12px\">\n      <div><div class=\"crumb\">Receive RFD</div><h2 style=\"margin:2px 0 0;font-size:19px\" id=\"rrTitle\"></h2></div>\n      <button type=\"button\" class=\"x\" data-close=\"lmRr\" aria-label=\"Close\">×</button>\n    </div>\n    <div id=\"rrErr\" class=\"err hide\" style=\"margin-top:12px\"></div>\n    <div class=\"lm-fields\" style=\"margin-top:12px\">\n      <div><label for=\"rrNo\">Processor’s challan no. *</label><input id=\"rrNo\" autocomplete=\"off\" placeholder=\"As printed on their challan\"></div>\n      <div><label for=\"rrDate\">Date</label><input type=\"date\" id=\"rrDate\" readonly title=\"Today\"></div>\n    </div>\n    <div class=\"sect\">Thans back <span>Enter in a metres box adds the next than. RFD can come back in parts, on different days. The lot closes by itself when 95% of the metres sent are back, or when you tick Nothing more to come. More than 5% shrinkage on a closed lot needs approval.</span></div>\n    <div id=\"rrLots\" style=\"display:flex;flex-direction:column;gap:12px;margin-top:8px\"></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\"><button type=\"button\" class=\"ghost\" data-close=\"lmRr\">Cancel</button><button type=\"button\" id=\"rrSave\">Save the receipt</button></div>\n  </div>\n</div>\n\n<!-- THE PO AS PAPER, and the mail that goes with it. -->\n<div class=\"modal hide\" id=\"lmDoc\">\n  <div class=\"modalbox docbox\">\n    <div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:12px\">\n      <div><div class=\"crumb\">Purchase order</div><h2 style=\"margin:2px 0 0;font-size:19px\" id=\"docTitle\"></h2></div>\n      <button type=\"button\" class=\"x\" data-close=\"lmDoc\" aria-label=\"Close\">×</button>\n    </div>\n    <div class=\"docpaper\" id=\"docPaper\"></div>\n    <div id=\"docMail\"></div>\n  </div>\n</div>\n\n<!-- RECEIVE GREIGE: opened from an open PO; the whole PO, then the supplier's challan bale by bale. -->\n<div class=\"scrim\" id=\"scrim\" hidden data-close=\"drawer\"></div>\n<aside class=\"drawer\" id=\"drawer\" hidden role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"drTitle\">\n  <div class=\"dr-head\">\n    <div><div class=\"crumb\">Receive greige</div><h2 id=\"drTitle\">New challan</h2></div>\n    <button type=\"button\" class=\"x\" data-close=\"drawer\" aria-label=\"Close\">×</button>\n  </div>\n  <div class=\"dr-body\">\n    <div id=\"dPo\"></div>\n    <div class=\"sect\">The supplier’s challan</div>\n    <div class=\"grid2\">\n      <label class=\"fld\" for=\"dNo\"><span>Challan no. *</span><input id=\"dNo\" autocomplete=\"off\" placeholder=\"As printed on the challan\"></label>\n      <label class=\"fld\" for=\"dDate\"><span>Challan date *</span><input id=\"dDate\" type=\"date\"></label>\n      <label class=\"fld\" for=\"dInv\"><span>Invoice no.</span><input id=\"dInv\" autocomplete=\"off\" placeholder=\"The supplier’s bill, if it came with the goods\"></label>\n      <label class=\"fld\" for=\"dTrn\"><span>Transporter name</span><input id=\"dTrn\" autocomplete=\"off\" placeholder=\"e.g. VRL Logistics\"></label>\n      <label class=\"fld wide\" for=\"dLr\"><span>LR no.</span><input id=\"dLr\" autocomplete=\"off\" placeholder=\"Optional\"></label>\n    </div>\n    <div class=\"sect\">Bales on this challan <span>Enter in a metres box adds the next bale</span></div>\n    <div id=\"dLines\"></div>\n  </div>\n  <div class=\"dr-foot\">\n    <div class=\"dr-total\" id=\"dTotal\"></div>\n    <label class=\"closeline\" id=\"dCloseWrap\" for=\"dClose\" hidden><input type=\"checkbox\" id=\"dClose\"><span id=\"dCloseTxt\"></span></label>\n    <div class=\"err\" id=\"dErr\" hidden></div>\n    <div class=\"dr-btns\">\n      <button type=\"button\" class=\"ghost\" data-close=\"drawer\">Cancel</button>\n      <button type=\"button\" id=\"dSave\" data-dr=\"save\">Save challan</button>\n    </div>\n  </div>\n</aside>\n<div class=\"toast\" id=\"toast\" hidden role=\"status\"></div>\n\n";
+  var GD_HTML = "<div class=\"shell\">\n  <div class=\"side\">\n    <div class=\"brand\"><span class=\"brandname\">Greige Desk<span class=\"brandsub\">Greige · RFD · POs</span></span></div>\n    <button type=\"button\" class=\"navgrp\" data-tab=\"po\">Greige POs</button>\n    <button type=\"button\" class=\"navgrp\" data-tab=\"inv\">Inventory</button>\n    <button type=\"button\" class=\"navgrp\" data-tab=\"ledger\">Fabric ledger</button>\n    <button type=\"button\" class=\"navgrp\" data-tab=\"mst\">Master data</button>\n    <div class=\"sidefoot\">\n      <span id=\"meName\" class=\"muted\" style=\"font-size:12px\"></span>\n    </div>\n  </div>\n\n  <div class=\"main\">\n    <div class=\"topbar\">\n      <h1 class=\"lm-h\" id=\"lmTitle\">Greige POs</h1>\n      <div class=\"topacts\"><span id=\"lmTopPick\" class=\"toppick\"></span><input id=\"lmQ\" type=\"search\" placeholder=\"Search PO, supplier, challan, lot, LR…\" aria-label=\"Search\"></div>\n    </div>\n    <div id=\"lmPane\"></div>\n  </div>\n</div>\n\n<!-- ENTRY. One dialog for every movement: the kind decides which fields matter. -->\n<div class=\"modal hide\" id=\"lmEntry\">\n  <div class=\"modalbox\">\n    <h2 style=\"margin:0 0 4px;font-size:18px\" id=\"lmEnTitle\">Fabric entry</h2>\n    <div class=\"lm-note\" id=\"lmEnNote\"></div>\n    <div id=\"lmEnErr\" class=\"err hide\"></div>\n    <div id=\"enChips\" class=\"en-groups\"></div>\n    <select id=\"enKind\" class=\"hide\" aria-label=\"Movement\"></select>\n    <div class=\"lm-fields\">\n      <div><label for=\"enLot\">Lot *</label><input id=\"enLot\" list=\"enLots\" placeholder=\"LOT-005\"><datalist id=\"enLots\"></datalist></div>\n      <div><label for=\"enDate\">Date *</label><input type=\"date\" id=\"enDate\"></div>\n      <div><label for=\"enFab\">Fabric *</label><select id=\"enFab\" aria-label=\"Fabric (from Master data)\"><option value=\"\">— pick the fabric —</option></select></div>\n      <div><label for=\"enQty\">Metres *</label><input id=\"enQty\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" data-num=\"7\" placeholder=\"1200\"></div>\n      <div><label id=\"enPartyL\" for=\"enParty\">Party</label><input id=\"enParty\" list=\"enParties\" placeholder=\"Shri Balaji Mills\"><datalist id=\"enParties\"></datalist></div>\n      <div><label for=\"enBill\" id=\"enBillL\">Bill / challan</label><input id=\"enBill\" placeholder=\"Optional\"></div>\n      <div id=\"enFinalWrap\"><label>Is that the lot?</label>\n        <label style=\"display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink);margin:0;height:var(--ctl)\">\n          <input type=\"checkbox\" id=\"enFinal\" checked style=\"width:16px;height:16px\">\n          <span>Yes, close the lot</span></label></div>\n      <div id=\"enReturnedWrap\"><label for=\"enReturned\">Sent back (optional)</label>\n        <input id=\"enReturned\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" data-num=\"7\" placeholder=\"0\" title=\"Metres refused at the door and returned\"></div>\n      <div id=\"enPoWrap\"><label for=\"enPo\">Against greige PO</label><input id=\"enPo\" list=\"enPos\" placeholder=\"Optional\"><datalist id=\"enPos\"></datalist></div>\n    </div>\n    <div style=\"margin-bottom:12px\"><label id=\"enRemarkL\" for=\"enRemark\">Remark (optional)</label>\n      <input id=\"enRemark\" placeholder=\"Anything worth remembering about this entry\"></div>\n    <div id=\"enAfter\" class=\"en-after hide\"></div>\n    <div class=\"lm-why hide\" id=\"enSpec\" style=\"background:var(--soft);border-radius:var(--r-sm);padding:9px 11px\"></div>\n    <div class=\"lm-why\" id=\"lmEnWhy\"></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\">\n      <button type=\"button\" class=\"ghost hide\" id=\"enDelete\" style=\"color:var(--bad);margin-right:auto\">Remove this entry</button>\n      <button type=\"button\" class=\"ghost\" data-close=\"lmEntry\">Cancel</button>\n      <button type=\"button\" id=\"enSave\">Save the entry</button>\n    </div>\n  </div>\n</div>\n\n<!-- A GREIGE PO. Written in the greige name, priced per line. -->\n<div class=\"modal hide\" id=\"lmPo\">\n  <div class=\"modalbox\" style=\"width:min(1060px,100%)\">\n    <h2 style=\"margin:0 0 4px;font-size:18px\" id=\"poTitle\">New greige PO</h2>\n    <div class=\"lm-note\">The cloth is ordered by its <b>greige</b> name, because greige comes wider than the RFD it becomes.\n      Each line’s description is written from Master data and can be changed by hand.</div>\n    <div id=\"lmPoErr\" class=\"err hide\"></div>\n    <div id=\"poCoNote\" class=\"warn hide\" style=\"margin-bottom:12px\"></div>\n    <div class=\"lm-fields\">\n      <div><label for=\"poNo\">PO number</label><input id=\"poNo\" readonly></div>\n      <div><label for=\"poDate\">Date</label><input type=\"date\" id=\"poDate\" readonly title=\"The day the PO is raised; it is not changed\"></div>\n      <div><label for=\"poMill\">Supplier *</label><input id=\"poMill\" list=\"poMills\" placeholder=\"Shri Balaji Mills\"><datalist id=\"poMills\"></datalist>\n        <div id=\"poMillNote\" class=\"muted\" style=\"font-size:11px;margin-top:4px\"></div><div id=\"poMillLock\" class=\"muted\" style=\"font-size:11px\"></div></div>\n    </div>\n    <details id=\"poMore\" style=\"margin:0 0 12px\">\n      <summary style=\"cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted)\">Payment, dispatch &amp; delivery terms (optional)</summary>\n      <div class=\"lm-fields\" style=\"margin-top:10px\">\n        <div><label for=\"poPay\">Mode / terms of payment</label><input id=\"poPay\" placeholder=\"e.g. 30 days\"></div>\n        <div><label for=\"poDisp\">Dispatched through</label><input id=\"poDisp\" placeholder=\"Transporter\"></div>\n        <div><label for=\"poDest\">Destination</label><input id=\"poDest\" placeholder=\"Jaipur\"></div>\n        <div><label for=\"poOther\">Other references</label><input id=\"poOther\"></div>\n      </div>\n      <div><label for=\"poTerms\">Terms of delivery</label><input id=\"poTerms\" placeholder=\"Delivered to our godown, freight paid\"></div>\n    </details>\n    <div class=\"ff-grid\"><table class=\"xl lm-lines\" id=\"poLines\"></table></div>\n    <div class=\"row\" style=\"margin-top:8px\"><button type=\"button\" class=\"ghost\" id=\"poAdd\">+ Add a line</button></div>\n    <div id=\"poTot\" class=\"lm-why\"></div>\n    <div style=\"margin-top:12px\"><label for=\"poTc\">Terms &amp; conditions (optional)</label><textarea id=\"poTc\" rows=\"4\" style=\"width:100%\" placeholder=\"Quality, delivery, payment and any other conditions the supplier must follow\"></textarea><div class=\"muted\" style=\"font-size:11px;margin-top:3px\">Starts with your standard terms from the PO settings; change them for this PO if needed. Printed on the PO and put in the mail.</div></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\">\n      <button type=\"button\" class=\"ghost\" data-close=\"lmPo\">Cancel</button>\n      <button type=\"button\" class=\"ghost\" id=\"poSaveDoc\">Save &amp; open the PO</button>\n      <button type=\"button\" id=\"poSave\">Save the PO</button>\n    </div>\n  </div>\n</div>\n\n<!-- ISSUE TO RFD: from a PO, its lots with greige in the store, to one RFD processor. -->\n<div class=\"modal hide\" id=\"lmIss\">\n  <div class=\"modalbox\" style=\"width:min(900px,100%)\">\n    <div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:12px\">\n      <div><div class=\"crumb\">Issue to RFD</div><h2 style=\"margin:2px 0 0;font-size:19px\" id=\"issTitle\"></h2></div>\n      <button type=\"button\" class=\"x\" data-close=\"lmIss\" aria-label=\"Close\">×</button>\n    </div>\n    <div id=\"issErr\" class=\"err hide\" style=\"margin-top:12px\"></div>\n    <div class=\"lm-fields\" style=\"margin-top:12px\">\n      <div><label for=\"issProc\">RFD processor *</label><select id=\"issProc\"></select></div>\n      <div><label for=\"issDate\">Date</label><input type=\"date\" id=\"issDate\" readonly title=\"Today\"></div>\n      <div><label for=\"issNo\">Our RFD challan no.</label><input id=\"issNo\" readonly title=\"Given automatically, in its own series\"></div>\n      <div><label for=\"issLr\">Transport / LR no.</label><input id=\"issLr\" autocomplete=\"off\" placeholder=\"Optional\"></div>\n      <div><label for=\"issRate\">Processing rate / m</label><input id=\"issRate\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" data-num=\"7\" placeholder=\"Optional\" title=\"The RFD processor’s charge per metre. Leave blank and the RFD PO shows quantities only.\"></div>\n      <div><label for=\"issRem\">Remark</label><input id=\"issRem\" autocomplete=\"off\" placeholder=\"Optional\"></div>\n    </div>\n    <div class=\"sect\">Bales going out</div>\n    <div class=\"lm-why\" style=\"margin-top:4px\">Tick a bale to send all of it, or type fewer metres beside it: the rest stays in the greige store.</div>\n    <div id=\"issLots\" style=\"display:flex;flex-direction:column;gap:12px;margin-top:8px\"></div>\n    <div id=\"issTot\" class=\"lm-why\"></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\"><button type=\"button\" class=\"ghost\" data-close=\"lmIss\">Cancel</button><button type=\"button\" id=\"issSave\">Issue to RFD</button></div>\n  </div>\n</div>\n\n<!-- SEND TO CUTTING: RFD thans of one lot, off the shelf to the cutting table. -->\n<div class=\"modal hide\" id=\"lmCut\">\n  <div class=\"modalbox\" style=\"width:min(820px,100%)\">\n    <div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:12px\">\n      <div><div class=\"crumb\">Send to cutting</div><h2 style=\"margin:2px 0 0;font-size:19px\" id=\"cutTitle\"></h2></div>\n      <button type=\"button\" class=\"x\" data-close=\"lmCut\" aria-label=\"Close\">×</button>\n    </div>\n    <div id=\"cutMode\" class=\"seg\" role=\"tablist\" aria-label=\"Kind of cutting\" style=\"margin-top:12px\"></div>\n    <div id=\"cutErr\" class=\"err hide\" style=\"margin-top:12px\"></div>\n    <div class=\"lm-fields\" style=\"margin-top:12px\">\n      <div><label for=\"cutTo\">Cutting master / table</label><input id=\"cutTo\" autocomplete=\"off\" placeholder=\"Optional\"></div>\n      <div><label for=\"cutDate\">Date</label><input type=\"date\" id=\"cutDate\" readonly title=\"Today\"></div>\n      <div><label for=\"cutRem\">Remark</label><input id=\"cutRem\" autocomplete=\"off\" placeholder=\"Optional\"></div>\n    </div>\n    <div class=\"sect\" id=\"cutSect\">Thans going to cutting</div>\n    <div id=\"cutBody\" style=\"display:flex;flex-direction:column;gap:12px;margin-top:8px\"></div>\n    <div id=\"cutTot\" class=\"lm-why\"></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\"><button type=\"button\" class=\"ghost\" data-close=\"lmCut\">Cancel</button><button type=\"button\" id=\"cutSave\">Send to cutting</button></div>\n  </div>\n</div>\n\n<!-- RECEIVE RFD: thans back from the RFD processor, against the lots of one PO. -->\n<div class=\"modal hide\" id=\"lmRr\">\n  <div class=\"modalbox\" style=\"width:min(820px,100%)\">\n    <div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:12px\">\n      <div><div class=\"crumb\">Receive RFD</div><h2 style=\"margin:2px 0 0;font-size:19px\" id=\"rrTitle\"></h2></div>\n      <button type=\"button\" class=\"x\" data-close=\"lmRr\" aria-label=\"Close\">×</button>\n    </div>\n    <div id=\"rrErr\" class=\"err hide\" style=\"margin-top:12px\"></div>\n    <div class=\"lm-fields\" style=\"margin-top:12px\">\n      <div><label for=\"rrNo\">Processor’s challan no. *</label><input id=\"rrNo\" autocomplete=\"off\" placeholder=\"As printed on their challan\"></div>\n      <div><label for=\"rrDate\">Date</label><input type=\"date\" id=\"rrDate\" readonly title=\"Today\"></div>\n    </div>\n    <div class=\"sect\">Thans back <span>Enter in a metres box adds the next than. RFD can come back in parts, on different days. The lot closes by itself when 95% of the metres sent are back, or when you tick Nothing more to come. More than 5% shrinkage on a closed lot needs approval.</span></div>\n    <div id=\"rrLots\" style=\"display:flex;flex-direction:column;gap:12px;margin-top:8px\"></div>\n    <div class=\"row\" style=\"margin-top:14px;justify-content:flex-end\"><button type=\"button\" class=\"ghost\" data-close=\"lmRr\">Cancel</button><button type=\"button\" id=\"rrSave\">Save the receipt</button></div>\n  </div>\n</div>\n\n<!-- THE PO AS PAPER, and the mail that goes with it. -->\n<div class=\"modal hide\" id=\"lmDoc\">\n  <div class=\"modalbox docbox\">\n    <div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:12px\">\n      <div><div class=\"crumb\">Purchase order</div><h2 style=\"margin:2px 0 0;font-size:19px\" id=\"docTitle\"></h2></div>\n      <button type=\"button\" class=\"x\" data-close=\"lmDoc\" aria-label=\"Close\">×</button>\n    </div>\n    <div class=\"docpaper\" id=\"docPaper\"></div>\n    <div id=\"docMail\"></div>\n  </div>\n</div>\n\n<!-- RECEIVE GREIGE: opened from an open PO; the whole PO, then the supplier's challan bale by bale. -->\n<div class=\"scrim\" id=\"scrim\" hidden data-close=\"drawer\"></div>\n<aside class=\"drawer\" id=\"drawer\" hidden role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"drTitle\">\n  <div class=\"dr-head\">\n    <div><div class=\"crumb\">Receive greige</div><h2 id=\"drTitle\">New challan</h2></div>\n    <button type=\"button\" class=\"x\" data-close=\"drawer\" aria-label=\"Close\">×</button>\n  </div>\n  <div class=\"dr-body\">\n    <div id=\"dPo\"></div>\n    <div class=\"sect\">The supplier’s challan</div>\n    <div class=\"grid2\">\n      <label class=\"fld\" for=\"dNo\"><span>Challan no. *</span><input id=\"dNo\" autocomplete=\"off\" placeholder=\"As printed on the challan\"></label>\n      <label class=\"fld\" for=\"dDate\"><span>Challan date *</span><input id=\"dDate\" type=\"date\"></label>\n      <label class=\"fld\" for=\"dInv\"><span>Invoice no.</span><input id=\"dInv\" autocomplete=\"off\" placeholder=\"The supplier’s bill, if it came with the goods\"></label>\n      <label class=\"fld\" for=\"dTrn\"><span>Transporter name</span><input id=\"dTrn\" autocomplete=\"off\" placeholder=\"e.g. VRL Logistics\"></label>\n      <label class=\"fld wide\" for=\"dLr\"><span>LR no.</span><input id=\"dLr\" autocomplete=\"off\" placeholder=\"Optional\"></label>\n    </div>\n    <div class=\"sect\">Bales on this challan <span>Enter in a metres box adds the next bale</span></div>\n    <div id=\"dLines\"></div>\n  </div>\n  <div class=\"dr-foot\">\n    <div class=\"dr-total\" id=\"dTotal\"></div>\n    <label class=\"closeline\" id=\"dCloseWrap\" for=\"dClose\" hidden><input type=\"checkbox\" id=\"dClose\"><span id=\"dCloseTxt\"></span></label>\n    <div class=\"err\" id=\"dErr\" hidden></div>\n    <div class=\"dr-btns\">\n      <button type=\"button\" class=\"ghost\" data-close=\"drawer\">Cancel</button>\n      <button type=\"button\" id=\"dSave\" data-dr=\"save\">Save challan</button>\n    </div>\n  </div>\n</aside>\n<div class=\"toast\" id=\"toast\" hidden role=\"status\"></div>\n\n";
 
 /* core/util.js -- Small shared helpers: escaping, number and date formatting, ids, lists in words.
  * An ES module. Its imports are worked out from the code by the split script. */
@@ -43709,6 +43838,18 @@ function fabGreigeOf(rfdFabric) {
   var k = String(rfdFabric || '').trim().toLowerCase();
   var r = (DB.mst || []).filter(function (x) { return String(x.rfd || '').trim().toLowerCase() === k; })[0];
   return r && r.greige ? String(r.greige).trim() : '';
+}
+/** The fabric names an entry of this kind may use: greige names for greige cloth, the Master's RFD names otherwise. */
+function fabNamesFor(kind) {
+  var greige = (DB.mst || []).map(function (m) { return m.greige; });
+  var rfd = (DB.mst || []).map(function (m) { return m.rfd; }).concat(typeof gdMasterFabrics === 'function' ? gdMasterFabrics() : []);
+  var list = kind === 'RECEIVE_GREIGE' || kind === 'ISSUE_TO_RFD' ? greige : kind === 'DAMAGE' ? rfd.concat(greige) : rfd;
+  return list.map(function (n) { return String(n || '').trim(); }).filter(Boolean);
+}
+/** Is this exactly one of those names (case aside)? A name with an inch mark or a typo is not. */
+function fabNameOk(kind, name) {
+  var k = String(name || '').trim().toLowerCase();
+  return !!k && fabNamesFor(kind).some(function (n) { return n.toLowerCase() === k; });
 }
 /** And back: which RFD fabric a greige name becomes once it is processed. '' when nobody has said. */
 function fabRfdOfGreige(greige) {
@@ -47302,8 +47443,40 @@ var CU_S = { lines: [], tick: new Set(), prn: {}, qty: {}, fabric: '', q: '', ki
 function cuWhyNot(c) {
   if (typeof flowShWhyNot !== 'function' || typeof flowShKind !== 'function') return 'The challan card is not here.';
   if (!c.fabric) return 'No RFD fabric set on its plan in PPC';
-  if (flowShKind(c.ln) === 'cut') return 'Cut pieces: send it from Demand → RFD';
+  if (flowShKind(c.ln) === 'cut') return 'Cut pieces: put it on the cutting list from the Send to printer card of its fabric, then Make challan in Cut to size';
   return flowShWhyNot(CU_S, c.ln);
+}
+/* BY PRINTER, THEN BY FABRIC (Vishesh, 3 Dec: "allocate all the sheetings against these orders of a specific printer and give that as a
+ * complete list to that printer collectively"): with one printer picked, the lines sit under their fabric (Sheeting 62, Sheeting 72 ...),
+ * each fabric with its metres needed, what is on the RFD shelf, and one tick for the whole fabric. A fabric whose lines need more
+ * than the shelf holds cannot be ticked as a whole; its lines may still be ticked one by one up to the shelf, and Make challan refuses
+ * a fabric ticked beyond it. One Make challan covers every fabric ticked: ONE challan to the printer. */
+function cuShelfOf(fabric) { return typeof flowRfdStock === 'function' ? flowRfdStock(fabric) : 0; }
+/** The rows of the chosen printer grouped by fabric, in fabric order: [{ fabric, rows, can (rows that can go), need (their metres), shelf }]. */
+function cuGroups(rows) {
+  var by = {};
+  rows.forEach(function (c) { var k = c.fabric || ''; (by[k] = by[k] || []).push(c); });
+  return Object.keys(by).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }).map(function (f) {
+    var can = by[f].filter(function (c) { return !c.why; });
+    return { fabric: f, rows: by[f], can: can, need: r2(can.reduce(function (a, c) { return a + c.ln.metres; }, 0)), shelf: f ? cuShelfOf(f) : 0 };
+  });
+}
+/** The metres ticked of one fabric. */
+function cuTickedM(g) { return r2(g.rows.reduce(function (a, c) { return a + (UI.cuSel[c.ln.key] ? c.ln.metres : 0); }, 0)); }
+/** The fabrics ticked beyond their shelf: [{ fabric, ticked, shelf }]. */
+function cuOver(groups) {
+  return groups.filter(function (g) { return g.fabric && cuTickedM(g) > g.shelf + 0.05; }).map(function (g) { return { fabric: g.fabric, ticked: cuTickedM(g), shelf: g.shelf }; });
+}
+/** One fabric's header row: its tick, lines, metres needed against the shelf, and what to do when the shelf is short. */
+function cuGroupHtml(g) {
+  var ticked = cuTickedM(g), fits = g.need <= g.shelf + 0.05, all = g.can.length && g.can.every(function (c) { return UI.cuSel[c.ln.key]; });
+  var say = !g.fabric ? '<span class="muted">no RFD fabric set in PPC</span>'
+    : !g.can.length ? '<span class="muted">nothing here can go yet</span>'
+    : fits ? '<span style="color:var(--ok-ink);font-weight:700">' + m1(g.need) + ' m needed · ' + m1(g.shelf) + ' m on the shelf · enough</span>'
+    : '<span style="color:var(--bad);font-weight:700">needs ' + m1(g.need) + ' m · only ' + m1(g.shelf) + ' m on the shelf · cannot go as a whole</span>';
+  var over = g.fabric && ticked > g.shelf + 0.05 ? '<div style="font-size:11.5px;color:var(--bad)">' + m1(ticked) + ' m ticked, the shelf holds ' + m1(g.shelf) + ' m — untick lines first.</div>' : '';
+  return '<tr class="cugrp" style="background:var(--soft)"><td class="frz" style="width:30px"><input type="checkbox" data-cugrp="' + esc(g.fabric) + '"' + (all ? ' checked' : '') + (g.can.length && fits ? '' : ' disabled')
+    + ' aria-label="Tick every line of ' + esc(g.fabric || 'no fabric') + ' that can go"></td><td class="tl" colspan="9"><b>' + esc(g.fabric || 'No fabric') + '</b> <span class="muted">· ' + plural(g.rows.length, 'line') + '</span> &nbsp; ' + say + over + '</td></tr>';
 }
 /** The lines under the filters on screen: board, date range, printer, search. */
 function cuFiltered(all) {
@@ -47345,7 +47518,7 @@ function cuHtml() {
   tb += '<span style="margin-left:auto"></span><span style="font-size:12.5px;font-weight:700">' + cuSelText(sel.length, spcs, sm) + '</span>'
     + '<button type="button" class="jw-btn jw-primary" data-cumake="1"' + (sel.length ? '' : ' disabled') + ' style="height:34px">Make challan</button></div>';
   var nOk = Object.keys(okKeys).length;
-  var body = rows.map(function (c) {
+  var rowHtml = function (c) {
     var l = c.ln, r = l.x.r, cv = c.cover, short = cv ? cv.short : l.metres, ready = cv && cv.short <= 0.05 && cv.name;
     return '<tr><td class="frz" style="width:30px">' + (c.why ? '<input type="checkbox" disabled title="' + esc(c.why) + '">' : '<input type="checkbox" data-cusel="' + esc(l.key) + '"' + (UI.cuSel[l.key] ? ' checked' : '') + ' aria-label="Send ' + esc(r.orderNo + ' ' + r.sku) + '">') + '</td>'
       + '<td class="tl b">' + esc(r.orderNo) + '</td><td class="tl"><span class="pill pill-sea">' + esc(CU_BOARDS[c.board]) + '</span></td>'
@@ -47354,7 +47527,9 @@ function cuHtml() {
       + '<td class="num">' + nf(l.pcs) + '</td><td class="num">' + m1(l.metres) + ' m</td>'
       + '<td class="tl">' + (!c.fabric ? '<span class="muted">—</span>' : ready ? '<span class="pill pill-ok">RFD on shelf</span>' : '<span style="color:var(--bad);font-weight:700">short ' + m1(short) + ' m</span>') + '</td>'
       + '<td class="tl">' + (l.printerName ? esc(l.printerName) : '<span class="muted">not chosen</span>') + (c.why ? '<div style="font-size:10.5px;color:var(--bad)">' + esc(c.why) + '</div>' : '') + '</td></tr>';
-  }).join('');
+  };
+  var oneP = !!UI.cuPrn && UI.cuPrn !== '-', groups = oneP ? cuGroups(rows) : null;   // a printer is picked: its lines by fabric
+  var body = groups ? groups.map(function (g) { return cuGroupHtml(g) + g.rows.map(rowHtml).join(''); }).join('') : rows.map(rowHtml).join('');
   var head = th(['', 'Order', 'Board', 'Order date', 'SKU', 'RFD fabric', 'Pcs to make', 'RFD needed', 'RFD for it', 'Printer'], [6, 7])
     .replace('<th class="frz"></th>', '<th class="frz"><input type="checkbox" data-cuall="1" aria-label="Select all that can be sent"' + (nOk && sel.length === nOk ? ' checked' : '') + (nOk ? '' : ' disabled') + '></th>');
   var tp = 0, tm = 0; rows.forEach(function (c) { tp += c.ln.pcs; tm += c.ln.metres; });
@@ -47366,9 +47541,11 @@ function cuHtml() {
 function cuMake() {
   var all = cuLines(); if (!all) return;
   var sel = cuFiltered(all).filter(function (c) { return UI.cuSel[c.ln.key] && !cuWhyNot(c); });
-  if (!sel.length) { alert('Tick at least one line that can go.'); return; }
-  if (typeof flowShReviewOpen !== 'function' || typeof flowShCommit !== 'function') { alert('The challan card is not in this app.'); return; }
-  if (typeof flowScreenAllowed === 'function' && !flowScreenAllowed().some(function (b) { return b[0] === 'drfd'; })) { alert('Making an RFD challan needs Demand → RFD access.'); return; }
+  if (!sel.length) { lmSay('err', 'Tick at least one line that can go.'); return; }
+  if (typeof flowShReviewOpen !== 'function' || typeof flowShCommit !== 'function') { lmSay('err', 'The challan card is not in this app.'); return; }
+  if (typeof flowScreenAllowed === 'function' && !flowScreenAllowed().some(function (b) { return b[0] === 'drfd'; })) { lmSay('err', 'Making an RFD challan needs Demand → RFD access.'); return; }
+  var over = cuOver(cuGroups(cuFiltered(all).map(function (c) { c.why = cuWhyNot(c); return c; })));
+  if (over.length) { lmSay('err', over.map(function (o) { return o.fabric + ': ' + m1(o.ticked) + ' m ticked, the shelf holds ' + m1(o.shelf) + ' m'; }).join(' · ') + ' — untick lines first.'); return; }
   var fabs = uniq(sel.map(function (c) { return c.fabric; }));
   FLOW_SH = { fabric: fabs[0], lines: sel.map(function (c) { return c.ln; }), tick: new Set(sel.map(function (c) { return c.ln.key; })), prn: {}, qty: {}, q: '', kind: '', show: '', pri: '', note: '',
     review: { note: '' }, after: function () { UI.cuSel = {}; if (UI.tab === 'inv') render(); } };
@@ -47379,6 +47556,12 @@ document.addEventListener('change', function (ev) {
   var t = ev.target; if (!t || !t.getAttribute || UI.invView !== 'custom') return;
   var f = t.getAttribute('data-cuf');
   if (f) { UI[f] = t.value; render(); return; }
+  var grp = t.getAttribute('data-cugrp');
+  if (grp !== null) {
+    var every = cuLines(); if (!every) return;
+    cuFiltered(every).forEach(function (c) { if (c.fabric === grp && !cuWhyNot(c)) { if (t.checked) UI.cuSel[c.ln.key] = true; else delete UI.cuSel[c.ln.key]; } });
+    render(); return;
+  }
   var one = t.getAttribute('data-cusel');
   if (one) { if (t.checked) UI.cuSel[one] = true; else delete UI.cuSel[one]; render(); return; }
   if (t.getAttribute('data-cuall')) {
@@ -47794,12 +47977,13 @@ function wireInventory() {
     if (t.hasAttribute('data-cpf')) { flowCpPickStatus(t); return; }
     if (t.hasAttribute('data-cpdl')) { var bad = flowCpDownload(t.closest('[data-cpwrap]')); if (bad) lmSay('err', bad); return; }
     t.disabled = true;
-    flowCpPress(t.getAttribute('data-cp'), t.getAttribute('data-cpkey')).then(function (said) {
+    flowCpPress(t.getAttribute('data-cp'), t.getAttribute('data-cpkey'), t.closest('[data-cpwrap]')).then(function (said) {
       render(); if (said) lmSay(said.ok ? 'ok' : 'err', said.text);
     }, function (e) { console.error('Cut to size button failed:', e); render(); lmSay('err', 'Not saved: ' + ((e && e.message) || e)); });
   });
   document.addEventListener('input', function (ev) { if (ev.target.getAttribute && ev.target.getAttribute('data-cpq')) flowCpFilter(ev.target.closest('[data-cpwrap]')); });
   document.addEventListener('change', function (ev) {
+    if (ev.target.hasAttribute && (ev.target.hasAttribute('data-cptick') || ev.target.hasAttribute('data-cptickall'))) { flowCpTick(ev.target); return; }
     if (ev.target.id === 'invType') { UI.inv = ev.target.value || 'all'; UI.invOpen = ''; render(); return; }
     if (ev.target.id !== 'histFrom' && ev.target.id !== 'histTo') return;
     INV_HIST.from = $('histFrom').value; INV_HIST.to = $('histTo').value; invHistDraw();
@@ -49035,7 +49219,15 @@ function entrySync(row) {
       ? (DB.mst || []).map(function (m) { return m.rfd; })
         .concat(gpoFabrics().map(function (m) { return m.greige; }))
       : (DB.mst || []).map(function (m) { return m.rfd; });
-  $('enFabs').innerHTML = uniq(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+  /* A DROP-DOWN, NOT A TYPED NAME (Ravi, 2 Dec: "Sheeting 62\"" typed by hand never met PPC's "Sheeting 62", so its RFD had
+   * no demand and no Send to printer). Only the Master's names can be picked; an old entry with another name shows it, marked. */
+  if (kind !== 'RECEIVE_GREIGE' && kind !== 'ISSUE_TO_RFD') names = names.concat(typeof gdMasterFabrics === 'function' ? gdMasterFabrics() : []);
+  names = uniq(names.filter(Boolean)).sort(function (a, b) { return a.localeCompare(b); });
+  var cur = $('enFab').value || (EN_ID ? (((DB.fab || []).filter(function (x) { return x.id === EN_ID; })[0]) || {}).fabricType || '' : '');
+  $('enFab').innerHTML = '<option value="">— pick the fabric —</option>'
+    + (cur && !fabNameOk(kind, cur) ? '<option value="' + esc(cur) + '">' + esc(cur) + ' — not in Master, pick the right one</option>' : '')
+    + names.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+  $('enFab').value = cur;
   /* Mills when cloth is coming in, processing houses when it is going out to be bleached. */
   var people = kind === 'RECEIVE_GREIGE' || kind === 'PURCHASE_RFD' ? gpoMills()
     : (kind === 'ISSUE_TO_RFD' || kind === 'RECEIVE_RFD') ? lmProcessors() : [];
@@ -49087,6 +49279,7 @@ function entrySave() {
     returned: FAB_CAN_RETURN[kind] ? $('enReturned').value : '',
   };
   var err = fabEntryCheck(e);
+  if (!err && !fabNameOk(kind, e.fabric)) err = '"' + e.fabric + '" is not a fabric in Master data. Pick it from the list (a new fabric is added in Setup → Masters → Fabric type).';
   var br = (EN_BILL[kind] || [])[1];
   if (!err && br === 'req' && !e.bill) err = (EN_BILL[kind][0].replace(' *', '')) + ' is required.';
   if (!err && br === 'auto') {
@@ -49303,6 +49496,13 @@ function gdCoName() {
 }
 /* THE MASTERS, COPIED FROM THE APP: fabric types with a greige name, the suppliers on real greige POs and in the vendor
  * master, the RFD processors the real ledger has sent cloth to. Typed over here, they change only the test copy. */
+/** Every active fabric in Master data (Setup → Masters → Fabric type) — the names PPC and the SKUs use. */
+function gdMasterFabrics() {
+  try {
+    return mstRows('fabricType').filter(function (r) { return r && r.active !== false; })
+      .map(function (r) { return String(r.desc || r.code || '').trim(); }).filter(Boolean);
+  } catch (e) { return []; }
+}
 function gdSeedMasters() {
   var mst = [], ven = [], seen = {};
   try {
@@ -75080,7 +75280,8 @@ async function fblWriteUndo(id, done, ids) {
  *
  * WHEN SOMETHING GOES WRONG:
  *   loud, to the user — a form that cannot read the stock or the lists does not open and says why; a refused save stays on
- *   the form with the reason; a refusal from a button shows on the screen's message line.
+ *   the form with the reason; a refusal from a button shows on the screen's message line. A ship or undo that went
+ *   through but whose packing list could not be marked Completed / In progress says so after "Shipped." / "Undone.".
  *   There is no quiet fallback here. */
 const FBLV_RECENT_DAYS = 30;   // a shipped list is shown, with Undo ship, for this long
 const FBLV_LANE_NAMES = { air: 'Air', sea: 'Sea', awd: 'AWD' };
@@ -75338,7 +75539,14 @@ async function fblvShipSave(id, lines) {
   const packed = {};
   lines.forEach(l => { packed[l.sku] = l.packed; });
   const said = await fblShip(id, { shipment: $('fblvShipment').value, date: $('fblvDate').value, packed });
-  return fblvAfter(said, 'Shipped.', 'FBA list shipped.');
+  return fblvAfter(await fblvPackingFollows(said, 'Shipped.', id, 'done'), 'Shipped.', 'FBA list shipped.');
+}
+/** After a ship or an undo went through, the list's packing list follows it: Completed, or In progress again (pack-core.js).
+ *  What could not be marked is added to what is said, after doneStart, so the form still closes; a refusal passes as it was. */
+async function fblvPackingFollows(said, doneStart, id, status) {
+  if (said && !said.startsWith(doneStart)) return said;
+  const notMarked = await packFbaMarkStatus(id, status);
+  return notMarked ? (said || doneStart) + ' ' + notMarked : said;
 }
 
 /** Ask before cancelling or undoing. ask: { title, note, run }. */
@@ -75352,7 +75560,8 @@ const fblvCancelAsk = id => fblvConfirm(id, { title: 'Cancel this FBA list',
   run: async () => fblvAfter(await fblCancel(id), 'Cancelled.', 'FBA list cancelled.') });
 const fblvUndoAsk = id => fblvConfirm(id, { title: 'Undo ship', gone: FBL_RECORD_GONE,
   note: 'The whole shipment is taken back: its movements are deleted and the list is packed again, with the pieces that were shipped.',
-  run: async () => fblvAfter(await fblUndoShip(id), 'Undone.', 'Shipment undone — the list is packed again.') });
+  run: async () => fblvAfter(await fblvPackingFollows(await fblUndoShip(id), 'Undone.', id, 'progress'), 'Undone.',
+    'Shipment undone — the list is packed again.') });
 
 const FBLV_ACTIONS = { pack: fblvPack, ship: fblvShipOpen, cancel: fblvCancelAsk, undo: fblvUndoAsk };
 if ($('fbaLists')) $('fbaLists').onclick = e => {
@@ -75909,6 +76118,7 @@ if (typeof MutationObserver === 'function' && $('fgAlerts') && $('fgAlerts').nod
  * last change and on every box close. The same code within 1 s is ignored. Focus returns to the scan box after a click.
  * FBA LISTS (28 Nov, switch fbaList): a session is the packing list of one FBA list (pack-core.js), opened here or from
  * FBA Dispatch (pkvOpenFbaList) by the FBA Dispatch tab, and Finish saves what is packed on that list. No stock leaves.
+ * Either way in, the invoice and handover are typed before Start, also on a list packed before; Start locks them.
  * A piece of such a session is taken out of any box with its −1, so that fewer can be shipped.
  * Camera: the phone's own reader where it reads code_128, else ZXing from this site (the Scan to pack loader). */
 
@@ -75939,13 +76149,27 @@ async function pkvOpen() {
   $('fgMsg').textContent = '';
   pkvDialog();
 }
-/** FBA Dispatch's way in: the board on one FBA list, carrying on where its packing stopped. Problems show in the dialog. */
+/** FBA Dispatch's way in: the board on one FBA list, with its invoice and handover still open to fill; Start opens the
+ *  packing, carrying on where it stopped (Ravi, 2 Dec: the boxes were locked before anyone could type). Problems show in
+ *  the dialog. */
 async function pkvOpenFbaList(listId) {
-  const why = packFbaBlocked() || await pkvReady();
-  const got = why ? { err: why } : await packFbaSession(listId, {});
+  const why = packFbaBlocked() || await pkvReady() || pkvListWhy(listId);
   pkvDialog();
-  if (got.err) { $('pkvMsg').textContent = got.err; return; }
-  pkvResume(got.p);
+  if (why) { $('pkvMsg').textContent = why; return; }
+  pkvChooseList(listId);
+}
+const pkvListWhy = listId => (packFbaPackable(fblLists()[listId]) ? '' : 'This FBA list is no longer open for packing — press Refresh.');
+/** An FBA list chosen, not yet started: its invoice and handover as saved, ready to fill before Start. */
+function pkvChooseList(listId) {
+  $('pkvList').value = listId;
+  pkvFillHead(listId);
+  $('pkvMsg').textContent = 'Type the invoice number and who it is handed over to, if you have them, then press Start.';
+  $('pkvInv').focus();
+}
+function pkvFillHead(listId) {
+  const p = (PK || []).find(x => x.id === packFbaIdOf(listId)) || {};
+  $('pkvInv').value = p.invoice || '';
+  $('pkvHand').value = (p.scan && p.scan.handoverTo) || '';
 }
 function pkvDialog() {
   const open = pkvOpenLists(), fromFba = packFbaOn();
@@ -75987,14 +76211,15 @@ function pkvDialog() {
       <div id="pkvMsg" class="muted" style="margin-top:8px"></div>`,
   });
   $('pkvStart').onclick = () => pkvStart().catch(e => { $('pkvMsg').textContent = 'Could not start: ' + (e.message || e); });
-  if (!fromFba) $('pkvPlanBtn').onclick = pkvPlanAsk;
+  if (fromFba) $('pkvList').onchange = () => pkvFillHead($('pkvList').value);
+  else $('pkvPlanBtn').onclick = pkvPlanAsk;
   const r = $('pkvResume'); if (r) r.onchange = () => { const s = open.find(x => x.id === r.value); if (s) pkvPick(s); };
 }
-/** An open session picked in the dialog; one of an FBA list is read afresh with its list. */
+/** An open session picked in the dialog; one of an FBA list is chosen like the list itself, and Start opens it afresh. */
 function pkvPick(s) {
   const listId = packFbaOn() && s.scan.fbaListId;
   if (!listId) return pkvResume(s);
-  pkvStartList(listId).catch(e => { $('pkvMsg').textContent = 'Could not open: ' + (e.message || e); });
+  pkvChooseList(listId);
 }
 async function pkvStartList(listId) {
   if (!listId) { $('pkvMsg').textContent = 'Choose an FBA list.'; return; }

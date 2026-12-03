@@ -112,7 +112,7 @@ export function requestHandler(d: ServerDeps) {
         } else send(res, { status: 200, headers: JSON_HEADERS, body });
         return;
       }
-      const door = path.match(/^\/erp\/(save|read|action\/rfd-challan|action\/receive-challan|action\/approve-sales-order|action\/approve-vendor-order|action\/due-receive)$/);
+      const door = path.match(/^\/erp\/(save|read|action\/rfd-challan|action\/receive-challan|action\/approve-sales-order|action\/approve-vendor-order|action\/due-receive|action\/ppc-plan|action\/place-vendor-order|action\/accept-printer-delivery|action\/qc-pass|action\/job-work-correction|action\/freeze-payout)$/);
       if (door) {
         if (req.method === 'OPTIONS') { send(res, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type',
           // a page on our https site may call this backend on the same PC (127.0.0.1): Chrome asks first, this says yes

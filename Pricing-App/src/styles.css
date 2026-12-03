@@ -552,6 +552,7 @@
   #tabDaypart{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
   #tabDeals{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E")}
   #tabPpch{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
+  #tabInvguard{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='M12 8v4M12 15h.01'/%3E%3C/svg%3E")}
   :is(#secListing,#secSales,#secAds) .navcol:not(:has(> .nav:not(.hide))){display:none}
   :is(#secListing,#secSales,#secAds) .navcol-h{padding:6px 12px 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
   /* A heading marked .num is numbered by the browser: a hidden group (no screen this account can open) is not counted, so the
@@ -7019,6 +7020,66 @@
   #paneDaypart .dp-demo.hide{display:none}
   #paneDaypart .dp-demo b{color:inherit}
   #paneDaypart #dpDemoBtn[aria-pressed="true"]{background:var(--rev-bg);color:var(--rev-ink)}
+  /* ----- ADVERTISING · INVENTORY GUARD (paneInvguard, ads/inv-guard.js): Search Term Analysis's look; ig- only for its own
+     parts — seven filter boxes, the cards' product heads and change rows, cover colours, the 14-day bars, the 60-day units.
+     Tokens only, light and dark. ----- */
+  #paneInvguard .ig-boxes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:0 0 12px}
+  @media (max-width:1400px){#paneInvguard .ig-boxes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  @media (max-width:760px){#paneInvguard .ig-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  #paneInvguard button.ig-box{display:flex;flex-direction:column;text-align:left;border-left:4px solid var(--c);cursor:pointer}
+  #paneInvguard button.ig-box.on{box-shadow:inset 0 0 0 2px var(--c)}
+  #paneInvguard .ig-box .adx-l{white-space:normal;line-height:1.25}
+  #paneInvguard .ig-lost{margin:0 0 12px}
+  #paneInvguard .card.ig-card{margin-bottom:12px}
+  #paneInvguard .ig-body{padding:0 16px 12px}
+  #paneInvguard .ig-item{padding:10px 0 6px;border-top:1px solid var(--line)}
+  #paneInvguard .ig-item:first-child{border-top:0}
+  #paneInvguard .ig-ihead b{font-size:13px;color:var(--ink)}
+  #paneInvguard .ig-why{margin:3px 0;font-size:12.5px;color:var(--ink)}
+  #paneInvguard .ig-block{margin-top:4px;font-size:12px}
+  #paneInvguard table.xl.ig-rows{width:100%;margin:6px 0 4px;font-size:12.5px}
+  #paneInvguard table.xl.ig-rows th.rbq-ck,#paneInvguard table.xl.ig-rows td.rbq-ck{width:30px}
+  #paneInvguard table.xl tr.is-off td{color:var(--faint)}
+  #paneInvguard .ig-none{margin:6px 0;font-size:12.5px}
+  #paneInvguard .ig-c-low{color:var(--bad-ink)}
+  #paneInvguard .ig-c-watch{color:var(--act-ink)}
+  #paneInvguard .ig-c-ok{color:var(--accent-ink)}
+  #paneInvguard .ig-c-over{color:var(--brand-ink)}
+  #paneInvguard table.xl tr.ig-tr{cursor:pointer}
+  #paneInvguard table.xl tr.ig-tr:hover td{background:var(--hover)}
+  #paneInvguard .rb-st{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--chip);color:var(--chip-ink)}
+  #paneInvguard .ig-st-oos,#paneInvguard .ig-st-low{background:var(--bad-bg);color:var(--bad-ink)}
+  #paneInvguard .ig-st-fc{background:var(--rev-bg);color:var(--rev-ink)}
+  #paneInvguard .ig-st-back,#paneInvguard .ig-st-ready{background:var(--accent-bg);color:var(--accent-ink)}
+  #paneInvguard .ig-st-over{background:var(--brand-bg);color:var(--brand-ink)}
+  #paneInvguard .ig-st-watch{background:var(--act-bg);color:var(--act-ink)}
+  #paneInvguard .rb-count{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 7px;margin-left:6px;border-radius:var(--r-pill);background:var(--chip);color:var(--chip-ink);font-size:11.5px;font-weight:700}
+  #paneInvguard .ig-bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;align-items:end;height:110px;padding:6px 16px 12px}
+  #paneInvguard button.ig-bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;padding:0;border:0;background:none;box-shadow:none;cursor:pointer}
+  #paneInvguard button.ig-bar i{display:block;min-height:3px;height:calc(var(--h) * 80px);border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--bad) 70%,var(--card))}
+  #paneInvguard button.ig-bar small{margin-top:4px;font-size:10.5px;color:var(--muted);text-align:center}
+  #paneInvguard button.ig-bar.on i{background:var(--bad-ink)}
+  #paneInvguard .sta-selbar.ig-selbar{flex-wrap:wrap}
+  #paneInvguard .ig-locked{font-size:12px;color:var(--act-ink)}
+  #paneInvguard .ig-spark{display:flex;align-items:flex-end;gap:2px;height:70px;margin:4px 0 10px}
+  #paneInvguard .ig-spark i{flex:1 1 0;min-height:2px;height:calc(var(--h) * 66px);border-radius:2px 2px 0 0;background:var(--brand)}
+  #paneInvguard .ig-spark i.is-na{height:66px;background:repeating-linear-gradient(135deg,var(--chip) 0 3px,transparent 3px 6px)}
+  #paneInvguard .dp-demo{margin:0 0 12px;padding:9px 12px;border-radius:var(--r-row);background:var(--rev-bg);color:var(--rev-ink);font-size:12.5px;line-height:1.5;
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rev) 45%,var(--card))}
+  #paneInvguard .dp-demo.hide{display:none}
+  #paneInvguard #igDemoBtn[aria-pressed="true"]{background:var(--rev-bg);color:var(--rev-ink)}
+  #paneInvguard .dsc-up{color:var(--accent-ink)}
+  #paneInvguard .dsc-dn{color:var(--bad-ink)}
+  /* Lists & settings (Search Term Analysis's dialog): Inventory Guard's thresholds. */
+  .ig-seth{margin:16px 0 6px;font-size:13px;font-weight:700;color:var(--ink)}
+  .ig-setgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+  @media (max-width:720px){.ig-setgrid{grid-template-columns:minmax(0,1fr)}}
+  #paneInvguard button.rbsh-sort{padding:0;border:0;background:none;box-shadow:none;font:inherit;font-weight:inherit;color:inherit;text-align:inherit;cursor:pointer;white-space:nowrap}
+  #paneInvguard button.rbsh-sort:hover,#paneInvguard button.rbsh-sort.on{color:var(--ink)}
+  #paneInvguard ul.rbsh-tl{margin:0;padding:0 0 0 14px;list-style:none;border-left:2px solid var(--line)}
+  #paneInvguard ul.rbsh-tl li{padding:4px 0 8px 6px;font-size:12.5px}
+  #paneInvguard ul.rbsh-tl b{display:block;font-weight:600;color:var(--ink)}
+  #paneInvguard ul.rbsh-tl small{display:block;font-size:11.5px;color:var(--muted)}
   .sta-sellwarn{display:none;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--act-ink);white-space:normal}
   tr.sta-sellon .sta-sellwarn{display:block}
   tr.sta-sellon td{background:color-mix(in srgb,var(--act) 7%,var(--card))}

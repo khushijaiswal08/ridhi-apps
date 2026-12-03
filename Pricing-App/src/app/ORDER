@@ -79,6 +79,7 @@ ads/placement-decide.js
 ads/daypart.js
 ads/daypart-cal.js
 ads/daypart-demo.js
+ads/inv-guard.js
 ads/ppc-history.js
 ads/ads-charts.js
 ads/ads-health.js

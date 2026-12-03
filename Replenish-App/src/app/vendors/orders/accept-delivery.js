@@ -132,6 +132,45 @@ async function vlAcceptWrite(rows, qtyFor, note, rejFor, ordersFor) {
   /* Grouped by order: one write each, however many of its deliveries are being accepted. */
   const byOrder = new Map();
   rows.forEach(r => { const k = r.vendorCode + '/' + r.id; if (!byOrder.has(k)) byOrder.set(k, []); byOrder.get(k).push(r); });
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js).
+   * On: every order is read fresh and saved with compare-and-set in ONE server transaction — all or nothing. The loop
+   * below then only refreshes the page's in-memory copy (no ptPut), exactly as the old save does. */
+  const vlBackend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  let vlSavedBySrv = false;
+  if (vlBackend) {
+    const items = [];
+    for (const r of rows) {
+      const f = vlFind(r);
+      if (!f) return 'That delivery is no longer there — press Refresh.';
+      const asked = qtyFor(r, f.d);
+      if (!(asked >= 0)) continue;
+      const it = { vendorCode: r.vendorCode, orderId: r.id, li: r.li, di: r.di, kept: asked };
+      const rj = rejFor ? rejFor(r, f.d) : 0;
+      if (rj > 0) it.returned = rj;
+      if (voKind(f.l) === 'cut') {
+        const lineOrd = voQty(f.o, f.l);
+        const others = f.dels.reduce((a, x, i) => a + (i === r.di ? 0 : i < r.di ? vlQtyOf(x) : (vlOk(x) ? vlQtyOf(x) : 0)), 0);
+        const q = lineOrd > 0 ? Math.min(asked, Math.max(0, lineOrd - others)) : asked;
+        let ords = ordersFor ? ordersFor(r, f.d, q) : null;
+        if (!Array.isArray(ords)) ords = vlOrderPlan(f.o, f.l, q).filter(o2 => o2.qty > 0).map(o2 => ({ orderNo: o2.orderNo, qty: o2.qty }));
+        ords = ords.map(o2 => ({ orderNo: obUC(o2.orderNo), qty: parseFloat(o2.qty) || 0 })).filter(o2 => o2.orderNo && o2.qty > 0);
+        if (ords.length) it.orders = ords;
+      }
+      items.push(it);
+    }
+    if (!items.length) return '';
+    const requestId = 'vla_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    let out;
+    try {
+      const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      if (!idToken) return 'Sign in again.';
+      const res = await fetch(vlBackend + '/erp/action/accept-printer-delivery', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, requestId, ...(note ? { note: String(note) } : {}), items }) });
+      out = await res.json();
+    } catch (e) { return 'Could not reach the backend: ' + (e.message || e); }
+    if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+    vlSavedBySrv = true;
+  }
 
   for (const [key, list] of byOrder) {
     const found = vlFind(list[0]);
@@ -198,7 +237,7 @@ async function vlAcceptWrite(rows, qtyFor, note, rejFor, ordersFor) {
     const next = Object.assign({}, found.o, { lines, staffUpdatedAt: now, staffUpdatedBy: ME.email });
     delete next.vendorCode;
     const cut = key.indexOf('/');
-    await ptPut('pt_vendorOrders/' + key.slice(0, cut) + '/' + key.slice(cut + 1), next);
+    if (!vlSavedBySrv) await ptPut('pt_vendorOrders/' + key.slice(0, cut) + '/' + key.slice(cut + 1), next);
     VO.rows = (VO.rows || []).map(x => (x.id === found.o.id && x.vendorCode === found.o.vendorCode
       ? Object.assign({ vendorCode: found.o.vendorCode }, next) : x));
   }

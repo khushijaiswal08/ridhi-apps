@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ================================================================================================
-     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 108 files of src/ joined into one page.
+     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 109 files of src/ joined into one page.
      The real, grouped source: Pricing-App/src/   (map and workflow: src/README.md)
        src/index.html   page markup        src/styles.css   stylesheet        src/app/ORDER   join order
        src/app/<group>/ the code, by group: core, research, sales, inventory, reimb, listing, ads
@@ -582,6 +582,7 @@
   #tabDaypart{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
   #tabDeals{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E")}
   #tabPpch{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
+  #tabInvguard{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='M12 8v4M12 15h.01'/%3E%3C/svg%3E")}
   :is(#secListing,#secSales,#secAds) .navcol:not(:has(> .nav:not(.hide))){display:none}
   :is(#secListing,#secSales,#secAds) .navcol-h{padding:6px 12px 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
   /* A heading marked .num is numbered by the browser: a hidden group (no screen this account can open) is not counted, so the
@@ -7049,6 +7050,66 @@
   #paneDaypart .dp-demo.hide{display:none}
   #paneDaypart .dp-demo b{color:inherit}
   #paneDaypart #dpDemoBtn[aria-pressed="true"]{background:var(--rev-bg);color:var(--rev-ink)}
+  /* ----- ADVERTISING · INVENTORY GUARD (paneInvguard, ads/inv-guard.js): Search Term Analysis's look; ig- only for its own
+     parts — seven filter boxes, the cards' product heads and change rows, cover colours, the 14-day bars, the 60-day units.
+     Tokens only, light and dark. ----- */
+  #paneInvguard .ig-boxes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:0 0 12px}
+  @media (max-width:1400px){#paneInvguard .ig-boxes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  @media (max-width:760px){#paneInvguard .ig-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  #paneInvguard button.ig-box{display:flex;flex-direction:column;text-align:left;border-left:4px solid var(--c);cursor:pointer}
+  #paneInvguard button.ig-box.on{box-shadow:inset 0 0 0 2px var(--c)}
+  #paneInvguard .ig-box .adx-l{white-space:normal;line-height:1.25}
+  #paneInvguard .ig-lost{margin:0 0 12px}
+  #paneInvguard .card.ig-card{margin-bottom:12px}
+  #paneInvguard .ig-body{padding:0 16px 12px}
+  #paneInvguard .ig-item{padding:10px 0 6px;border-top:1px solid var(--line)}
+  #paneInvguard .ig-item:first-child{border-top:0}
+  #paneInvguard .ig-ihead b{font-size:13px;color:var(--ink)}
+  #paneInvguard .ig-why{margin:3px 0;font-size:12.5px;color:var(--ink)}
+  #paneInvguard .ig-block{margin-top:4px;font-size:12px}
+  #paneInvguard table.xl.ig-rows{width:100%;margin:6px 0 4px;font-size:12.5px}
+  #paneInvguard table.xl.ig-rows th.rbq-ck,#paneInvguard table.xl.ig-rows td.rbq-ck{width:30px}
+  #paneInvguard table.xl tr.is-off td{color:var(--faint)}
+  #paneInvguard .ig-none{margin:6px 0;font-size:12.5px}
+  #paneInvguard .ig-c-low{color:var(--bad-ink)}
+  #paneInvguard .ig-c-watch{color:var(--act-ink)}
+  #paneInvguard .ig-c-ok{color:var(--accent-ink)}
+  #paneInvguard .ig-c-over{color:var(--brand-ink)}
+  #paneInvguard table.xl tr.ig-tr{cursor:pointer}
+  #paneInvguard table.xl tr.ig-tr:hover td{background:var(--hover)}
+  #paneInvguard .rb-st{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--chip);color:var(--chip-ink)}
+  #paneInvguard .ig-st-oos,#paneInvguard .ig-st-low{background:var(--bad-bg);color:var(--bad-ink)}
+  #paneInvguard .ig-st-fc{background:var(--rev-bg);color:var(--rev-ink)}
+  #paneInvguard .ig-st-back,#paneInvguard .ig-st-ready{background:var(--accent-bg);color:var(--accent-ink)}
+  #paneInvguard .ig-st-over{background:var(--brand-bg);color:var(--brand-ink)}
+  #paneInvguard .ig-st-watch{background:var(--act-bg);color:var(--act-ink)}
+  #paneInvguard .rb-count{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 7px;margin-left:6px;border-radius:var(--r-pill);background:var(--chip);color:var(--chip-ink);font-size:11.5px;font-weight:700}
+  #paneInvguard .ig-bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;align-items:end;height:110px;padding:6px 16px 12px}
+  #paneInvguard button.ig-bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;padding:0;border:0;background:none;box-shadow:none;cursor:pointer}
+  #paneInvguard button.ig-bar i{display:block;min-height:3px;height:calc(var(--h) * 80px);border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--bad) 70%,var(--card))}
+  #paneInvguard button.ig-bar small{margin-top:4px;font-size:10.5px;color:var(--muted);text-align:center}
+  #paneInvguard button.ig-bar.on i{background:var(--bad-ink)}
+  #paneInvguard .sta-selbar.ig-selbar{flex-wrap:wrap}
+  #paneInvguard .ig-locked{font-size:12px;color:var(--act-ink)}
+  #paneInvguard .ig-spark{display:flex;align-items:flex-end;gap:2px;height:70px;margin:4px 0 10px}
+  #paneInvguard .ig-spark i{flex:1 1 0;min-height:2px;height:calc(var(--h) * 66px);border-radius:2px 2px 0 0;background:var(--brand)}
+  #paneInvguard .ig-spark i.is-na{height:66px;background:repeating-linear-gradient(135deg,var(--chip) 0 3px,transparent 3px 6px)}
+  #paneInvguard .dp-demo{margin:0 0 12px;padding:9px 12px;border-radius:var(--r-row);background:var(--rev-bg);color:var(--rev-ink);font-size:12.5px;line-height:1.5;
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rev) 45%,var(--card))}
+  #paneInvguard .dp-demo.hide{display:none}
+  #paneInvguard #igDemoBtn[aria-pressed="true"]{background:var(--rev-bg);color:var(--rev-ink)}
+  #paneInvguard .dsc-up{color:var(--accent-ink)}
+  #paneInvguard .dsc-dn{color:var(--bad-ink)}
+  /* Lists & settings (Search Term Analysis's dialog): Inventory Guard's thresholds. */
+  .ig-seth{margin:16px 0 6px;font-size:13px;font-weight:700;color:var(--ink)}
+  .ig-setgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+  @media (max-width:720px){.ig-setgrid{grid-template-columns:minmax(0,1fr)}}
+  #paneInvguard button.rbsh-sort{padding:0;border:0;background:none;box-shadow:none;font:inherit;font-weight:inherit;color:inherit;text-align:inherit;cursor:pointer;white-space:nowrap}
+  #paneInvguard button.rbsh-sort:hover,#paneInvguard button.rbsh-sort.on{color:var(--ink)}
+  #paneInvguard ul.rbsh-tl{margin:0;padding:0 0 0 14px;list-style:none;border-left:2px solid var(--line)}
+  #paneInvguard ul.rbsh-tl li{padding:4px 0 8px 6px;font-size:12.5px}
+  #paneInvguard ul.rbsh-tl b{display:block;font-weight:600;color:var(--ink)}
+  #paneInvguard ul.rbsh-tl small{display:block;font-size:11.5px;color:var(--muted)}
   .sta-sellwarn{display:none;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--act-ink);white-space:normal}
   tr.sta-sellon .sta-sellwarn{display:block}
   tr.sta-sellon td{background:color-mix(in srgb,var(--act) 7%,var(--card))}
@@ -7926,7 +7987,7 @@
       <button id="tabLhist" class="nav">Listing History</button></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals,invguard">
       <span class="caret">&#9656;</span> Advertising</button>
     <div class="navsec" id="secAds">
       <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
@@ -7943,6 +8004,7 @@
       <button id="tabPlc" class="nav">Placement</button>
       <button id="tabDaypart" class="nav">Dayparting</button></div>
       <div class="navcol"><div class="navcol-h num">Plan</div>
+      <button id="tabInvguard" class="nav">Inventory Guard</button>
       <button id="tabDeals" class="nav">Deal Calendar</button></div>
       <div class="navcol"><div class="navcol-h num">Records</div>
       <button id="tabPpch" class="nav">PPC History</button></div>
@@ -9207,6 +9269,48 @@
       <div class="sta-mb sta-legend" id="dpLegendBody"></div>
     </div></div>
   </div><!-- /paneDaypart -->
+
+  <!-- ============ Advertising · Inventory Guard: ad actions from stock (ads/inv-guard.js) ============
+       Search Term Analysis's look (sta-scope): boxes that filter, recommendation cards with ticked rows that end in Apply /
+       Send to review / the bulk file, the product table, the 14-day forecast and a drawer per product. Every number from a store
+       another page already uses (stock: the Forecast's viLoad; units and ad figures: Product Performance's WDAY sums; product
+       ads and campaigns: Search Term Analysis's caches). Nothing reaches Amazon unless Search Term Analysis's Apply switches
+       allow it. Demo data: nothing saved, sent or applied. -->
+  <div id="paneInvguard" class="hide sta-scope">
+    <div id="igAsOf" class="ads-asofs"></div>
+    <div id="igDemoNote" class="dp-demo hide" role="note"></div>
+    <div class="card sta-barcard">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+        <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
+          <input id="igQ" type="search" placeholder="SKU, ASIN, title or campaign" aria-label="Search the products" autocomplete="off"></label>
+        <div class="sta-acts">
+          <button id="igDemoBtn" class="ghost" type="button" aria-pressed="false" title="The page on made-up figures. Nothing is saved, sent or applied while it is on.">Demo data</button>
+          <button id="igBulkBtn" class="ghost" type="button" title="Amazon's bulk file for the ticked rows: works today, with no switch">Download bulk file</button>
+          <button id="igLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
+          <button id="igCsv" class="ghost" type="button" title="Every product on this page, as a CSV">Export</button>
+        </div>
+      </div>
+    </div>
+    <div id="igMain"></div>
+    <div id="igSel" class="sta-selbar ig-selbar hide" role="region" aria-label="Ticked changes" aria-live="polite"></div>
+    <!-- Apply: every change listed, the stock's age, the dry run first. -->
+    <div id="igConf" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-labelledby="igConfTitle"><div class="modalbox">
+      <div class="sta-mh"><div><b id="igConfTitle">Apply at Amazon</b><small>Each change becomes a review item (reason: stock) with an undo; PPC History records it.</small></div><button id="igConfX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div id="igConfBody" class="sta-mb"></div>
+      <div class="sta-mf"><small id="igConfNote"></small><div class="btns"><button id="igConfClose" class="ghost" type="button">Close</button><button id="igConfDry" class="ghost" type="button">Dry run</button><button id="igConfReal" type="button" disabled>Apply for real</button></div></div>
+    </div></div>
+    <div id="igLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides: Inventory Guard"><div class="modalbox">
+      <div class="sta-mh"><div><b>How Sellora decides</b><small>Every rule, threshold and source of Inventory Guard. Nothing changes at Amazon by itself.</small></div><button id="igLegendX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div id="igLegendBody" class="sta-mb sta-legend"></div>
+    </div></div>
+    <!-- One product: stock, the last days of units, every product ad, its history, the card's why. -->
+    <div id="igDrawer" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-labelledby="igDrTitle"><div class="modalbox">
+      <div class="sta-mh"><div><b id="igDrTitle"></b><small id="igDrSub"></small></div><button id="igDrX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <div id="igDrBody" class="sta-mb"></div>
+    </div></div>
+  </div><!-- /paneInvguard -->
 
   <!-- ============ PPC History: who changed what in the ads from Sellora, from which device, and when (ads/ppc-history.js) ============ -->
   <div id="panePpch" class="hide sta-scope">
@@ -12656,6 +12760,10 @@ const SELLORA_GROUPS = [
   { name: 'Listing', items: [['opt', 'Listing Optimiser'], ['img', 'Image Manager'], ['lerr', 'Listing Errors'], ['basket', 'Bought Together'], ['health', 'Listing Health'], ['lrules', 'Listing Rules'], ['audit', 'Listing Audit'], ['bsr', 'BSR Audit']] },
   { name: 'Advertising', items: [['trends', 'Overview'], ['weekly', 'Product Performance'], ['st', 'Search Term Analysis'], ['ngram', 'N-Gram Analysis'], ['plc', 'Placement'], ['ppch', 'PPC History'], ['deals', 'Deal Calendar']] },
   { name: 'Inventory & social', items: [['age', 'Inventory Age'], ['tiktok', 'TikTok Toolkit'], ['carousel', 'Carousel Builder']] },
+  /* REIMBURSEMENT (1 Dec 2026): one box, 'reimb' — To Claim and Shipments come with it (TAB_INHERIT in core/nav.js), as on the
+   * Grant or update form's Reimbursement card (admin-access.js). Before, this page had no box for it: it could neither show nor
+   * give it (a person's 'reimb' was kept on saving all the same — acxRecord keeps the boxes this page has no row for). */
+  { name: 'Reimbursement', items: [['reimb', 'Reimbursement — Overview, To Claim, Shipments']] },
 ];
 const SELLORA_HIDDEN = ['link', 'kw', 'ba'];
 
@@ -13551,7 +13659,7 @@ $('search').addEventListener('input', () => {
 // 'rbclaim': Reimbursement › To Claim (reimb/reimb-claim.js), with the same right (TAB_INHERIT).
 // 'reimbShip' (1 Dec 2026): Reimbursement › Shipments (reimb/reimb-ship.js), with the same right (TAB_INHERIT).
 const TABS = ['dash', 'link', 'new', 'pr', 'sales', 'yoy', 'profit', 'sa', 'plaudit', 'ncheck', 'salert', 'fcast', 'atrack', 'shop', 'adj', 'kw', 'ba', 'age', 'reimb', 'rbclaim', 'reimbShip', 'health',
-  'lrules', 'audit', 'bsr', 'weekly', 'ppcn', 'trends', 'st', 'ngram', 'plc', 'daypart', 'ppch', 'deals', 'tiktok', 'carousel', 'opt', 'img',
+  'lrules', 'audit', 'bsr', 'weekly', 'ppcn', 'trends', 'st', 'ngram', 'plc', 'daypart', 'ppch', 'deals', 'invguard', 'tiktok', 'carousel', 'opt', 'img',
   'lerr', 'basket', 'lhist', 'fam', 'aplus', 'ipg', 'create'];
 // 'health' → 'Health': a tab key as it appears inside element ids.
 const capId = t => t[0].toUpperCase() + t.slice(1);
@@ -13559,7 +13667,7 @@ const capId = t => t[0].toUpperCase() + t.slice(1);
 const TAB_TITLE = { dash: 'Dashboard', link: 'By Amazon Link', new: 'New Product', pr: 'Product Research', kw: 'Keywords', ba: 'Analytics',
   age: 'Inventory Age', reimb: 'Reimbursement · Overview', rbclaim: 'Reimbursement · To Claim', reimbShip: 'Reimbursement · Shipments', health: 'Listing Health', lrules: 'Listing Rules', audit: 'Listing Audit', bsr: 'BSR Audit',
   weekly: 'PPC & Organic (old view)', ppcn: 'Product Performance',
-  trends: 'Overview', st: 'Search Term Analysis', ngram: 'N-Gram Analysis', plc: 'Placement', daypart: 'Advertising · Dayparting', ppch: 'PPC History', deals: 'Deal Calendar', sales: 'Sales Dashboard', yoy: 'Live vs Last Year',
+  trends: 'Overview', st: 'Search Term Analysis', ngram: 'N-Gram Analysis', plc: 'Placement', daypart: 'Advertising · Dayparting', invguard: 'Advertising · Inventory Guard', ppch: 'PPC History', deals: 'Deal Calendar', sales: 'Sales Dashboard', yoy: 'Live vs Last Year',
   profit: 'Profit & Margin', sa: 'Sales Analysis', plaudit: 'Parent Listing Review', ncheck: 'Numbers Check', salert: 'Sales Alerts', fcast: 'Forecast', atrack: 'Action Tracker', shop: 'Shopify Orders',
   adj: 'Adjustments', tiktok: 'TikTok Toolkit', carousel: 'Carousel Builder', opt: 'Listing Optimiser',
   img: 'Image Manager', lerr: 'Listing Errors', basket: 'Bought Together', lhist: 'Listing History',
@@ -13577,7 +13685,7 @@ HIDDEN_TABS.forEach(t => $('tab' + capId(t)).classList.add('hide'));
 // Tabs nobody is granted on their own: they come with another tab. Product Performance reads exactly
 // the documents PPC & Organic reads, and the Firestore rules gate those on `weekly` — so granting the
 // new tab by itself would only ever open an empty screen. Kept out of the Access form for that reason.
-const TAB_INHERIT = { ppcn: 'weekly', yoy: ['weekly', 'sales'], lhist: 'health', fam: 'health', aplus: 'health', ipg: 'health', create: 'health', ppch: 'st', ngram: 'st', daypart: 'st', ncheck: 'sales', salert: 'sales', fcast: 'sales', atrack: 'sales', rbclaim: 'reimb', reimbShip: 'reimb' };   // Listing History: with Listing Health (Image Manager, Listing Errors, Listing Rules: listing/listing-history.js); Family & Category Check: with Listing Health (listing/family-check.js); A+ Content: with Listing Health (listing/aplus-audit.js); PPC History and N-Gram Analysis: with Search Term Analysis (ads/ppc-history.js, ads/ngram.js); Numbers Check, Sales Alerts, Forecast and Action Tracker: with the Sales Dashboard (sales/sales-check.js, sales/sales-alerts.js, sales/forecast.js, sales/tasks.js); Reimbursement › To Claim and Shipments: with Reimbursement › Overview (reimb/reimb-claim.js, reimb/reimb-ship.js)
+const TAB_INHERIT = { ppcn: 'weekly', yoy: ['weekly', 'sales'], lhist: 'health', fam: 'health', aplus: 'health', ipg: 'health', create: 'health', ppch: 'st', ngram: 'st', daypart: 'st', invguard: 'st', ncheck: 'sales', salert: 'sales', fcast: 'sales', atrack: 'sales', rbclaim: 'reimb', reimbShip: 'reimb' };   // Listing History: with Listing Health (Image Manager, Listing Errors, Listing Rules: listing/listing-history.js); Family & Category Check: with Listing Health (listing/family-check.js); A+ Content: with Listing Health (listing/aplus-audit.js); PPC History and N-Gram Analysis: with Search Term Analysis (ads/ppc-history.js, ads/ngram.js); Numbers Check, Sales Alerts, Forecast and Action Tracker: with the Sales Dashboard (sales/sales-check.js, sales/sales-alerts.js, sales/forecast.js, sales/tasks.js); Reimbursement › To Claim and Shipments: with Reimbursement › Overview (reimb/reimb-claim.js, reimb/reimb-ship.js)
 
 /* ---------- sidebar: collapsible groups + the 3-line menu button ---------- */
 // Read straight off the markup, so adding a group is an HTML edit and nothing here changes.
@@ -13752,7 +13860,8 @@ function showTab(which) {
   if (which === 'st') ensureSt();
   if (which === 'ngram') ensureNgram();
   if (which === 'plc') ensurePlc();
-  if (which === 'daypart') ensureDaypart();   // Dayparting (ads/daypart.js): the uploaded hourly report, the schedule, Apply to Amazon
+  if (which === 'daypart') ensureDaypart();
+  if (which === 'invguard') ensureInvGuard();   // Advertising › Inventory Guard (ads/inv-guard.js): ad actions from stock, with Search Term Analysis's right   // Dayparting (ads/daypart.js): the uploaded hourly report, the schedule, Apply to Amazon
   if (which === 'ppch') ensurePpch();
   if (which === 'deals') ensureDeals();
   if (which === 'sales') ensureSales();
@@ -58456,6 +58565,10 @@ function staKindName(x) {
   if (x.kind === 'bid') return x.bid.dir === 'up' ? 'Raise bid' : 'Lower bid';
   if (x.kind === 'pause') return 'Pause';
   if (x.kind === 'exact') return 'Add as exact';
+  // Inventory Guard's stock changes (ads/inv-guard.js) and Dayparting's schedule rules (ads/daypart.js).
+  if (x.kind === 'stock') return ({ 'pause-ad': 'Pause product ad (stock)', 'enable-ad': 'Enable product ad (stock)', 'pause-cp': 'Pause campaign (stock)',
+    'enable-cp': 'Enable campaign (stock)', bid: 'Bid (stock)', create: 'Create auto campaign (stock)' })[(x.stock || {}).act] || 'Stock change';
+  if (x.kind === 'daypart') return 'Dayparting rule';
   return 'Target this ASIN';
 }
 // The default change for a ticked row (the selection bar): items, or { skip } with why.
@@ -58684,6 +58797,10 @@ async function staRlSet(status) {
 /* ================= THE BULK FILE ================= */
 // { row: { column → value } } for one item, or { skip: why it cannot go into a file yet }.
 function staBulkRow(x) {
+  if (x.kind === 'stock') {   // Inventory Guard's rows (ads/inv-guard.js); a new campaign is three rows: downloaded from that page
+    const r = typeof igBulkRow === 'function' ? igBulkRow(x) : { skip: 'Inventory Guard is not loaded.' };
+    return r.rows ? { skip: 'A new campaign is three rows: download it from Inventory Guard.' } : r;
+  }
   const base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   if (!x.cid) return { skip: 'No campaign ID on record.' };
   if (x.kind === 'plc') {
@@ -58963,6 +59080,7 @@ const staApplyOn = () => ADS_CFG.on && (ME.admin || ME.adsApply === true);
 const staApplyWhy = () => { const left = staApplySteps().filter(s => !s.ok); return left.length ? 'Waiting for: ' + left.map(s => s.t + ' — ' + s.who).join('; ') : ''; };
 // The Amazon Ads API call for one item (Sponsored Products v3), or null when an ID it needs is not on record.
 function staApiCall(x) {
+  if (x.kind === 'stock') return typeof igApiCall === 'function' ? igApiCall(x) : null;   // Inventory Guard's own calls (ads/inv-guard.js)
   const hit = x.kind === 'bid' || x.kind === 'pause' ? (staEntOf(x.brand, x.ag, x.kw, x.mt) || (x.kid ? { id: x.kid, kind: staKwMt(x.mt) ? 'kw' : 'tg' } : null)) : null;
   const kw = ct => 'application/vnd.' + ct + '.v3+json';
   if (x.kind === 'bid' || x.kind === 'pause') {
@@ -59343,7 +59461,8 @@ function staSetDraw() {
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)}">
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for products without a unit cost.</small>
-    <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`;
+    <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
+    + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
   $('stSetNote').textContent = STS.where === 'local' ? 'Kept in this browser until the lists are switched on for everyone (adsSettings in firestore.rules).' : 'Shared with everyone who has this tab.';
 }
 async function staSetOk() {
@@ -59352,7 +59471,9 @@ async function staSetOk() {
   if (tgt > 0 && be > 0 && be <= tgt) { $('stSetBeErr').classList.remove('hide'); $('stSetBe').focus(); return; }
   try {
     await staSetSave(STS_B, { brandTerms: lines('stSetBrand'), productWords: lines('stSetProd'), blocked: lines('stSetBlock'),
-    competitors: lines('stSetComp'), fallbackTgt: tgt > 0 ? tgt : null, fallbackBe: be > 0 ? be : null });
+    competitors: lines('stSetComp'), fallbackTgt: tgt > 0 ? tgt : null, fallbackBe: be > 0 ? be : null,
+    // kept on every save (the whole document is written): Inventory Guard's thresholds from their fields
+    ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) });
   } catch (e) {
     $('stSetNote').innerHTML = `<span class="sta-bad">Not saved: ${staEsc(String((e && (e.code || e.message)) || e))}. Nothing changed; try again, or tell Ravi if it keeps failing.</span>`;
     return;
@@ -64399,6 +64520,770 @@ function dpDemoRefuse(what) {
   DPX.demoMsg = `${what} is off while the demo is on.`;
   return DPX.demoMsg;
 }
+/* ============================== FILE: src/app/ads/inv-guard.js ============================== */
+/* ================= ADVERTISING · INVENTORY GUARD: ad actions from stock (2 Dec 2026) =================
+ * Screen: Advertising › 3 · Plan › Inventory Guard (tab 'invguard', pane paneInvguard; core/nav.js calls ensureInvGuard). It
+ * comes with Search Term Analysis's right (TAB_INHERIT invguard: 'st'). Cards in Search Term Analysis's look, each ending in an
+ * action — Apply (through the existing Apply path, only when its switches allow it), Send to review, the bulk file — a product
+ * table, a 14-day forecast and a drawer per product.
+ *
+ * EVERY NUMBER FROM A STORE ANOTHER PAGE ALREADY USES, through that page's own loader (IG_SRC below names each; nothing here
+ * calls the backend or parses a cache a second time), so this page never disagrees with them:
+ *   stock      VI.data.stock[brand] — viLoad (sales/sales-insight.js), the Forecast's and Sales Alerts' read of Firestore
+ *              stock/{brand}: m = fulfillable per SKU, in = inbound [working, shipped, receiving] per SKU (absent = unknown),
+ *              at = when it was saved, skuOf = ASIN → SKUs (the Listing Health snapshot: THE JOIN, see igJoin).
+ *              FC TRANSFER is NOT in that document: shown "—" and the cards that need it offer no action, until the stock
+ *              document carries rsv = { sku: [fcTransfer, fcProcessing] } (viLoad passes it through when it is there).
+ *   units      WDAY (filled by PPC & Organic's wNightly from the nightly 'dailyAsin' and 'adsAsinDay' caches), summed with
+ *   ad figures Product Performance's own pxPlan + pxSumAsin (ads/ppc-new.js): units, sales, ad spend, ad sales per ASIN, the
+ *              same days, the same Pacific day, the same attribution. 45 days are kept: a longer window is cut to them.
+ *   product    ST.ag[brand].rows — Search Term Analysis's read of the 'adGroup' cache (staLoad): one row per advertised
+ *   ads        SKU in an ad group, its 30-day impressions / clicks / spend / sales (Amazon's advertised-product report) and
+ *              its state (E running, a ad paused, g ad group paused, c campaign paused, A archived). NO ad id in it.
+ *   campaigns  ST.ent through staEnt(brand) — the 'adEntities' cache: campaign name / state / budget, ad group default bid,
+ *              keyword and target bids (the ids every Apply call needs).
+ *   brand      TREND (the Advertising Overview's store, loadTrends / tNightly): the brand's 7-day ad spend and ad sales.
+ *   age        AGE (Inventory Age's loadAgeCache), when this account may read it: old stock flags an overstock.
+ *   deals      the Deal Calendar's D_EVENTS / D_PLAN (loadDeals), dPlanSpan, dBrandOf.
+ *   settings   Lists & settings (adsSettings/{brand}, staSet(b).ig, IG_DEF).
+ * FRESHNESS: each source's time is in the "data as of" bar; stock older than 24 h, or a source missing, and the cards that need
+ * it say so and offer no action. Missing is never zero.
+ * NOTHING REACHES AMAZON unless Search Term Analysis's Apply switches allow it (config/adsApply on + the person's adsApply
+ * right): the same staApplyCfg / staApplyOn / adsPost, dry run first, every call with expect and undo, every change a review
+ * item (kind 'stock', reason 'stock') with its trail in PPC History. Search Term Analysis's own Apply and Download take these
+ * items too (staApiCall / staBulkRow hand kind 'stock' to igApiCall / igBulkRow). Demo data like Dayparting's: made-up stores,
+ * nothing saved, sent or applied.
+ * Main functions: igSources, igModel (pure), igCards, igApiCall, igBulkRow, igApply, igSend, ensureInvGuard, renderInvGuard. */
+
+const IG_NAME = 'Inventory Guard';
+// The thresholds' defaults (Lists & settings → Inventory Guard, per brand).
+const IG_DEF = { win: 30, low: 5, watch: 10, ready: 20, zeroImp: 7, over: 90, inbound: 7, budget: 10, bid: 0.5 };
+const IG_WINS = [7, 14, 30, 60];
+const IG_STALE_H = 24;          // stock older than this: no pause offered
+const IG_LOWER = 0.3;           // Low cover: bids −30%
+const IG_RAISE = 0.15;          // Overstock: bids +15% (never above the target)
+const IG_CARDS = [
+  ['oos', 'Out of stock, still advertised'], ['fc', 'In FC transfer'], ['low', 'Low cover'], ['back', 'Back in stock'],
+  ['ready', 'Ready to advertise'], ['over', 'Overstock'], ['camp', 'Campaign safety'],
+];
+// The Ads API (v3) paths the actions use. productAds and the create chain are NOT yet allowed by the backend's Apply route.
+const IG_CT = { ad: 'application/vnd.spProductAd.v3+json', cp: 'application/vnd.spCampaign.v3+json', ag: 'application/vnd.spAdGroup.v3+json' };
+const IG = { brand: 'SP', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '' };
+let IG_M = null;   // the model of the last draw
+
+/* ---------- settings ---------- */
+const igSet = b => Object.assign({}, IG_DEF, ((typeof staSet === 'function' ? staSet(b) : null) || {}).ig || {});
+// Lists & settings' Inventory Guard fields (search-terms.js staSetDraw draws them, staSetOk reads them back with igSetRead).
+function igSetFieldsHtml(S) {
+  const s = Object.assign({}, IG_DEF, (S && S.ig) || {});
+  const f = (id, label, v, min, max, step, tip) => `<div class="sta-f"><label for="${id}">${label}</label><input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${v}"><small>${tip}</small></div>`;
+  return `<h4 class="ig-seth">${IG_NAME}</h4><div class="ig-setgrid">`
+    + `<div class="sta-f"><label for="igSetWin">Velocity window (days)</label><select id="igSetWin">${IG_WINS.map(n => `<option value="${n}"${s.win === n ? ' selected' : ''}>${n}</option>`).join('')}</select><small>Units sold ÷ days.</small></div>`
+    + f('igSetLow', 'Low-cover days', s.low, 1, 60, 1, 'Below this: pause or lower bids.')
+    + f('igSetWatch', 'Watch-cover days', s.watch, 1, 90, 1, 'Below this: on the watch list.')
+    + f('igSetReady', 'Ready to advertise (units)', s.ready, 1, 1000, 1, 'Fulfillable at least this with no impressions.')
+    + f('igSetZero', 'Zero-impression days', s.zeroImp, 1, 30, 1, 'Wanted window (Amazon\'s report Sellora holds is 30 days).')
+    + f('igSetOver', 'Overstock cover (days)', s.over, 10, 720, 1, 'Above this: push.')
+    + f('igSetIn', 'Inbound counted within (days)', s.inbound, 1, 60, 1, 'Needs an arrival date.')
+    + f('igSetBudget', 'New campaign budget ($/day)', s.budget, 1, 1000, 1, 'Create campaign\'s default.')
+    + f('igSetBid', 'New campaign default bid ($)', s.bid, 0.02, 20, 0.01, 'Create campaign\'s default.') + '</div>';
+}
+function igSetRead(S) {
+  const s = Object.assign({}, IG_DEF, (S && S.ig) || {});
+  const n = (id, k, min, max) => { const el = typeof $ === 'function' ? $(id) : null; const v = el ? Number(el.value) : NaN; if (v >= min && v <= max) s[k] = v; };
+  n('igSetWin', 'win', 7, 60); n('igSetLow', 'low', 1, 60); n('igSetWatch', 'watch', 1, 90); n('igSetReady', 'ready', 1, 1000); n('igSetZero', 'zeroImp', 1, 30);
+  n('igSetOver', 'over', 10, 720); n('igSetIn', 'inbound', 1, 60); n('igSetBudget', 'budget', 1, 1000); n('igSetBid', 'bid', 0.02, 20);
+  if (!IG_WINS.includes(s.win)) s.win = IG_DEF.win;
+  if (s.watch < s.low) s.watch = s.low;
+  return s;
+}
+
+/* ---------- the sources: the other pages' stores (or the demo's own) ---------- */
+// The ages of the stores, as each says it.
+const igHours = iso => { const t = Date.parse(iso || ''); return isFinite(t) ? (Date.now() - t) / 3600000 : null; };
+// S: { today, stock, days(a, lo, hi), day(a, d), wFrom, wAt, ag, ent(b), trend, age, ev, rl, set(b), demo }
+function igSources() {
+  if (IG.demo && IG.demoS) return IG.demoS;
+  const today = sdToday();
+  return {
+    today, demo: false,
+    stock: (typeof VI !== 'undefined' && VI.data && VI.data.stock) || {},
+    // Product Performance's own sum for a date range (WDAY via pxPlan / pxSumAsin): { u, rev, spend, adSales, cl, has }.
+    days: (a, lo, hi) => { const p = pxPlan(lo, hi); return p.src === 'day' ? pxSumAsin(a, p) : null; },
+    day: (a, d) => ((WDAY.rows[a] || {}).days || {})[d] || null,
+    wFrom: WDAY.from || '', wAt: WDAY.at || '',
+    ag: (typeof ST !== 'undefined' && ST.ag) || {}, entAt: (typeof ST !== 'undefined' && ST.ent && ST.ent.at) || '',
+    ent: b => { try { return staEnt(b); } catch (e) { return null; } },
+    trend: typeof TREND !== 'undefined' ? TREND : null,
+    age: typeof AGE !== 'undefined' ? AGE : {},
+    ev: igEventSrc(),
+    rl: (typeof ST_RL !== 'undefined' && ST_RL.items) || [],
+    set: igSet,
+  };
+}
+function igEventSrc() {
+  let bmap = new Map();
+  try { bmap = dBrandOf(); } catch (e) { /* Listing Health / BSR not read: brand not known */ }
+  return { events: typeof D_EVENTS !== 'undefined' ? D_EVENTS : {}, plan: typeof D_PLAN !== 'undefined' ? D_PLAN : {}, brandOf: p => bmap.get(String(p).toUpperCase()) || '' };
+}
+
+/* ---------- the join: SKU ↔ ASIN ↔ brand ---------- */
+/* Listing Health's snapshot, as viLoad passes it (stock[b].skuOf: ASIN → SKUs — the mapping the Forecast and Product
+ * Performance's pxLookup use). FNSKU: none of Sellora's stores holds it. Rows that do not join are counted and listed:
+ * a stock SKU with no ASIN, an advertised SKU with no stock record. */
+function igJoin(S, b) {
+  const st = S.stock[b] || null, prods = new Map(), skuAsin = new Map(), lost = { stockNoAsin: [], adNoStock: [] };
+  if (st) Object.entries(st.skuOf || {}).forEach(([a, skus]) => (skus || []).forEach(s => skuAsin.set(s, a)));
+  const prod = a => prods.get(a) || prods.set(a, { brand: b, asin: a, skus: [], ads: [] }).get(a);
+  if (st) Object.keys(st.m || {}).forEach(sku => { const a = skuAsin.get(sku); if (a) { const p = prod(a); if (!p.skus.includes(sku)) p.skus.push(sku); } else lost.stockNoAsin.push(sku); });
+  (((S.ag || {})[b] || {}).rows || []).forEach(r => {
+    const a = String(r.a || '').toUpperCase() || skuAsin.get(r.sku);
+    if (!a) return;
+    const p = prod(a);
+    p.ads.push(r);
+    if (st && r.sku && !(r.sku in (st.m || {})) && !lost.adNoStock.includes(r.sku)) lost.adNoStock.push(r.sku);
+  });
+  return { prods, lost };
+}
+
+/* ---------- the model (pure: S in) ---------- */
+const IG_STATE = { E: 'Enabled', a: 'Ad paused', g: 'Ad group paused', c: 'Campaign paused', A: 'Archived', '?': 'Unknown' };
+const igRunning = r => r.st === 'E';
+const igSum = (l, f) => l.reduce((t, x) => t + (Number(f(x)) || 0), 0);
+// Velocity: units in the window ÷ its days (Sellora keeps no daily stock history, so days at 0 stock cannot be taken out:
+// said on the page). The window is cut to the days WDAY holds.
+function igVelocity(S, a, win) {
+  const hi = sdShift(S.today, -1);
+  let lo = sdShift(S.today, -win);
+  let cut = false;
+  if (S.wFrom && lo < S.wFrom) { lo = S.wFrom; cut = true; }
+  const days = Math.round((Date.parse(hi) - Date.parse(lo)) / 864e5) + 1;
+  const x = days > 0 ? S.days(a, lo, hi) : null;
+  if (!x || !x.has) return { v: null, u: null, days, lo, hi, cut };
+  return { v: x.u / days, u: x.u, rev: x.rev, days, lo, hi, cut };
+}
+/**
+ * The page's model for one brand: { products: [...], cards: { key: [rows] }, boxes, forecast, lost, fresh, notes }.
+ * A product: { asin, skus, title, ful, fc (null: not stored), inb (shipped + receiving; null: unknown), v, v7, trend, cover,
+ * coverIn, outDate, ads: [...], spend7, sales7, acos7, imp30, price, card, why, deal, tgt }.
+ */
+function igModel(S, b) {
+  const set = S.set(b), st = S.stock[b] || null, J = igJoin(S, b), E = S.ent(b);
+  const fresh = !!st && st.at && igHours(st.at) != null && igHours(st.at) <= IG_STALE_H;
+  const fcKnown = !!(st && st.rsv);
+  const adsOk = !!(E && ((S.ag || {})[b] || {}).rows);
+  const hi7 = sdShift(S.today, -1), lo7 = sdShift(S.today, -7);
+  const T = (typeof staTgtOf === 'function') ? a => { try { return staTgtOf(b, a); } catch (e) { return null; } } : () => null;
+  const dealsSoon = igDeals(S, b);
+  // Which ASINs each ad group advertises (a bid is lowered only where the product is the only one).
+  const agAsins = new Map();
+  (((S.ag || {})[b] || {}).rows || []).forEach(r => { const x = agAsins.get(r.ag) || agAsins.set(r.ag, new Set()).get(r.ag); x.add(String(r.a || '').toUpperCase()); });
+  const products = [...J.prods.values()].map(p => {
+    const m = (st && st.m) || {};
+    const known = p.skus.filter(s => s in m);
+    const ful = known.length ? igSum(known, s => m[s]) : null;
+    const fc = fcKnown ? igSum(p.skus, s => ((st.rsv[s] || [])[0]) || 0) : null;
+    const inb = st && st.in ? igSum(p.skus, s => { const v = st.in[s]; return Array.isArray(v) ? (v[1] || 0) + (v[2] || 0) : 0; }) : null;
+    const V = igVelocity(S, p.asin, set.win), V7 = igVelocity(S, p.asin, 7);
+    const v = V.v, onHand = ful == null ? null : ful + (fc || 0);
+    const cover = onHand == null || v == null ? null : v > 0 ? onHand / v : Infinity;
+    const coverIn = cover == null || inb == null ? null : v > 0 ? (onHand + inb) / v : Infinity;
+    const x7 = S.days(p.asin, lo7, hi7) || {};
+    const spend7 = x7.spend == null ? null : x7.spend, sales7 = x7.adSales == null ? null : x7.adSales;
+    const imp30 = p.ads.length ? igSum(p.ads, r => r.i) : 0;
+    const price = V.u > 0 && V.rev > 0 ? V.rev / V.u : null;
+    const daysOut7 = cover == null || !isFinite(cover) ? 0 : Math.max(0, Math.min(7, 7 - Math.floor(cover)));
+    return Object.assign(p, { ful, fc, inb, v, v7: V7.v, trend: v > 0 && V7.v != null ? (V7.v - v) / v : null, win: V, cover, coverIn,
+      outDate: cover != null && isFinite(cover) ? sdShift(S.today, Math.floor(cover)) : '', spend7, sales7, acos7: sales7 > 0 && spend7 != null ? spend7 / sales7 * 100 : null,
+      imp30, price, risk7: spend7 == null ? null : spend7 / 7 * daysOut7, daysOut7, deal: dealsSoon.get(p.asin) || dealsSoon.get(igParent(p.asin)) || '', tgt: T(p.asin),
+      card: '', why: '', title: igTitle(p.asin), age: igAge(S, b, p) });
+  });
+  // --- the cards: one product in ONE card (this order); campaign safety is per campaign ---
+  const cards = Object.fromEntries(IG_CARDS.map(([k]) => [k, []]));
+  const openKeys = new Set(S.rl.filter(x => ['review', 'approved', 'exported', 'applying'].includes(x.status)).map(x => x.key));
+  const paused = igStockPauses(S, b);
+  const L = set.low, W = set.watch;
+  const coverOf = (n, p) => (p.v > 0 ? n / p.v : n > 0 ? Infinity : 0);
+  products.forEach(p => {
+    const why = (k, t) => { p.card = k; p.why = t; };
+    const run = p.ads.filter(igRunning), stopped = p.ads.filter(r => r.st === 'a');
+    if (p.ful == null) return;
+    if (p.ful === 0 && p.fc === 0 && run.length) why('oos', 'No fulfillable units and none in FC transfer, but its product ads still run.');
+    else if (p.ful === 0 && p.fc == null && run.length) why('oos', 'No fulfillable units, its product ads still run. FC transfer is not stored in Sellora: check Seller Central before pausing.');
+    else if (p.fc > 0 && coverOf(p.ful, p) < L && coverOf(p.ful + p.fc, p) >= L) why('fc', `Few or no fulfillable units, but ${staInt(p.fc)} in FC transfer coming back within days (covering ${igDays(p.cover)}): keep it advertised.`);
+    else if (paused.has(p.asin) && p.cover != null && p.cover >= L) why('back', `Sellora paused it for stock; it now covers ${igDays(p.cover)}.`);
+    else if (p.cover != null && p.cover > 0 && p.cover < L && run.length) why('low', `Covers ${igDays(p.cover)} at ${igVel(p.v)} a day: under ${L} days.`);
+    else if (p.ful >= set.ready && p.imp30 === 0) why('ready', igReadyWhy(p, E));
+    else if (p.cover != null && p.cover > set.over && p.v > 0) why('over', `Covers ${igDays(p.cover)}: over ${set.over} days.${p.age && p.age.old ? ` ${staInt(p.age.old)} units are 181+ days old.` : ''}`);
+    else if (p.cover != null && p.cover >= L && p.cover < W) { p.card = 'watch'; p.why = `Covers ${igDays(p.cover)}: watch (under ${W} days).`; }
+  });
+  // --- each card's rows (with what is ticked, and why not) ---
+  const need = { stock: !!st, fresh, fc: fcKnown, ads: adsOk };
+  const block = (k, p) => {
+    if (!need.stock) return 'No stock data readable (Forecast / Listing Health rights)';
+    if (!need.ads) return 'Ads entities or product ads not read';
+    if (['oos', 'low', 'camp'].includes(k) && !need.fresh) return `Stock data is ${Math.round(igHours(st.at))} h old: no pause from stale stock`;
+    if (['oos', 'fc', 'camp'].includes(k) && !need.fc) return 'FC transfer is not stored in Sellora\'s stock data: cannot tell out of stock from in transfer';
+    return '';
+  };
+  const rowsOf = (p, list, act) => list.map(r => {
+    const cp = E && E.cp ? E.cp[r.cid] : null, ag = E && E.ag ? E.ag[r.ag] : null;
+    const key = `stk:${act}:${r.ag}:${r.sku}`;
+    const protect = cp && STA_LAUNCH.test(cp[0] || '') ? 'Launch / ranking campaign: left alone (Search Term Analysis\'s rule)' : '';
+    const inRev = openKeys.has(key) ? 'Already in the review list' : '';
+    const deal = act.startsWith('pause') && p.deal ? `Deal starts ${staShortDay(p.deal.split('|')[0])}: check stock before pausing` : '';
+    return { act, asin: p.asin, sku: r.sku, cid: r.cid, ag: r.ag, cn: cp ? cp[0] : r.cid, cpSt: cp ? cp[1] : '', agn: ag ? ag[1] : r.ag, st: r.st, i: r.i, c: r.c, sp: r.sp, s: r.s,
+      key, note: protect || inRev || deal, tick: !protect && !inRev && !deal };
+  });
+  products.forEach(p => {
+    const k = p.card;
+    if (!k || k === 'watch') return;
+    const B = block(k, p);
+    let rows = [];
+    if (k === 'oos' || k === 'low') rows = rowsOf(p, p.ads.filter(igRunning), 'pause-ad');
+    if (k === 'fc' || k === 'back') rows = rowsOf(p, p.ads.filter(r => r.st === 'a'), 'enable-ad');
+    if (k === 'ready') rows = p.ads.length ? rowsOf(p, p.ads.filter(r => r.st === 'a'), 'enable-ad').concat(rowsOf(p, p.ads.filter(r => r.st === 'c'), 'enable-cp'))
+      : [{ act: 'create', asin: p.asin, sku: p.skus[0] || '', key: `stk:create:${b}:${p.skus[0] || p.asin}`, cn: `Sellora auto · ${staBrandName(b)} · ${p.skus[0] || p.asin}`, agn: 'one ad group', tick: true, note: '' }];
+    if (k === 'over') rows = rowsOf(p, p.ads.filter(r => r.st === 'a'), 'enable-ad').concat(igBidRows(p, E, +IG_RAISE, null, openKeys));
+    if (k === 'low') rows = rows.concat(igBidRows(p, E, -IG_LOWER, agAsins, openKeys));
+    rows.forEach(r => { if (B) { r.tick = false; r.note = B; r.blocked = true; } if (r.act === 'create' && openKeys.has(r.key)) { r.tick = false; r.note = 'Already in the review list'; } });
+    cards[k].push({ p, rows, block: B });
+  });
+  // Low cover: pause OR lower bids, the person picks per product (pause ticked by default; bids unticked).
+  cards.low.forEach(c => c.rows.forEach(r => { if (r.act === 'bid') r.tick = false; }));
+  // Campaign safety: a running campaign whose every product is out of stock (none in transfer) or paused for stock.
+  const byCp = new Map();
+  products.forEach(p => p.ads.forEach(r => { const l = byCp.get(r.cid) || byCp.set(r.cid, []).get(r.cid); if (!l.includes(p)) l.push(p); }));
+  byCp.forEach((ps, cid) => {
+    const cp = E && E.cp ? E.cp[cid] : null;
+    if (!cp || !/ENABLED/i.test(cp[1] || '')) return;
+    // a product Sellora paused counts only while it is still short: once back in stock, card 5 enables it (not a campaign pause)
+    if (!ps.every(p => (p.ful === 0 && p.fc === 0) || (paused.has(p.asin) && p.card !== 'back'))) return;
+    const B = block('camp');
+    const key = `stk:pause-cp:${cid}`;
+    const deal = ps.find(p => p.deal);
+    const note = B || (openKeys.has(key) ? 'Already in the review list' : STA_LAUNCH.test(cp[0] || '') ? 'Launch / ranking campaign: left alone'
+      : deal ? `Deal starts ${staShortDay(deal.deal.split('|')[0])}: check stock before pausing` : '');
+    cards.camp.push({ cid, cn: cp[0], ps, block: B, rows: [{ act: 'pause-cp', cid, cn: cp[0], key, tick: !note, note, blocked: !!B }] });
+  });
+  cards.low.sort((x, y) => (x.p.cover - y.p.cover));
+  // --- the boxes: the cards' own rows ---
+  const risk = igSum(products, p => p.risk7);
+  const boxes = { oos: cards.oos.length, low: cards.low.length, fc: cards.fc.length, ready: cards.ready.length, back: cards.back.length, over: cards.over.length, risk,
+    riskN: products.filter(p => p.risk7 > 0).length, watch: products.filter(p => p.card === 'watch').length };
+  return { b, set, products, cards, boxes, forecast: igForecast(S, products, 14), lost: J.lost, fresh, fcKnown, adsOk, stockAt: st ? st.at : '', inbKnown: !!(st && st.in) };
+}
+const igDays = c => (c == null ? '—' : !isFinite(c) ? 'no sales in the window' : `${c < 10 ? c.toFixed(1) : Math.round(c)} days`);
+const igVel = v => (v == null ? '—' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
+const igParent = a => { try { return (WEEKLY.rows[a] && WEEKLY.rows[a].parent) || wParentOf(a) || a; } catch (e) { return a; } };
+const igTitle = a => { try { return wTitle(a) || ''; } catch (e) { return ''; } };
+// Old stock (Inventory Age): units 181+ days old for the product's SKUs, when the age snapshot is readable.
+function igAge(S, b, p) {
+  const A = (S.age || {})[b];
+  if (!A || !A.rows) return null;
+  let old = 0, any = false;
+  A.rows.forEach(r => {
+    if (!p.skus.includes(r.sku)) return;
+    any = true;
+    Object.entries(r.age || {}).forEach(([col, u]) => { if (/181|271|365|^(?:[2-9]\d\d)|over/i.test(col)) old += Number(u) || 0; });
+  });
+  return any ? { old } : null;
+}
+// Why a product with stock has no impressions.
+function igReadyWhy(p, E) {
+  const n = staInt(p.ful) + ' units';
+  if (!p.ads.length) return `${n} fulfillable, in no campaign.`;
+  const st = [...new Set(p.ads.map(r => r.st))];
+  if (st.every(s => s === 'a')) return `${n} fulfillable, its product ads are paused.`;
+  if (st.every(s => s === 'c')) return `${n} fulfillable, its campaigns are paused.`;
+  if (st.includes('E')) return `${n} fulfillable, running but no impression in Amazon's 30-day report (out of budget or not eligible: Sellora does not know which).`;
+  return `${n} fulfillable, no impression in Amazon's 30-day report.`;
+}
+// The bid changes for a product: its keywords and targets, only in campaigns where it is the only product; lower −30%, or
+// raise +15% only while the product's ACoS is under its target (never above target / break-even, ads-numbers.js).
+function igBidRows(p, E, ch, agAsins, openKeys) {
+  if (!E || !E.kw) return [];
+  const out = [];
+  const agsOnly = new Set(p.ads.filter(r => igRunning(r)).map(r => r.ag));
+  if (ch > 0 && !(p.tgt && p.acos7 != null && p.acos7 < p.tgt.tgt)) return [];
+  const alone = ag => !agAsins || (agAsins.get(ag) || new Set([p.asin])).size === 1;
+  const each = (map, kind) => map.forEach((h, k) => {
+    if (!agsOnly.has(h.ag) || !/ENABLED/i.test(h.st || '') || !alone(h.ag)) return;
+    const g = E.ag[h.ag], from = h.bid > 0 ? h.bid : g && g[2] > 0 ? g[2] : null;
+    if (!(from > 0)) return;
+    const to = Math.max(0.02, Math.round(from * (1 + ch) * 100) / 100);
+    const [ag, text, mt] = k.split('|');
+    out.push({ act: 'bid', asin: p.asin, cid: h.cid, ag: h.ag, cn: (E.cp[h.cid] || [h.cid])[0], agn: g ? g[1] : h.ag, kw: text, mt: kind === 'kw' ? mt : '', bid: { from, to, id: h.id, kind },
+      key: `stk:bid:${h.id}`, tick: !(openKeys && openKeys.has(`stk:bid:${h.id}`)), note: openKeys && openKeys.has(`stk:bid:${h.id}`) ? 'Already in the review list' : '' });
+  });
+  each(E.kw, 'kw');
+  each(E.tg, 'tg');
+  return out;
+}
+// Sellora's own stock pauses still standing: the 'stock' items that paused (applied / done / in a file) and no later enable.
+function igStockPauses(S, b) {
+  const out = new Map();
+  S.rl.filter(x => x.kind === 'stock' && x.brand === b && x.stock).sort((x, y) => (x.at || 0) - (y.at || 0)).forEach(x => {
+    if (!['applied', 'done', 'exported'].includes(x.status)) return;
+    if (/^pause/.test(x.stock.act)) out.set(x.stock.asin, x);
+    else if (/^enable/.test(x.stock.act)) out.delete(x.stock.asin);
+  });
+  return out;
+}
+// Deals in the next 7 days, per ASIN or parent: 'start|name'.
+function igDeals(S, b) {
+  const out = new Map(), to = sdShift(S.today, 7);
+  Object.entries(S.ev.events || {}).forEach(([name, e]) => { if (e && e.start && e.start >= S.today && e.start <= to) out.set('*', `${e.start}|${name}`); });
+  Object.entries(S.ev.plan || {}).forEach(([key, p]) => {
+    if (!p || !p.t) return;
+    const at = key.lastIndexOf('|');
+    if (at < 0) return;
+    const parent = key.slice(0, at), span = dPlanSpan(key.slice(at + 1), p), br = S.ev.brandOf(parent);
+    if (br && br !== b) return;
+    if (span.start >= S.today && span.start <= to) out.set(parent.toUpperCase(), `${span.start}|${p.t}${p.v ? ' ' + p.v + '%' : ''}`);
+  });
+  const ev = out.get('*') || '';
+  out.delete('*');
+  return { get: x => out.get(String(x || '').toUpperCase()) || ev };   // a named event (Prime Day…) is every product's
+}
+// The next n days: per day the products that run out, the spend and sales at risk, what inbound fixes (if it arrives in time).
+function igForecast(S, products, n) {
+  const days = Array.from({ length: n }, (_, i) => ({ d: sdShift(S.today, i), out: [], spend: 0, sales: 0, fix: 0 }));
+  products.forEach(p => {
+    if (p.cover == null || !isFinite(p.cover) || !(p.v > 0) || p.cover >= n) return;
+    const i = Math.max(0, Math.floor(p.cover));
+    days[i].out.push(p.asin);
+    const left = n - i;
+    days[i].spend += p.spend7 != null ? p.spend7 / 7 * left : 0;
+    days[i].sales += p.price != null ? p.v * p.price * left : 0;
+    if (p.coverIn != null && p.coverIn >= n) days[i].fix++;
+  });
+  return days;
+}
+
+/* ---------- the actions: review items (kind 'stock'), Apply calls, bulk rows ---------- */
+function igItem(b, r, p, card, status) {
+  const sk = { act: r.act, card, asin: r.asin, sku: r.sku || '', ful: p ? p.ful : null, fc: p ? p.fc : null, inb: p ? p.inb : null, v: p ? p.v : null,
+    cover: p && p.cover != null && isFinite(p.cover) ? Math.round(p.cover * 10) / 10 : null, stockAt: (IG_M && IG_M.stockAt) || '', resume: '' };
+  if (r.bid) sk.bid = Object.assign({}, r.bid, { kw: r.kw, mt: r.mt });
+  if (r.act === 'create') sk.create = { name: r.cn, budget: IG_M ? IG_M.set.budget : IG_DEF.budget, bid: IG_M ? IG_M.set.bid : IG_DEF.bid, sku: r.sku };
+  const words = { 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad', 'pause-cp': 'Pause campaign', 'enable-cp': 'Enable campaign', bid: 'Change bid', create: 'Create auto campaign' };
+  return { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: b, kind: 'stock', reason: 'stock', key: r.key,
+    term: r.sku || r.asin || r.cn, target: r.cn || '', cid: r.cid || '', ag: r.ag || '', cn: r.cn || '', agn: r.agn || '', stock: sk,
+    what: r.act === 'bid' ? `Bid ${staMoney(r.bid.from)} → ${staMoney(r.bid.to)} · ${r.kw}` : `${words[r.act]}${r.sku ? ' · ' + r.sku : ''}`,
+    why: `${IG_NAME}: ${(IG_CARDS.find(c => c[0] === card) || [card, card])[1]}${p ? ' — ' + p.why : ''}`,
+    status: status || 'review', by: staWho(ME.email), byEmail: ME.email || '', at: Date.now(), trail: [ppchEvent('added', { reason: 'stock' })] };
+}
+// The call at Amazon for a stock item (Search Term Analysis's staApiCall hands kind 'stock' here): every call carries expect
+// (what Sellora saw) and undo. A product ad is found by campaign + ad group + SKU (`find`): the backend must look its id up
+// (adEntities holds no product ads yet). Create: one chain — campaign, its ad group, the product ad — ids from Amazon's answers.
+function igApiCall(x) {
+  const s = x.stock || {};
+  const st = on => (on ? 'ENABLED' : 'PAUSED');
+  if (s.act === 'pause-ad' || s.act === 'enable-ad') {
+    const on = s.act === 'enable-ad', c = { method: 'PUT', path: '/sp/productAds', ct: IG_CT.ad, find: { campaignId: x.cid, adGroupId: x.ag, sku: s.sku } };
+    return Object.assign({}, c, { body: { productAds: [{ adId: '', state: st(on) }] }, expect: { kind: 'ad', campaignId: x.cid, adGroupId: x.ag, sku: s.sku, was: { state: st(!on) } },
+      undo: Object.assign({}, c, { body: { productAds: [{ adId: '', state: st(!on) }] } }) });
+  }
+  if (s.act === 'pause-cp' || s.act === 'enable-cp') {
+    const on = s.act === 'enable-cp', c = { method: 'PUT', path: '/sp/campaigns', ct: IG_CT.cp };
+    return Object.assign({}, c, { body: { campaigns: [{ campaignId: x.cid, state: st(on) }] }, expect: { id: x.cid, kind: 'cp', was: { state: st(!on) } },
+      undo: Object.assign({}, c, { body: { campaigns: [{ campaignId: x.cid, state: st(!on) }] } }) });
+  }
+  if (s.act === 'bid' && s.bid) return staApiCall({ kind: 'bid', brand: x.brand, ag: x.ag, kw: s.bid.kw, mt: s.bid.mt, kid: s.bid.id, bid: { from: s.bid.from, to: s.bid.to } });
+  if (s.act === 'create' && s.create) {
+    const k = s.create, ref = (i, field) => ({ $from: i, field });
+    return { method: 'CHAIN', steps: [
+      { method: 'POST', path: '/sp/campaigns', ct: IG_CT.cp, body: { campaigns: [{ name: k.name, targetingType: 'AUTO', state: 'ENABLED', startDate: sdToday(),
+        budget: { budgetType: 'DAILY', budget: k.budget }, dynamicBidding: { strategy: 'LEGACY_FOR_SALES' } }] }, idFrom: 'campaigns' },
+      { method: 'POST', path: '/sp/adGroups', ct: IG_CT.ag, body: { adGroups: [{ campaignId: ref(0, 'campaignId'), name: 'Sellora auto', defaultBid: k.bid, state: 'ENABLED' }] }, idFrom: 'adGroups' },
+      { method: 'POST', path: '/sp/productAds', ct: IG_CT.ad, body: { productAds: [{ campaignId: ref(0, 'campaignId'), adGroupId: ref(1, 'adGroupId'), sku: k.sku, state: 'ENABLED' }] }, idFrom: 'productAds' },
+    ], expect: { kind: 'new', name: k.name }, undo: { method: 'PUT', path: '/sp/campaigns', ct: IG_CT.cp, idFrom: 'campaigns', set: { state: 'PAUSED' } } };
+  }
+  return null;
+}
+// The bulk file row (Search Term Analysis's staBulkRow hands kind 'stock' here; its staBulkFiles writes them). A product ad
+// cannot go in it: Amazon's bulk sheet asks for the Ad ID, which Sellora's record does not hold.
+function igBulkRow(x) {
+  const s = x.stock || {}, base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
+  if (s.act === 'pause-cp' || s.act === 'enable-cp') return x.cid ? { row: Object.assign(base, { 'Entity': 'Campaign', 'Operation': 'Update', 'State': s.act === 'pause-cp' ? 'paused' : 'enabled' }) } : { skip: 'No campaign ID on record.' };
+  if (s.act === 'bid' && s.bid) {
+    const kw = s.bid.kind === 'kw';
+    return { row: Object.assign(base, { 'Entity': kw ? 'Keyword' : 'Product Targeting', 'Operation': 'Update', 'Ad Group ID': x.ag, [kw ? 'Keyword ID' : 'Product Targeting ID']: s.bid.id, 'Bid': s.bid.to }) };
+  }
+  if (s.act === 'create' && s.create) {
+    // Bulk sheets link new rows by a temporary Campaign ID / Ad Group ID of our choosing (the campaign's name): check it
+    // against Amazon's bulk template before the first upload.
+    const k = s.create, id = k.name, agId = k.name + ' · ad group';
+    return { rows: [
+      { 'Product': 'Sponsored Products', 'Entity': 'Campaign', 'Operation': 'Create', 'Campaign ID': id, 'Campaign Name': k.name, 'Start Date': sdToday().replace(/-/g, ''), 'Targeting Type': 'Auto', 'State': 'enabled', 'Daily Budget': k.budget, 'Bidding Strategy': 'Dynamic bids - down only' },
+      { 'Product': 'Sponsored Products', 'Entity': 'Ad Group', 'Operation': 'Create', 'Campaign ID': id, 'Ad Group ID': agId, 'Ad Group Name': 'Sellora auto', 'State': 'enabled', 'Ad Group Default Bid': k.bid },
+      { 'Product': 'Sponsored Products', 'Entity': 'Product Ad', 'Operation': 'Create', 'Campaign ID': id, 'Ad Group ID': agId, 'SKU': k.sku, 'State': 'enabled' }] };
+  }
+  return { skip: 'A product ad needs its Ad ID in Amazon\'s bulk sheet, which Sellora\'s record does not hold yet: Apply, or pause it in Campaign Manager.' };
+}
+// The ticked rows of the cards, as { card, r, p }.
+function igTicked() {
+  const out = [];
+  if (!IG_M) return out;
+  Object.entries(IG_M.cards).forEach(([k, list]) => list.forEach(c => c.rows.forEach(r => {
+    const on = IG.ticks[r.key] !== undefined ? IG.ticks[r.key] : r.tick;
+    if (on && !r.blocked) out.push({ card: k, r, p: c.p || null });
+  })));
+  return out;
+}
+// Send to review: one item per ticked row (the review list and PPC History take them as every other item).
+async function igSend(list) {
+  if (IG.demo) return igDemoRefuse('Send to review');
+  let n = 0;
+  for (const o of list) { await staRlSave(igItem(IG.brand, o.r, o.p, o.card, 'review')); n++; }
+  return `${n} change${n === 1 ? '' : 's'} sent to the review list (reason: stock).`;
+}
+/**
+ * Apply the ticked rows at Amazon, Dayparting's way through Search Term Analysis's path: locked → nothing sent, the missing
+ * steps said; else each becomes a review item (approved by this person), applying → applied / approved after a dry run /
+ * failed, every move a trail step. dry: ask Amazon only.
+ */
+async function igApply(list, dry) {
+  if (IG.demo) return { msg: igDemoRefuse('Apply to Amazon'), results: [] };
+  await staApplyCfg();
+  if (!staApplyOn()) return { msg: 'Apply is not switched on yet — ' + staApplyWhy(), results: [] };
+  const me = String(ME.email || ''), items = [], calls = [];
+  for (const o of list) {
+    const it = igItem(IG.brand, o.r, o.p, o.card, 'approved');
+    const call = igApiCall(it);
+    if (!call) continue;
+    Object.assign(it, { approvedBy: me, approvedAt: Date.now() });
+    it.trail.push(ppchEvent('approved'));
+    await staRlSave(it);
+    items.push(it);
+    calls.push({ ids: [it.id], brand: it.brand, call });
+  }
+  if (!calls.length) return { msg: 'Nothing to apply: the ids these changes need are not in Amazon\'s record yet.', results: [] };
+  const real = !dry && !ADS_CFG.dryRun;
+  for (const it of items) await staRlMove(it, ['approved'], { status: 'applying', applyBy: me, applyAt: Date.now() });
+  let ans;
+  try { ans = await adsPost({ ads: 'apply', dryRun: !real, calls }); } catch (e) { ans = { ok: false, error: e.message || String(e) }; }
+  const got = (ans && ans.results) || [], results = [];
+  for (let i = 0; i < calls.length; i++) {
+    const it = items[i], r = got.find(y => y.ids && y.ids[0] === it.id) || { ok: false, error: (ans && ans.error) || 'no answer for it' };
+    if (r.ok && real) await staRlMove(it, ['applying'], { status: 'applied', appliedAt: Date.now(), amz: r.amz || null, undoCall: calls[i].call.undo || null });
+    else if (r.ok) await staRlMove(it, ['applying'], { status: 'approved', dryRunAt: Date.now(), dryRun: r.would || 'ok' });
+    else await staRlMove(it, ['applying'], { status: 'failed', err: String(r.error || 'failed').slice(0, 300) });
+    results.push({ it, ok: !!r.ok, would: r.would || '', error: r.ok ? '' : String(r.error || 'failed') });
+  }
+  const ok = results.filter(x => x.ok).length;
+  return { real, results, msg: `${real ? '' : 'Dry run: '}${ok} of ${results.length} ${real ? 'applied at Amazon' : 'would apply'}.` };
+}
+// The bulk file for the ticked rows — works today, with no switch (one file per brand, Search Term Analysis's writer).
+async function igBulk(list) {
+  if (IG.demo) return igDemoRefuse('The bulk file');
+  const pairs = [], skips = [];
+  list.forEach(o => {
+    const x = igItem(IG.brand, o.r, o.p, o.card, 'review'), b = igBulkRow(x);
+    if (b.skip) skips.push(`${o.r.sku || o.r.cn}: ${b.skip}`);
+    else (b.rows || [b.row]).forEach(row => pairs.push({ x, row }));
+  });
+  if (pairs.length) await staBulkFiles(pairs, 'stock');
+  return `${pairs.length} row${pairs.length === 1 ? '' : 's'} in the bulk file${skips.length ? ` · ${skips.length} left out (${skips.slice(0, 2).join('; ')}${skips.length > 2 ? '…' : ''})` : ''}.`;
+}
+
+/* ---------- loading: each store through its own page's loader ---------- */
+function ensureInvGuard() {
+  igWire();
+  if (!IG.loading && !IG.loaded) {
+    IG.loading = (async () => {
+      renderInvGuard();
+      const step = async (f, what) => { try { await f(); } catch (e) { IG.err = (IG.err ? IG.err + '; ' : '') + what + ': ' + ((e && e.message) || e); } };
+      await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'Listing Health');
+      await step(() => viLoad(), 'stock');
+      await step(async () => { if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) await loadWeekly(); }, 'PPC & Organic');
+      await step(async () => { if (!W_BUSY && Date.now() - W_NIGHT_RUN > 600000) await wNightly(); }, 'daily units');
+      await step(() => staLoad(), 'Search Term Analysis');
+      await step(() => staRlLoad(), 'the review list');
+      await step(() => staSetLoad(), 'Lists & settings');
+      await step(async () => { if (!TREND.at && !Object.keys(TREND.d.SP || {}).length) await loadTrends(); }, 'the Overview');
+      await step(async () => { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); }, 'the Deal Calendar');
+      await step(async () => { if ((ME.admin || (ME.tabs || []).includes('age')) && !(AGE.SP && AGE.SP.rows)) await loadAgeCache(); }, 'Inventory Age');
+      IG.loaded = true;
+    })().finally(() => { IG.loading = null; renderInvGuard(); });
+  }
+  renderInvGuard();
+}
+
+/* ---------- drawing ---------- */
+function renderInvGuard() {
+  if (!$('paneInvguard') || $('paneInvguard').classList.contains('hide')) return;
+  const S = igSources(), b = IG.brand;
+  PX_MEMO = new Map();   // Product Performance's sums are read fresh (its own pxRender does the same)
+  PX_ADEND = null;
+  $('igBrand').value = b;
+  $('igDemoBtn').textContent = IG.demo ? 'Back to real data' : 'Demo data';
+  $('igDemoBtn').setAttribute('aria-pressed', String(IG.demo));
+  $('igDemoNote').classList.toggle('hide', !IG.demo);
+  $('igDemoNote').innerHTML = IG.demo ? `<b>Demo data</b> — made-up stock, sales and ads, to see the page. Nothing is saved, sent to the review list, put in a file or applied.${IG.demoMsg ? ` <span class="sta-bad">${staEsc(IG.demoMsg)}</span>` : ''} <button type="button" class="sta-linkbtn" data-igdemo="0">Back to real data</button>` : '';
+  if (IG.loading && !IG.demo) { $('igMain').innerHTML = '<div class="sta-msg">Reading stock, sales and ads from the pages that hold them…</div>'; return; }
+  const M = IG_M = igModel(S, b);
+  $('igAsOf').innerHTML = igAsOfHtml(S, M);
+  if (!S.stock[b]) { $('igMain').innerHTML = igEmptyHtml(S); return; }
+  $('igMain').innerHTML = igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S);
+  igActBar();
+}
+// "Data as of": each store's own time; stock over 24 h red.
+function igAsOfHtml(S, M) {
+  const st = S.stock[IG.brand];
+  const h = st && st.at ? igHours(st.at) : null;
+  const item = (lab, val, bad) => `<span class="ads-asof-i${bad ? ' is-late' : ''}"><b>${staEsc(lab)}</b> <em${bad ? ' class="ads-asof-old"' : ''}>${staEsc(val || 'not read')}</em></span>`;
+  const when = iso => { const t = Date.parse(iso || ''); return isFinite(t) ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : String(iso || ''); };
+  const T = S.trend, b = IG.brand, x7 = igTrend7(T, b, S.today);
+  const late = h == null || h > IG_STALE_H;
+  return `<div class="ads-asof${late ? ' is-late' : ''}" role="status"><span class="ads-asof-h">Data as of</span>`
+    + item('Stock', st && st.at ? `${when(st.at)}${h != null ? ` (${Math.round(h)} h)` : ''}` : '', late)
+    + item('Units & ad figures', S.wAt ? `${when(S.wAt)} · from ${staShortDay(S.wFrom || S.today)}` : '', !S.wAt)
+    + item('Product ads', (S.ag[b] || {}).stAt ? when(S.ag[b].stAt) + ' · 30 days' : '', !(S.ag[b] || {}).rows)
+    + item('Campaigns', S.entAt ? when(S.entAt) : '', !S.entAt)
+    + (x7 ? `<span class="ads-asof-i"><b>${staEsc(staBrandName(b))} 7 days</b> ad spend <em>${staMoney0(x7.spend)}</em> · ad sales <em>${staMoney0(x7.sales)}</em> (Overview)</span>` : '')
+    + (late ? `<span class="ads-asof-w">${h == null ? 'No stock data readable' : `Stock data is ${Math.round(h)} hours old`}: no pause is offered from stale stock</span>` : '') + '</div>';
+}
+// The brand's last 7 days of ad spend and ad sales, as the Overview holds them (TREND).
+function igTrend7(T, b, today) {
+  const d = T && T.d && T.d[b];
+  if (!d) return null;
+  let spend = 0, sales = 0, n = 0;
+  for (let i = 1; i <= 7; i++) { const v = d[sdShift(today, -i)]; if (v) { spend += v[T_I.spend] || 0; sales += v[T_I.adSales] || 0; n++; } }
+  return n ? { spend: Math.round(spend * 100) / 100, sales: Math.round(sales * 100) / 100, n } : null;
+}
+function igEmptyHtml(S) {
+  const can = ME.admin || ['health', 'age', 'shop'].some(t => (ME.tabs || []).includes(t));
+  return `<div class="card dp-empty"><h3>${IG_NAME} needs the stock data</h3><p>${can ? 'No stock is saved for ' + staEsc(staBrandName(IG.brand)) + ' yet: Listing Health\'s Refresh (or the Forecast\'s) saves Amazon\'s stock per SKU.'
+    : 'Your account cannot read the stock data (it needs Listing Health, Inventory Age or Shopify). An admin can add one of them on the Access page.'}</p>`
+    + '<p><b>What it unlocks:</b> products out of stock but still advertised, low cover, in FC transfer, ready to advertise, back in stock, overstock, and the 14-day forecast.</p>'
+    + '<button type="button" class="ghost" data-igdemo="1">See it with demo data</button></div>';
+}
+function igBoxesHtml(M) {
+  const B = M.boxes;
+  const box = (k, label, big, q, c) => `<button type="button" class="adx-box sta-box ig-box${IG.box === k ? ' on' : ''}" data-igbox="${k}" style="--c:var(${c})" aria-pressed="${IG.box === k}"><div class="adx-l">${staEsc(label)}</div><div class="sta-big"><b>${big}</b></div><div class="sta-q">${q}</div></button>`;
+  return '<div class="ig-boxes">'
+    + box('oos', 'Out of stock & advertised', staInt(B.oos), 'products · pause', '--bad')
+    + box('low', `Low cover (< ${M.set.low} days)`, staInt(B.low), `products · ${staInt(B.watch)} on watch`, '--act')
+    + box('fc', 'In FC transfer', M.fcKnown ? staInt(B.fc) : '—', M.fcKnown ? 'keep advertised' : 'not stored in Sellora', '--rev')
+    + box('ready', `Ready to advertise (≥ ${M.set.ready})`, staInt(B.ready), '0 impressions', '--brand')
+    + box('back', 'Back in stock', staInt(B.back), 'paused by Sellora', '--accent')
+    + box('over', 'Overstock', staInt(B.over), `cover > ${M.set.over} days`, '--violet-ink')
+    + box('risk', 'Spend at risk, 7 days', staMoney0(B.risk), `${staInt(B.riskN)} products running out`, '--bad') + '</div>';
+}
+function igLostHtml(M) {
+  const L = M.lost, n = L.stockNoAsin.length + L.adNoStock.length;
+  if (!n) return '';
+  const list = (t, l) => (l.length ? `<span>${staInt(l.length)} ${t}${l.length ? ` (${staEsc(l.slice(0, 6).join(', '))}${l.length > 6 ? '…' : ''})` : ''}</span>` : '');
+  return `<div class="sta-msg ig-lost" role="note"><b>Not joined, never guessed:</b> ${list('stock SKUs with no ASIN in Listing Health', L.stockNoAsin)} ${list('SKUs in ads with no stock record', L.adNoStock)}</div>`;
+}
+const IG_ACT_TXT = { 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad', 'pause-cp': 'Pause campaign', 'enable-cp': 'Enable campaign', bid: 'Bid', create: 'Create auto campaign' };
+function igRowHtml(r) {
+  const on = IG.ticks[r.key] !== undefined ? IG.ticks[r.key] : r.tick;
+  const what = r.act === 'bid' ? `${staEsc(r.kw)} <small>${staEsc(r.mt || 'target')}</small> ${staMoney(r.bid.from)} → <b>${staMoney(r.bid.to)}</b>` : IG_ACT_TXT[r.act];
+  return `<tr${r.blocked ? ' class="is-off"' : ''}><td class="rbq-ck"><input type="checkbox" class="sta-cb" data-igtick="${staEsc(r.key)}"${on && !r.blocked ? ' checked' : ''}${r.blocked ? ' disabled' : ''} aria-label="${staEsc(IG_ACT_TXT[r.act] + ' ' + (r.cn || ''))}"></td>`
+    + `<td>${what}</td><td><div class="sta-term">${staEsc(r.cn || '')}</div><small class="sta-s">${staEsc(r.agn || '')}${r.st ? ' · ' + staEsc(IG_STATE[r.st] || r.st) : ''}</small></td>`
+    + `<td class="num">${r.i != null ? staInt(r.i) : '—'}</td><td class="num">${r.sp != null ? staMoney0(r.sp) : '—'}</td><td>${r.note ? `<small class="${r.blocked ? 'sta-bad' : 'sta-dash'}">${staEsc(r.note)}</small>` : ''}</td></tr>`;
+}
+function igCardsHtml(M) {
+  const head = '<tr><th class="rbq-ck"></th><th>Change</th><th>Campaign · ad group</th><th class="num" title="Amazon\'s advertised-product report, 30 days">Impr. 30 d</th><th class="num">Spend 30 d</th><th></th></tr>';
+  const show = k => !IG.box || IG.box === k || (IG.box === 'risk' && ['oos', 'low'].includes(k));
+  return IG_CARDS.filter(([k]) => show(k)).map(([k, t]) => {
+    const list = M.cards[k];
+    const body = !list.length ? '<p class="sta-dash ig-none">Nothing here now.</p>' : list.map(c => {
+      const p = c.p;
+      const fig = p ? `<small class="sta-s">${staEsc(p.skus.join(', ') || p.asin)} · fulfillable ${p.ful == null ? '—' : staInt(p.ful)} · FC transfer ${p.fc == null ? '—' : staInt(p.fc)} · inbound ${p.inb == null ? 'unknown' : staInt(p.inb)} · ${igVel(p.v)} a day · cover ${igDays(p.cover)}${p.outDate ? ' · out ' + staShortDay(p.outDate) : ''}</small>`
+        : `<small class="sta-s">${c.ps.length} product${c.ps.length === 1 ? '' : 's'}, all out of stock or paused for stock</small>`;
+      return `<div class="ig-item"><div class="ig-ihead"><b>${staEsc(p ? (p.title || p.asin) : c.cn)}</b>${p && p.deal ? ` ${staBadge('Deal ' + staShortDay(p.deal.split('|')[0]), 'warn', p.deal.split('|')[1])}` : ''}${p ? ` <button type="button" class="sta-linkbtn" data-igopen="${staEsc(p.asin)}">Details</button>` : ''}</div>`
+        + `<p class="ig-why">${staEsc(p ? p.why : 'Every product in it is out of stock or paused for stock.')}</p>${fig}${c.block ? `<div class="sta-bad ig-block">${staEsc(c.block)}</div>` : ''}`
+        + (c.rows.length ? `<table class="xl ig-rows"><thead>${head}</thead><tbody>${c.rows.map(igRowHtml).join('')}</tbody></table>`
+          : `<p class="sta-dash ig-none">${k === 'over' && p && !p.tgt ? 'No target ACoS for it: no bid is raised (set one in Lists & settings).' : 'No product ad to change here.'}</p>`) + '</div>';
+    }).join('');
+    const extra = k === 'over' ? ' <button type="button" class="sta-linkbtn" data-iggo="deals">Plan a deal in the Deal Calendar →</button>' : k === 'low' && M.boxes.watch ? ` <small class="sta-dash">${staInt(M.boxes.watch)} more on the watch list (table)</small>` : '';
+    return `<div class="card sta-tcard ig-card" data-igcard="${k}"><div class="sta-thead"><div class="tt"><b>${staEsc(t)} <span class="rb-count">${staInt(list.length)}</span></b><small>${staEsc(IG_CARD_TIP[k])}${extra}</small></div></div><div class="ig-body">${body}</div></div>`;
+  }).join('');
+}
+const IG_CARD_TIP = {
+  oos: 'Amazon stops serving an ad for an item it cannot ship by itself; pausing keeps bids and budget away and shows the team the true state.',
+  fc: 'Units moving between Amazon\'s warehouses come back to fulfillable within days: never paused for stock while they cover the low-cover days.',
+  low: 'Pause, or lower its bids −30% (only in campaigns where it is the only product), soonest to run out first.',
+  back: 'Everything Sellora paused for stock whose cover is back: enable again. This is why Sellora records its stock pauses.',
+  ready: 'Stock with no impressions: enable the paused ad or campaign, or create an Auto campaign (always through review).',
+  over: 'Push: enable everywhere and raise bids +15% only while its ACoS is under target; consider a deal.',
+  camp: 'A running campaign whose every product is out of stock or paused for stock: pause the campaign; card "Back in stock" enables it again.',
+};
+function igForecastHtml(M) {
+  const F = M.forecast, max = Math.max(1, ...F.map(d => d.out.length));
+  const sp = igSum(F, d => d.spend), sa = igSum(F, d => d.sales), fix = igSum(F, d => d.fix), n = igSum(F, d => d.out.length);
+  return `<div class="card sta-tcard ig-fc"><div class="sta-thead"><div class="tt"><b>Next 14 days</b><small>${staInt(n)} product${n === 1 ? '' : 's'} run out · spend at risk ${staMoney0(sp)} · sales at risk ${staMoney0(sa)} · inbound would fix ${staInt(fix)} if it arrives in time (its date is not stored)</small></div></div>`
+    + `<div class="ig-bars" role="group" aria-label="Products running out, day by day">${F.map((d, i) => `<button type="button" class="ig-bar${IG.fday === i ? ' on' : ''}" data-igday="${i}" title="${staEsc(`${staShortDay(d.d)}: ${d.out.length} run out · spend at risk ${staMoney0(d.spend)} · sales at risk ${staMoney0(d.sales)}`)}"><i style="--h:${(d.out.length / max).toFixed(3)}"></i><small>${staShortDay(d.d).replace(/ .*/, '')}</small></button>`).join('')}</div></div>`;
+}
+const IG_COLS = { title: p => p.title || p.asin, ful: p => p.ful, fc: p => p.fc, inb: p => p.inb, v: p => p.v, cover: p => (p.cover == null ? null : isFinite(p.cover) ? p.cover : 1e9),
+  out: p => p.outDate || null, ads: p => p.ads.length, spend: p => p.spend7, acos: p => p.acos7, card: p => p.card || null };
+function igTableHtml(M, S) {
+  const q = IG.q.trim().toLowerCase(), F = IG.fday >= 0 ? new Set(M.forecast[IG.fday].out) : null;
+  let rows = M.products.filter(p => (!q || [p.asin, p.title, ...p.skus, ...p.ads.map(r => { const E = S.ent(IG.brand); return E && E.cp[r.cid] ? E.cp[r.cid][0] : ''; })].join(' ').toLowerCase().includes(q))
+    && (!F || F.has(p.asin)) && (!IG.box || IG.box === 'risk' ? (!IG.box || p.risk7 > 0) : p.card === IG.box || (IG.box === 'low' && p.card === 'watch')));
+  const f = IG_COLS[IG.sort.k] || IG_COLS.cover;
+  rows = rows.slice().sort((a, z) => { const x = f(a), y = f(z); if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1; return (x < y ? -1 : x > y ? 1 : 0) * IG.sort.dir; });
+  const th = (k, t, cls) => `<th${cls ? ` class="${cls}"` : ''}><button type="button" class="rbsh-sort${IG.sort.k === k ? ' on' : ''}" data-igsort="${k}">${t}${IG.sort.k === k ? (IG.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
+  const cls = p => (p.cover == null ? '' : !isFinite(p.cover) || p.cover > M.set.over ? 'ig-c-over' : p.cover < M.set.low ? 'ig-c-low' : p.cover < M.set.watch ? 'ig-c-watch' : 'ig-c-ok');
+  const chip = p => (p.card ? `<span class="rb-st ig-st-${p.card}">${staEsc((IG_CARDS.find(c => c[0] === p.card) || ['', 'Watch'])[1])}</span>` : '<span class="sta-dash">—</span>');
+  return `<div class="card sta-tcard"><div class="sta-thead"><div class="tt"><b>Products <span class="rb-count">${staInt(rows.length)}</span></b><small>Velocity: units ÷ the window's days (Sellora keeps no daily stock history, so days at 0 stock are not taken out). A click opens the product.${IG.fday >= 0 ? ` Showing those running out on ${staShortDay(M.forecast[IG.fday].d)}.` : ''}</small></div></div>`
+    + `<div class="sta-wrap"><table class="xl ig-table"><thead><tr>${th('title', 'Product')}${th('ful', 'Fulfillable', 'num')}${th('fc', 'FC transfer', 'num')}${th('inb', 'Inbound', 'num')}${th('v', `Velocity ${M.set.win} d (7 d)`, 'num')}${th('cover', 'Cover', 'num')}${th('out', 'Runs out')}${th('ads', 'Campaigns', 'num')}${th('spend', 'Ad spend 7 d', 'num')}${th('acos', 'ACoS 7 d', 'num')}${th('card', 'Status')}</tr></thead><tbody>`
+    + (rows.map(p => `<tr class="rb-row ig-tr" data-igopen="${staEsc(p.asin)}"><td class="rb-item"><div class="rb-ttl"><b>${staEsc(p.title || p.asin)}</b></div><small class="sta-s">${staEsc(p.skus.join(', '))} · ${staEsc(p.asin)}</small></td>`
+      + `<td class="num">${p.ful == null ? '<span class="sta-dash">—</span>' : staInt(p.ful)}</td><td class="num">${p.fc == null ? '<span class="sta-dash" title="Not stored in Sellora">—</span>' : staInt(p.fc)}</td>`
+      + `<td class="num">${p.inb == null ? '<span class="sta-dash" title="Not in the stock data">unknown</span>' : staInt(p.inb)}</td>`
+      + `<td class="num">${igVel(p.v)} <small>(${igVel(p.v7)})</small>${p.trend != null && Math.abs(p.trend) >= 0.15 ? ` <span class="${p.trend > 0 ? 'dsc-up' : 'dsc-dn'}">${p.trend > 0 ? '▲' : '▼'}</span>` : ''}</td>`
+      + `<td class="num"><b class="${cls(p)}">${igDays(p.cover)}</b></td><td>${p.outDate ? staShortDay(p.outDate) : '<span class="sta-dash">—</span>'}</td>`
+      + `<td class="num">${staInt(p.ads.filter(igRunning).length)} / ${staInt(p.ads.length)}</td><td class="num">${p.spend7 == null ? '—' : staMoney0(p.spend7)}</td><td class="num">${p.acos7 == null ? '—' : staPct(p.acos7)}</td><td>${chip(p)}</td></tr>`).join('')
+      || '<tr><td colspan="11" class="rb-empty">No product with these choices.</td></tr>') + '</tbody></table></div></div>';
+}
+// The selection bar: what is ticked, and Apply / Send to review / Download (Apply locked shows the missing steps).
+function igActBar() {
+  const list = igTicked(), el = $('igSel'), left = staApplySteps().filter(s => !s.ok);
+  el.classList.toggle('hide', !list.length && !IG.msg);
+  el.innerHTML = `<span><b>${staInt(list.length)} ticked</b></span>${IG.msg ? `<span class="rbq-why">${staEsc(IG.msg)}</span>` : ''}`
+    + `<button type="button" data-igact="apply"${list.length && !left.length ? '' : ' disabled'} title="${staEsc(left.length ? 'Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; ') : 'Dry run first, then for real, with an undo')}">Apply…</button>`
+    + `<button type="button" class="ghost" data-igact="review"${list.length ? '' : ' disabled'}>Send to review</button><button type="button" class="ghost" data-igact="bulk"${list.length ? '' : ' disabled'}>Download bulk file</button>`
+    + (left.length ? `<small class="ig-locked">Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}</small>` : '');
+}
+// The confirm dialog: every change listed, the stock's age for any pause, the dry run first.
+function igConfirmOpen() {
+  const list = igTicked(), st = (igSources().stock[IG.brand] || {}), h = st.at ? Math.round(igHours(st.at)) : null;
+  const pauses = list.filter(o => /^pause/.test(o.r.act)).length;
+  IG.conf = { list, dry: null, busy: false };
+  $('igConfBody').innerHTML = (pauses ? `<div class="sta-tgtwarn"><b>Stock data is ${h} hours old.</b> ${pauses} pause${pauses === 1 ? '' : 's'} below rest on it.</div>` : '')
+    + `<table class="xl"><thead><tr><th>Change</th><th>Product</th><th>Campaign · ad group</th><th>Amazon call</th></tr></thead><tbody>${list.map(o => {
+      const it = igItem(IG.brand, o.r, o.p, o.card), c = igApiCall(it);
+      return `<tr><td>${staEsc(it.what)}</td><td>${staEsc(o.r.sku || o.r.asin || '')}</td><td>${staEsc(o.r.cn || '')}<small class="sta-s">${staEsc(o.r.agn || '')}</small></td><td><small>${c ? staEsc(c.method + ' ' + (c.path || c.steps.map(s => s.path).join(' → '))) : 'no call: ids not on record'}</small></td></tr>`;
+    }).join('')}</tbody></table>`;
+  $('igConfNote').textContent = 'Dry run first: Amazon is asked, nothing changes. Then Apply for real.';
+  $('igConfReal').disabled = true;
+  $('igConf').classList.remove('hide');
+}
+// The drawer: one product — stock, the last days of units, every product ad, its history, the card's why.
+function igDrawerOpen(asin) {
+  const p = IG_M && IG_M.products.find(x => x.asin === asin);
+  if (!p) return;
+  IG.sel = asin;
+  const S = igSources(), days = [];
+  for (let i = 60; i >= 1; i--) { const d = sdShift(S.today, -i), x = S.day(asin, d); days.push({ d, u: x ? x.u || 0 : null }); }
+  const mx = Math.max(1, ...days.map(x => x.u || 0));
+  const bars = days.map(x => `<i class="${x.u == null ? 'is-na' : ''}" style="--h:${x.u == null ? 0 : (x.u / mx).toFixed(3)}" title="${staShortDay(x.d)}: ${x.u == null ? 'not held' : staInt(x.u) + ' units'}"></i>`).join('');
+  const hist = S.rl.filter(x => x.kind === 'stock' && x.stock && x.stock.asin === asin).sort((a, z) => (z.at || 0) - (a.at || 0));
+  $('igDrTitle').textContent = p.title || asin;
+  $('igDrSub').textContent = `${p.skus.join(', ')} · ${asin} · ${staBrandName(IG.brand)}`;
+  $('igDrBody').innerHTML = `<p class="ig-why"><b>${staEsc((IG_CARDS.find(c => c[0] === p.card) || ['', p.card ? 'Watch' : 'No card'])[1])}</b> — ${staEsc(p.why || 'Nothing to do now.')}</p>`
+    + `<div class="sta-figs rb-figs"><div><small>Fulfillable</small><b>${p.ful == null ? '—' : staInt(p.ful)}</b></div><div><small>FC transfer</small><b>${p.fc == null ? '— (not stored)' : staInt(p.fc)}</b></div><div><small>Inbound</small><b>${p.inb == null ? 'unknown' : staInt(p.inb)}</b></div>`
+    + `<div><small>Velocity ${IG_M.set.win} d · 7 d</small><b>${igVel(p.v)} · ${igVel(p.v7)}</b></div><div><small>Cover · with inbound</small><b>${igDays(p.cover)} · ${igDays(p.coverIn)}</b></div><div><small>Runs out</small><b>${p.outDate ? staShortDay(p.outDate) : '—'}</b></div></div>`
+    + `<h4 class="rb-h4">Units, the last 60 days <small>${S.wFrom ? 'held from ' + staShortDay(S.wFrom) + ' (45 days)' : ''}; daily stock is not stored, so only today's is known</small></h4><div class="ig-spark">${bars}</div>`
+    + `<h4 class="rb-h4">Product ads <small>Amazon's advertised-product report, 30 days</small></h4><table class="xl"><thead><tr><th>Campaign · ad group</th><th>State</th><th class="num">Impr.</th><th class="num">Clicks</th><th class="num">Spend</th><th class="num">Sales</th></tr></thead><tbody>`
+    + (p.ads.map(r => { const E = S.ent(IG.brand), cp = E && E.cp[r.cid], ag = E && E.ag[r.ag]; return `<tr><td>${staEsc(cp ? cp[0] : r.cid)}<small class="sta-s">${staEsc(ag ? ag[1] : r.ag)} · ${staEsc(r.sku || '')}</small></td><td>${staEsc(IG_STATE[r.st] || r.st)}</td><td class="num">${staInt(r.i)}</td><td class="num">${staInt(r.c)}</td><td class="num">${staMoney0(r.sp)}</td><td class="num">${staMoney0(r.s)}</td></tr>`; }).join('')
+      || '<tr><td colspan="6" class="rb-empty">In no campaign.</td></tr>') + '</tbody></table>'
+    + `<h4 class="rb-h4">History <small>Sellora's stock changes for it (review list / PPC History)</small></h4>`
+    + (hist.length ? `<ul class="rbsh-tl">${hist.map(x => `<li><b>${staEsc(x.what)} · ${staEsc(x.status)}</b><small>${staEsc(x.by || '')} · ${new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></li>`).join('')}</ul>` : '<p class="sta-dash">No stock change by Sellora yet.</p>');
+  $('igDrawer').classList.remove('hide');
+}
+
+/* ---------- demo data (Dayparting's pattern: made-up stores, nothing saved, sent or applied) ---------- */
+function igDemoRefuse(what) { IG.demoMsg = `${what} is off while the demo is on.`; return IG.demoMsg; }
+function igDemoSources(today) {
+  const rnd = (s => () => ((s = (s * 16807) % 2147483647) / 2147483647))(23);
+  const P = [['B0DEMO01', 'DEMO-TC-01', 0, 0, 9, 'E'], ['B0DEMO02', 'DEMO-TC-02', 14, 0, 6, 'E'], ['B0DEMO03', 'DEMO-RN-03', 2, 40, 5, 'a'], ['B0DEMO04', 'DEMO-NP-04', 120, 0, 0.4, 'a'],
+    ['B0DEMO05', 'DEMO-PC-05', 60, 0, 4, 'E'], ['B0DEMO06', 'DEMO-PC-06', 900, 0, 3, 'E'], ['B0DEMO07', 'DEMO-TC-07', 45, 0, 2, 'none'], ['B0DEMO08', 'DEMO-RN-08', 80, 0, 6, 'a']];
+  const m = {}, rsv = {}, inn = {}, skuOf = {}, rows = {}, adRows = [], cp = {}, ag = {}, kw = [];
+  P.forEach(([a, sku, ful, fc, v, st], i) => {
+    m[sku] = ful; rsv[sku] = [fc, 0]; skuOf[a] = [sku];
+    if (i === 1) inn[sku] = [0, 30, 10];
+    const days = {};
+    for (let k = 45; k >= 1; k--) { const u = Math.max(0, Math.round(v * (0.6 + rnd() * 0.8))); days[sdShift(today, -k)] = { u, rev: u * 29, clicks: u * 3, spend: Math.round(u * 4.2 * 100) / 100, adOrders: Math.round(u / 3), adSales: u * 12 }; }
+    rows[a] = { days };
+    if (st === 'none') return;
+    const cid = 'DEMO-CP-' + (i + 1), agid = 'DEMO-AG-' + (i + 1);
+    cp[cid] = [`Demo · ${sku} · Exact`, 'ENABLED', 25, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', Date.now() - 90 * 864e5];
+    ag[agid] = [cid, 'Demo ad group', 0.8, 'ENABLED'];
+    adRows.push({ ag: agid, cid, a, sku, i: i === 3 ? 0 : 900 + i * 50, c: 30, sp: 60 + i * 5, o: 6, s: 180, st });
+    kw.push([`DEMO-KW-${i + 1}`, agid, cid, `demo ${sku.toLowerCase()}`, 'EXACT', 0.9, 'ENABLED', 0]);
+  });
+  const ent = { kw: new Map(kw.map(k => [k[1] + '|' + k[3] + '|exact', { id: k[0], ag: k[1], cid: k[2], bid: k[5], st: k[6], kind: 'kw' }])), tg: new Map(), cp, ag, at: today + ' 07:00' };
+  const at = new Date(Date.now() - 3 * 3600000).toISOString();
+  return { today, demo: true, stock: { SP: { m, in: inn, rsv, at, skuOf } },
+    days: (a, lo, hi) => { const d = (rows[a] || {}).days || {}; let u = 0, rev = 0, spend = 0, adSales = 0, has = false; Object.entries(d).forEach(([k, x]) => { if (k >= lo && k <= hi) { has = true; u += x.u; rev += x.rev; spend += x.spend; adSales += x.adSales; } }); return { u, rev, spend, adSales, has }; },
+    day: (a, d) => ((rows[a] || {}).days || {})[d] || null, wFrom: sdShift(today, -45), wAt: today + ' 05:12',
+    ag: { SP: { rows: adRows, stAt: today + ' 05:00' } }, entAt: ent.at, ent: b => (b === 'SP' ? ent : null), trend: null, age: {},
+    ev: { events: { 'Demo sale': { start: sdShift(today, 3), end: sdShift(today, 4) } }, plan: {}, brandOf: () => '' },
+    rl: [{ id: 'demo-1', kind: 'stock', brand: 'SP', status: 'applied', at: Date.now() - 864e5 * 5, stock: { act: 'pause-ad', asin: 'B0DEMO08' }, what: 'Pause product ad · DEMO-RN-08', by: 'Demo' }],
+    set: () => Object.assign({}, IG_DEF) };
+}
+function igDemoSet(on) {
+  IG.demo = !!on;
+  IG.demoS = on ? igDemoSources(sdToday()) : null;
+  IG.demoMsg = '';
+  IG.ticks = {};
+  IG.box = '';
+  IG.fday = -1;
+  if (on) IG.brand = 'SP';
+  renderInvGuard();
+}
+
+/* ---------- wiring ---------- */
+function igWire() {
+  if (IG.wired || !$('paneInvguard')) return;
+  IG.wired = true;
+  const pane = $('paneInvguard');
+  $('igBrand').addEventListener('change', e => { IG.brand = e.target.value === 'CPC' ? 'CPC' : 'SP'; IG.ticks = {}; renderInvGuard(); });
+  { let t = 0; $('igQ').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { IG.q = $('igQ').value; renderInvGuard(); }, 150); }); }
+  $('igDemoBtn').addEventListener('click', () => igDemoSet(!IG.demo));
+  $('igLegendBtn').addEventListener('click', () => { $('igLegendBody').innerHTML = igLegendHtml(); $('igLegend').classList.remove('hide'); });
+  $('igCsv').addEventListener('click', igCsv);
+  $('igBulkBtn').addEventListener('click', async () => { IG.msg = await igBulk(igTicked()); renderInvGuard(); });
+  pane.addEventListener('click', async e => {
+    const t = e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igopen],[data-igdemo],[data-igact],[data-iggo]');
+    if (!t || e.target.closest('[data-igtick]')) return;
+    const d = t.dataset;
+    if (d.igbox) { IG.box = IG.box === d.igbox ? '' : d.igbox; renderInvGuard(); }
+    else if (d.igsort) { IG.sort = IG.sort.k === d.igsort ? { k: d.igsort, dir: -IG.sort.dir } : { k: d.igsort, dir: 1 }; renderInvGuard(); }
+    else if (d.igday != null) { IG.fday = IG.fday === Number(d.igday) ? -1 : Number(d.igday); renderInvGuard(); }
+    else if (d.igopen) igDrawerOpen(d.igopen);
+    else if (d.igdemo != null) igDemoSet(d.igdemo === '1');
+    else if (d.iggo) showTab(d.iggo);
+    else if (d.igact === 'apply') igConfirmOpen();
+    else if (d.igact === 'review') { IG.msg = await igSend(igTicked()); renderInvGuard(); }
+    else if (d.igact === 'bulk') { IG.msg = await igBulk(igTicked()); renderInvGuard(); }
+  });
+  pane.addEventListener('change', e => { const c = e.target.closest('[data-igtick]'); if (c) { IG.ticks[c.dataset.igtick] = c.checked; igActBar(); } });
+  $('igConfDry').addEventListener('click', async () => { const r = await igApply(IG.conf.list, true); IG.conf.dry = r; $('igConfNote').textContent = r.msg; $('igConfReal').disabled = !(r.results.length && r.results.every(x => x.ok)) || ADS_CFG.dryRun; });
+  $('igConfReal').addEventListener('click', async () => { const r = await igApply(IG.conf.list, false); $('igConfNote').textContent = r.msg; IG.msg = r.msg; IG.ticks = {}; renderInvGuard(); });
+  [['igConf', 'igConfX'], ['igLegend', 'igLegendX'], ['igDrawer', 'igDrX']].forEach(([m, x]) => {
+    $(x).addEventListener('click', () => $(m).classList.add('hide'));
+    $(m).addEventListener('keydown', e => { if (e.key === 'Escape') $(m).classList.add('hide'); });
+  });
+  $('igConfClose').addEventListener('click', () => $('igConf').classList.add('hide'));
+}
+function igCsv() {
+  if (!IG_M) return;
+  const cell = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [['Brand', 'ASIN', 'SKUs', 'Title', 'Fulfillable', 'FC transfer', 'Inbound', 'Velocity', 'Velocity 7 d', 'Cover days', 'Runs out', 'Product ads', 'Running', 'Ad spend 7 d', 'Ad sales 7 d', 'Card', 'Why'].join(',')];
+  IG_M.products.forEach(p => lines.push([IG.brand, p.asin, p.skus.join(' '), p.title, p.ful, p.fc, p.inb, p.v == null ? '' : p.v.toFixed(2), p.v7 == null ? '' : p.v7.toFixed(2),
+    p.cover == null ? '' : isFinite(p.cover) ? p.cover.toFixed(1) : 'no sales', p.outDate, p.ads.length, p.ads.filter(igRunning).length, p.spend7, p.sales7, p.card, p.why].map(cell).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
+  a.download = `inventory-guard-${IG.brand}${IG.demo ? '-DEMO' : ''}-${sdToday()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function igLegendHtml() {
+  const s = IG_M ? IG_M.set : IG_DEF;
+  return [
+    ['The data — every number from a store another page uses', 'Stock: the Forecast\'s read of stock/{brand} (viLoad): fulfillable and inbound per SKU, with its time. FC transfer is not stored there: shown "—", and the cards that need it offer no action. Units, sales, ad spend and ad sales per ASIN: Product Performance\'s own sums (pxSumAsin over WDAY, the nightly per-day caches; 45 days kept). Product ads, their state and 30-day impressions: Search Term Analysis\'s ad-group store (Amazon\'s advertised-product report). Campaigns, bids: the ads entities. Brand 7-day totals: the Overview. Old stock: Inventory Age. Deals: the Deal Calendar. The join SKU ↔ ASIN: Listing Health\'s snapshot; rows that do not join are listed, never guessed.'],
+    ['The numbers', `Velocity = units in the ${s.win}-day window ÷ its days (Sellora keeps no daily stock history, so days at 0 stock cannot be taken out). Cover = (fulfillable + FC transfer) ÷ velocity; with inbound (shipped + receiving) too. Runs out = today + cover. Spend at risk = the 7-day ad spend ÷ 7 × the days out of stock in the next 7.`],
+    ['The cards', `Out of stock & advertised: fulfillable 0, none in FC transfer, a product ad running → pause. In FC transfer: few fulfillable but units in transfer → keep / enable (never paused). Low cover: under ${s.low} days → pause or bids −30% (only where it is the only product); watch under ${s.watch}. Back in stock: Sellora's own stock pauses whose cover is back ≥ ${s.low} days → enable. Ready to advertise: ≥ ${s.ready} fulfillable and 0 impressions in Amazon's 30-day report → enable / create an Auto campaign (review first). Overstock: cover > ${s.over} days → enable, bids +15% only under target. Campaign safety: a running campaign whose every product is out of stock or paused for stock → pause. One product in one card.`],
+    ['Never automatic', `Nothing here changes Amazon by itself. Apply works only with Search Term Analysis's switches (config/adsApply and your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
+    ['Why Sellora remembers stock pauses', 'Every stock change is a review item (kind "stock") in PPC History, so "Back in stock" knows what Sellora paused — and enables only those, never a pause someone made for another reason.'],
+  ].map(([t, x]) => `<h4>${t}</h4><p>${staEsc(x)}</p>`).join('');
+}
 /* ============================== FILE: src/app/ads/ppc-history.js ============================== */
 /* ================= ADS · PPC HISTORY: who changed what in the ads from Sellora, from which device, and when (20 Nov 2026) =================
  * Screen: PPC History (tab 'ppch', pane panePpch; core/nav.js calls ensurePpch when it opens). Whoever has Search Term
@@ -64441,7 +65326,8 @@ const PPCH_VERB = {
 // Steps made by Amazon's own record, not a person.
 const PPCH_SYS = new Set(['seen-at-amazon']);
 // The change types (chips and the filter): key, label, the chip colour Search Term Analysis already has.
-const PPCH_KINDS = [['bid', 'Bid', 'reduce'], ['neg', 'Negative', 'neg'], ['pause', 'Pause', 'pause'], ['kw', 'New keyword', 'exact'], ['plc', 'Placement', 'review']];
+const PPCH_KINDS = [['bid', 'Bid', 'reduce'], ['neg', 'Negative', 'neg'], ['pause', 'Pause', 'pause'], ['kw', 'New keyword', 'exact'], ['plc', 'Placement', 'review'],
+  ['stock', 'Stock (Inventory Guard)', 'pause'], ['daypart', 'Dayparting', 'review']];
 const PPCH_REACHED = ['done', 'applied', 'undone'];
 const PPCH_WAITING = ['review', 'approved', 'exported', 'applying', 'failed'];
 // Formatters made once.
@@ -82613,7 +83499,9 @@ function viLoad(force) {
           const skuOf = {};
           ((HEALTH[b] && HEALTH[b].rows) || []).forEach(r => { const a = String(r.asin || '').toUpperCase(); if (a && r.sku) (skuOf[a] || (skuOf[a] = [])).push(r.sku); });
           // in: units on the way per SKU when the document carries them (the Forecast adds them to the cover; absent = unknown)
-          data.stock[b] = { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, at: s.at && s.at.toDate ? s.at.toDate().toISOString() : '', skuOf };
+          // rsv: { sku: [fcTransfer, fcProcessing] } when the document carries it (Inventory Guard's FC transfer; absent = not stored)
+          data.stock[b] = { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, rsv: s.rsv && typeof s.rsv === 'object' ? s.rsv : null,
+            at: s.at && s.at.toDate ? s.at.toDate().toISOString() : '', skuOf };
         } catch (e) { /* no stock: "out of stock" is never claimed */ }
       }));
     }
