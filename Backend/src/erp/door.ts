@@ -94,6 +94,7 @@ async function asPerson(d: DoorDeps, token: string, fn: string, args: object): P
     headers: { apikey: ERP_PUBLISHABLE_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
       'Content-Profile': 'core', 'Accept-Profile': 'core' },
     body: JSON.stringify(args),
+    signal: AbortSignal.timeout(15_000),   // a stuck database never holds the request (or its repeat guard) for ever
   });
   const text = await r.text();
   if (!r.ok) {
@@ -130,10 +131,12 @@ export async function erpDoor(d: DoorDeps, action: string, rawBody: string): Pro
     if (action.startsWith('action/')) {
       const name = action.slice(7);
       const deps = { asPerson: (fn: string, args: object) => asPerson(d, token, fn, args), now, beforeSave: (ch: any[]) => noteRules(ch, 'server · ' + name) };
-      const go = name === 'rfd-challan' ? () => makeRfdChallan(email, p, deps).then(r => ({ ok: true as const, no: r.no, lines: r.lines }))
+      const off = () => Promise.reject(new Error(`"${name}" is not switched on on this server.`));
+      const txDeps = d.tx ? { tx: d.tx, now, beforeSave: deps.beforeSave, perms: (e: string) => permsOf(d, e) } : null;
+      const go = name === 'rfd-challan' ? (txDeps ? () => makeRfdChallan(email, p, txDeps).then(r => ({ ok: true as const, no: r.no, lines: r.lines, repeat: r.repeat })) : off)
         : name === 'receive-challan' ? () => receiveOnChallan(email, p, deps)
-        : name === 'approve-sales-order' ? () => approveSalesOrder(email, p, { ...deps, perms: e => permsOf(d, e) })
-        : name === 'approve-vendor-order' ? () => approveVendorOrder(email, p, { ...deps, perms: e => permsOf(d, e) })
+        : name === 'approve-sales-order' ? (txDeps ? () => approveSalesOrder(email, p, txDeps) : off)
+        : name === 'approve-vendor-order' ? (txDeps ? () => approveVendorOrder(email, p, txDeps) : off)
         // one database transaction as this person (the direct link); without it the action says it is off
         : name === 'due-receive' ? (d.tx ? () => dueReceive(email, p, { tx: d.tx!, now }) : () => Promise.reject(new Error('Due receive is not switched on on this server.')))
         : TX_ACTIONS[name] ? (d.tx ? () => TX_ACTIONS[name](email, p, { tx: d.tx!, now, perms: (e: string) => permsOf(d, e) })
