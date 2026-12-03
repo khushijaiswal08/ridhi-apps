@@ -20,7 +20,7 @@
  *   • THE SWITCH "Follow the family format" (step 2): ON by default only when the parent has LIVE children (buyable, stock > 0); OFF =
  *     exactly the old behaviour (the copied SKU's own text, no family checks).
  *   • SEATING (tablecloths): a sentence that names seating ("six to eight people", "seats 6-8", "a 6-seater") gets the new size's number
- *     by the team's seating table (FY_SEATS_DEF, editable in the card, shared at history/fyseats); no rule → "Check seating line".
+ *     by the team's seating table (FY_SEATS_DEF, editable in the card, shared at history/fyseats); no rule → the seating left out (3 Dec 2026).
  *   • (2 Dec 2026) sizes are accepted as written: no "the family writes 80x120 — house style says 120x80" flag and no size fix of the
  *     whole family (it was "Fix the whole family"'s only fix: the button is gone).
  *   • WRONG PRODUCT: before a child is used as the model, its title / bullets / description / search terms are read for another product
@@ -279,7 +279,7 @@ async function fyPrepare() {
   // the headings exactly as the family writes them (a fix may have touched one)
   const bl = CL.ai.bullets;
   if (bl && !bl.err && Array.isArray(bl.text)) { const kh = fyKeepHeads(bl.text, heads); bl.text = kh.value; info.fixedHeads = kh.fixed; }
-  // seating ("fits … six to eight people") follows the new size by the seating table; no rule → "Check seating line"
+  // seating ("fits … six to eight people") follows the new size by the seating table; no rule → the seating sentence / clause left out
   if (fySeatPt()) [['title', 'the title'], ['bullets', ''], ['desc', 'the description'], ['kw', 'the search terms']].forEach(([f, where]) => {
     const s = CL.ai[f];
     if (!s || s.err) return;
@@ -567,7 +567,9 @@ function fyStep2Cols(sk) {
 /* ----- SEATING BY SIZE (tablecloths): "fits … six to eight people" follows the new size; the table is the team's, editable ----- */
 // [sizes, seats]: "60x60 / 54x54" (exact, either order), "102–108" (the longer side in that range), "132+" (the longer side from 132),
 // "90 Round" (a round one; "60–70 Round", "100+ Round" too)
-const FY_SEATS_DEF = [['60x60 / 54x54', '2–4'], ['70x52 / 90x60', '4–6'], ['102–108', '6–8'], ['120x60 / 120x80', '8–10'], ['132+', '10–12'], ['90 Round', '4–6'], ['120 Round', '8–10']];
+// (3 Dec 2026) every round size of ours: 60 → 2–4, 72 → 4, 90 → 4–6, 110 → 6–8, 120 → 8, 132 → 8–10
+const FY_SEATS_DEF = [['60x60 / 54x54', '2–4'], ['70x52 / 90x60', '4–6'], ['102–108', '6–8'], ['120x60 / 120x80', '8–10'], ['132+', '10–12'],
+  ['60 Round', '2–4'], ['72 Round', '4'], ['90 Round', '4–6'], ['110 Round', '6–8'], ['120 Round', '8'], ['132 Round', '8–10']];
 const FY_SEATS_DOC = 'fyseats';
 const fySeatRows = () => (Array.isArray(FY.seats) && FY.seats.length ? FY.seats : FY_SEATS_DEF);
 // the shared table (history/fyseats), read once per page
@@ -604,8 +606,25 @@ const FY_SEAT_RANGE = `${FY_SEAT_N}(?:\\s*(?:–|—|-|to)\\s*${FY_SEAT_N})?`;
 // "six to eight people", "6–8 guests", "a 6-seater", "seats 6-8", "seating for 4"
 const FY_SEAT_RES = [new RegExp(`\\b(${FY_SEAT_RANGE})(?=\\s*-?\\s*(?:seaters?|people|persons|guests|diners|chairs)\\b)`, 'gi'), new RegExp(`\\b(?:seats|seating(?:\\s+for)?)\\s+(?:up\\s+to\\s+)?(${FY_SEAT_RANGE})\\b`, 'gi')];
 const fySeatNum = w => (/^\d+$/.test(w) ? Number(w) : FY_NUMW.indexOf(String(w).toLowerCase()));
+/** (3 Dec 2026) No seating rule for the size: the seating is LEFT OUT (never the model's number, no warning) — a sentence that is only
+ *  about seating goes ("It seats 4–6 people comfortably, …."), a seating clause inside a sentence goes (" and seats 4–6 people",
+ *  " for six to eight people", ", a 6-seater"). → the text */
+function fySeatCut(s) {
+  const R = FY_SEAT_RANGE, who = '(?:people|persons|guests|diners)';
+  let t = String(s || '');
+  // a sentence about seating only: "It seats 4–6 people comfortably, with room for …." / "Seats 6–8." / "Seating for 4."
+  t = t.replace(new RegExp(`(^|[.!?]\\s+|[-–—:]\\s+)(?:It\\s+)?(?:comfortably\\s+)?(?:seats|seating(?:\\s+for)?)\\s+(?:up\\s+to\\s+)?${R}\\b[^.!?]*[.!?]\\s*`, 'gi'), '$1');
+  // a clause: " and seats 4–6 people", " for six to eight people", ", a 6-seater", "(seats 4–6)"
+  t = t.replace(new RegExp(`,?\\s+and\\s+seats\\s+(?:up\\s+to\\s+)?${R}(?:\\s+${who})?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s+(?:that\\s+seats|seating|for)\\s+(?:up\\s+to\\s+)?${R}\\s*-?\\s*(?:${who}|seaters?)\\b`, 'gi'), '')
+    .replace(new RegExp(`,?\\s*\\(?(?:an?\\s+)?${R}\\s*-?\\s*seaters?\\)?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s*\\(?seats\\s+(?:up\\s+to\\s+)?${R}\\)?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s+${R}\\s+${who}\\b`, 'gi'), '');
+  if (t === String(s || '')) return t;                 // nothing about seating: the text exactly as it was (its line breaks too)
+  return t.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;:!?])/g, '$1').replace(/,([.!?])/g, '$1').replace(/[ \t]+$/gm, '');
+}
 /** The seating part of a text for a size: the number part rewritten in the text's own style ("six to eight" → "four to six", "6-8" → "4-6");
- *  no rule for the size → kept and flagged "Check seating line". → { value, fixed, left }. */
+ *  no rule for the size → the seating left out (fySeatCut — never the model's number, no warning). → { value, fixed, left }. */
 function fySeatSwap(value, size, where) {
   const list = Array.isArray(value) ? value.slice() : [String(value == null ? '' : value)];
   const fixed = [], left = [];
@@ -613,11 +632,15 @@ function fySeatSwap(value, size, where) {
   const out = list.map((s0, i) => {
     let s = String(s0 || '');
     const at = Array.isArray(value) ? `bullet ${i + 1}` : where || 'the text';
+    if (!want.length) {
+      const cut = fySeatCut(s);
+      if (cut !== s) fixed.push(`seating left out in ${at} (no seating rule for ${size})`);
+      return cut;
+    }
     FY_SEAT_RES.forEach(re => {
       s = s.replace(re, (all, part) => {
         const toks = part.split(/\s*(?:–|—|-|to)\s*/i);
         const sep = (part.match(/\s*(?:–|—|-|to)\s*/i) || [' to '])[0];
-        if (!want.length) { left.push(`Check seating line: ${at} says "${part}" — no seating rule for ${size}`); return all; }
         const words = !/^\d/.test(toks[0]);
         const cap = /^[A-Z]/.test(toks[0]);
         // in words when the text writes words ("Six to eight" — only the first keeps its capital), else digits
@@ -649,9 +672,9 @@ function fySeatRow(base, row) {
 function fySeatsHtml() {
   const rows = FY.seatEdit || fySeatRows();
   const z = typeof CL !== 'undefined' && CL.size ? CL.size : '';
-  return `<details class="fy-cmpbox fy-seats" data-fy-seats${FY.seatEdit ? ' open' : ''}><summary>Seating by size (tablecloths) — ${fyEsc(z ? `${z}: ${fySeatsFor(z) || 'no rule — check the seating line'}` : 'the table')}</summary>`
+  return `<details class="fy-cmpbox fy-seats" data-fy-seats${FY.seatEdit ? ' open' : ''}><summary>Seating by size (tablecloths) — ${fyEsc(z ? `${z}: ${fySeatsFor(z) || 'no rule — the seating is left out'}` : 'the table')}</summary>`
     + `<table class="fy-cmp"><thead><tr><th>Sizes</th><th>Seats</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td><input data-fy-seat="${i}|0" value="${fyEsc(r[0])}" aria-label="sizes"></td><td><input data-fy-seat="${i}|1" value="${fyEsc(r[1])}" aria-label="seats" style="max-width:90px"></td></tr>`).join('')}</tbody></table>`
-    + '<small class="muted">"60x60 / 54x54" exact sizes · "102–108" the longer side in that range · "132+" from 132 · "90 Round" a round one. A sentence that names seating gets the new size\'s number; no rule → "check seating line".</small><div class="cn-row">'
+    + '<small class="muted">"60x60 / 54x54" exact sizes · "102–108" the longer side in that range · "132+" from 132 · "90 Round" a round one. A sentence that names seating gets the new size\'s number; no rule → that seating is left out.</small><div class="cn-row">'
     + '<button type="button" class="ghost im-b" data-fy="seatadd">Add a row</button><button type="button" class="sp-main" data-fy="seatsave" style="width:auto;padding:3px 12px">Save the table</button><button type="button" class="ghost im-b" data-fy="seatdef">Back to the default</button></div></details>';
 }
 async function fySeatsSave(rows) {

@@ -111,6 +111,28 @@ const has = (t, w) => new RegExp(`\\b${w}\\b`, 'i').test(t);
     ok('Check rows: no shape or size warning on any row', !w.length, w.map(x => x.sku + ' ' + x.msg).join(' | '));
   }
 
+  console.log('== seating for our round sizes: "60 Round, 72 Round, 132 Round" (+ 84 Round: no rule) ==');
+  {
+    const S = await setup({ tab: 'new' });
+    ok('the default table: 60 Round → 2–4, 72 Round → 4, 90 Round → 4–6, 110 Round → 6–8, 120 Round → 8, 132 Round → 8–10; plain "72" is round too', S.fySeatsFor('60 Round') === '2–4' && S.fySeatsFor('72 Round') === '4' && S.fySeatsFor('90 Round') === '4–6' && S.fySeatsFor('110 Round') === '6–8'
+      && S.fySeatsFor('120 Round') === '8' && S.fySeatsFor('132 Round') === '8–10' && S.fySeatsFor('72') === '4' && S.fySeatsFor('84 Round') === '', ['60 Round', '72 Round', '90 Round', '110 Round', '120 Round', '132 Round', '72', '84 Round'].map(z => z + '→' + S.fySeatsFor(z)).join(' '));
+    Object.assign(S.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Natural Sage = 305', sizes: '60 Round\n72 Round\n132 Round\n84 Round', price: '39.99', design: 'MariGold', print: 'Hand Block Print' });
+    S.cwSync(); S.cnS().comps = [];
+    await S.cnGenerate(); await S.cnUse();
+    await click(S, { cw: 'next' });
+    Object.assign(S.ffS(), { prefix: 'RTC', exempt: true, fulfil: 'FBA', parentSku: 'RTC-P' });
+    S.ffChanged(); await wait(10);
+    const rows = S.ffRows().filter(r => !r.parent), c = z => S.ffContent(rows.find(r => r.size === z));
+    for (const [z, seats] of [['60 Round', '2–4'], ['72 Round', '4'], ['132 Round', '8–10']]) {
+      ok(`${z}: "seats ${seats} people" in bullet 1 and the description — its own rule`, new RegExp(`seats ${seats} people`).test(c(z).bullets[0]) && new RegExp(`seats ${seats} people`).test(c(z).desc), c(z).bullets[0].slice(0, 160));
+    }
+    const c84 = c('84 Round');
+    ok('84 Round (no rule): the seating sentence left out of bullet 1 and the description — never another row\'s number', !/seats|people/.test(c84.bullets[0]) && !/\bseats\b/.test(c84.desc), c84.bullets[0].slice(0, 160) + ' / ' + (c84.desc.match(/It measures[^.]*\./) || [''])[0]);
+    ok('…it still reads well: "A generous 84 inch round tablecloth … You get 1 tablecloth in Natural Sage …"; "It measures 84 inches (round)."', /A generous 84 inch round tablecloth that drapes neatly over the edges and frames every place setting\. You get 1 tablecloth in Natural Sage/.test(c84.bullets[0]) && /It measures 84 inches \(round\)\./.test(c84.desc), (c84.desc.match(/It measures[^.]*\./) || [''])[0]);
+    const chk = S.ffCheck(), w = chk.warns.concat(chk.errs).filter(x => /seating/i.test(x.msg));
+    ok('…no warning about seating on any row', !w.length, w.map(x => x.sku + ' ' + x.msg).join(' | '));
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -336,36 +336,40 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
   {
     AIR.status = 'off';
     const D = await setup();
-    const t = { '60x60': '2–4', '54x54': '2–4', '70x52': '4–6', '52x70': '4–6', '90x60': '4–6', '108x60': '6–8', '102x70': '6–8', '120x60': '8–10', '120x80': '8–10', '132x70': '10–12', '144x60': '10–12', '90 Inch Round': '4–6', '90 Round': '4–6', '120 Round': '8–10', '84x60': '', '70 Round': '' };
+    const t = { '60x60': '2–4', '54x54': '2–4', '70x52': '4–6', '52x70': '4–6', '90x60': '4–6', '108x60': '6–8', '102x70': '6–8', '120x60': '8–10', '120x80': '8–10', '132x70': '10–12', '144x60': '10–12', '90 Inch Round': '4–6', '90 Round': '4–6', '120 Round': '8', '60 Round': '2–4', '72 Round': '4', '110 Round': '6–8', '132 Round': '8–10', '84x60': '', '70 Round': '' };
     const got = Object.fromEntries(Object.keys(t).map(z => [z, D.fySeatsFor(z)]));
-    ok('the default table: 60x60 / 54x54 → 2–4 · 70x52 / 90x60 → 4–6 · 102–108 → 6–8 · 120x60 / 120x80 → 8–10 · 132+ → 10–12 · 90 Round → 4–6 · 120 Round → 8–10; no rule for 84x60, 70 Round', JSON.stringify(got) === JSON.stringify(t), JSON.stringify(got));
+    ok('the default table: 60x60 / 54x54 → 2–4 · 70x52 / 90x60 → 4–6 · 102–108 → 6–8 · 120x60 / 120x80 → 8–10 · 132+ → 10–12 · rounds 60 → 2–4, 72 → 4, 90 → 4–6, 110 → 6–8, 120 → 8, 132 → 8–10; no rule for 84x60, 70 Round', JSON.stringify(got) === JSON.stringify(t), JSON.stringify(got));
     const sw = (s, z) => D.fySeatSwap(s, z, 'the description');
     ok('only the number part, in the text\'s own style: "Six to eight people" → "Four to six people" · "seats 6-8" → "seats 8-10" · "6–8 guests" → "2–4 guests" · "a 6-seater" → "a 4–6-seater"',
       sw('Fits Six to eight people.', '90x60').value === 'Fits Four to six people.' && sw('It seats 6-8 at dinner.', '120x80').value === 'It seats 8-10 at dinner.' && sw('For 6–8 guests.', '60x60').value === 'For 2–4 guests.' && sw('A 6-seater table.', '90x60').value === 'A 4–6-seater table.',
       [sw('Fits Six to eight people.', '90x60').value, sw('It seats 6-8 at dinner.', '120x80').value, sw('For 6–8 guests.', '60x60').value, sw('A 6-seater table.', '90x60').value].join(' | '));
     ok('no seating words → nothing changed, nothing flagged', sw('Machine wash cold; 2 to 4 times a month.', '90x60').value === 'Machine wash cold; 2 to 4 times a month.' && !sw('Machine wash cold.', '84x60').left.length);
     const no = sw('Fits six to eight people.', '84x60');
-    ok('no rule for the size → kept and flagged "Check seating line: the description says "six to eight" — no seating rule for 84x60"', no.value === 'Fits six to eight people.' && no.left[0] === 'Check seating line: the description says "six to eight" — no seating rule for 84x60', no.left.join(' | '));
+    ok('no rule for the size → the seating LEFT OUT, never the model\'s number, no warning: "Fits a table for six to eight people, with a drop." → "Fits a table, with a drop."', D.fySeatSwap('Fits a table for six to eight people, with a drop.', '84x60', 'the description').value === 'Fits a table, with a drop.' && !no.left.length, D.fySeatSwap('Fits a table for six to eight people, with a drop.', '84x60', 'the description').value);
+    const cut2 = D.fySeatSwap(['SIZE: 84x60 Inch — fits a dining table for six to eight people, with an even drop.', 'SIZE & FIT - A generous cloth. It seats 6–8 people comfortably, with room for plates. You get 1 tablecloth.'], '84x60');
+    ok('…a seating clause goes ("fits a dining table, with an even drop."), a seating-only sentence goes ("It seats 6–8 people comfortably, …"); the rest stays', cut2.value[0] === 'SIZE: 84x60 Inch — fits a dining table, with an even drop.' && cut2.value[1] === 'SIZE & FIT - A generous cloth. You get 1 tablecloth.' && !cut2.left.length, JSON.stringify(cut2.value));
+    const cut3 = D.fySeatSwap('Gather round.\n\nIt measures 84x60 inches (rectangle) and seats 6–8 people. Measure first.', '84x60', 'the description');
+    ok('…in the description: " and seats 6–8 people" goes, the paragraph breaks stay', cut3.value === 'Gather round.\n\nIt measures 84x60 inches (rectangle). Measure first.', JSON.stringify(cut3.value));
     L0: {
       const L = await newChild(D, 'RTC305-12080', 'Rust Orange', '84x60');
       ok('Prepare for 84x60 (no rule): no seating sentence at all — never guessed', !/seats|people|guests/.test(L.ai.bullets.text[0]) && !(L.ai.bullets.left || []).some(x => /seating/.test(x)), L.ai.bullets.text[0]);
     }
-    // step 3: prepared at 90x60 ("seats 4–6 people"); a row with no rule → Check rows says it (a warning)
+    // step 3: prepared at 90x60 ("seats 4–6 people"); a row with no rule → its seating left out, no warning
     await newChild(D, 'RTC305-12080', 'Rust Orange', '90x60');
     D.clAiUseAll();
     Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '84x60\n90x60', prefix: 'RTC', design: '309', parentSku: 'RTC309-P' }); D.ffMakeSkus();
-    const w = D.ffCheck().warns.filter(x => /^Check seating line/.test(x.msg));
-    ok('step 3: the 84x60 row is flagged "Check seating line" (a warning, not an error); the 90x60 row "seats 4–6 people"', w.length >= 1 && w.every(x => /84x60/.test(x.msg)) && /seats 4–6 people/.test(D.ffContent(D.ffRows().find(r => r.size === '90x60')).bullets[0]), w.map(x => x.sku + ' ' + x.msg).join(' | '));
+    const w = D.ffCheck().warns.filter(x => /seating/i.test(x.msg)), c84 = D.ffContent(D.ffRows().find(r => r.size === '84x60'));
+    ok('step 3: the 84x60 row (no rule): no seating number at all (never the 90x60 row\'s "4–6") and no warning; the 90x60 row "seats 4–6 people"', !w.length && !/seats|people/.test(c84.bullets.join(' ') + c84.desc) && /seats 4–6 people/.test(D.ffContent(D.ffRows().find(r => r.size === '90x60')).bullets[0]), w.map(x => x.sku + ' ' + x.msg).join(' | ') + ' / ' + c84.bullets[0]);
     // the table in the card, edited and saved for the team (the new child at 84x60 again: no rule for it)
     D.getCL().size = '84x60';
     D.setClWizard(true); D.getCL().step = 2;
     let h = html(D);
-    ok('the card shows the table (Sizes · Seats), each row editable, Add a row / Save / Back to the default', /data-fy-seats/.test(h) && (h.match(/data-fy-seat="\d+\|0"/g) || []).length === 7 && /data-fy="seatadd"/.test(h) && /data-fy="seatsave"/.test(h) && /data-fy="seatdef"/.test(h) && /84x60: no rule — check the seating line/.test(strip(h)));
+    ok('the card shows the table (Sizes · Seats), each row editable, Add a row / Save / Back to the default', /data-fy-seats/.test(h) && (h.match(/data-fy-seat="\d+\|0"/g) || []).length === 11 && /data-fy="seatadd"/.test(h) && /data-fy="seatsave"/.test(h) && /data-fy="seatdef"/.test(h) && /84x60: no rule — the seating is left out/.test(strip(h)));
     D.fyClick({ dataset: { fy: 'seatadd' } });
-    D.fySeatInput({ dataset: { fySeat: '7|0' }, value: '84x60 / 80x60' });
-    D.fySeatInput({ dataset: { fySeat: '7|1' }, value: '4–6' });
+    D.fySeatInput({ dataset: { fySeat: '11|0' }, value: '84x60 / 80x60' });
+    D.fySeatInput({ dataset: { fySeat: '11|1' }, value: '4–6' });
     await D.fyClick({ dataset: { fy: 'seatsave' } });
-    ok('a row added (84x60 / 80x60 → 4–6) and saved: shared for the team (history/fyseats), used at once', D.fySeatsFor('84x60') === '4–6' && D.saved['history/fyseats'] && D.saved['history/fyseats'].rows.length === 8 && D.saved['history/fyseats'].rows[7].sizes === '84x60 / 80x60'
+    ok('a row added (84x60 / 80x60 → 4–6) and saved: shared for the team (history/fyseats), used at once', D.fySeatsFor('84x60') === '4–6' && D.saved['history/fyseats'] && D.saved['history/fyseats'].rows.length === 12 && D.saved['history/fyseats'].rows[11].sizes === '84x60 / 80x60'
       && /seats 4–6 people/.test(D.ffContent(D.ffRows().find(r => r.size === '84x60')).bullets[0]), JSON.stringify(D.saved['history/fyseats']));
     const D2 = await setup();
     D2.saved['history/fyseats'] = D.saved['history/fyseats'];
