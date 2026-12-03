@@ -409,7 +409,8 @@ console.log('Nothing writes to the database except the four helpers');
 const WRITERS = {
   http: { 'core/history.js': 5 },                                 // ptAuditWrite (1) + ptPut, ptCas, ptPatch, ptDelete
   post: { 'replenishment/india-usa-express.js': 1, 'vendors/portal/phone-pin.js': 2, 'core/mirror.js': 1,      // Apps Script / sign-in PIN / the copy sent to the new database (Supabase), not Firebase
-    'flow/flow-challan.js': 1, 'orders/order-console.js': 1, 'flow/flow-receive.js': 1 },   // the R-one backend, each behind its own off-by-default switch (RFD challan; the Order Console book read; due receive)
+    'flow/flow-challan.js': 1, 'orders/order-console.js': 1, 'flow/flow-receive.js': 1,
+    'flow/flow-ppc.js': 1, 'orders/reserve.js': 1, 'people-pay/vendor-payout.js': 1, 'production/job-work-corrections.js': 1, 'production/quality-control.js': 1, 'vendors/orders/accept-delivery.js': 1 },   // the R-one backend, each behind its own off-by-default switch (RFD challan; the Order Console book read; due receive)
   fire: { 'core/access-design.js': 4, 'masters/master-database-edit.js': 2, 'orders/custom-order-skus.js': 2, 'replenishment/article-review.js': 3,
     'replenishment/fba-box-template.js': 1, 'replenishment/follow-ups.js': 3, 'replenishment/minutes-of-meeting.js': 1, 'replenishment/packing-list-labels.js': 2,
     'replenishment/priority.js': 1, 'replenishment/purchase-orders.js': 3, 'replenishment/replenishment.js': 10, 'replenishment/revenue-target.js': 3,
