@@ -32,10 +32,17 @@
  *                NOT initialise Firebase Storage (core/setup.js names a bucket but never calls getStorage), so the FILES stay
  *                in this browser (IndexedDB selloraReimbFiles, key reimbCases/<record id>/<file id>) and reimbCases keeps only
  *                each file's name, size, type and the invoice fields; the drawer says so.
+ *   products     every SKU line shows its ASIN (linked to Amazon, rbAsinHtml). The search also finds a shipment by an ASIN or a
+ *                parent ASIN of one of its SKUs, typed in any case (rbAsinHit); the Parent ASIN filter (after the status chips,
+ *                RBSH.par) keeps the shipments holding a product under it. Both narrow the table only, never the boxes.
+ *   Excel        "Download Excel" (the page kit's pkExport, registered as 'rbship'): rbshXlSpec — the table as filtered and
+ *                sorted (every row), "SKU lines", and a Summary with the period, the sources, the choices and the boxes.
  * Main functions: ensureReimbShip, renderReimbShip, rbshModel, rbshShip, rbshRows, rbshFindList, rbshParts, rbshOpenCases,
- * rbshDrOpen, rbshDrDraw, rbshSave, rbshGo, rbshCaseText, rbshInvWarn, rbshChecklist, rbshMatch, rbshReopenText, rbshCsv. */
+ * rbshDrOpen, rbshDrDraw, rbshSave, rbshGo, rbshCaseText, rbshInvWarn, rbshChecklist, rbshMatch, rbshReopenText, rbshCsv,
+ * rbshXlSpec, rbshNextStep. */
 
-const RBSH = { brand: 'ALL', period: '6', st: [], q: '', find: false, sort: { k: 'created', dir: -1 }, shown: 50, open: new Set(), note: '' };
+// par: the Parent ASIN filter ('' = all; drawn after the status chips).
+const RBSH = { brand: 'ALL', period: '6', st: [], q: '', find: false, sort: { k: 'created', dir: -1 }, shown: 50, open: new Set(), note: '', par: '' };
 const RBSH_PREFS = 'rbShipPrefs';
 const RBSH_STEP = 50;       // rows before "Show more"
 const RBSH_FOLLOW = 7;      // days with no answer from Amazon before "follow up"
@@ -216,12 +223,15 @@ const rbshFrom = (t0, p) => { const d = new Date(t0); return Date.UTC(d.getUTCFu
 function rbshHay(sh) {
   return [sh.id, sh.name].concat(...sh.skus.map(x => [x.sku, x.asin, x.fnsku])).filter(Boolean).join(' ').toLowerCase();
 }
-// The shipments under the choices (o overrides any of them).
+// A shipment's ASINs (every SKU's).
+const rbshAsins = sh => sh.skus.map(x => x.asin);
+// The shipments under the choices (o overrides any of them). The search also finds a shipment by a parent ASIN of one of its
+// SKUs (any case); par: the Parent ASIN filter (a shipment holding a product under it).
 function rbshRows(M, o) {
-  o = Object.assign({ brand: RBSH.brand, period: RBSH.period, st: RBSH.st, q: RBSH.q }, o || {});
+  o = Object.assign({ brand: RBSH.brand, period: RBSH.period, st: RBSH.st, q: RBSH.q, par: RBSH.par }, o || {});
   const from = rbshFrom(M.t0, o.period), q = String(o.q || '').trim().toLowerCase();
   return M.ships.filter(sh => (o.brand === 'ALL' || !o.brand || sh.brand === o.brand) && (sh.created == null || sh.created >= from)
-    && (!o.st.length || o.st.includes(sh.group)) && (!q || rbshHay(sh).includes(q)));
+    && (!o.st.length || o.st.includes(sh.group)) && (!q || rbshHay(sh).includes(q) || rbAsinHit(sh, q, rbshAsins)) && (!o.par || rbAsinHit(sh, o.par, rbshAsins)));
 }
 // Find missing units: every claimable shipment SKU of those rows, the soonest deadline first, then the biggest value.
 function rbshFindList(ships) {
@@ -459,11 +469,14 @@ function rbshDrawConnect() {
     + `<p class="rb-muted">${RBD.costNote ? rbEsc(RBD.costNote) + ': values will show as units only. ' : ''}Want to see the page first? <a href="?sample=1#reimbShip">Open it with sample data</a>.</p>`;
 }
 function rbshDrawChips(M) {
+  // The Parent ASIN filter: the parents of the brand's shipments in the period; one no longer there goes back to All.
+  const pars = rbParSet(rbshRows(M, { st: [], q: '', par: '' }), rbshAsins);
+  if (RBSH.par && !pars.has(RBSH.par)) RBSH.par = '';
   const base = rbshRows(M, { st: [] });
   $('rbshSt').innerHTML = RBSH_GROUPS.map(([k, t]) => {
     const on = RBSH.st.includes(k), n = base.filter(sh => sh.group === k).length;
     return `<button type="button" class="sta-chip rbq-st${on ? ' on' : ''}" data-rbshst="${k}" aria-pressed="${on}">${rbEsc(t)}<span>${staInt(n)}</span></button>`;
-  }).join('');
+  }).join('') + `<span class="rb-sep" aria-hidden="true"></span>${rbParSel('data-rbshpar="1"', pars, RBSH.par)}`;
 }
 const RBSH_IC = {
   ships: '<path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
@@ -472,7 +485,7 @@ const RBSH_IC = {
   miss: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
 };
 function rbshDrawBoxes(M) {
-  const list = rbshRows(M, { st: [], q: '' });
+  const list = rbshRows(M, { st: [], q: '', par: '' });
   const sum = (l, f) => l.reduce((t, x) => t + (Number(f(x)) || 0), 0);
   const claim = list.filter(sh => sh.claim > 0), soon = claim.filter(sh => sh.daysLeft <= RB.EXPIRING);
   const per = `created in the last ${RBSH.period} months`;
@@ -570,7 +583,7 @@ function rbshSkusHtml(sh, list) {
     + '<th class="num" title="Units the ledger shows received after the export">Found later</th><th class="num" title="Amazon\'s Inbound payouts for this FNSKU">Already reimbursed</th>'
     + '<th class="num">Claimable</th><th class="num">Unit value</th><th class="num">Claimable value</th><th>Why</th></tr></thead><tbody>'
     + list.map(x => `<tr${x.claimable > 0 ? '' : ' class="is-off"'}><td><div class="sta-dcn">${rbEsc(x.sku)}</div><small>${rbEsc(x.title)}</small></td>`
-      + `<td>${rbEsc(x.asin)}<small>${rbEsc(x.fnsku)}</small></td><td class="num">${staInt(x.shipped)}</td>`
+      + `<td>${rbAsinHtml(x.asin)}<small>${rbEsc(x.fnsku)}</small></td><td class="num">${staInt(x.shipped)}</td>`
       + `<td class="num"${x.note ? ` title="${rbEsc(x.note)}"` : ''}>${x.received == null ? '<span class="sta-dash">not known</span>' : staInt(x.received)}`
         + `${x.recvFrom === 'ledger' ? '<div class="rb-tags"><span class="rb-tag">ledger</span></div>' : ''}${x.note ? '<div class="rb-tags"><span class="rb-tag">ledger differs</span></div>' : ''}</td>`
       + `<td class="num">${rbshDiffHtml(x.short, x.over, x.received != null)}</td><td class="num">${x.foundLater ? staInt(x.foundLater) : '<span class="sta-dash">—</span>'}</td>`
@@ -592,7 +605,7 @@ function rbshDrawTable(M) {
     $('rbshTable').innerHTML = '<thead><tr><th>Shipment</th><th>SKU</th><th>ASIN · FNSKU</th><th class="num">Shipped</th><th class="num">Received</th><th class="num">Found later</th>'
       + '<th class="num">Already reimbursed</th><th class="num">Claimable</th><th class="num">Value</th><th>Deadline</th><th><span class="rbq-sr">Action</span></th></tr></thead><tbody>'
       + (shown.map(({ sh, x }) => `<tr class="rb-row rbsh-row" data-rbshrow="${rbEsc(sh.key)}"><td class="rb-item"><div class="sta-term">${rbEsc(sh.id)}${RBSH.brand === 'ALL' ? ' ' + staBadge(RB_BRANDS[sh.brand], 'brand-' + sh.brand) : ''}</div><small class="sta-s">${rbEsc(sh.name)}</small></td>`
-        + `<td><div class="sta-dcn">${rbEsc(x.sku)}</div><small class="sta-s">${rbEsc(x.title)}</small></td><td>${rbEsc(x.asin)}<small class="sta-s">${rbEsc(x.fnsku)}</small></td>`
+        + `<td><div class="sta-dcn">${rbEsc(x.sku)}</div><small class="sta-s">${rbEsc(x.title)}</small></td><td>${rbAsinHtml(x.asin)}<small class="sta-s">${rbEsc(x.fnsku)}</small></td>`
         + `<td class="num">${staInt(x.shipped)}</td><td class="num">${staInt(x.received)}</td><td class="num">${x.foundLater ? staInt(x.foundLater) : '<span class="sta-dash">—</span>'}</td>`
         + `<td class="num">${x.paid ? staInt(x.paid) : '<span class="sta-dash">—</span>'}</td><td class="num"><b>${staInt(x.claimable)}</b></td>`
         + `<td class="num">${rbValHtml(x.value, x.approx, x.per == null ? x.claimable : 0, x.basis === 'amazon')}</td><td>${rbshDeadlineHtml(sh)}</td>`
@@ -606,7 +619,7 @@ function rbshDrawTable(M) {
   $('rbshN').textContent = staInt(list.length);
   $('rbshSub').textContent = 'One row per shipment; ▸ shows its SKUs, a click opens its case. Sort by any column (empty values last).';
   $('rbshTable').innerHTML = `<thead><tr>${rbshHeadHtml()}</tr></thead><tbody>`
-    + (shown.map(rbshRowHtml).join('') || `<tr><td colspan="13" class="rb-empty">${RBSH.q || RBSH.st.length ? 'Nothing here with these choices.' : `No shipments created in the last ${RBSH.period} months.`}</td></tr>`) + '</tbody>';
+    + (shown.map(rbshRowHtml).join('') || `<tr><td colspan="13" class="rb-empty">${RBSH.q || RBSH.st.length || RBSH.par ? 'Nothing here with these choices.' : `No shipments created in the last ${RBSH.period} months.`}</td></tr>`) + '</tbody>';
   $('rbshFoot').innerHTML = list.length > shown.length
     ? `<span>${staInt(shown.length)} of ${staInt(list.length)} shipments</span><button type="button" class="ghost" data-rbshmore="1">Show more (${staInt(Math.min(RBSH_STEP, list.length - shown.length))})</button>`
     : list.length ? `<span>${rbshPl(list.length, 'shipment')}</span>` : '';
@@ -682,7 +695,7 @@ function rbshDrDraw() {
     + (I.cand.map(i => {
       const can = !I.locked && i.units > 0, on = I.locked || st.ticks.has(i.k);
       return `<tr${can || I.locked ? '' : ' class="is-off"'}><td class="rbq-ck"><input type="checkbox" class="sta-cb" data-rbshtick="${rbEsc(i.k)}"${on && (can || I.locked) ? ' checked' : ''}${can ? '' : ' disabled'} aria-label="Claim ${rbEsc(i.sku)}"${!can && i.why ? ` title="${rbEsc(i.why)}"` : ''}></td>`
-        + `<td><div class="sta-dcn">${rbEsc(i.sku)}</div><small>${rbEsc(i.title)}</small></td><td>${rbEsc(i.fnsku)}<small>${rbEsc(i.asin)}</small></td>`
+        + `<td><div class="sta-dcn">${rbEsc(i.sku)}</div><small>${rbEsc(i.title)}</small></td><td>${rbEsc(i.fnsku)}<small>${rbAsinHtml(i.asin)}</small></td>`
         + `<td class="num">${staInt(i.shipped)}</td><td class="num">${i.received == null ? '—' : staInt(i.received)}</td><td class="num">${i.paid ? staInt(i.paid) : '—'}</td>`
         + `<td class="num"><b>${staInt(i.units)}</b>${!can && !I.locked && i.why ? `<div class="rb-tags"><span class="rb-tag" title="${rbEsc(i.why)}">${rbEsc(i.why.replace(/:.*$/, ''))}</span></div>` : ''}</td>`
         + `<td class="num">${i.value == null ? '<span class="sta-dash">—</span>' : rbM2(i.value)}<small>${rbEsc(RBSH_BASIS[i.basis || ''])}</small></td></tr>`;
@@ -918,6 +931,113 @@ function rbshCsv() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+// What to do about a shipment now, in words (the Excel's "Next step"): a case at Amazon, one to open, or why there is none.
+function rbshNextStep(sh) {
+  const open = sh.recs.filter(r => RBSH_OPEN.includes(rbshStageOf(r)));
+  const late = sh.reminders.filter(r => r.cls === 'act').map(r => r.t);
+  if (sh.claim > 0) {
+    const draft = sh.recs.some(r => rbshStageOf(r) === 'draft');
+    return `${draft ? 'Finish the draft case and file it' : 'Open a case'}: ${rbshPl(sh.claim, 'unit')} on ${rbshPl(sh.claimN, 'SKU')}, by ${rbDate(sh.deadline)}`
+      + `${sh.daysLeft != null ? ` (${sh.daysLeft === 0 ? 'last day' : rbshPl(sh.daysLeft, 'day') + ' left'})` : ''}${late.length ? ` — and ${late.join('; ')}` : ''}`;
+  }
+  if (late.length) return late.join('; ');
+  if (open.length) return `Wait for Amazon's answer (case ${open.map(r => r.caseId || 'with no ID yet').join(', ')})`;
+  if (sh.short > 0) { const w = sh.skus.find(x => x.missing > 0 && x.why); return `Nothing to claim now: ${w ? w.why : 'already handled'}`; }
+  if (!sh.done && sh.waitWhy) return sh.waitWhy;
+  if (sh.unknown) return `Received not known for ${rbshPl(sh.unknown, 'SKU')}: upload the Inventory Ledger`;
+  if (sh.over > 0) return 'Nothing to claim: over only (never claimed)';
+  return 'Nothing to do: shipped and received match';
+}
+// The case of a shipment SKU (its own, else the shipment's first), as the CSV gives it.
+const rbshXlRec = (sh, x) => (x && x.inCase) || sh.recs[0] || null;
+// One row per shipment SKU ({ sh, x }): the shipment and its dates first, then the product, the numbers, the case and the why.
+function rbshXlSkuCols() {
+  const yes = v => (v ? 'yes' : '');
+  return [['Shipment ID', 'text', e => e.sh.id], ['Shipment name', 'text', e => e.sh.name], ['Created', 'date', e => rbIso(e.sh.created)],
+    ['Closed', 'date', e => rbIso(e.sh.closed)], ['Last received', 'date', e => rbIso(e.sh.lastIn)], ['Start date', 'date', e => rbIso(e.sh.start)]].concat(
+    pkProdCols(e => ({ asin: e.x.asin, parent: rbParentOf(e.x.asin, e.sh.brand), sku: e.x.sku, title: e.x.title, brand: e.sh.brand })),
+    [['FNSKU', 'text', e => e.x.fnsku], ['Brand', 'text', e => RB_BRANDS[e.sh.brand] || e.sh.brand], ['Shipment status', 'text', e => e.sh.status || 'not known'],
+      ['Shipped', 'int', e => e.x.shipped], ['Received', 'int', e => e.x.received], ['Received (export)', 'int', e => e.x.recvExport], ['Received (ledger)', 'int', e => e.x.recvLedger],
+      ['Received from', 'text', e => ({ export: 'the shipment data', ledger: "the Inventory Ledger's Receipts" })[e.x.recvFrom] || 'not known: not judged'],
+      ['Found later', 'int', e => e.x.foundLater], ['Difference', 'int', e => e.x.diff], ['Missing', 'int', e => e.x.missing], ['Over', 'int', e => e.x.over],
+      ['Already reimbursed (units)', 'int', e => e.x.paid], ['Claimable', 'int', e => e.x.claimable],
+      ['Unit value $', 'money', e => rbXlC(e.x.per)], ['Value source', 'text', e => RBSH_BASIS[e.x.basis]], ['Approximate value', 'text', e => yes(e.x.approx || e.x.basis === 'amazon')],
+      ['Claimable value $', 'money', e => rbXlC(e.x.value)], ['Missing value $', 'money', e => rbXlC(e.x.missVal)],
+      ['Deadline', 'date', e => rbIso(e.sh.deadline)], ['Days left', 'int', e => e.sh.daysLeft],
+      ['Case', 'text', e => RBSH_STAGE[rbshStageOf(rbshXlRec(e.sh, e.x))].t], ['Case ID', 'text', e => (rbshXlRec(e.sh, e.x) || {}).caseId],
+      ['Why', 'text', e => e.x.why || 'Claimable'], ['Ledger note', 'text', e => e.x.note]]);
+}
+// One row per shipment, as the table shows it: the shipment and its dates first, then its products (every SKU's, joined), the
+// totals, the deadline, the cases and the next step.
+function rbshXlShipCols() {
+  const yes = v => (v ? 'yes' : '');
+  const FROM = { delivered: 'delivery', closed: 'close', checkin: 'first check-in' };
+  const prod = sh => ({ asin: [...new Set(rbshAsins(sh).filter(Boolean).map(a => String(a).toUpperCase()))].join(', '),
+    parent: [...new Set(rbshAsins(sh).map(a => rbParentOf(a, sh.brand)).filter(Boolean))].join(', '), sku: sh.skus.map(x => x.sku),
+    title: sh.skus.length === 1 ? sh.skus[0].title : sh.skus.length ? `${sh.skus.length} SKUs · ${sh.skus[0].title || ''}` : '', brand: sh.brand });
+  return [['Shipment ID', 'text', sh => sh.id], ['Shipment name', 'text', sh => sh.name], ['Created', 'date', sh => rbIso(sh.created)],
+    ['Delivered', 'date', sh => rbIso(sh.delivered)], ['Closed', 'date', sh => rbIso(sh.closed)], ['First received', 'date', sh => rbIso(sh.firstIn)],
+    ['Last received', 'date', sh => rbIso(sh.lastIn)], ['Start date', 'date', sh => rbIso(sh.start)], ['Start from', 'text', sh => FROM[sh.startFrom]]].concat(
+    pkProdCols(prod),
+    [['Brand', 'text', sh => RB_BRANDS[sh.brand] || sh.brand], ['Status', 'text', sh => sh.status || 'not known'],
+      ['Status group', 'text', sh => (RBSH_GROUPS.find(g => g[0] === sh.group) || [])[1]], ['Fulfillment center', 'text', sh => sh.fc],
+      ['SKUs', 'int', sh => sh.skus.length], ['SKUs received not known', 'int', sh => sh.unknown], ['Shipped', 'int', sh => sh.shipped], ['Received', 'int', sh => sh.received],
+      ['Missing', 'int', sh => sh.short], ['Over', 'int', sh => sh.over], ['Shortage value $', 'money', sh => (sh.short ? rbXlC(sh.missVal) : null)],
+      ['Missing units with no cost', 'int', sh => sh.missNoCost], ['Days since start', 'int', sh => sh.days], ['Amazon done counting', 'text', sh => yes(sh.done)],
+      ['Waiting because', 'text', sh => sh.waitWhy], ['Claimable units', 'int', sh => sh.claim], ['Claimable SKUs', 'int', sh => sh.claimN],
+      ['Claimable value $', 'money', sh => (sh.claim ? rbXlC(sh.claimVal) : null)], ['Claimable units with no cost', 'int', sh => sh.claimNoCost],
+      ['Approximate value', 'text', sh => yes(sh.claimApprox)], ['Deadline', 'date', sh => rbIso(sh.deadline)], ['Days left', 'int', sh => sh.daysLeft],
+      ['Cases', 'int', sh => sh.recs.length], ['Case', 'text', sh => (sh.recs.length ? sh.recs.map(r => RBSH_STAGE[rbshStageOf(r)].t).join(', ') : RBSH_STAGE.none.t)],
+      ['Case ID', 'text', sh => sh.recs.map(r => r.caseId).filter(Boolean).join(', ')], ['Reminders', 'text', sh => sh.reminders.map(r => r.t).join('; ')],
+      ['Next step', 'text', rbshNextStep]]);
+}
+/**
+ * Shipments' workbook (its "Download Excel"): the table exactly as filtered and sorted (every row, not only the first 50) with
+ * every column, and "SKU lines" (each of those shipments' SKUs, as the CSV gives them). With Find missing units on, the first
+ * sheet is that list (one row per claimable SKU, the soonest deadline first). The Summary: the period's dates, the sources, the
+ * choices (status, search, parent ASIN, find, sort), the five boxes (the brand and period: the filters narrow the list only) and
+ * the table's totals.
+ */
+function rbshXlSpec() {
+  if (!RBD) return null;
+  const M = rbshModel(RBD, RBC.recs, rbToday());
+  const rows = rbshRows(M), box = rbshRows(M, { st: [], q: '', par: '' });
+  const sum = (l, f) => l.reduce((t, x) => t + (Number(f(x)) || 0), 0);
+  const claim = box.filter(sh => sh.claim > 0), soon = claim.filter(sh => sh.daysLeft <= RB.EXPIRING);
+  const head = RBSH_HEAD.find(h => h[0] === RBSH.sort.k);
+  const sheets = [];
+  let tbl;
+  if (RBSH.find) {
+    const list = rbshFindList(rows), ships = [...new Set(list.map(e => e.sh))];
+    sheets.push(pkSheet('Missing units to claim', rbshXlSkuCols(), list));
+    sheets.push(pkSheet('SKU lines', rbshXlSkuCols(), ships.flatMap(sh => sh.skus.map(x => ({ sh, x })))));
+    tbl = [['Table · SKUs to claim', list.length, 'int'], ['Table · shipments', ships.length, 'int'], ['Table · claimable units', sum(list, e => e.x.claimable), 'int'],
+      ['Table · claimable value $', rbXlC(sum(list, e => e.x.value)), 'money']];
+  } else {
+    const list = rbshSort(rows, RBSH.sort);
+    sheets.push(pkSheet('Shipments', rbshXlShipCols(), list));
+    sheets.push(pkSheet('SKU lines', rbshXlSkuCols(), list.flatMap(sh => sh.skus.map(x => ({ sh, x })))));
+    tbl = [['Table · shipments', list.length, 'int'], ['Table · units shipped', sum(list, sh => sh.shipped), 'int'], ['Table · units received', sum(list, sh => sh.received), 'int'],
+      ['Table · missing units', sum(list, sh => sh.short), 'int'], ['Table · shortage value $', rbXlC(sum(list, sh => sh.missVal)), 'money'],
+      ['Table · claimable units', sum(list, sh => sh.claim), 'int'], ['Table · claimable value $', rbXlC(sum(list, sh => sh.claimVal)), 'money']];
+  }
+  return {
+    page: 'Reimbursement · Shipments', brand: rbXlBrand(RBSH.brand), from: rbIso(rbshFrom(M.t0, RBSH.period)), to: rbIso(M.t0), demo: !!RBD.sample,
+    winNote: `shipments created in the last ${RBSH.period} months (one with no created date always shows)`, sources: rbXlSources(RBSH.brand),
+    filters: [['Status', RBSH.st.map(k => (RBSH_GROUPS.find(g => g[0] === k) || [k, k])[1]).join(', ')], ['Search', String(RBSH.q || '').trim()], ['Parent ASIN', RBSH.par],
+      ['Find missing units', RBSH.find ? 'on' : ''], ['Sorted by', RBSH.find ? 'the soonest deadline, then the biggest value' : head ? `${head[1]} ${RBSH.sort.dir > 0 ? 'ascending' : 'descending'}` : '']],
+    totals: [['Shipments', box.length, 'int'], ['Shipments short', box.filter(sh => sh.short > 0).length, 'int'], ['Shipments over', box.filter(sh => sh.over > 0).length, 'int'],
+      ['Units shipped', sum(box, sh => sh.shipped), 'int'], ['Shipment SKUs', sum(box, sh => sh.skus.length), 'int'], ['Units received', sum(box, sh => sh.received), 'int'],
+      ['SKUs received not known', sum(box, sh => sh.unknown), 'int'], ['Missing units', sum(box, sh => sh.short), 'int'], ['Missing value $', rbXlC(sum(box, sh => sh.missVal)), 'money'],
+      ['Missing units with no cost', sum(box, sh => sh.missNoCost), 'int'], ['Claimable now $', rbXlC(sum(claim, sh => sh.claimVal)), 'money'],
+      ['Claimable now · units', sum(claim, sh => sh.claim), 'int'], ['Claimable now · shipments', claim.length, 'int'],
+      [`Claimable now · closing within ${RB.EXPIRING} days`, soon.length, 'int']].concat(tbl),
+    note: 'The boxes count the brand\'s shipments in the period; the status filter, the search and the parent ASIN narrow the table only. Every row is here (the screen shows 50 at a time).'
+      + ` The deadline (${RB.DEADLINE.inbound.days} days from the start) is not confirmed yet: check it in Seller Central.`
+      + (RBD.costNote ? ` ${RBD.costNote}: values at Amazon's rate where it paid for the product, else units only.` : ''),
+    sheets,
+  };
+}
 
 /* ---------- wiring ---------- */
 const rbshRedraw = () => renderReimbShip();
@@ -930,6 +1050,14 @@ $('rbshSt').addEventListener('click', e => {
   RBSH.st = RBSH.st.includes(k) ? RBSH.st.filter(x => x !== k) : RBSH.st.concat(k);
   RBSH.shown = RBSH_STEP;
   rbshPrefsSave();
+  rbshRedraw();
+});
+// The Parent ASIN filter (drawn after the status chips): not kept between visits, like the search.
+$('rbshSt').addEventListener('change', e => {
+  const s = e.target.closest('[data-rbshpar]');
+  if (!s) return;
+  RBSH.par = s.value;
+  RBSH.shown = RBSH_STEP;
   rbshRedraw();
 });
 {
@@ -972,6 +1100,8 @@ $('rbshLegendX').addEventListener('click', () => $('rbshLegend').classList.add('
 $('rbshLegend').addEventListener('click', e => { if (e.target === $('rbshLegend')) $('rbshLegend').classList.add('hide'); });
 $('rbshLegend').addEventListener('keydown', e => { if (e.key === 'Escape') $('rbshLegend').classList.add('hide'); });
 $('rbshCsv').addEventListener('click', rbshCsv);
+// "Download Excel" (index.html: data-pkxl="rbship", beside Export): the page kit runs rbshXlSpec when it is clicked.
+if (typeof pkExportReg === 'function') pkExportReg('rbship', rbshXlSpec);
 $('rbshDemoBtn').addEventListener('click', () => rbDemoSet(!(RBD && RBD.sample)));
 // The drawer.
 $('rbshDrawer').addEventListener('click', async e => {

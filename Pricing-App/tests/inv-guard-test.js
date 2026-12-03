@@ -238,6 +238,13 @@ if (require.main === module) (async () => {
   const dl = Dm.run('igTicked()');
   ok('…Apply, Send to review and the bulk file refused; nothing posted or saved', /off while the demo is on/.test((await Dm.run('igApply')(dl, true)).msg) && /off while the demo is on/.test(await Dm.run('igSend')(dl))
     && /off while the demo is on/.test(await Dm.run('igBulk')(dl)) && !Dm.run('posts').length && !Dm.run('ST_RL.items.length'));
+  // the details on Demo data: Where it runs reads the demo's own product ads and campaign record, not the (real) caches
+  const did = Dm.run(`igDrawerOpen('B0DEMO02'), 'dr:ig:B0DEMO02'`), dw = Dm.run(`PK.where['${did}']`) || [];
+  ok('…Demo data details: Where it runs lists the demo campaign, its states and budget', dw.length === 1 && dw[0].cn === 'Demo · DEMO-TC-02 · Exact' && dw[0].cpSt === 'enabled' && dw[0].budget === 25 && dw[0].sku === 'DEMO-TC-02',
+    JSON.stringify(dw.map(r => [r.cn, r.cpSt, r.budget, r.sku])));
+  Dm.run(`igDrawerOpen('cp:DEMO-CP-1')`);
+  ok('…a campaign (Campaign safety) on Demo data: its ad group and Advertised ASINs from the demo', (Dm.run(`PK.where['dr:ig:cp:DEMO-CP-1']`) || []).length >= 1 && /B0DEMO01/.test(Dm.els.pkDrBody.innerHTML), strip(Dm.els.pkDrBody.innerHTML).slice(0, 300));
+  Dm.run('pkDrawerClose()');
   Dm.run('igDemoSet(false)');
   ok('…"Back to real data" drops the demo stores', Dm.run('IG.demoS') === null && Dm.run('IG.demo') === false);
 

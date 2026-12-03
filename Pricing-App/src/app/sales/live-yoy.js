@@ -1026,3 +1026,98 @@ try {
     $('yoyBrand').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.ch === saved));
   }
 } catch (e) { /* no storage */ }
+
+/* EXCEL (3 Dec 2026, the page kit): Live vs Last Year's "Download Excel" (#yoyXl, data-pkxl="yoy"), Amazon's figures as the
+ * screen has them for the brand(s) on view: the day by the hour against the matching day last year and the same day last
+ * week (the hourly table, with the running totals the line chart draws), and the From–To run day by day against the same
+ * days last year (the run's table). Summary: the day, the comparison, the cards' figures (by the same time on a live day,
+ * exactly as yoyRender works them out), the day's ad figures and the run's four figures. The other periods, Shopify and By
+ * product (drawn by public/products.js, which keeps its own CSV) are not in it. Reads only: no figure on the page changes. */
+function yoyXlSpec() {
+  const V = yoyView();
+  if (!V) return null;
+  const live = V.day === sdToday(), n = V.now.length;
+  const pt = sdPT(Date.parse(V.asOf));
+  const frac = live ? Math.max(0.02, (pt.getMinutes() + pt.getSeconds() / 60) / 60) : 1;
+  const sameTime = rows => {
+    if (!live) return rows.reduce(yoyAdd, yoyZero());
+    let t = yoyZero();
+    rows.forEach((r, i) => { if (i < n - 1) t = yoyAdd(t, r); else if (i === n - 1) t = yoyAdd(t, yoyScale(r, frac)); });
+    return t;
+  };
+  const today = V.now.reduce(yoyAdd, yoyZero()), lySame = sameTime(V.last), lwSame = sameTime(V.lastWeek);
+  const lyDay = V.last.reduce(yoyAdd, yoyZero()), lwDay = V.lastWeek.reduce(yoyAdd, yoyZero());
+  const chg = (a, b) => (b ? (a / b - 1) * 100 : null), aov = r => (r.orders ? r.sales / r.orders : null);
+  // --- the day by the hour ---
+  let cN = 0, cL = 0, cW = 0;
+  const hours = [...Array(24).keys()].map(h => {
+    const a = V.now[h] || null, b = V.last[h] || yoyZero(), c = V.lastWeek[h] || yoyZero();
+    if (a) cN += a.sales;
+    cL += b.sales;
+    cW += c.sales;
+    return { h, a, b, c, part: live && h === n - 1, cN: a ? cN : null, cL, cW };
+  });
+  const sheets = [pkSheet('Hours', [['Hour (PT)', 'text', x => `${yoyHour(x.h)}–${yoyHour((x.h + 1) % 24)}`], ['Hour', 'int', x => x.h],
+    ['Sales', 'money', x => (x.a ? x.a.sales : null)], ['Orders', 'int', x => (x.a ? x.a.orders : null)], ['Units', 'int', x => (x.a ? x.a.units : null)],
+    ['Hour finished', 'text', x => (!x.a ? null : x.part ? 'no, so far' : 'yes')],
+    ['Last year · sales', 'money', x => x.b.sales], ['Last year · orders', 'int', x => x.b.orders], ['Last year · units', 'int', x => x.b.units],
+    ['Change vs last year', 'pct', x => (x.a && !x.part ? chg(x.a.sales, x.b.sales) : null)],
+    ['Last week · sales', 'money', x => x.c.sales], ['Last week · orders', 'int', x => x.c.orders], ['Last week · units', 'int', x => x.c.units],
+    ['Running total', 'money', x => x.cN], ['Running total · last year', 'money', x => x.cL], ['Running total · last week', 'money', x => x.cW]], hours)];
+  // --- the run, day by day, as yoyRenderRange sums it ---
+  const rk = (YOY_BRAND === 'ALL' ? Object.keys(YOY_BRANDS) : [YOY_BRAND]).filter(k => YOY_R[k]);
+  const totals = [['Sales', today.sales, 'money'], ['Orders', today.orders, 'int'], ['Units', today.units, 'int'], ['Average order', aov(today), 'money'],
+    [`Last year${live ? ', by the same time' : ''} · sales`, lySame.sales, 'money'], ['vs last year', chg(today.sales, lySame.sales), 'pct'],
+    [`Last week${live ? ', by the same time' : ''} · sales`, lwSame.sales, 'money'], ['vs last week', chg(today.sales, lwSame.sales), 'pct'],
+    ['Last year · the whole day', lyDay.sales, 'money'], ['Last week · the whole day', lwDay.sales, 'money'],
+    ['Pace (the whole day at last year\'s shape)', live && lySame.sales > 0 ? today.sales * lyDay.sales / lySame.sales : live ? null : today.sales, 'money']];
+  // the day's ad figures (Sponsored Products + Brands + Display, the backend's copy of the Ads API report)
+  let A = null;
+  V.keys.map(k => YOY[k].ads).filter(a => a && a.days).forEach(a => {
+    const r = a.days[V.day];
+    if (!r) return;
+    A = A || { impressions: 0, clicks: 0, spend: 0, orders: 0, sales: 0 };
+    Object.keys(A).forEach(f => { A[f] += Number(r[f]) || 0; });
+  });
+  if (A) {
+    totals.push(['Ad spend', A.spend, 'money'], ['Ad sales', A.sales, 'money'], ['TACoS', today.sales > 0 ? A.spend / today.sales * 100 : null, 'pct'],
+      ['ACoS', A.sales > 0 ? A.spend / A.sales * 100 : null, 'pct'], ['Organic sales', Math.max(0, today.sales - A.sales), 'money'], ['Ad clicks', A.clicks, 'int']);
+  }
+  let runTxt = '';
+  if (rk.length) {
+    const R0 = YOY_R[rk[0]], dates = R0.dates || [], lyDates = R0.lyDates || [], tday = sdToday();
+    const sum = (field, d) => {
+      let t = null;
+      rk.forEach(k => { const r = (YOY_R[k][field] || {})[d]; if (r) t = yoyAdd(t || yoyZero(), r); });
+      return t;
+    };
+    const ev = dates.length ? yoyBfCm(Number(dates[0].slice(0, 4))) : {};
+    const days = dates.map((d, i) => ({ d, ly: lyDates[i], a: sum('now', d), b: sum('last', lyDates[i]) || yoyZero() }));
+    sheets.push(pkSheet('Days of the run', [['Day', 'date', x => x.d], ['Weekday', 'text', x => yoyDate(x.d, false).split(' ')[0].replace(',', '')],
+      ['Event', 'text', x => (x.d === ev.bf ? 'Black Friday' : x.d === ev.cm ? 'Cyber Monday' : null)],
+      ['Sales', 'money', x => (x.a ? x.a.sales : null)], ['Orders', 'int', x => (x.a ? x.a.orders : null)], ['Units', 'int', x => (x.a ? x.a.units : null)],
+      ['Day finished', 'text', x => (!x.a ? null : x.d === tday ? 'no, so far' : 'yes')], ['Last year · day', 'date', x => x.ly],
+      ['Last year · sales', 'money', x => x.b.sales], ['Last year · orders', 'int', x => x.b.orders], ['Last year · units', 'int', x => x.b.units],
+      ['Change', 'pct', x => (x.a && x.d !== tday ? chg(x.a.sales, x.b.sales) : null)]], days));
+    let done = yoyZero(), lyDone = yoyZero(), nDone = 0;
+    days.forEach(x => { if (x.d < tday && x.a) { done = yoyAdd(done, x.a); lyDone = yoyAdd(lyDone, x.b); nDone++; } });
+    const lyAll = days.reduce((t, x) => yoyAdd(t, x.b), yoyZero());
+    totals.push([`Run · this year, ${nDone} day${nDone === 1 ? '' : 's'} done · sales`, nDone ? done.sales : null, 'money'], ['Run · this year · orders', nDone ? done.orders : null, 'int'],
+      ['Run · last year, the same days · sales', nDone ? lyDone.sales : null, 'money'], ['Run · change', nDone && lyDone.sales ? chg(done.sales, lyDone.sales) : null, 'pct'],
+      [`Run · last year, all ${dates.length} days · sales`, lyAll.sales, 'money']);
+    if (dates.length) runTxt = ` · the run: ${dates[0]} to ${dates[dates.length - 1]}, against ${lyDates[0]} to ${lyDates[lyDates.length - 1]}`;
+  }
+  const mode = $('yoyMode').value === 'date' ? 'same date last year' : 'same weekday last year';
+  const adAt = V.keys.map(k => YOY[k].ads && YOY[k].ads.at).filter(Boolean).sort()[0] || '';
+  return {
+    page: 'Live vs Last Year', brand: YOY_BRAND === 'ALL' ? 'All' : YOY_BRANDS[YOY_BRAND] || YOY_BRAND, from: V.day, to: V.day,
+    winNote: `${live ? `today to ${yoyTime(V.asOf)} PT` : 'the whole day'} (Amazon.com's day, Pacific) · compared with ${V.ly} (${mode}) and ${V.lw} (last week)${live ? ', both by the same time' : ''}${runTxt}`,
+    sources: [['Amazon sales (Sales API)', V.asOf || ''], ['Amazon ad report', adAt], ['Read from', YOY_PD ? 'Sellora backend' : 'Apps Script']],
+    filters: [['Brand', YOY_BRAND === 'ALL' ? 'Ridhi + CPC' : YOY_BRANDS[YOY_BRAND] || YOY_BRAND], ['Compared with', mode], ['Run', `${$('yoyFrom').value} to ${$('yoyTo').value}`],
+      ['Period on screen', YOY_PERIOD === 'day' ? '' : YOY_PERIOD], ['Channel on screen', ($('paneYoy').dataset || {}).view || '']],
+    totals,
+    note: 'Amazon only. The Week / Month / Quarter / Year / Events periods, Shopify and By product (its own CSV) are not in this file.',
+    sheets,
+  };
+}
+if (typeof pkExportReg === 'function') pkExportReg('yoy', yoyXlSpec);

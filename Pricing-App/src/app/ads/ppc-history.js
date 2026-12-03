@@ -285,11 +285,56 @@ function ppchModel(x) {
     hay: [x.term, x.target, x.kw, x.cn, x.agn, x.what, ch.text, staBrandName(x.brand)].concat(trail.map(e => ppchName(e) + ' ' + (e.email || ''))).join(' ').toLowerCase() };
 }
 
+/* ---------- the product of a change (3 Dec 2026): its ASIN where Sellora knows it, and what its ad group advertises ---------- */
+const PPCH_ASIN_RE = /^(B0[A-Z0-9]{8}|\d{9}[\dX])$/;
+// An ASIN typed in the filter (any case) → the ASIN in capitals, else '' (then the filter is the plain text search).
+const ppchAsinQ = q => { const t = String(q || '').trim().toUpperCase(); return PPCH_ASIN_RE.test(t) ? t : ''; };
+// The product a change is about: a stock change's own ASIN and SKU (Inventory Guard), else a search term or target that IS an
+// ASIN (an ASIN target, a negative ASIN, product targeting asin="…"). { asin, sku }, '' when not known.
+function ppchProdOf(x) {
+  const s = (x && x.stock) || {};
+  if (s.asin) return { asin: String(s.asin).toUpperCase(), sku: s.sku || '' };
+  const t = String((x && x.term) || '').trim().toUpperCase();
+  if (PPCH_ASIN_RE.test(t)) return { asin: t, sku: '' };
+  const m = /asin\s*=\s*"?([a-z0-9]{10})"?/i.exec(String((x && (x.kw || x.target)) || ''));
+  if (m && PPCH_ASIN_RE.test(m[1].toUpperCase())) return { asin: m[1].toUpperCase(), sku: '' };
+  return { asin: '', sku: s.sku || '' };
+}
+// The ASINs advertised where a change runs (Search Term Analysis's adGroup cache): its ad group, else its campaign (a
+// dayparting rule: its campaigns). Indexed once per read of the cache.
+const PPCH_ADV = new WeakMap();
+function ppchAdvOf(x) {
+  const rows = (x && x.brand && (pkAgPack(x.brand) || {}).rows) || null;
+  if (!rows) return [];
+  let I = PPCH_ADV.get(rows);
+  if (!I) {
+    I = { ag: new Map(), cp: new Map() };
+    rows.forEach(r => { const a = String(r.a || '').toUpperCase(); if (a) [[I.ag, r.ag], [I.cp, r.cid]].forEach(([m, k]) => { if (k != null && k !== '') (m.get(String(k)) || m.set(String(k), new Set()).get(String(k))).add(a); }); });
+    PPCH_ADV.set(rows, I);
+  }
+  const out = new Set(), take = (m, k) => (m.get(String(k)) || []).forEach(a => out.add(a));
+  if (x.ag) take(I.ag, x.ag); else if (x.cid) take(I.cp, x.cid);
+  ((x.dp && x.dp.cids) || []).forEach(c => take(I.cp, c));
+  return [...out];
+}
+// An ASIN typed in the filter finds the changes whose product, its parent, or the ASINs advertised there are that ASIN.
+function ppchAsinHit(m, q) {
+  const Q = ppchAsinQ(q);
+  if (!Q) return false;
+  const p = ppchProdOf(m.x);
+  return p.asin === Q || (!!p.asin && pkParent(p.asin, m.brand) === Q) || ppchAdvOf(m.x).includes(Q);
+}
+// The product line under a change: the ASIN (linked to Amazon) and its SKU, when known.
+function ppchProdHtml(m) {
+  const p = ppchProdOf(m.x);
+  return p.asin ? `<small class="sta-s">ASIN ${pkAsinLink(p.asin)}${p.sku && p.sku !== m.label ? ' · SKU ' + staEsc(p.sku) : ''}</small>` : '';
+}
+
 /* ---------- the filters ---------- */
 // f: { brand ('ALL' / SP / CPC), q (lower case), person, act, kind, amz (only what reached Amazon) }.
 const ppchStepOk = (e, f) => (!f.person || ppchName(e) === f.person) && (!f.act || e.act === f.act);
 function ppchItemOk(m, f) {
-  return (!f.brand || f.brand === 'ALL' || m.brand === f.brand) && (!f.q || m.hay.includes(f.q)) && (!f.kind || m.kind === f.kind)
+  return (!f.brand || f.brand === 'ALL' || m.brand === f.brand) && (!f.q || m.hay.includes(f.q) || ppchAsinHit(m, f.q)) && (!f.kind || m.kind === f.kind)
     && (!f.amz || m.reached);
 }
 // By change: the changes that pass, newest step first. A person or action filter keeps a change with a step of that person
@@ -443,7 +488,7 @@ function ppchDrawItems(items, total, loading) {
     const x = m.x, open = PPCH.open.has(m.id), last = m.last || {}, add = m.add || {};
     const caret = `<button type="button" class="sta-caret" data-open="${staEsc(m.id)}" aria-expanded="${open}" aria-controls="ppchS-${staEsc(m.id)}" aria-label="${open ? 'Hide' : 'Show'} every step of ${staEsc(m.label)}">${open ? '▾' : '▸'}</button>`;
     const row = `<tr class="ppch-row${open ? ' on' : ''}" data-row="${staEsc(m.id)}">
-      <td class="sta-stick"><div class="sta-tc"><div class="sta-term">${caret}${staEsc(m.label || '—')}</div>${m.sub ? `<small class="sta-s">${staEsc(m.sub)}</small>` : ''}
+      <td class="sta-stick"><div class="sta-tc"><div class="sta-term">${caret}${staEsc(m.label || '—')}</div>${m.sub ? `<small class="sta-s">${staEsc(m.sub)}</small>` : ''}${ppchProdHtml(m)}
         <div class="sta-under">${staBadge(staBrandName(m.brand), 'brand-' + m.brand)}${staBadge(m.kindName)}</div></div></td>
       <td class="ppch-what">${m.ch.text ? staEsc(m.ch.text) : staDash}</td>
       <td>${ppchChip(x)}<small class="sta-s" title="Added ${staEsc(ppchWhen(add.t || x.at))} by ${staEsc(ppchName(add))}">${staInt(m.trail.length)} step${m.trail.length === 1 ? '' : 's'} since ${staEsc(staDay(add.t || x.at))}</small></td>
@@ -475,7 +520,7 @@ function ppchDrawSteps(steps, total, loading) {
       <td><b>${staEsc(ppchVerb(e))}</b>${e.batch ? `<small class="sta-s">bulk file ${staEsc(e.batch)}</small>` : ''}${e.note ? `<small class="sta-s sta-bad">${staEsc(e.note)}</small>` : ''}</td>
       <td>${staBadge(staBrandName(m.brand), 'brand-' + m.brand)}</td>
       <td>${staEsc(m.kindName)}<small class="sta-s ppch-cut" title="${staEsc(m.ch.text)}">${m.ch.text ? staEsc(m.ch.text) : '&nbsp;'}</small></td>
-      <td><span class="sta-term">${staEsc(m.label || '—')}</span><small class="sta-s ppch-cut" title="${staEsc((m.x.cn || '') + (m.x.agn ? ' · ' + m.x.agn : ''))}">${staEsc(m.x.cn || '')}${m.x.agn ? ' · ' + staEsc(m.x.agn) : ''}</small></td>
+      <td><span class="sta-term">${staEsc(m.label || '—')}</span><small class="sta-s ppch-cut" title="${staEsc((m.x.cn || '') + (m.x.agn ? ' · ' + m.x.agn : ''))}">${staEsc(m.x.cn || '')}${m.x.agn ? ' · ' + staEsc(m.x.agn) : ''}</small>${ppchProdHtml(m)}</td>
       <td>${ppchGoBtn(m)}</td></tr>`).join('');
   $('ppchTable').innerHTML = `<thead><tr><th>When</th><th>Who</th><th>Device</th><th>Action</th><th>Brand</th><th>Change</th><th>Item</th><th><span class="sta-dash">Open</span></th></tr></thead><tbody>`
     + (body || ppchEmpty(COLS, loading, total)) + '</tbody>';
@@ -520,6 +565,60 @@ function ppchCsv() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+/* Download Excel (3 Dec 2026, the page kit's pkExport; the button data-pkxl="ppch"): BOTH views as the filters leave them —
+ * the one on screen first — every row (not only the page shown), the CSV's columns and more: the product's ASIN columns first
+ * where Sellora knows it (a stock change, an ASIN target), the campaign and ad group, bids and placements as numbers, the day
+ * as a date with its time beside it. The Summary: the range's dates, the filters, the summary strip. */
+const ppchDay = t => (t ? ppchStamp(t).slice(0, 10) : null);
+const ppchTime = t => (t ? ppchStamp(t).slice(11) : null);
+// The numbers of a change: a bid from → to (a new keyword's bid, a stock bid), a placement from → to (in points).
+function ppchNums(x) {
+  if (x.kind === 'bid' && x.bid) return { bf: x.bid.from, bt: x.bid.to };
+  if ((x.kind === 'exact' || x.kind === 'asinT') && x.newBid != null) return { bt: x.newBid };
+  if (x.kind === 'stock' && x.stock && x.stock.bid) return { bf: x.stock.bid.from, bt: x.stock.bid.to };
+  if (x.kind === 'plc' && x.plc) return { pf: x.plc.from, pt: x.plc.to };
+  return {};
+}
+function ppchXlSpec() {
+  if (!PPCH.at) return null;
+  const models = ppchAll().map(ppchModel), f = ppchFilters();
+  const base = ppchFilter(models, Object.assign({}, f, { kind: '' })), items = f.kind ? base.filter(m => m.kind === f.kind) : base;
+  const allSteps = ppchStepsOf(models, Object.assign({}, f, { kind: '' })), steps = f.kind ? allSteps.filter(s => s.m.kind === f.kind) : allSteps;
+  const prod = m => Object.assign(ppchProdOf(m.x), { brand: m.brand });
+  const lead = g => pkProdCols(x => prod(g(x))).concat([['Campaign', 'text', x => g(x).x.cn], ['Ad group', 'text', x => g(x).x.agn],
+    ['Campaign ID', 'text', x => g(x).x.cid], ['Ad group ID', 'text', x => g(x).x.ag]]);
+  const nums = g => [['Bid from', 'money', x => ppchNums(g(x).x).bf], ['Bid to', 'money', x => ppchNums(g(x).x).bt],
+    ['Placement from', 'pct', x => ppchNums(g(x).x).pf], ['Placement to', 'pct', x => ppchNums(g(x).x).pt]];
+  const sItems = pkSheet('By change', lead(m => m).concat([
+    ['Added', 'date', m => ppchDay((m.add || {}).t || m.x.at)], ['Added at', 'text', m => ppchTime((m.add || {}).t || m.x.at)], ['Brand', 'text', m => staBrandName(m.brand)],
+    ['Change type', 'text', m => ppchKindLabel(m.kind)], ['Change', 'text', m => m.kindName], ['Search term / target', 'text', m => m.label], ['Target / keyword', 'text', m => m.sub],
+    ['Match type', 'text', m => m.x.mt], ['From', 'text', m => m.ch.from], ['To', 'text', m => m.ch.to]], nums(m => m), [
+    ['What changes', 'text', m => m.ch.text], ['Why', 'text', m => m.x.why], ['Status', 'text', m => ppchStatusWord(m.x)], ['Added by', 'text', m => ppchName(m.add || {})],
+    ['Added by email', 'text', m => (m.add || {}).email], ['Last step', 'text', m => ppchVerb(m.last || {})], ['Last step on', 'date', m => ppchDay((m.last || {}).t)],
+    ['Last step at', 'text', m => ppchTime((m.last || {}).t)], ['Last step by', 'text', m => ppchName(m.last || {})], ['Last step by email', 'text', m => (m.last || {}).email],
+    ['Last step device', 'text', m => ppchDevOf(m.last || {})], ['Steps', 'int', m => m.trail.length], ['Reached Amazon', 'text', m => (m.reached ? 'yes' : 'no')],
+    ['Advertised ASINs (where it runs)', 'text', m => ppchAdvOf(m.x).join(', ')], ['Item ID', 'text', m => m.id]]), items);
+  const sSteps = pkSheet('Every step', lead(s => s.m).concat([
+    ['When', 'date', s => ppchDay(s.e.t)], ['Time', 'text', s => ppchTime(s.e.t)], ['Person', 'text', s => ppchName(s.e)], ['Email', 'text', s => s.e.email],
+    ['Device', 'text', s => ppchDevOf(s.e)], ['Device ID', 'text', s => (s.e.dev && s.e.dev.id) || ''], ['Recorded with', 'text', s => ppchDevBrowser(s.e)],
+    ['Action', 'text', s => ppchVerb(s.e)], ['Brand', 'text', s => staBrandName(s.m.brand)], ['Change type', 'text', s => ppchKindLabel(s.m.kind)], ['Change', 'text', s => s.m.kindName],
+    ['Search term / target', 'text', s => s.m.label], ['From', 'text', s => s.m.ch.from], ['To', 'text', s => s.m.ch.to]], nums(s => s.m), [
+    ['Bulk file', 'text', s => s.e.batch], ['Note', 'text', s => s.e.note], ['Status now', 'text', s => ppchStatusWord(s.m.x)], ['Item ID', 'text', s => s.m.id]]), steps);
+  const S = ppchSums(items), from = ppchDay(PPCH.from), to = ppchDay(Date.now());
+  return {
+    page: 'PPC History', brand: f.brand === 'ALL' ? 'All' : staBrandName(f.brand), from, to,
+    winNote: `the last ${PPCH.days} days: changes added from ${from} (every step of them, newest first)`,
+    sources: [['Sellora\'s record of ad changes (adsActions)', `${ppchStamp(PPCH.at)} · ${PPCH.where === 'fs' ? 'shared' : 'this browser only'}`]],
+    filters: [['Brand', f.brand === 'ALL' ? '' : staBrandName(f.brand)], ['Search', String(($('ppchFilter') || {}).value || '').trim()], ['Person', f.person],
+      ['Action', f.act ? PPCH_VERB[f.act] || f.act : ''], ['Change type', f.kind ? ppchKindLabel(f.kind) : ''], ['Only changes that reached Amazon', f.amz ? 'on' : ''],
+      ['View on screen', PPCH.view === 'step' ? 'Every step' : 'By change']],
+    totals: [['Changes', S.n, 'int'], ['Steps in those changes', S.steps, 'int'], ['Reached Amazon', S.reached, 'int'], ['Waiting', S.waiting, 'int'], ['Approved', S.approved, 'int'],
+      ['In a bulk file', S.exported, 'int'], ['Undone', S.undone, 'int'], ['Removed', S.removed, 'int'], ['Most active', S.top ? `${S.top.name} (${S.top.n} step${S.top.n === 1 ? '' : 's'})` : '', 'text'],
+      ['Steps listed (Every step)', steps.length, 'int']],
+    sheets: PPCH.view === 'step' ? [sSteps, sItems] : [sItems, sSteps],
+  };
+}
+pkExportReg('ppch', ppchXlSpec);
 
 /* ---------- back to the screen a change was made on ---------- */
 function ppchGo(id) {

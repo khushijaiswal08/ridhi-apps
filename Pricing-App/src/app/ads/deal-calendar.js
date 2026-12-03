@@ -304,3 +304,30 @@ $('dFile').onchange = async e => {
 };
 // Today, as yyyy-MM-dd. Used by the planner export and the events table.
 const dToday = () => new Date().toISOString().slice(0, 10);
+
+/* ---------- an ASIN typed in the filter (3 Dec 2026) ----------
+ * The text filter (dFilter) still looks for what is typed in the parent ASIN and the name (on HDA, the ASIN too). An ASIN
+ * typed, in any case, also finds the rows of its PARENT: the Planner, Completed and the Planner's HDA rows are parent
+ * rows, and a child ASIN typed there found nothing. */
+const D_ASIN_Q_RE = /^(B0[A-Z0-9]{8}|\d{9}[\dX])$/;
+// An ASIN typed in the filter → the ASIN in capitals, else '' (then the filter is the plain text search).
+const dAsinQ = q => { const t = String(q || '').trim().toUpperCase(); return D_ASIN_Q_RE.test(t) ? t : ''; };
+// The parent of an ASIN: Listing Health first (a stand-alone listing is its own parent), then whichever cache knows it.
+function dParentOfAsin(a) {
+  for (const b of myBrands()) {
+    const r = (HEALTH[b]?.rows || []).find(x => String(x.asin || '').trim().toUpperCase() === a);
+    if (r) { const p = String(r.parent || '').trim().toUpperCase(); return D_ASIN_RE.test(p) ? p : a; }
+  }
+  return pkParent(a) || '';
+}
+// The filter's ASIN test, made once per redraw: (parent, asin) → true when the row is that ASIN or its parent; a parent
+// row also when the ASIN typed is one of its children. null when what is typed is not an ASIN.
+function dAsinMatch(q) {
+  const Q = dAsinQ(q);
+  if (!Q) return null;
+  const P = dParentOfAsin(Q);
+  return (parent, asin) => {
+    const p = String(parent || '').toUpperCase(), a = String(asin || '').toUpperCase();
+    return a ? a === Q || p === Q : p === Q || (!!P && p === P);
+  };
+}

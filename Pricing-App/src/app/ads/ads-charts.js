@@ -1147,7 +1147,7 @@ const ADSX = (() => {
     const stTxt = st => (st.has('E') ? 'Running' : st.size && [...st].every(x => x === 'A') ? 'Archived' : st.size && ![...st].every(x => x === '?') ? 'Paused' : '—');
     const rows = r.prods.slice(0, 60).map(p => {
       const s = p.sku ? stockOf(r.brand, p.sku, p.a) : null, t = s ? tintOf(s) : '';
-      const cells = [esc(p.sku || '—'), esc(p.a || '—'), stTxt(p.st), dollars(p.sp), dollars(p.s), Math.round(p.o).toLocaleString('en-US'),
+      const cells = [esc(p.sku || '—'), p.a && typeof pkAsinLink === 'function' ? pkAsinLink(p.a) : esc(p.a || '—'), stTxt(p.st), dollars(p.sp), dollars(p.s), Math.round(p.o).toLocaleString('en-US'),
         p.s > 0 ? (p.sp / p.s * 100).toFixed(1) + '%' : '—', s ? s.st.toLocaleString('en-US') : '—', s && s.st <= 0 ? '0' : s && s.days != null ? String(Math.max(1, Math.floor(s.days))) : '—'];
       return `<tr${t ? ` class="${t}"` : ''}>` + cells.map((v, j) => `<td${num.has(j) ? ' class="num"' : ''}>${v}</td>`).join('') + '</tr>';
     }).join('');
@@ -1395,5 +1395,14 @@ const ADSX = (() => {
       ver: CAMP.ver, key: CAMP.rowsKey, band: BAND, ad: { from: TREND.adFrom || '', to: TREND.adTo || '' } };
   }
 
-  return { draw, state, lines, paceFresh, trendSum, focus, campRedraw };
+  // EXCEL (3 Dec 2026, the page kit): Campaign performance as the Overview's download reads it — every campaign of the filter on
+  // screen (narrowed by Recommendation when it is), biggest spend first; the screen lists the first 8 until "Show all".
+  function xlCamp() {
+    const ok = CAMP.st === 'ready' && can('st');
+    const rows = ok ? campRows() : [], pool = CAMP.only ? rows.filter(r => CAMP.only.keys.has(r.brand + '|' + r.cid)) : rows;
+    return { st: ok ? 'ready' : CAMP.st, rows: pool, all: rows.length, shown: CAMP.only || CAMP.all ? pool.length : Math.min(pool.length, CAMP_ROWS),
+      only: CAMP.only ? CAMP.only.t : '', at: CAMP.at, verdict, stock: campStock };
+  }
+
+  return { draw, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp };
 })();

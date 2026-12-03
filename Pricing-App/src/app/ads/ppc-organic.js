@@ -759,7 +759,7 @@ const W_METRIC = {
 
 // Built once and reused: scanning the health snapshot per ASIN per render turned a 40-column grid
 // into a linear search inside a nested loop.
-let W_TITLES = null, W_PARENT = null;
+let W_TITLES = null, W_PARENT = null, W_SKUS = null;
 // Build asin → title and asin → parent from both brands' Listing Health rows, once.
 // Rebuilt whenever Listing Health's rows are replaced (13 Nov): built once for good, a lookup made before the
 // snapshot had loaded left every ASIN as its own parent for the rest of the session.
@@ -770,10 +770,14 @@ function wBuildLookups() {
   W_LOOK_SRC = src;
   W_TITLES = {};
   W_PARENT = {};
+  W_SKUS = {};
   ['SP', 'CPC'].forEach(b => (HEALTH[b]?.rows || []).forEach(r => {
     const a = String(r.asin || '').trim().toUpperCase();
     if (!a) return;
     if (!W_TITLES[a] && r.title) W_TITLES[a] = r.title;
+    // (and its SKUs, for the download's SKU column)
+    const sku = String(r.sku || '').trim();
+    if (sku && !(W_SKUS[a] || (W_SKUS[a] = [])).includes(sku)) W_SKUS[a].push(sku);
     const p = String(r.parent || '').trim().toUpperCase();
     // An ASIN can have several SKU rows; a row that names a parent wins over one that does not.
     if (p && (!W_PARENT[a] || W_PARENT[a] === a)) W_PARENT[a] = p;
@@ -791,6 +795,16 @@ function wTitle(asin) {
 function wParentOf(asin) {
   wBuildLookups();
   return W_PARENT[asin] || asin;
+}
+// An ASIN's SKUs from Listing Health ([] when it has none).
+function wSkusOf(asin) {
+  wBuildLookups();
+  return W_SKUS[asin] || [];
+}
+// An ASIN as the page shows it: a link to its Amazon page (the page kit's), plain text where the kit is not loaded.
+function wAsinHtml(a) {
+  if (a && typeof pkAsinLink === 'function') return pkAsinLink(a);
+  return String(a == null ? '' : a).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 }
 
 /* ---------- render ---------- */
@@ -876,9 +890,10 @@ function wRows() {
     Object.entries(WEEKLY.rows).forEach(([asin, r]) => {
       const key = wParentOf(asin);
       const o = g[key] || (g[key] = {
-        asin: key, brand: r.brand || '', title: '', weeks: {}, days: {}, kids: 0 });
+        asin: key, brand: r.brand || '', title: '', weeks: {}, days: {}, kids: 0, asins: [] });
       o.brand = o.brand || r.brand || '';
       o.kids++;
+      o.asins.push(asin);
       // The parent's own name if Amazon or a person gave it one; otherwise borrow a child's title,
       // marked with ~ so nobody reads a borrowed name as the parent's real one.
       if (!o.title) {
@@ -905,7 +920,13 @@ function wRows() {
 
   // --- filter and sort ---
   if (brand !== 'ALL') out = out.filter(r => r.brand === brand);
-  if (q) out = out.filter(r => (r.asin + ' ' + r.title).toLowerCase().includes(q));
+  // One parent and its children only (the parent ASIN filter, when the page has it).
+  const pf = $('wParentF') ? String($('wParentF').value || '') : '';
+  if (pf) out = out.filter(r => (byParent ? r.asin : wParentOf(r.asin)) === pf);
+  // A whole ASIN typed (any case) also finds the row of its parent, or the children of a parent; other text as before.
+  const qa = /^[a-z0-9]{10}$/.test(q) ? q.toUpperCase() : '';
+  if (q) out = out.filter(r => (r.asin + ' ' + r.title).toLowerCase().includes(q)
+    || (qa && (byParent ? (r.asins || []).includes(qa) : wParentOf(r.asin) === qa)));
   // Biggest sellers first — that is the order anybody reads this in.
   out.sort((a, b) => b.total - a.total);
   return out;
@@ -921,6 +942,7 @@ function renderWeekly() {
   const nWeeks = Number($('wWeeks').value) || 13;
   const weeks = (WEEKLY.weeks.length ? WEEKLY.weeks : wWeeksList(26)).slice(-nWeeks);
   const mk = $('wMetric').value, M = W_METRIC[mk] || W_METRIC.sales;
+  wParentFill();
   const rows = wRows();
 
   const money = v => '$' + Math.round(v).toLocaleString('en-US');
@@ -996,7 +1018,7 @@ function renderWeekly() {
 
     // A row with no brand (an old saved row: nothing writes one any more) — tagged, so it is not taken for Ridhi or CPC.
     const unas = !r.brand ? ' <span class="w-unas" title="No brand: counted in All, in neither Ridhi nor CPC">Unassigned</span>' : '';
-    return `<tr><td class="frz" style="font-family:ui-monospace,monospace">${esc(r.asin)}${unas}</td>`
+    return `<tr><td class="frz" style="font-family:ui-monospace,monospace">${wAsinHtml(r.asin)}${unas}</td>`
       + `<td class="frz2" title="${esc(r.title)}">${esc(r.title.slice(0, 34)) || '<span class="muted">—</span>'}</td>`
       + (byParent ? `<td class="num"><span class="muted">${r.kids}</span></td>` : '')
       + `<td class="num" style="font-weight:700">${totTxt}</td>${cells}</tr>`;
@@ -1086,6 +1108,8 @@ function renderWeeklyKpis(rows, weeks) {
 // than the dates on screen is the kind of thing that gets found out during an argument.
 // The range report's sort: column key and direction.
 let W_RANGE_SORT = { k: 'sales', dir: -1 };
+// The range report as last drawn ({ plan, byParent, rows, T, … }), for the download; null when it showed nothing.
+let W_RANGE_LAST = null;
 
 /**
  * Has the per-ASIN DAILY ad cache been loaded?
@@ -1170,6 +1194,7 @@ function renderWeeklyRange() {
   const { mode, keys, prev, lo, hi } = plan;
   const byParent = $('wView').value === 'parent';
 
+  W_RANGE_LAST = null;
   if (plan.outside || !keys.length) {
     const stored = WEEKLY.weeks.length ? WEEKLY.weeks : wWeeksList(26);
     $('wRangeNote').textContent = plan.haveFrom
@@ -1262,6 +1287,8 @@ function renderWeeklyRange() {
   rows.sort((a, b) => (typeof a[k] === 'string')
     ? String(a[k] || '').localeCompare(String(b[k] || '')) * dir
     : ((a[k] == null ? -Infinity : a[k]) - (b[k] == null ? -Infinity : b[k])) * dir);
+  // (kept for the download: these very rows and totals, as drawn)
+  W_RANGE_LAST = { plan, byParent, rows, T, anySpend, anyAdSales, tOrganic, totSpend };
 
   // --- build table: columns, header and the TOTAL row ---
   const COLS = [
@@ -1307,7 +1334,7 @@ function renderWeeklyRange() {
   // --- build table: body (first 300 rows) ---
   const shareCls = v => v == null ? '' : v >= 0.5 ? 'gd-good' : v >= 0.25 ? 'gd-warn' : 'gd-bad';
   const body = rows.slice(0, 300).map(r => `<tr>`
-    + `<td class="frz" style="font-family:ui-monospace,monospace">${esc(r.asin)}</td>`
+    + `<td class="frz" style="font-family:ui-monospace,monospace">${wAsinHtml(r.asin)}</td>`
     + `<td title="${esc(r.title)}">${esc(String(r.title || '').slice(0, 34)) || '<span class="muted">—</span>'}</td>`
     + `<td class="num">${nf(r.units)}</td>`
     + `<td class="num" style="font-weight:700">${money(r.sales)}</td>`
@@ -1394,7 +1421,7 @@ function renderWeeklyAlerts(rows, weeks) {
     const orgPct = (org != null && x.c.rev) ? Math.round(org / x.c.rev * 100) : null;
     const dOrg = (org != null && pOrg > 0) ? Math.round((org - pOrg) / pOrg * 100) : null;
     const cause = wCause(x);
-    return `<tr><td class="frz" style="font-family:ui-monospace,monospace">${esc(x.r.asin)}</td>`
+    return `<tr><td class="frz" style="font-family:ui-monospace,monospace">${wAsinHtml(x.r.asin)}</td>`
       + `<td title="${esc(x.r.title)}">${esc(x.r.title.slice(0, 28)) || '<span class="muted">—</span>'}</td>`
       + `<td>${esc(wLabel(x.wk))}</td>`
       + `<td class="num">${money(x.c.rev)}</td><td class="num"><span class="muted">${money(x.p.rev)}</span></td>`
@@ -1541,6 +1568,8 @@ function openWeeklyLog(ix) {
 /* ---------- wiring ---------- */
 // Brand, Parent / Child, metric and weeks redraw at once.
 ['wBrand', 'wView', 'wMetric', 'wWeeks'].forEach(id => $(id).addEventListener('change', renderWeekly));
+// …and the parent ASIN filter, when the page has it.
+if ($('wParentF')) $('wParentF').addEventListener('change', renderWeekly);
 
 // The dates are taken exactly as picked. They used to be snapped onto whole weeks because that was
 // all the stored data could answer; now a range that is not whole weeks is answered day by day
@@ -1647,5 +1676,115 @@ $('wExport').onclick = () => {
   a.click();
   URL.revokeObjectURL(a.href);
 };
+
+/* THE PARENT ASIN FILTER (3 Dec 2026): one parent and its children only — in the grid, the range report, the alerts and the
+ * download — when the page has the select (#wParentF). Its list: the parents of the brand in view, biggest sellers first. */
+function wParentFill() {
+  const el = $('wParentF');
+  if (!el || typeof el.value !== 'string') return;
+  const brand = $('wBrand').value, cur = el.value || '';
+  const tot = {}, n = {};
+  Object.entries(WEEKLY.rows).forEach(([asin, r]) => {
+    if (brand !== 'ALL' && (r.brand || '') !== brand) return;
+    const p = wParentOf(asin);
+    tot[p] = (tot[p] || 0) + Object.values(r.weeks || {}).reduce((s, c) => s + (c.rev || 0), 0);
+    n[p] = (n[p] || 0) + 1;
+  });
+  const list = Object.keys(tot).sort((a, b) => tot[b] - tot[a] || a.localeCompare(b));
+  const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  el.innerHTML = '<option value="">All parent ASINs</option>' + list.map(p => `<option value="${esc(p)}"${p === cur ? ' selected' : ''}>${esc(p)}${n[p] > 1 ? ` · ${n[p]} ASINs` : ''}</option>`).join('');
+  el.value = list.includes(cur) ? cur : '';
+}
+
+/* EXCEL (3 Dec 2026, the page kit): PPC & Organic's "Download Excel" (#wXl, data-pkxl="weekly"), the page as it is on screen —
+ * the rows of the brand, view (parent / child), search and parent filter, biggest sellers first. Sheets: the weekly grid for the
+ * metric picked (ASIN, parent ASIN, SKU, title first, every week a number; Total / Avg as the grid works it out), every stored
+ * figure of those rows week by week, and the range report (its rows in its sort, all of them — the screen lists 300 — and its
+ * TOTAL row in the Summary). The sheet of the view on screen comes first. Summary totals: the card's latest week and the range
+ * report's TOTAL. Reads only: no figure on the page changes. */
+function wXlSpec() {
+  if (!Object.keys(WEEKLY.rows || {}).length) return null;
+  const nWeeks = Number($('wWeeks').value) || 13;
+  const weeks = (WEEKLY.weeks.length ? WEEKLY.weeks : wWeeksList(26)).slice(-nWeeks);
+  const mk = $('wMetric').value, M = W_METRIC[mk] || W_METRIC.sales;
+  const byParent = $('wView').value === 'parent', brand = $('wBrand').value;
+  const range = !!($('wModeRange') && $('wModeRange').classList.contains('on'));
+  const rows = wRows();
+  const typ = M.money ? 'money' : M.pct || M.split ? 'pct' : 'int';
+  const brandTxt = r => (r.brand ? BRAND_NAME[r.brand] || r.brand : 'Unassigned');
+  const today = sdToday(), wkEnd = w => { const e = sdShift(w, 6); return e > today ? today : e; };
+  // A row's product columns: the ASIN (a parent row: the parent's), its parent, its SKUs (a parent row: its children's), title.
+  const prod = r => ({ asin: r.asin, parent: byParent ? r.asin : (wParentOf(r.asin) !== r.asin ? wParentOf(r.asin) : ''), brand: r.brand,
+    sku: byParent ? [...new Set([].concat(...(r.asins || [r.asin]).map(wSkusOf)))] : wSkusOf(r.asin), title: r.title });
+  const kidCols = byParent ? [['Children', 'int', r => r.kids], ['Child ASINs', 'text', r => (r.asins || []).join(', ')]] : [];
+  // --- the grid: the metric, week by week, and its Total / Avg ---
+  const totOf = r => {
+    const vals = weeks.map(w => M.get(r.weeks[w] || {})).filter(v => v != null);
+    return !vals.length ? null : M.pct || M.split ? vals.reduce((s, v) => s + v, 0) / vals.length : vals.reduce((s, v) => s + v, 0);
+  };
+  const grid = pkSheet(`Weekly ${M.t}`, pkProdCols(prod).concat([['Brand', 'text', brandTxt]], kidCols, [[M.split ? 'Total / Avg (Ad %)' : 'Total / Avg', typ, totOf]],
+    weeks.map(w => [wLabel(w) + (wWeekDone(w) ? '' : ' (running)'), typ, r => M.get(r.weeks[w] || {})])), rows);
+  // --- every stored figure, week by week ---
+  const long = [].concat(...rows.map(r => weeks.map(w => ({ r, w, c: r.weeks[w] || {} }))));
+  const figs = pkSheet('Weekly figures', pkProdCols(x => prod(x.r)).concat([['Brand', 'text', x => brandTxt(x.r)], ['Week', 'text', x => wLabel(x.w)],
+    ['Week from', 'date', x => x.w], ['Week to', 'date', x => wkEnd(x.w)], ['Week finished', 'text', x => (wWeekDone(x.w) ? 'yes' : `no, ${wDaysIn(x.w)} of 7 days`)],
+    ['Units', 'int', x => x.c.u], ['Total sales', 'money', x => x.c.rev], ['Ad spend', 'money', x => x.c.spend], ['Ad sales', 'money', x => x.c.adSales],
+    ['Organic sales', 'money', x => W_METRIC.organic.get(x.c)], ['TACoS', 'pct', x => W_METRIC.tacos.get(x.c)], ['ACoS', 'pct', x => W_METRIC.acos.get(x.c)],
+    ['Ad %', 'pct', x => W_METRIC.split.get(x.c)], ['Clicks', 'int', x => x.c.clicks], ['Ad orders', 'int', x => x.c.adOrders], ['Sessions', 'int', x => x.c.sessions],
+    ['Page views', 'int', x => x.c.pv], ['CVR', 'pct', x => W_METRIC.cvr.get(x.c)]]), long);
+  // --- the card: the latest week shown, as renderWeeklyKpis adds it up ---
+  const last = weeks[weeks.length - 1], prev = weeks[weeks.length - 2];
+  const sum = (wk, f) => rows.reduce((s, r) => s + (f(r.weeks[wk] || {}) || 0), 0);
+  const sales = sum(last, c => c.rev), spend = sum(last, c => c.spend), adSales = sum(last, c => c.adSales), sess = sum(last, c => c.sessions), units = sum(last, c => c.u);
+  const pSales = prev ? sum(prev, c => c.rev) : 0;
+  const totals = [[`Latest week (${wLabel(last)}) · total sales`, sales, 'money'], [`Latest week · vs week before`, pSales ? (sales - pSales) / pSales * 100 : null, 'pct'],
+    ['Latest week · TACoS', sales ? spend / sales * 100 : null, 'pct'], ['Latest week · ad spend', spend, 'money'], ['Latest week · ACoS', adSales ? spend / adSales * 100 : null, 'pct'],
+    ['Latest week · organic share', sales ? (sales - adSales) / sales * 100 : null, 'pct'], ['Latest week · sessions', sess, 'int'], ['Latest week · CVR', sess ? units / sess * 100 : null, 'pct'],
+    ['Latest week · units', units, 'int'], [`Grid · ${M.t} · Total / Avg over the rows`, M.pct || M.split ? null : rows.reduce((s, r) => s + (totOf(r) || 0), 0), typ]];
+  // --- the range report, as last drawn ---
+  const R = W_RANGE_LAST, sheets = [grid, figs];
+  let rFrom = '', rTo = '';
+  if (R) {
+    const wk = R.plan.mode === 'week', K = R.plan.keys;
+    rFrom = K[0];
+    rTo = wk ? sdShift(K[K.length - 1], 6) : K[K.length - 1];
+    const x100 = v => (v == null ? null : v * 100), kidsOf = new Map(rows.map(x => [x.asin, x.asins || [x.asin]]));
+    const rp = r => ({ asin: r.asin, parent: R.byParent ? r.asin : (wParentOf(r.asin) !== r.asin ? wParentOf(r.asin) : ''), brand: r.brand, title: r.title,
+      sku: R.byParent ? [...new Set([].concat(...(kidsOf.get(r.asin) || [r.asin]).map(wSkusOf)))] : wSkusOf(r.asin) });
+    const rs = pkSheet('Range report', pkProdCols(rp).concat([['Brand', 'text', r => (r.brand ? BRAND_NAME[r.brand] || r.brand : 'Unassigned')]],
+      R.byParent ? [['Children', 'int', r => r.kids]] : [],
+      [['Units', 'int', r => r.units], ['Sales', 'money', r => r.sales], ['Ad Spend', 'money', r => r.adSpend], ['Budget Share %', 'pct', r => x100(r.budgetShare)],
+        ['Ad Sales', 'money', r => r.adSales], ['Organic Sales', 'money', r => r.organic], ['Organic %', 'pct', r => x100(r.organicShare)], ['ACOS', 'pct', r => x100(r.acos)],
+        ['TACOS', 'pct', r => x100(r.tacos)]],
+      wk ? [['Sessions', 'int', r => r.sessions], ['CVR', 'pct', r => x100(r.cvr)]] : [],
+      [['Sales, period before', 'money', r => r.prevSales], ['vs Prev %', 'pct', r => x100(r.vsPrev)]]), R.rows);
+    if (range) sheets.unshift(rs);
+    else sheets.push(rs);
+    const T = R.T;
+    totals.push(['Range report · rows', R.rows.length, 'int'], ['Range report · TOTAL units', T.units, 'int'], ['Range report · TOTAL sales', T.sales, 'money'],
+      ['Range report · TOTAL ad spend', R.anySpend ? T.spend : null, 'money'], ['Range report · TOTAL ad sales', R.anyAdSales ? T.adSales : null, 'money'],
+      ['Range report · TOTAL organic sales', R.tOrganic, 'money'], ['Range report · TOTAL organic %', R.tOrganic != null && T.sales > 0 ? R.tOrganic / T.sales * 100 : null, 'pct'],
+      ['Range report · TOTAL ACOS', R.anySpend && T.adSales > 0 ? T.spend / T.adSales * 100 : null, 'pct'], ['Range report · TOTAL TACOS', R.anySpend && T.sales > 0 ? T.spend / T.sales * 100 : null, 'pct'],
+      ['Range report · TOTAL sessions', wk && T.sessions ? T.sessions : null, 'int'], ['Range report · TOTAL CVR', wk && T.sessions ? T.units / T.sessions * 100 : null, 'pct'],
+      ['Range report · TOTAL vs Prev %', T.prev > 0 ? (T.sales - T.prev) / T.prev * 100 : null, 'pct']);
+  }
+  const from = range && R ? rFrom : weeks[0], to = range && R ? rTo : wkEnd(last);
+  const pf = $('wParentF') ? String($('wParentF').value || '') : '';
+  const sources = [['Weekly sales (Orders workbooks)', WEEKLY.at || ''], ['Weekly ad figures', WEEKLY.adAt || ''], ['Daily figures', WDAY.at ? `${WDAY.at}, from ${WDAY.from || '—'}` : '']]
+    .concat(Object.entries(WEEKLY.nAt || {}).map(([k, v]) => [`Nightly run · ${k}`, v || '']));
+  return {
+    page: 'PPC & Organic', brand: brand === 'ALL' ? 'All' : BRAND_NAME[brand] || brand, from, to,
+    winNote: range && R ? `the range report: ${R.plan.keys.length} ${R.plan.mode}${R.plan.keys.length === 1 ? '' : 's'}${R.plan.prev.length ? `, compared with the ${R.plan.prev.length} before` : ''} · the grid: the last ${weeks.length} weeks (Sun–Sat)`
+      : `the last ${weeks.length} weeks (Sun–Sat)${wWeekDone(last) ? '' : `, the last still running (${wDaysIn(last)} of 7 days)`}${R ? ` · the range report: ${rFrom} to ${rTo}` : ''}`,
+    sources,
+    filters: [['Brand', brand === 'ALL' ? 'All' : BRAND_NAME[brand] || brand], ['View', byParent ? 'Parent' : 'Child (ASIN)'], ['Metric', M.t], ['Weeks', String(weeks.length)],
+      ['Search', $('wFilter').value.trim()], ['Parent ASIN', pf], ['Shown', range ? 'Range report' : 'Weekly grid'],
+      ['Range report dates', R ? `${R.plan.lo} to ${R.plan.hi}` : ''], ['Range report sort', R ? `${W_RANGE_SORT.k} ${W_RANGE_SORT.dir < 0 ? 'high to low' : 'low to high'}` : '']],
+    totals,
+    note: R && R.rows.length > 300 ? `The range report on screen lists the first 300 of its ${R.rows.length} rows; the file has every one.` : '',
+    sheets,
+  };
+}
+if (typeof pkExportReg === 'function') pkExportReg('weekly', wXlSpec);
 
 

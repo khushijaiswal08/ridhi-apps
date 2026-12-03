@@ -8002,6 +8002,7 @@
   .pk-own li{padding:6px 0;border-bottom:1px dashed var(--line)}
   .pk-own li:last-child{border-bottom:0}
   .pk-own label{cursor:pointer}
+  .pk-own input[type="checkbox"],.pk-ck input[type="checkbox"]{width:16px;height:16px;padding:0;margin:0 6px 0 0;vertical-align:middle;accent-color:var(--brand)}
   .pk-rowsnote{margin:0 0 8px;font-size:12px}
   .pk-fixed{display:block;font-size:12px}
   table.pk-adv{width:100%;font-size:12.5px}

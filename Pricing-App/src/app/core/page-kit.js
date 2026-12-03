@@ -223,14 +223,15 @@ function pkRecentSpan(b) {
 }
 /**
  * The rows of "Where it runs". spec: { brand, asins: [...] } for a product, or { brand, cids: [...] } for campaigns, plus
- * optional stock: 'out' | 'back' | '' and paused: Set of 'ag|sku' Sellora paused for stock. Each row: { cid, cn, cpSt, ag, agn,
+ * optional stock: 'out' | 'back' | '' and paused: Set of 'ag|sku' Sellora paused for stock, and a page's own stores in place of
+ * the caches (pack: its advertised-product rows, ent: its campaign / ad group record — a demo's). Each row: { cid, cn, cpSt, ag, agn,
  * agSt, sku, asin, own: { label, st }, bid, budget, w (window figures), d7 (7-day figures or null), d7Why, act (pkRightAction) }.
  * Product rows read the advertised-product report (adGroup cache, its own window); the last 7 days exist per ad group only
  * (search terms), so a product's 7 days are shown where its ad group advertises nothing else — else "—", and why.
  */
 function pkWhereRows(spec) {
-  const b = spec.brand, E = pkEnt(b), cp = (E && E.cp) || {}, agE = (E && E.ag) || {};
-  const pack = pkAgPack(b);
+  const b = spec.brand, E = spec.ent || pkEnt(b), cp = (E && E.cp) || {}, agE = (E && E.ag) || {};
+  const pack = spec.pack || pkAgPack(b);
   const rows = (pack && pack.rows) || [], rec = pkRecentByAg(b);
   const agAsins = new Map();
   rows.forEach(r => { const s = agAsins.get(r.ag) || agAsins.set(r.ag, new Set()).get(r.ag); s.add(String(r.a || '').toUpperCase()); });
@@ -366,8 +367,8 @@ function pkHistoryHtml(f, emptyText) {
 }
 // The ASINs some campaigns advertise (the adGroup cache), each with its spend and ad sales there in the window and, from
 // PPC & Organic's daily figures when they are loaded, the product's last 7 days (all its campaigns).
-function pkAdvertised(b, cids) {
-  const rows = ((pkAgPack(b) || {}).rows || []).filter(r => cids.includes(String(r.cid)));
+function pkAdvertised(b, cids, pack) {
+  const rows = ((pack || pkAgPack(b) || {}).rows || []).filter(r => cids.includes(String(r.cid)));
   const by = new Map();
   rows.forEach(r => { const a = String(r.a || '').toUpperCase(); const x = by.get(a) || by.set(a, { asin: a, skus: new Set(), sp: 0, s: 0 }).get(a); if (r.sku) x.skus.add(r.sku); x.sp += Number(r.sp) || 0; x.s += Number(r.s) || 0; });
   return [...by.values()].map(x => Object.assign(x, { skus: [...x.skus], d7: pkProduct7(x.asin) })).sort((p, q) => q.sp - p.sp);
@@ -383,8 +384,8 @@ function pkProduct7(a) {
     return out.n ? out : null;
   } catch (e) { return null; }
 }
-function pkAdvertisedHtml(b, cids, winLabel) {
-  const list = pkAdvertised(b, cids);
+function pkAdvertisedHtml(b, cids, winLabel, pack) {
+  const list = pkAdvertised(b, cids, pack);
   if (!list.length) return pkEmpty('No advertised product read for this campaign.', 'The products come from the advertised-product report (Search Term Analysis loads it).');
   return `<table class="xl pk-adv"><thead><tr><th>Advertised ASIN</th><th class="num">Spend <small>${pkEsc(winLabel || 'window')}</small></th><th class="num">Ad sales <small>${pkEsc(winLabel || 'window')}</small></th><th class="num">Spend <small>7 d, all its campaigns</small></th><th class="num">Ad sales <small>7 d</small></th></tr></thead><tbody>`
     + list.map(x => `<tr><td>${pkProduct(x.asin, x.skus, typeof staTitle === 'function' ? staTitle(x.asin) : '', '', { small: true })}</td><td class="num">${pkMoney(x.sp)}</td><td class="num">${pkMoney(x.s)}</td>`
@@ -410,7 +411,7 @@ function pkRecOpen(o) {
     review: o.review || (l => pkReviewItems(l.map(c => c.item).filter(Boolean))),
     bulk: o.bulk || (l => pkBulkItems(l.map(c => c.item).filter(Boolean), o.reason)),
     changed: () => pkDrawerSet('act', pkRecActHtml(id)) });
-  const where = pkWhereHtml(rows, { id, win: o.win, d7: o.d7, bidH: o.bidH, empty: o.whereEmpty }) + (o.advertised ? `<h5 class="pk-h5">Advertised ASINs</h5>${pkAdvertisedHtml(o.brand, o.advertised, o.winShort)}` : '');
+  const where = pkWhereHtml(rows, { id, win: o.win, d7: o.d7, bidH: o.bidH, empty: o.whereEmpty }) + (o.advertised ? `<h5 class="pk-h5">Advertised ASINs</h5>${pkAdvertisedHtml(o.brand, o.advertised, o.winShort, o.where && o.where.pack)}` : '');
   pkDrawerOpen({ key: o.key, title: o.title, sub: o.sub, head: o.head, why: o.why, act: pkRecActHtml(id), where, numbers: o.numbers, product: o.product, history: o.history,
     titles: o.titles, onClose: () => { delete PK_REC[id]; delete PK.acts[id]; delete PK.where[id]; } });
   return id;
@@ -682,7 +683,8 @@ function pkXlsxBook(sheets) {
     const t = v0 && typeof v0 === 'object' && !Array.isArray(v0) ? v0.t || t0 : t0, v = v0 && typeof v0 === 'object' && !Array.isArray(v0) ? v0.v : v0;
     if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '';
     if (t === 'date') { const d = pkXlDate(v); return d == null ? `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${lcXml(v)}</t></is></c>` : `<c r="${ref}" s="6"><v>${d}</v></c>`; }
-    if (TS[t] && pkHas(v)) return `<c r="${ref}" s="${TS[t]}"><v>${t === 'pct' ? parseFloat((Number(v) / 100).toPrecision(12)) : Number(v)}</v></c>`;
+    // money is stored to the cent (as shown), a % as Excel's fraction, a count or a number as it is
+    if (TS[t] && pkHas(v)) return `<c r="${ref}" s="${TS[t]}"><v>${t === 'pct' ? parseFloat((Number(v) / 100).toPrecision(12)) : t === 'money' ? Math.round(Number(v) * 100 + (Number(v) < 0 ? -1e-7 : 1e-7)) / 100 : Number(v)}</v></c>`;
     return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${lcXml(String(v))}</t></is></c>`;
   };
   const widths = sh => sh.cols.map((c, j) => {
@@ -788,6 +790,44 @@ function pkExportBook(spec) {
   if (spec.demo) S.unshift(['DEMO', 'Demo data: made up to show the page, not your account']);
   const name = ['Sellora', pkFilePart(spec.page), spec.demo ? 'DEMO' : '', pkFilePart(spec.brand || 'All'), spec.from || '', spec.to || (spec.from ? '' : today)].filter(Boolean).join('_') + '.xlsx';
   return { name, sheets: [{ name: 'Summary', cols: [{ h: 'What', t: 'text' }, { h: 'Value', t: 'text' }], rows: S, filter: false }].concat(sheets) };
+}
+/* ---------- a page's rows as a typed sheet (stage 3): product columns first, numbers as numbers ---------- */
+// cols: [[heading, type, get(x, i)]] — type money · pct (points, 12.5 = 12.5%) · int · num · date ('YYYY-MM-DD' or ms) ·
+// text. A value that does not exist is null (an empty cell), never 0.
+function pkSheet(name, cols, list) {
+  return { name, cols: cols.map(c => ({ h: c[0], t: c[1] || 'text' })),
+    rows: (list || []).map((x, i) => cols.map(c => { const v = c[2](x, i); return v === undefined || v === '' ? null : v; })) };
+}
+// A product's parent ASIN from whichever cache knows it (Search Term Analysis's adGroup cache, PPC & Organic's weekly rows);
+// '' for a stand-alone listing or when none knows it.
+function pkParent(asin, b) {
+  const a = String(asin || '').toUpperCase();
+  if (!a) return '';
+  try {
+    const packs = typeof ST !== 'undefined' && ST.ag ? (b ? [ST.ag[b]] : Object.values(ST.ag)) : [];
+    for (const p of packs) { const v = p && p.parent && p.parent[a]; if (v) return String(v).toUpperCase(); }
+  } catch (e) { /* not loaded */ }
+  try { const w = typeof WEEKLY !== 'undefined' && WEEKLY.rows && WEEKLY.rows[a]; if (w && w.parent && w.parent !== a) return String(w.parent).toUpperCase(); } catch (e) { /* not loaded */ }
+  try { const v = typeof wParentOf === 'function' ? wParentOf(a) : ''; if (v && String(v).toUpperCase() !== a) return String(v).toUpperCase(); } catch (e) { /* not loaded */ }
+  return '';
+}
+// A product's SKUs from the adGroup cache (its product ads); [] when none is known (another seller's ASIN, or not loaded).
+function pkSkusOf(asin, b) {
+  const a = String(asin || '').toUpperCase(), out = new Set();
+  if (!a) return [];
+  try {
+    const packs = typeof ST !== 'undefined' && ST.ag ? (b ? [ST.ag[b]] : Object.values(ST.ag)) : [];
+    packs.forEach(p => ((p && p.rows) || []).forEach(r => { if (r.sku && String(r.a || '').toUpperCase() === a) out.add(r.sku); }));
+  } catch (e) { /* not loaded */ }
+  return [...out];
+}
+// The four columns a product row starts with: ASIN, parent ASIN, SKU, title. get(x) → { asin, parent?, sku (or [skus]), title?, brand? }.
+function pkProdCols(get) {
+  const g = x => get(x) || {};
+  return [['ASIN', 'text', x => String(g(x).asin || '').toUpperCase() || null],
+    ['Parent ASIN', 'text', x => { const p = g(x); return String(p.parent || pkParent(p.asin, p.brand) || '').toUpperCase() || null; }],
+    ['SKU', 'text', x => { const s = g(x).sku; return (Array.isArray(s) ? s.filter(Boolean).join(', ') : s) || null; }],
+    ['Title', 'text', x => { const p = g(x); return p.title || (typeof staTitle === 'function' && p.asin ? staTitle(String(p.asin).toLowerCase()) || staTitle(p.asin) : '') || null; }]];
 }
 function pkExport(spec) {
   const book = pkExportBook(spec);

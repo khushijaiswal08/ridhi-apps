@@ -320,6 +320,8 @@ const ADSH = (() => {
       return { c: [esc(r.name || r.cid)].concat(figs, stockCells(s)), t: tint(s), k: r.brand + '|' + r.cid, d: r };
     };
     const sum = (list, f) => list.reduce((t, r) => t + (f(r) || 0), 0);
+    // A product's ASIN, linked to its Amazon page (the page kit's link; plain text where the kit is not loaded).
+    const asinCell = a => (a && typeof pkAsinLink === 'function' ? pkAsinLink(a) : esc(a || ''));
     const stockHead = ['FBA stock', 'Days left'];
     // [key, $] pairs → { key: $ added up }: the money of a suggestion per campaign, for Money at stake.
     const perMap = pairs => {
@@ -443,7 +445,7 @@ const ADSH = (() => {
           money: { v: sales, l: 'their ad sales, 30 days', kind: 'risk' },
           kv: [['Their ad sales', dollars(sales)], ['Their ad orders', cnt(oos.reduce((t, r) => t + r.o, 0))], stockKv],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Ad spend', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6],
-            n: oos.length, rows: oos.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), esc(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp), cnt(r.o), dollars(r.s)],
+            n: oos.length, rows: oos.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp), cnt(r.o), dollars(r.s)],
               t: 'adh-k0', k: [...r.ks].join(','), d: r })),
             tot: ['Total', '', '', '0', dollars(sum(oos, r => r.sp)), cnt(sum(oos, r => r.o)), dollars(sales)] },
           how: 'An ad that is running (ad, ad group and campaign all enabled) and sold in the 30 days, on a SKU whose FBA stock is 0.' + stockHow,
@@ -462,13 +464,13 @@ const ADSH = (() => {
           why: 'Ads speed up the sales of a SKU that is about to run out. Slowing them a little keeps it on sale until the next shipment arrives.',
           money: { v: null, l: 'fewest days left', text: top.days + ' ' + plural(top.days, 'day'), kind: 'plain' },
           kv: [['Fewest days left', String(top.days)], ['Their ad sales', dollars(low.reduce((t, r) => t + r.s, 0))], stockKv],
-          ev: { head: ['SKU', 'Campaign', 'FBA stock', 'Units a day', 'Days left', 'Ad orders', 'Ad sales'], num: [2, 3, 4, 5, 6],
+          ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Units a day', 'Days left', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
             n: low.length, rows: low.slice(0, EV_CAP).map(r => {
               const pd = r.a ? (beOf(r.a) || {}).perDay : null;
-              return { c: [esc(r.sku), esc([...r.camps].join(', ')), cnt(r.stock), pd ? pd.toFixed(1) : '—', String(r.days), cnt(r.o), dollars(r.s)],
+              return { c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), cnt(r.stock), pd ? pd.toFixed(1) : '—', String(r.days), cnt(r.o), dollars(r.s)],
                 t: tint({ st: r.stock, days: r.exact }), k: [...r.ks].join(','), d: r };
             }),
-            tot: ['Total', '', cnt(sum(low, r => r.stock)), '', '', cnt(sum(low, r => r.o)), dollars(sum(low, r => r.s))] },
+            tot: ['Total', '', '', cnt(sum(low, r => r.stock)), '', '', cnt(sum(low, r => r.o)), dollars(sum(low, r => r.s))] },
           how: `FBA stock ÷ units a day over the product's last four finished weeks (about the last month's pace), under ${LOW_COVER} days, on a running ad that sold in the 30 days.${stockHow}`,
           src: ['ADS', 'STOCK', 'DERIVED'] });
       }
@@ -530,7 +532,7 @@ const ADSH = (() => {
           per: perOf(list),
           kv: [['SKUs', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)]].concat(wLast ? [[`Last full week (${wkTxt(wLast)})`, dollars(wk)]] : []).concat([stockKv]),
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Ad spend', 'Last full week', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
-            n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), esc(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp),
+            n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp),
               r.wk == null ? '—' : dollars(r.wk), cnt(r.o), dollars(r.s)], t: 'adh-k0', k: Object.keys(r.per).join(','), d: r })),
             tot: ['Total', '', '', '0', dollars(sp), wLast ? dollars(wk) : '—', cnt(sum(list, r => r.o)), dollars(sum(list, r => r.s))] },
           how: 'Ads that are running (ad enabled) and spent in the 30 days, on a SKU whose FBA stock is 0'
@@ -563,7 +565,7 @@ const ADSH = (() => {
           per: perOf(list),
           kv: [['Listings', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)], ['Status read', saw ? esc(saw) : 'not known']],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'Amazon status', 'Ad spend', 'Last full week', 'Ad orders', 'Ad sales'], num: [4, 5, 6, 7],
-            n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), esc(r.a), esc([...r.camps].join(', ')), esc(r.amzSt), dollars(r.sp),
+            n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), esc(r.amzSt), dollars(r.sp),
               r.wk == null ? '—' : dollars(r.wk), cnt(r.o), dollars(r.s)], k: Object.keys(r.per).join(','), d: r })),
             tot: ['Total', '', '', '', dollars(sp), wLast ? dollars(sum(list, r => r.wk)) : '—', cnt(sum(list, r => r.o)), dollars(sum(list, r => r.s))] },
           how: `Ads that are running (ad enabled) and spent in the 30 days, on a SKU whose Amazon status is buyable but not discoverable — the rule Listing Health's "Suppressed from search" uses — as the Image Manager last read it${saw ? ` (${saw})` : ''}.`,
@@ -578,8 +580,10 @@ const ADSH = (() => {
         : weeklyOk ? 'the weekly figures have no ad spend yet' : 'the weekly sales could not be read');
     } else {
       // the campaigns each ASIN is advertised in over the 30 days, with its spend in each — for the names, the jump and the stake
-      const campsOf = {};
+      // (and each ASIN's SKUs among the ads, for the SKU column)
+      const campsOf = {}, skusOf = {};
       agRows.forEach(x => {
+        if (x.a && x.sku) (skusOf[x.a] || (skusOf[x.a] = new Set())).add(x.sku);
         if (!x.a || !(x.sp > 0)) return;
         const m = campsOf[x.brand + '|' + x.a] || (campsOf[x.brand + '|' + x.a] = {});
         m[x.brand + '|' + x.cid] = (m[x.brand + '|' + x.cid] || 0) + x.sp;
@@ -604,7 +608,7 @@ const ADSH = (() => {
           inv++;
           return;
         }
-        list.push({ a, brand: b, sp, rev, tacos: rev > 0 ? sp / rev * 100 : null, ks, per, ex: sp - rev });
+        list.push({ a, brand: b, sp, rev, tacos: rev > 0 ? sp / rev * 100 : null, ks, per, ex: sp - rev, skus: [...(skusOf[a] || [])] });
       });
       list.sort((p, q) => q.ex - p.ex);
       if (!list.length) out.push({ id: 'tacos', name: NAME_T, st: 'pass' });
@@ -626,10 +630,10 @@ const ADSH = (() => {
           money: { v: ex, l: 'ad spend beyond their sales, 4 weeks', kind: 'waste' },
           per: perMap(pairs),
           kv: [['Products', cnt(list.length)], ['Their ad spend', dollars(sp)], ['Their sales', dollars(rev)], ['Their TACoS', rev > 0 ? pct(sp / rev * 100) : '—']],
-          ev: { head: ['ASIN', 'Campaigns', 'Ad spend', 'Sales', 'TACoS', 'Above sales'], num: [2, 3, 4, 5], n: list.length,
-            rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.a), esc(camps(r)), dollars(r.sp), dollars(r.rev), r.tacos == null ? 'no sales' : pct(r.tacos), dollars(r.ex)],
+          ev: { head: ['ASIN', 'SKU', 'Campaigns', 'Ad spend', 'Sales', 'TACoS', 'Above sales'], num: [3, 4, 5, 6], n: list.length,
+            rows: list.slice(0, EV_CAP).map(r => ({ c: [asinCell(r.a), esc(r.skus.join(', ') || '—'), esc(camps(r)), dollars(r.sp), dollars(r.rev), r.tacos == null ? 'no sales' : pct(r.tacos), dollars(r.ex)],
               k: r.ks.join(',') || undefined, d: r })),
-            tot: ['Total', '', dollars(sp), dollars(rev), rev > 0 ? pct(sp / rev * 100) : '—', dollars(ex)] },
+            tot: ['Total', '', '', dollars(sp), dollars(rev), rev > 0 ? pct(sp / rev * 100) : '—', dollars(ex)] },
           how: `Each product's (ASIN's) ad spend and all its sales — ads and organic — over the four finished weeks ${w4Txt}, from the weekly store; listed when the spend is at least ${dollars(TACOS_MIN_SPEND)} and above the sales. "Above sales" is the spend beyond them. Launch, ranking and seasonal campaigns (by their names) are left out.`,
           src: ['WEEKLY', 'ADS', 'DERIVED'] });
       }
@@ -683,12 +687,12 @@ const ADSH = (() => {
           why: `${list.length === 1 ? 'It was' : 'They were'} bringing orders inside your ACoS range, and there is stock to sell.`,
           money: { v: sales, l: 'their ad sales, 30 days', kind: 'gain' },
           kv: [['Paused ads', cnt(list.length)], ['Their ad sales', dollars(sales)], ['Their orders', cnt(list.reduce((t, x) => t + x.o, 0))]],
-          ev: { head: ['SKU', 'Campaign', 'Status', 'Orders', 'Ad sales', 'ACoS'].concat(stockHead), num: [3, 4, 5, 6, 7],
+          ev: { head: ['SKU', 'ASIN', 'Campaign', 'Status', 'Orders', 'Ad sales', 'ACoS'].concat(stockHead), num: [4, 5, 6, 7, 8],
             n: list.length, rows: list.slice(0, EV_CAP).map(x => {
               const s = { sku: x.sku, st: stockOf(x), days: daysOf(x, stockOf(x)), n: 1 };
-              return { c: [esc(x.sku || x.a), esc(cname(x.brand, x.cid)), esc(where(x)), cnt(x.o), dollars(x.s), pct(x.sp / x.s * 100)].concat(stockCells(s)), t: tint(s), k: x.brand + '|' + x.cid, d: x };
+              return { c: [esc(x.sku || '—'), asinCell(x.a), esc(cname(x.brand, x.cid)), esc(where(x)), cnt(x.o), dollars(x.s), pct(x.sp / x.s * 100)].concat(stockCells(s)), t: tint(s), k: x.brand + '|' + x.cid, d: x };
             }),
-            tot: ['Total', '', '', cnt(sum(list, x => x.o)), dollars(sales), pct(sum(list, x => x.sp) / sales * 100), '', ''] },
+            tot: ['Total', '', '', '', cnt(sum(list, x => x.o)), dollars(sales), pct(sum(list, x => x.sp) / sales * 100), '', ''] },
           how: `Paused (not archived) ads with 3 or more orders in the 30 days at an ACoS of ${BAND.high}% or less, stock in hand and at least ${LOW_COVER} days of it.${stockHow}`,
           src: ['ADS', 'STOCK'], link: { tab: 'St', v: 'cp', t: 'Open Search Term Analysis · Campaign × product' } });
       }
@@ -722,6 +726,64 @@ const ADSH = (() => {
       const age = Math.round((new Date(sdToday() + 'T00:00:00Z') - new Date(built + 'T00:00:00Z')) / 864e5);
       if (age > STALE_DAYS) out.push({ id: 'fresh', st: 'note', text: `The 30-day ad figures were last built on ${dayTxt(built)} (${age} days ago), so these suggestions may be a little behind.` });
     }
+    /* EXCEL (3 Dec 2026, the page kit): each suggestion's sheet for the Overview's download, made only when the file is
+     * downloaded — its rows exactly as its table lists them, every figure a number, a product row starting with ASIN, parent
+     * ASIN, SKU and title, a campaign row with the campaign's state and what it advertises, and the action proposed for the
+     * row. [sheet name, columns, proposed action] per suggestion. */
+    const advOf = {};
+    agRows.forEach(x => {
+      const k = x.brand + '|' + x.cid, m = advOf[k] || (advOf[k] = { a: new Set(), s: new Set() });
+      if (x.a) m.a.add(String(x.a).toUpperCase());
+      if (x.sku) m.s.add(x.sku);
+    });
+    const xlAdv = (b, cid, w) => [...((advOf[b + '|' + cid] || {})[w] || [])].join(', ') || null;
+    const xlBrand = ['Brand', 'text', r => BRAND_NAME[r.d.brand] || r.d.brand || null];
+    const xlCamp = figs => [['Campaign', 'text', r => r.d.name || cname(r.d.brand, r.d.cid)], ['State', 'text', r => adshCpState(r.d)], xlBrand,
+      ['Campaign ID', 'text', r => adshId(r.d.cid)]].concat(figs, [
+      ['FBA stock (tightest SKU)', 'int', r => { const s = tight(r.d); return s ? s.st : null; }], ['Days left', 'int', r => adshDays(tight(r.d))],
+      ['Tightest SKU', 'text', r => (tight(r.d) || {}).sku || null],
+      ['Advertised ASINs', 'text', r => xlAdv(r.d.brand, r.d.cid, 'a')], ['Advertised SKUs', 'text', r => xlAdv(r.d.brand, r.d.cid, 's')]]);
+    const xlProd = (get, figs) => pkProdCols(r => get(r.d)).concat([xlBrand], figs);
+    const xlOne = d => ({ asin: d.a, sku: d.sku, brand: d.brand });
+    const xlCamps = ['Campaigns', 'text', r => [...r.d.camps].join(', ') || null];
+    const xlSales = [['Ad orders', 'int', r => r.d.o], ['Ad sales', 'money', r => r.d.s]];
+    const XL = {
+      lower: ['Lower bids', () => xlCamp([['ACoS', 'pct', r => r.d.acos], ['Spend', 'money', r => r.d.sp], ['Ad sales', 'money', r => r.d.s],
+        ['Orders', 'int', r => Math.round(r.d.o)], ['Clicks', 'int', r => r.d.cl], [`Above ${BAND.high}%`, 'money', r => r.d.over]]),
+        r => `Lower bids 10–15%, then look again after a week (ACoS ${pct(r.d.acos)}, above the ${BAND.low}–${BAND.high}% range)`],
+      pause: ['Pause campaigns', () => xlCamp([['Clicks', 'int', r => r.d.cl], ['Spend', 'money', r => r.d.sp], ['Orders', 'int', r => r.d.o || 0], ['Ad sales', 'money', r => r.d.s || 0]]),
+        r => `Pause the campaign, or check its targets first (no order after ${cnt(r.d.cl)} clicks)`],
+      raise: ['Raise bids', () => xlCamp([['ACoS', 'pct', r => r.d.acos], ['Spend', 'money', r => r.d.sp], ['Ad sales', 'money', r => r.d.s],
+        ['Orders', 'int', r => Math.round(r.d.o)], ['Clicks', 'int', r => r.d.cl]]),
+        r => `Raise bids about 10%, then look again after a week (ACoS ${pct(r.d.acos)}, under ${BAND.low}%)`],
+      burn: ['No-sale search terms', () => [['Search term', 'text', r => r.d.t], xlBrand, ['Campaign', 'text', r => cname(r.d.brand, r.d.cid)], ['Campaign ID', 'text', r => adshId(r.d.cid)],
+        ['Clicks', 'int', r => r.d.c], ['Spend', 'money', r => r.d.sp], ['Orders', 'int', r => r.d.o || 0], ['Advertised ASINs (the campaign\'s)', 'text', r => xlAdv(r.d.brand, r.d.cid, 'a')]],
+        r => `Add "${r.d.t}" as a negative in ${cname(r.d.brand, r.d.cid)}`],
+      oos: ['Restock - out of stock', () => xlProd(xlOne, [xlCamps, ['FBA stock', 'int', () => 0], ['Ad spend', 'money', r => r.d.sp]].concat(xlSales)),
+        r => `Restock ${r.d.sku}: its FBA stock is 0`],
+      low: ['Restock - running low', () => xlProd(xlOne, [xlCamps, ['FBA stock', 'int', r => r.d.stock],
+        ['Units a day', 'num', r => { const p = r.d.a ? beOf(r.d.a) : null; return p && p.perDay ? Math.round(p.perDay * 10) / 10 : null; }], ['Days left', 'int', r => r.d.days]].concat(xlSales)),
+        r => `Send more stock soon, and ease its bids until it lands (about ${r.d.days} ${plural(r.d.days, 'day')} left)`],
+      oosSpend: ['Out of stock, still spending', () => xlProd(xlOne, [xlCamps, ['FBA stock', 'int', () => 0], ['Ad spend', 'money', r => r.d.sp],
+        ['Last full week', 'money', r => r.d.wk]].concat(xlSales)),
+        r => `Pause the ads of ${r.d.sku} until it is back in stock`],
+      sup: ['Out of search, still spending', () => xlProd(xlOne, [xlCamps, ['Amazon status', 'text', r => r.d.amzSt], ['Ad spend', 'money', r => r.d.sp],
+        ['Last full week', 'money', r => r.d.wk]].concat(xlSales)),
+        () => 'Fix the listing: Amazon shows it buyable but not in search (Listing Errors says what to fix)'],
+      tacos: ['Ad spend above sales', () => xlProd(d => ({ asin: d.a, sku: d.skus, brand: d.brand }), [
+        ['Campaigns', 'text', r => [...new Set(r.d.ks.map(k => cname(k.split('|')[0], k.split('|').slice(1).join('|'))))].join(', ') || null],
+        ['Ad spend', 'money', r => r.d.sp], ['Sales', 'money', r => r.d.rev], ['TACoS', 'pct', r => r.d.tacos], ['Above sales', 'money', r => r.d.ex]]),
+        () => 'Lower its bids, or pause its weakest targets: its ads cost more than all its sales'],
+      resume: ['Turn back on', () => xlProd(xlOne, [['Campaign', 'text', r => cname(r.d.brand, r.d.cid)], ['Campaign ID', 'text', r => adshId(r.d.cid)],
+        ['Status', 'text', r => (CP_STATE[r.d.st] || {}).t || 'Paused'], ['Orders', 'int', r => r.d.o], ['Ad sales', 'money', r => r.d.s], ['Ad spend', 'money', r => r.d.sp],
+        ['ACoS', 'pct', r => (r.d.s > 0 ? r.d.sp / r.d.s * 100 : null)], ['Clicks', 'int', r => r.d.c], ['FBA stock', 'int', r => stockOf(r.d)],
+        ['Days left', 'int', r => adshDays({ st: stockOf(r.d), days: daysOf(r.d, stockOf(r.d)) })]]),
+        r => `Turn the ad back on in ${cname(r.d.brand, r.d.cid)}`],
+    };
+    out.forEach(f => {
+      const x = f.st === 'found' && f.ev && f.ev.rows ? XL[f.id] : null;
+      if (x) f.xl = () => ({ name: x[0], cols: x[1]().concat([['Proposed action', 'text', x[2]]]) });
+    });
     return out;
   }
 
@@ -1142,6 +1204,8 @@ const ADSH = (() => {
         drOpen(fid, i);
         return;
       }
+      // an ASIN's link opens Amazon in a new tab, and nothing else
+      if (e.target.closest('a[href]')) return;
       const tr = e.target.closest('tr[data-k]');
       if (tr && el.contains(tr)) {
         goRow(tr);
@@ -1218,5 +1282,129 @@ const ADSH = (() => {
     });
   }
 
-  return { draw, warmUp, stockInfo, tint, drOpen, list: () => HS.list || [], stockReady: () => (HS.src.stock === 'ready' && HS.stock ? 1 : 0) };
+  /* EXCEL (3 Dec 2026, the page kit): what the Overview's download reads from the bar — one sheet per suggestion, in the order
+   * the bar lists them (its rows exactly as its table, the action proposed per row), the money they name, the 30 days they
+   * cover and the day each source they read reaches. Reads only. */
+  function xlBook() {
+    const found = (HS.list || []).filter(x => x.st === 'found')
+      .sort((p, q) => SEV[p.sev].r - SEV[q.sev].r || Math.abs(q.money.v || 0) - Math.abs(p.money.v || 0));
+    const sheets = found.filter(f => f.xl).map(f => { const x = f.xl(); return Object.assign(pkSheet(x.name, x.cols, f.ev.rows), { fid: f.id }); });
+    let c = null;
+    try { c = ADSX.state(); } catch (e) { c = null; }
+    const brands = c ? c.brands : [];
+    const tp = brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
+    const built = c ? [String(c.at || '').slice(0, 10), String(HS.at || '').slice(0, 10)].filter(Boolean).sort()[0] : '';
+    const ymd = d => (d instanceof Date && !isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '');
+    const st = brands.map(b => HS.stockAt && HS.stockAt[b]).filter(d => d instanceof Date && !isNaN(d.getTime())).sort((p, q) => p - q)[0];
+    const am = brands.map(b => HS.amzAt && HS.amzAt[b]).filter(Boolean).sort((p, q) => p - q)[0];
+    const F = staFig();
+    return { found, sheets, checks: (HS.list || []).filter(x => x.st !== 'note').length, passed: (HS.list || []).filter(x => x.st === 'pass').length,
+      stake: stakeOf(found), sta: F && F.n ? F.n : null, win: tp && tp.from ? { from: tp.from, to: tp.to } : null,
+      sources: [['30-day campaign & search-term figures', built ? `built ${built}${tp && tp.from ? ` · ${tp.from} to ${tp.to}` : ''}` : ''],
+        ['FBA stock (Listing Health)', ymd(st)], ['Amazon listing status (Image Manager)', am ? ymd(new Date(am)) : ''],
+        ['Weekly figures (Ad spend above sales)', HS.w4 ? `${HS.w4.txt}, to ${HS.w4.end}` : '']] };
+  }
+
+  return { draw, warmUp, stockInfo, tint, drOpen, list: () => HS.list || [], stockReady: () => (HS.src.stock === 'ready' && HS.stock ? 1 : 0), xl: xlBook };
 })();
+
+/* EXCEL (3 Dec 2026, the page kit): the Overview's "Download Excel" (#tXl, data-pkxl="trends"), the page as it is on screen.
+ * Sheets: the periods of the metrics table and the chart (one row per period, every metric a number; an ad figure is empty for
+ * a period without ad figures on every day, where the table shows a dash); Campaign performance (every campaign of the filter
+ * on screen, biggest spend first — the screen lists 8 until "Show all" — with its state, verdict, stock and advertised ASINs);
+ * each campaign's products (ASIN first); one sheet per Recommendation suggestion, with the action it proposes per row.
+ * Summary: the brand, the window with its dates, the day each source reaches, the filters, the metrics table's Total / Avg
+ * (the KPI card's figures), the campaigns' totals and the money at stake. Reads only: no figure on the page changes. */
+// A campaign's state: Amazon's (the campaign record) where read, else from its ads' letters (any ad live → Enabled).
+function adshCpState(d) {
+  const E = typeof pkEnt === 'function' ? pkEnt(d.brand) : null, rec = E && E.cp ? E.cp[d.cid] : null;
+  const s = rec && typeof pkState === 'function' ? pkState(rec[1]) : '';
+  if (s) return s[0].toUpperCase() + s.slice(1);
+  const all = d.st && d.st.size ? [...d.st] : [];
+  return !all.length || all.every(x => x === '?') ? null : d.st.has('E') ? 'Enabled' : all.every(x => x === 'A') ? 'Archived' : 'Paused';
+}
+// An id as text (null when there is none).
+function adshId(v) {
+  return v == null || v === '' ? null : String(v);
+}
+// Whole days of stock left, as the tables show them (0 when out; null when not known).
+function adshDays(s) {
+  return !s || s.st == null ? null : s.st <= 0 ? 0 : s.days == null ? null : Math.max(1, Math.floor(s.days));
+}
+function adshXlSpec() {
+  if (typeof TREND === 'undefined' || !TREND.d || !Object.keys(TREND.d).length) return null;
+  const S = tSeries(), keys = S.keys;
+  if (!keys.length) return null;
+  const bv = $('tBrand').value;
+  // --- the periods, and the Total / Avg column exactly as renderTrends works it out ---
+  const total = new Array(T_LEN).fill(0), adTot = new Array(T_LEN).fill(0);
+  keys.forEach(k => { for (let i = 0; i < T_LEN; i++) total[i] += S.agg[k][i]; });
+  const covered = keys.filter(k => S.adKnown[k]);
+  covered.forEach(k => { for (let i = 0; i < T_LEN; i++) adTot[i] += S.agg[k][i]; });
+  const adAny = covered.length > 0;
+  const start = k => (/^\d{4}-\d{2}-\d{2}$/.test(k) ? k : /^\d{4}-\d{2}$/.test(k) ? k + '-01'
+    : (([y, q]) => `${y}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01`)(k.split('-Q').map(Number)));
+  const per = keys.map(k => {
+    const f = start(k), t = tKeyEnd(k);
+    return { k, v: S.agg[k], ad: !!S.adKnown[k], from: S.from && S.from > f ? S.from : f, to: S.to && S.to < t ? S.to : t };
+  });
+  const typ = row => (row.money || row.money2 ? 'money' : row.pct ? 'pct' : row.dec ? 'num' : 'int');
+  const sheets = [pkSheet('Periods', [['Period', 'text', x => tPeriodLabel(x.k)], ['From', 'date', x => x.from], ['To', 'date', x => x.to],
+    ['Ad figures on every day', 'text', x => (x.ad ? 'yes' : 'no')]].concat(T_ROWS.map(row => [row.t, typ(row), x => (row.ad && !x.ad ? null : row.get(x.v))])), per)];
+  const totals = T_ROWS.map(row => [`${row.t} · Total / Avg`, row.ad ? (adAny ? row.get(adTot) : null) : row.get(total), typ(row)]);
+  // --- Campaign performance and its products ---
+  let X = null;
+  try { X = ADSX.xlCamp(); } catch (e) { X = null; }
+  const camps = X && X.st === 'ready' ? X.rows : [];
+  const stOf = (b, sku, a) => { try { return sku ? ADSH.stockInfo(b, sku, a) : null; } catch (e) { return null; } };
+  const brandOf = b => BRAND_NAME[b] || b;
+  const uniq = list => [...new Set(list.filter(Boolean))].join(', ') || null;
+  if (X && X.st === 'ready') {
+    sheets.push(pkSheet('Campaign performance', [['Campaign', 'text', r => r.name || r.cid], ['State', 'text', adshCpState], ['Brand', 'text', r => brandOf(r.brand)],
+      ['Campaign ID', 'text', r => adshId(r.cid)], ['Verdict', 'text', r => X.verdict(r).t], ['ACoS', 'pct', r => r.acos], ['Spend', 'money', r => r.sp],
+      ['Ad sales', 'money', r => r.s], ['Orders', 'int', r => Math.round(r.o)], ['Clicks', 'int', r => r.cl], ['CPC', 'money', r => (r.cl > 0 ? r.sp / r.cl : null)],
+      ['CVR', 'pct', r => (r.cl > 0 ? r.o / r.cl * 100 : null)], ['Target ACoS', 'pct', r => (r.be != null && r.be > 0 ? r.tgt : null)],
+      ['Break-even ACoS', 'pct', r => (r.be != null && r.be > 0 ? r.be : null)], ['Left after ads', 'money', r => r.profit],
+      ['Launch, ranking or seasonal', 'text', r => (r.invest ? 'yes' : null)], ['Products', 'int', r => r.prods.length], ['Products with a unit cost', 'int', r => r.nCost],
+      ['FBA stock (tightest SKU)', 'int', r => { const s = X.stock(r); return s ? s.st : null; }], ['Days left', 'int', r => adshDays(X.stock(r))],
+      ['Tightest SKU', 'text', r => (X.stock(r) || {}).sku || null], ['Advertised ASINs', 'text', r => uniq(r.prods.map(p => String(p.a || '').toUpperCase()))],
+      ['Advertised SKUs', 'text', r => uniq(r.prods.map(p => p.sku))]], camps));
+    const adTxt = st => (st.has('E') ? 'Running' : st.size && [...st].every(x => x === 'A') ? 'Archived' : st.size && ![...st].every(x => x === '?') ? 'Paused' : null);
+    const prods = [].concat(...camps.map(r => r.prods.map(p => ({ r, p, s: p.sku ? stOf(r.brand, p.sku, p.a) : null }))));
+    sheets.push(pkSheet('Campaign products', pkProdCols(x => ({ asin: x.p.a, sku: x.p.sku, brand: x.r.brand })).concat([
+      ['Brand', 'text', x => brandOf(x.r.brand)], ['Campaign', 'text', x => x.r.name || x.r.cid], ['Campaign ID', 'text', x => adshId(x.r.cid)], ['Ad', 'text', x => adTxt(x.p.st)],
+      ['Spend', 'money', x => x.p.sp], ['Ad sales', 'money', x => x.p.s], ['Orders', 'int', x => Math.round(x.p.o)], ['Clicks', 'int', x => x.p.cl],
+      ['ACoS', 'pct', x => (x.p.s > 0 ? x.p.sp / x.p.s * 100 : null)], ['FBA stock', 'int', x => (x.s ? x.s.st : null)], ['Days left', 'int', x => adshDays(x.s)]]), prods));
+    const sp = camps.reduce((t, r) => t + r.sp, 0), s = camps.reduce((t, r) => t + r.s, 0);
+    totals.push(['Campaign performance · campaigns', camps.length, 'int'], ['Campaign performance · spend, 30 days', sp, 'money'],
+      ['Campaign performance · ad sales, 30 days', s, 'money'], ['Campaign performance · orders, 30 days', Math.round(camps.reduce((t, r) => t + r.o, 0)), 'int'],
+      ['Campaign performance · ACoS, 30 days', s > 0 ? sp / s * 100 : null, 'pct']);
+  }
+  // --- Recommendation: one sheet per suggestion ---
+  let R = null;
+  try { R = ADSH.xl(); } catch (e) { R = null; }
+  if (R) {
+    R.sheets.forEach(sh => sheets.push(sh));
+    totals.push(['Recommendation · suggestions', R.found.length, 'int'], ['Recommendation · checks passed', R.passed, 'int']);
+    R.found.forEach(f => { if (f.money && f.money.v != null) totals.push([`Recommendation · ${f.title} · ${f.money.l}`, f.money.v, 'money']); });
+    if (R.found.length) totals.push(['Money named by the suggestions (each campaign once)', R.stake.lo, 'money'], ['Money named by the suggestions (every suggestion added up)', R.stake.hi, 'money']);
+    if (R.sta) totals.push([`Money at stake · Search Term Analysis (${R.sta.win}${R.sta.from ? `, ${R.sta.from} to ${R.sta.to}` : ''})`, R.sta.stake, 'money']);
+  }
+  const from = per[0].from, to = per[per.length - 1].to;
+  const adNote = !TREND.adFrom ? 'no ad figures pulled yet' : covered.length === keys.length ? `ad figures ${TREND.adFrom} to ${TREND.adTo}`
+    : covered.length ? `ad figures over ${covered.length} of ${keys.length} ${T_GRAN}s (to ${TREND.adTo}): the ad totals cover those` : `no ad figures in this stretch (they cover ${TREND.adFrom} to ${TREND.adTo})`;
+  return {
+    page: 'Ads Overview', brand: bv === 'ALL' ? 'All' : brandOf(bv), from, to,
+    winNote: `${tSpanName(keys.length)}, by ${T_GRAN} · ${adNote} · Campaign performance and Recommendation: the nightly 30 days${R && R.win ? ` (${R.win.from} to ${R.win.to})` : ''}`,
+    sources: [['Sales (daily store)', TREND.at || ''], ['Ad figures (daily store)', TREND.adFrom ? `${TREND.adFrom} to ${TREND.adTo}` : ''],
+      ['Campaign figures (30 days)', X ? X.at : '']].concat(R ? R.sources : []),
+    filters: [['Brand', BRAND_NAME[bv] || 'Both brands'], ['Period', T_GRAN], ['Stretch', tSpanName(keys.length)],
+      ['Campaign performance', X && X.only ? `only the ${camps.length} campaigns from ${X.only}` : '']],
+    totals,
+    note: (X && X.st === 'ready' && X.shown < camps.length ? `Campaign performance lists ${X.shown} of these ${camps.length} campaigns until "Show all"; the file has every one. ` : '')
+      + (X && X.st !== 'ready' ? `Campaign performance is not in the file: its figures are ${X.st === 'failed' ? 'not available' : 'still loading'}. ` : '')
+      + 'Periods: an ad figure is empty for a period without ad figures on every day (a dash on the page).',
+    sheets,
+  };
+}
+if (typeof pkExportReg === 'function') pkExportReg('trends', adshXlSpec);

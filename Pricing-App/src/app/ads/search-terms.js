@@ -1628,9 +1628,11 @@ function staPass() {
   const q = $('stFilter').value.trim().toLowerCase();
   const minSp = Number($('stMinSpend').value) || 0;
   const fMt = $('stFMt').value, fCt = $('stFCt').value, fV = $('stFV').value, fTag = $('stFTag').value;
+  // An ASIN typed (any case) also finds the rows whose products hold it: advertised in the ad group, or as their parent.
+  const qa = staIsAsin(q) ? q : '';
   return r => {
     if (minSp && r.sp < minSp) return false;
-    if (q && !r.hay.includes(q)) return false;
+    if (q && !r.hay.includes(q) && !(qa && staAsinIn(r, qa))) return false;
     if (r.type === 'word') return !fMt && !fCt && (!fTag || (fTag === 'brand' && r.protect === 'brand term')) && staVPass(r, fV);
     if (fMt && staMtGroup(r.mt) !== fMt) return false;
     if (fCt && (r.ai && r.ai.ctype) !== fCt) return false;
@@ -2208,7 +2210,8 @@ function staNewRows(L) {
     r.hold = r.note;
     r.hay = [r.cn, r.agn, r.label || '', r.what].join(' ').toLowerCase();
   });
-  return out.filter(r => !q || r.hay.includes(q));
+  const qa = staIsAsin(q) ? q : '';   // an ASIN typed: the rows advertising it too
+  return out.filter(r => !q || r.hay.includes(q) || (qa && staAsinIn(r, qa)));
 }
 function staDrawNew(L) {
   const rows = staSorted(staNewRows(L), 'sp');
@@ -2546,7 +2549,7 @@ const staTick = r => r.act ? `<input type="checkbox" class="sta-cb" data-sel="${
 // The term cell (stays in place when the table scrolls sideways): tick, term, brand, tags.
 function staTermCell(r, opts) {
   const o = opts || {};
-  const asinT = r.asin ? `<span class="sta-asin">${staEsc(r.term.toUpperCase())}</span>${staTitle(r.term) ? `<small class="sta-s">${staEsc(staTitle(r.term).slice(0, 70))}</small>` : ''}` : staEsc(r.term);
+  const asinT = r.asin ? `<span class="sta-asin">${pkAsinLink(r.term.toUpperCase())}${pkCopy(r.term.toUpperCase(), 'ASIN')}</span>${staTitle(r.term) ? `<small class="sta-s">${staEsc(staTitle(r.term).slice(0, 70))}</small>` : ''}` : staEsc(r.term);
   const tags = (r.tags || []).filter(t => t[0] !== 'halo' || o.halo).map(t => staBadge(t[1], t[0] === 'brand' || t[0] === 'main' || t[0] === 'product' ? 'info' : t[0] === 'season' ? 'warn' : '', t[2]));
   return `<td class="sta-stick">${o.noTick ? '' : staTick(r)}<div class="sta-tc"><div class="sta-term">${o.caret || ''}${asinT}</div>`
     + `<div class="sta-under">${staBadge(staBrandName(r.brand), 'brand-' + r.brand)}${tags.join('')}</div></div></td>`;
@@ -2626,6 +2629,7 @@ const staTickAll = rows => {
 };
 
 // All terms: one row per search term — several paths open underneath — with its verdict and next step.
+let STA_ALLG = [];   // the last draw's search terms, in the screen's order (Download Excel)
 function staDrawAll(L) {
   // Group the paths of a term (same brand); a term with one path is one row.
   const gm = new Map();
@@ -2645,6 +2649,7 @@ function staDrawAll(L) {
   });
   const sorted = staSorted(groups, 'sp');
   ST_LAST = L.all;
+  STA_ALLG = sorted;
   const page = staPage(sorted);
   staHead('Every search term', 'One row per search term; one with several paths opens to show each campaign and target. Verdict and next step first, figures after.');
   const pathRow = (r, sub) => `<tr class="${sub ? 'sta-subrow' : ''}${ST_SEL.has(r.key) ? ' sel' : ''}">
@@ -2794,7 +2799,7 @@ function staDrawPaths(L) {
     const ps = g.shown;
     const sum = ps.filter(r => r.role === 'other').reduce((t, r) => t + (r.excess || 0), 0);
     html += `<tr class="grp"><td colspan="9" class="sta-grp"><b>"${staEsc(g.term)}"</b><span>${staInt(g.paths.length)} paths · ${staInt(g.campaigns)} campaign${g.campaigns === 1 ? '' : 's'} · ${staEsc(staBrandName(g.brand))}`
-      + ` · ${staEsc((g.lead.parents[0] || g.lead.asins[0] || '').toUpperCase())} · overlap cost <em>${staMoney(sum)}</em>${g.provisional ? ' · <b class="sta-prov" title="No unit cost for this product: the lead is the lowest ACoS with 3+ orders, not proven profitable">provisional lead</b>' : ''}</span></td></tr>`;
+      + ` · ${staAsinA((g.lead.parents[0] || g.lead.asins[0] || '').toUpperCase())} · overlap cost <em>${staMoney(sum)}</em>${g.provisional ? ' · <b class="sta-prov" title="No unit cost for this product: the lead is the lowest ACoS with 3+ orders, not proven profitable">provisional lead</b>' : ''}</span></td></tr>`;
     ps.forEach(r => {
       const lead = r.role === 'lead', fine = r.role === 'fine';
       const txt = lead ? `Keep: sells it best for this product (${staInt(r.o)} orders at ${staPct(r.acos)}${r.own ? ', its own exact keyword' : ''})${g.provisional ? ' — provisional, no unit cost to prove it profitable' : ''}.`
@@ -2947,8 +2952,8 @@ function staDrOpen(key) {
   // the products the ad groups advertise (an ASIN search term: the product targeted, linked, first)
   const asins = [...new Set((r.type === 'word' ? [] : paths).flatMap(p => p.asins || []).map(a => String(a).toUpperCase()))];
   const cover = paths.map(p => p.ln && p.ln.cover).find(v => pkHas(v));
-  const product = (r.asin || staIsAsin(r.term) ? `<h5 class="pk-h5">The ASIN this search term is</h5>${pkProduct(String(r.term).toUpperCase(), '', staTitle(r.term), '')}` : '')
-    + (asins.length ? `<h5 class="pk-h5">Advertised in ${paths.length === 1 ? 'this ad group' : 'these ad groups'}</h5>${asins.slice(0, 8).map(a => pkProduct(a, '', staTitle(a), '', { small: true })).join('')}${asins.length > 8 ? `<p class="pk-dim">${asins.length - 8} more.</p>` : ''}` : '')
+  const product = (r.asin || staIsAsin(r.term) ? `<h5 class="pk-h5">The ASIN this search term is</h5>${pkProduct(String(r.term).toUpperCase(), pkSkusOf(r.term, b), staTitle(r.term), '')}` : '')
+    + (asins.length ? `<h5 class="pk-h5">Advertised in ${paths.length === 1 ? 'this ad group' : 'these ad groups'}</h5>${asins.slice(0, 8).map(a => pkProduct(a, pkSkusOf(a, b), staTitle(a), '', { small: true })).join('')}${asins.length > 8 ? `<p class="pk-dim">${asins.length - 8} more.</p>` : ''}` : '')
     + pkFigTiles([['FBA cover', pkHas(cover) ? pkDays(cover) : pkNa('Not read for this product')]]);
   const keys = new Set([r.key].concat(paths.map(p => p.key))), pks = new Set(paths.map(p => p.pathKey));
   const history = pkHistoryHtml(x => x.brand === b && (keys.has(x.key) || pks.has(x.pathKey) || (r.type === 'word' && x.wkey === r.key)), 'No change by Sellora on this term yet.');
@@ -2958,7 +2963,7 @@ function staDrOpen(key) {
     + (skipMine ? `<p class="pk-dim">No change to send from this row: ${staEsc(skipMine)}.</p>` : '');
   const sub = `${staBrandName(b)} · ${r.type === 'word' ? `${staInt(r.cps.length)} campaign${r.cps.length === 1 ? '' : 's'}` : all ? `${staInt(paths.length)} paths` : `${r.cn || ''} · ${r.agn || ''}`}`;
   return pkRecOpen({ key: 'sta:' + key, brand: b, reason: 'search terms', title: r.type === 'word' ? `"${r.term}"` : r.type === 'target' ? staPathLabel(r.kw, r.mt) : r.term, sub,
-    head: r.asin ? pkProduct(String(r.term).toUpperCase(), '', staTitle(r.term), '', { small: true }) : '', why, own, rows, win: W.win, d7: W.d7, bidH: 'Bid', numbers, product, history,
+    head: r.asin ? pkProduct(String(r.term).toUpperCase(), pkSkusOf(r.term, b), staTitle(r.term), '', { small: true }) : '', why, own, rows, win: W.win, d7: W.d7, bidH: 'Bid', numbers, product, history,
     done: () => { STM = null; renderSt(); }, reopen: () => staDrOpen(key), whereEmpty: 'No path read for it.' });
 }
 
@@ -5188,8 +5193,8 @@ function renderCp() {
   const body = shown.map(r => '<tr>'
     + `<td class="frz" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600" title="${esc(r.cn)}">${esc(r.cn) || dash}</td>`
     + `<td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.agn)}">${esc(r.agn) || dash}</td>`
-    + `<td style="font-family:ui-monospace,monospace" title="${esc(r.title)}">${esc(r.asin)}</td>`
-    + `<td style="font-family:ui-monospace,monospace">${esc(r.sku) || dash}</td>`
+    + `<td style="font-family:ui-monospace,monospace" title="${esc(r.title)}">${r.asin ? pkAsinLink(String(r.asin).toUpperCase()) + pkCopy(String(r.asin).toUpperCase(), 'ASIN') : dash}</td>`
+    + `<td style="font-family:ui-monospace,monospace">${r.sku ? esc(r.sku) + pkCopy(r.sku, 'SKU') : dash}</td>`
     + `<td style="white-space:nowrap">${stCell(r)}</td>`
     + `<td class="num">${r.c}</td>`
     + `<td class="num">${money(r.sp)}</td>`
@@ -5270,3 +5275,272 @@ function cpCsv() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/* ================= DOWNLOAD EXCEL AND SEARCH BY ASIN (the page kit, stage 3, 3 Dec 2026) =================
+ * "Download Excel" in the bar (index.html data-pkxl="st"; core/page-kit.js runs staXlSpec through pkExportReg): the view on
+ * screen as a workbook — a Summary (brand, the window and its dates, each source's time, every filter on, the view's totals and
+ * the strip's and boxes' figures) and one sheet named after the view, with every row under the filters and the chip, in the
+ * screen's order (every page, not only the one shown). A term, keyword, target or New row starts with its campaign and ad group
+ * and their states at Amazon (adEntities), then the term, then the figures; "Advertised ASINs" are the products its ad group
+ * advertises (a word: its campaigns'). Campaign × Product rows are products: ASIN, parent ASIN, SKU and title first. Numbers
+ * are numbers; a figure that does not exist is an empty cell, never 0. Export (the CSV) is unchanged.
+ * SEARCH BY ASIN: an ASIN typed in the search box, in any case, also finds the rows whose products hold it — advertised in the
+ * ad group (a word, a new campaign: in its campaigns), or as their parent (staAsinIn); every other search matches what it did.
+ * N-Gram Analysis and Placement use the same pieces (staRowAsins, staCpAsins, staXlPf, staXlStSrc).
+ * Main functions: staXlSpec, staXlRows, staRowAsins, staCpAsins, staAsinIn. */
+
+// The ASINs each campaign advertises (the adGroup cache, upper case), indexed once per cache and brand: [ASIN].
+const STA_CPAX = {};
+function staCpAsins(b, cid) {
+  const pack = (ST.ag || {})[b] || null;
+  let x = STA_CPAX[b];
+  if (!x || x.pack !== pack) {
+    const m = new Map();
+    ((pack && pack.rows) || []).forEach(r => {
+      if (!r || !r.a || r.cid == null || r.cid === '') return;
+      const k = String(r.cid);
+      (m.get(k) || m.set(k, new Set()).get(k)).add(String(r.a).toUpperCase());
+    });
+    x = STA_CPAX[b] = { pack, m };
+  }
+  return [...(x.m.get(String(cid)) || [])];
+}
+// The products a row is about, upper case: { asins, parents } — its ad group's (a term, keyword, target or New row), else its
+// campaigns' from the adGroup cache (a word; a new campaign with no ad group read yet).
+function staRowAsins(r) {
+  const b = r.brand, pm = ((ST.ag || {})[b] || {}).parent || {}, ai = r.ai || {};
+  let asins = r.asins || ai.asins || [], parents = r.parents || ai.parents || [];
+  if (!asins.length) {
+    const cids = r.type === 'word' ? (r.cps || []).map(c => c.cid) : r.cid ? [r.cid] : [];
+    asins = cids.flatMap(c => staCpAsins(b, c));
+    parents = asins.map(a => pm[a] || '');
+  }
+  const up = l => [...new Set(l.map(v => String(v || '').toUpperCase()).filter(Boolean))];
+  return { asins: up(asins), parents: up(parents) };
+}
+// Does a row hold this ASIN (a, lower case: the search box's) as an advertised product or as their parent?
+function staAsinIn(r, a) {
+  if (!a || !r) return false;
+  const p = staRowAsins(r), A = String(a).toUpperCase();
+  return p.asins.includes(A) || p.parents.includes(A);
+}
+// A product's ASIN on screen, linked to its Amazon page (new tab); nothing when there is none.
+const staAsinA = a => (a ? pkAsinLink(String(a).toUpperCase()) : '');
+
+// The next step in words (Export's own).
+const STA_XL_NEXT = { neg: 'Add negative', reduce: 'Lower bid', raise: 'Raise bid', exact: 'Add as exact', asinT: 'Target this ASIN',
+  pause: 'Pause', limit: 'Bid is not the limit', lowstock: 'Low stock: no raise', word: 'Negative phrase', iso: 'Own exact keyword at a lower bid' };
+// A verdict's or a hold's HTML → its words (null when there are none).
+const staXlText = h => String(h == null ? '' : h).replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+  .replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim() || null;
+// A day (ms, on this device's calendar, as the screen shows it) → 'YYYY-MM-DD' for a date cell.
+const staXlDay = ms => {
+  const d = ms ? new Date(ms) : null;
+  return d && !isNaN(d) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : null;
+};
+// "2 enabled · 1 paused" from a list of states ('' = not read); one state alone as it is; null when none was read.
+const staXlCount = list => {
+  if (!list.some(Boolean)) return null;
+  if (list.length === 1) return list[0];
+  const n = {};
+  list.forEach(s => { n[s || 'not read'] = (n[s || 'not read'] || 0) + 1; });
+  return Object.entries(n).map(([k, v]) => `${v} ${k}`).join(' · ');
+};
+// A row's states at Amazon (adEntities): its campaign, ad group, and keyword or target; '' where not read.
+function staXlStates(r) {
+  const E = pkEnt(r.brand) || {}, c = r.cid != null ? (E.cp || {})[r.cid] : null, g = r.ag ? (E.ag || {})[r.ag] : null;
+  const ent = r.ent || (r.kw && r.ag ? staEntOf(r.brand, r.ag, r.kw, r.mt) : null);
+  return { cp: c ? pkState(c[1]) : pkState(r.state), ag: g ? pkState(g[3]) : '', kw: ent ? pkState(ent.st) : '' };
+}
+// One download's memo: each row's states and products, worked out once.
+function staXlMemo() {
+  const st = new WeakMap(), pr = new WeakMap();
+  return { st: r => st.get(r) || st.set(r, staXlStates(r)).get(r), p: r => pr.get(r) || pr.set(r, staRowAsins(r)).get(r) };
+}
+// The columns an ad row starts with: its campaign and ad group, and the states at Amazon.
+const staXlWhere = X => [['Campaign', 'text', r => r.cn || (r.cid ? 'Campaign ' + r.cid : null)], ['Campaign state', 'text', r => X.st(r).cp],
+  ['Ad group', 'text', r => r.agn], ['Ad group state', 'text', r => X.st(r).ag], ['Keyword / target state', 'text', r => X.st(r).kw]];
+// Its products and brand.
+const staXlProd = X => [['Advertised ASINs', 'text', r => X.p(r).asins.join(', ')], ['Parent ASINs', 'text', r => X.p(r).parents.join(', ')],
+  ['Brand', 'text', r => staBrandName(r.brand)]];
+// The figures, worked out as the screen works them out (no sales → no ACoS; no clicks → no CVR or CPC).
+const staXlFigs = () => [['Impressions', 'int', r => r.i], ['Clicks', 'int', r => r.c], ['Spend', 'money', r => r.sp], ['Ad sales', 'money', r => r.s],
+  ['ACoS', 'pct', r => (r.s > 0 ? r.sp / r.s * 100 : null)], ['ROAS', 'num', r => (r.sp > 0 ? r.s / r.sp : null)], ['Orders', 'int', r => r.o],
+  ['CVR', 'pct', r => (r.c > 0 ? r.o / r.c * 100 : null)], ['CPC', 'money', r => (r.c > 0 ? r.sp / r.c : null)]];
+// The last 7 days under the figures (not counted in them), where read.
+const staXlR7 = () => [['Spend · last 7 days', 'money', r => (r.r7 ? r.r7.sp || 0 : null)], ['Ad sales · last 7 days', 'money', r => (r.r7 ? r.r7.s || 0 : null)],
+  ['Orders · last 7 days', 'int', r => (r.r7 ? r.r7.o || 0 : null)], ['Clicks · last 7 days', 'int', r => (r.r7 ? r.r7.c || 0 : null)]];
+const staXlIds = () => [['Campaign ID', 'text', r => (r.cid != null && r.cid !== '' ? String(r.cid) : null)], ['Ad group ID', 'text', r => (r.ag ? String(r.ag) : null)],
+  ['Keyword / target ID', 'text', r => (r.ent && r.ent.id) || r.kid || null]];
+const staXlVerdict = r => (r.badges || []).map(x => x[0]).join('; ')
+  || (r.kind === 'none' ? 'No sales' : r.kind === 'loss' ? 'Above 100% ACoS' : r.kind === 'be' ? 'Above break-even' : r.kind === 'poor' ? 'Converts poorly' : '');
+const staXlBid = r => (r.type === 'target' ? r.sugBid : r.next === 'iso' ? r.isoBid : r.tr && /reduce|raise/.test(r.next || '') ? r.tr.sugBid : r.sugBid) || null;
+// Search-term rows (All terms, Burning money by search term, Worth scaling, Competing paths). R: staXlRows' — nOf (All terms: row →
+// its term's paths), gOf (Competing paths: row → its group).
+function staXlTermCols(X, view, R) {
+  const nOf = R.nOf, gOf = R.gOf || new Map(), grp = r => gOf.get(r) || null;
+  const lead = r => { const g = grp(r); return g && g.lead ? (g.lead.parents || [])[0] || (g.lead.asins || [])[0] || '' : ''; };
+  return staXlWhere(X).concat(
+    [['Search term', 'text', r => r.term], ['Search term is an ASIN', 'text', r => (r.asin ? String(r.term).toUpperCase() : null)],
+      ['Keyword / target', 'text', r => r.kw], ['Match type', 'text', r => r.mt]],
+    staXlProd(X),
+    view === 'paths' ? [['Role', 'text', r => (r.role === 'lead' ? 'Lead' : r.role === 'fine' ? 'Also fine' : 'Other path')],
+      ['Product (lead path)', 'text', r => String(lead(r)).toUpperCase()], ['Provisional lead', 'text', r => (grp(r) && grp(r).provisional ? 'Yes' : 'No')]] : [],
+    view === 'all' && nOf ? [['Paths of this term', 'int', r => nOf.get(r) || 1]] : [],
+    staXlFigs(),
+    view === 'paths' ? [['Overlap cost', 'money', r => (r.role === 'other' ? r.excess || 0 : null)], ['Lead path ACoS', 'pct', r => r.leadAcos]] : [],
+    [['Money burned', 'money', r => (r.cat === 'burn' ? r.burned || 0 : null)], ['Money at stake', 'money', r => r.stake || 0],
+      ['Target ACoS', 'pct', r => r.tgtUse], ['Break-even ACoS', 'pct', r => r.beUse], ['Verdict', 'text', staXlVerdict],
+      ['Tags', 'text', r => (r.tags || []).map(t => t[1]).join('; ')], ['Next step', 'text', r => STA_XL_NEXT[r.next]], ['Suggested bid', 'money', staXlBid],
+      ['Bid now', 'money', r => (r.ent && r.ent.bid > 0 ? r.ent.bid : null)], ['Hold reason', 'text', r => staXlText(r.hold)], ['Status', 'text', r => r.status],
+      ['Evidence', 'text', r => staXlText(r.ev || r.protectNote)], ['Same-SKU sales', 'money', r => r.os]],
+    staXlR7(), staXlIds());
+}
+// Keywords and targets (Burning money by target): one bid line each.
+function staXlTgtCols(X) {
+  const v = g => (g.cat === 'watch' ? 'Watch' : g.kind === 'none' ? 'No sales' : g.kind === 'loss' ? 'Above 100% ACoS'
+    : g.kind === 'be' ? (g.beBrand ? 'Above brand limit' : 'Above break-even') : g.kind === 'poor' ? 'Converts poorly' : '');
+  return staXlWhere(X).concat([['Keyword / target', 'text', g => g.kw], ['Match type', 'text', g => g.mt]], staXlProd(X), staXlFigs(),
+    [['Money burned', 'money', g => (g.cat === 'burn' ? g.burned || 0 : null)], ['Target ACoS', 'pct', g => g.tgtUse], ['Break-even ACoS', 'pct', g => g.beUse],
+      ['Verdict', 'text', v], ['Chance of 0 orders', 'pct', g => (g.kind === 'none' && g.chance != null ? g.chance * 100 : null)], ['Next step', 'text', g => STA_XL_NEXT[g.next]],
+      ['Suggested bid', 'money', g => g.sugBid || null], ['Bid now', 'money', g => (g.ent && g.ent.bid > 0 ? g.ent.bid : null)],
+      ['Hold reason', 'text', g => staXlText(g.hold || g.softNote)], ['Status', 'text', g => (g.rl ? 'In review' : 'Active')]], staXlR7(), staXlIds());
+}
+// Words (Burning money by word): a negative phrase per campaign, so the campaigns come first.
+function staXlWordCols(X) {
+  const cpSt = r => { const E = pkEnt(r.brand); return E ? staXlCount(r.cps.map(c => ((E.cp || {})[c.cid] ? pkState(E.cp[c.cid][1]) : ''))) : null; };
+  return [['Campaign', 'text', r => r.cps.map(c => c.cn || 'Campaign ' + c.cid).join(', ')], ['Campaign state', 'text', cpSt],
+    ['Word', 'text', r => r.term], ['Words in it', 'int', r => r.words]].concat(staXlProd(X),
+    [['Search terms', 'int', r => r.n], ['Clicks', 'int', r => r.c], ['Spend', 'money', r => r.sp], ['Ad sales', 'money', r => r.s], ['Orders', 'int', r => r.o],
+      ['ACoS', 'pct', r => (r.s > 0 ? r.sp / r.s * 100 : null)], ['Money burned', 'money', r => r.burned || 0], ['Spend in terms too small to list', 'money', r => r.tail || 0],
+      ['Verdict', 'text', r => (r.tag === 'blocked' ? 'Blocked word' : r.tag === 'competitor' ? 'Competitor brand' : 'No sales')], ['Protected', 'text', r => r.protect],
+      ['Next step', 'text', r => STA_XL_NEXT[r.next]], ['Hold reason', 'text', r => staXlText(r.hold)], ['Status', 'text', r => r.status],
+      ['Campaigns', 'int', r => r.cps.length], ['Search terms (first 8)', 'text', r => (r.terms || []).join(' · ')], ['Campaign IDs', 'text', r => r.cps.map(c => c.cid).join(', ')]]);
+}
+// New: campaigns, ad groups, keywords and targets in their first days.
+function staXlNewCols(X) {
+  const lvl = r => (r.lvl === 'bad' ? 'Look now' : r.lvl === 'warn' ? 'Watch' : r.lvl === 'ok' ? 'Selling' : 'Learning');
+  return staXlWhere(X).concat([['New', 'text', r => r.term], ['What', 'text', r => r.what], ['Keyword / target', 'text', r => r.kw], ['Match type', 'text', r => r.mt]],
+    staXlProd(X), [['Status so far', 'text', lvl], ['Note', 'text', r => staXlText(r.note)], ['Started', 'date', r => staXlDay(r.since)],
+      ['Start estimated', 'text', r => (r.est ? 'Yes' : null)], ['Day', 'int', r => r.day], ['Of days', 'int', r => r.days], ['Judged from', 'date', r => staXlDay(r.from)]],
+    staXlFigs(), staXlIds());
+}
+// Campaign × Product: product rows, so the product comes first.
+function staXlCpCols(X) {
+  return pkProdCols(r => ({ asin: r.asin, parent: r.parent, sku: r.sku, title: r.title, brand: r.brand })).concat(
+    [['Campaign', 'text', r => r.cn], ['Campaign state', 'text', r => X.st(r).cp], ['Ad group', 'text', r => r.agn], ['Ad group state', 'text', r => X.st(r).ag],
+      ['Ad status', 'text', r => (r.st ? (CP_STATE[r.st] || CP_STATE['?']).t : null)], ['Brand', 'text', r => staBrandName(r.brand)],
+      ['Impressions', 'int', r => r.i], ['Clicks', 'int', r => r.c], ['Spend', 'money', r => r.sp], ['Orders', 'int', r => r.o], ['Sales', 'money', r => r.s],
+      ['ACoS', 'pct', r => (r.s > 0 ? r.sp / r.s * 100 : null)], ['Own sales', 'money', r => r.os], ['Own orders', 'int', r => r.oo],
+      ['ACoS (own)', 'pct', r => (r.os > 0 ? r.sp / r.os * 100 : null)], ['TACoS (ASIN)', 'pct', r => r.tacos], ['Conv.', 'pct', r => (r.c > 0 ? r.o / r.c * 100 : null)],
+      ['Break-even ACoS', 'pct', r => r.be], ['Target ACoS', 'pct', r => r.tgt], ['FBA stock', 'int', r => r.stock], ['Days of cover', 'num', r => r.cover],
+      ['Verdict', 'text', r => r.act], ['What to do', 'text', r => r.why], ['Campaign ID', 'text', r => (r.cid ? String(r.cid) : null)], ['Ad group ID', 'text', r => (r.ag ? String(r.ag) : null)]]);
+}
+// The view on screen, in its own words (the sheet's name).
+function staXlView() {
+  if (ST_VIEW === 'burn') return 'Burning money · ' + (ST_SUB === 'target' ? 'by target' : ST_SUB === 'word' ? 'by word' : 'by search term');
+  return { scale: 'Worth scaling', paths: 'Competing paths', new: 'New', cp: 'Campaign × Product' }[ST_VIEW] || 'All terms';
+}
+// The rows of the view on screen, every page, in the screen's order — the last draw's: { kind ('term' | 'target' | 'word' |
+// 'new' | 'cp'), rows, groups (All terms: its search terms; Competing paths: its groups), nOf (All terms: row → its paths),
+// gOf (Competing paths: row → its group) }.
+function staXlRows() {
+  if (ST_VIEW === 'cp') return { kind: 'cp', rows: (CP_LAST || []).slice() };
+  if (ST_VIEW === 'all') {
+    const nOf = new Map(), rows = [];
+    STA_ALLG.forEach(g => staSorted(g.paths, 'sp').forEach(r => { nOf.set(r, g.paths.length); rows.push(r); }));
+    return { kind: 'term', rows, groups: STA_ALLG, nOf };
+  }
+  if (ST_VIEW === 'paths') {
+    const gOf = new Map(), rows = [];
+    ST_LAST.forEach(g => (g.shown || []).forEach(r => { gOf.set(r, g); rows.push(r); }));
+    return { kind: 'term', rows, groups: ST_LAST, gOf };
+  }
+  if (ST_VIEW === 'new') return { kind: 'new', rows: ST_LAST.slice() };
+  if (ST_VIEW === 'burn' && ST_SUB === 'target') return { kind: 'target', rows: ST_LAST.slice() };
+  if (ST_VIEW === 'burn' && ST_SUB === 'word') return { kind: 'word', rows: ST_LAST.slice() };
+  return { kind: 'term', rows: ST_LAST.slice() };
+}
+// The product, campaign and stock filters on (STA_F, one set for the three pages), as [label, value] pairs for a Summary.
+function staXlPf() {
+  const out = STA_F_KINDS.filter(([k]) => STA_F[k].size).map(([k, t]) => [t, [...STA_F[k]].map(key => staFName(k, key)).join(', ')]);
+  if (STA_F.stock) out.push(['FBA stock', STA_F.stock === 'oos' ? 'out of stock' : `under ${STA_F_LOW} days`]);
+  return out;
+}
+// Each source's time for a Summary, from the load's record (ST.src): [name, its time (the oldest of its parts), or why none].
+// list: [[name, [ST.src keys], the cache's own time when the record has none]].
+function staXlSrc(list) {
+  const src = ST.src || {};
+  return list.map(([name, keys, alt]) => {
+    const xs = keys.map(k => src[k]).filter(Boolean), at = xs.filter(x => x.ok && x.at).map(x => String(x.at)).sort()[0];
+    return [name, at || (xs.some(x => !x.ok && !x.off) ? 'could not be read' : xs.length && xs.every(x => x.off) ? 'not switched on yet' : alt || '')];
+  });
+}
+// The sources of Search Term Analysis and N-Gram Analysis.
+function staXlStSrc() {
+  const w = staWin();
+  return staXlSrc([['Search terms, nightly', ['srchTerm'], ST.at], ['Keywords and targets, nightly', ['targeting'], ST.at], ['Advertised products (adGroup)', ['adGroup'], ST.at],
+    ['Settled 7-day reports', ['stSettled', 'tgtSettled'], ST.set && ST.set.at], ['Last 7 days', ['stRecent', 'tgtRecent'], ST.rec && ST.rec.at],
+    ['IDs, bids and states at Amazon (adEntities)', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : []));
+}
+const STA_XL_SORT = { stake: 'Money at stake / burned', sp: 'Spend', s: 'Sales', acos: 'ACoS', o: 'Orders', c: 'Clicks', cvr: 'CVR', cpc: 'CPC', i: 'Impressions', term: 'Search term' };
+// The workbook of the view on screen (pkExportReg 'st'); null while nothing is read.
+function staXlSpec() {
+  if (!staHave()) return null;
+  const pick = $('stBrand').value || 'ALL', brands = pick === 'ALL' ? ['SP', 'CPC'] : [pick];
+  const view = staXlView(), X = staXlMemo(), isCp = ST_VIEW === 'cp', R = staXlRows();
+  // the filters, as the bar and its chips show them (Campaign × Product reads only the brand, search, minimum spend and Show)
+  const filters = [['Brand', pick === 'ALL' ? 'Both brands' : staBrandName(pick)], ['View', view]];
+  const q = $('stFilter').value.trim(), min = Number($('stMinSpend').value) || 0;
+  if (!isCp && staWin() !== '30') filters.push(['Window', staWinDef(staWin()).t]);
+  if (q) filters.push(['Search', q]);
+  if (min) filters.push(['Min spend', staMoney0(min)]);
+  if (isCp) { if ($('stCpShow').value) filters.push(['Show', staOptText('stCpShow')]); }
+  else {
+    [['stFMt', 'Match type'], ['stFCt', 'Campaign type'], ['stFV', 'Verdict'], ['stFTag', 'Tag']].forEach(([id, t]) => { if ($(id).value) filters.push([t, staOptText(id)]); });
+    if (ST_ACT) filters.push(['Next step', (STA_ACTS.find(a => a[0] === ST_ACT) || [ST_ACT, ST_ACT])[1]]);
+  }
+  filters.push(...staXlPf());
+  // the view's own totals, over the rows exported
+  const sum = k => R.rows.reduce((t, r) => t + (Number(r[k]) || 0), 0), sp = sum('sp'), s = sum('s');
+  const totals = [['Spend', sp, 'money'], [isCp ? 'Sales' : 'Ad sales', s, 'money'], ['ACoS', s > 0 ? sp / s * 100 : null, 'pct'], ['Orders', sum('o'), 'int'], ['Clicks', sum('c'), 'int']];
+  let from = '', to = '', winNote, cols, note, more = [];
+  if (isCp) {
+    const x = brands.map(b => ST.terms[b]).find(y => y && y.from) || brands.map(b => ST.ag[b]).find(y => y && y.from) || {};
+    // its own sources: the ad status (adGroup cache) and the FBA stock as saved
+    more = [['Ad status (adGroup)', brands.map(b => (ST.ag[b] || {}).stAt).filter(Boolean)[0] || ''],
+      ['FBA stock as saved', brands.filter(b => CP.stockAt[b]).map(b => `${staBrandName(b)} ${staXlDay(CP.stockAt[b].getTime ? CP.stockAt[b].getTime() : CP.stockAt[b]) || ''}`).join(', ')]];
+    from = x.from || ''; to = x.to || '';
+    winNote = 'Campaign × Product: its own 30-day advertised-product report, whatever the date window';
+    cols = staXlCpCols(X);
+    [['bad', 'Bad'], ['watch', 'Watch'], ['good', 'Good']].forEach(([v, t]) => {
+      const l = R.rows.filter(r => r.v === v);
+      totals.push([`${t}: rows`, l.length, 'int'], [`${t}: spend`, l.reduce((a, r) => a + (r.sp || 0), 0), 'money'], [`${t}: sales`, l.reduce((a, r) => a + (r.s || 0), 0), 'money']);
+    });
+    totals.push(['Running', R.rows.filter(r => r.st === 'E').length, 'int'], ['Paused or archived', R.rows.filter(r => r.st && r.st !== 'E' && r.st !== '?').length, 'int']);
+    note = 'Sorted as on screen: bad first, then the biggest spend. Every row under the filters (the screen draws the first 300).';
+  } else {
+    const M = staModel(), W = adsWinOf(M), L = staLists(), V = L.V || staView(M);
+    from = W.from; to = W.to; winNote = staWindowTxt(M);
+    cols = R.kind === 'target' ? staXlTgtCols(X) : R.kind === 'word' ? staXlWordCols(X) : R.kind === 'new' ? staXlNewCols(X) : staXlTermCols(X, ST_VIEW, R);
+    if (ST_VIEW === 'all') totals.unshift(['Search terms (one row each on screen)', R.groups.length, 'int']);
+    if (ST_VIEW === 'paths') totals.unshift(['Search terms (one per product)', R.groups.length, 'int'], ['Overlap cost', R.rows.filter(r => r.role === 'other').reduce((t, r) => t + (r.excess || 0), 0), 'money']);
+    if (ST_VIEW === 'burn' && R.kind === 'term') totals.unshift(['Money burned', staBurnSum(R.rows).sp, 'money']);
+    if (R.kind === 'target') totals.unshift(['Money burned (keywords and targets)', R.rows.filter(g => g.cat === 'burn').reduce((t, g) => t + (g.burned || 0), 0), 'money']);
+    if (R.kind === 'word') totals.unshift(['Money burned (words)', R.rows.reduce((t, r) => t + (r.burned || 0), 0), 'money']);
+    // the summary strip and the boxes, as staSummary and staBoxes count them (before a next-step chip)
+    const stake = staStake(L.burn, L.groups.map(g => ({ prov: g.provisional, rows: g.shown })));
+    let asp = 0, as = 0;
+    if (V.on) V.tgAll.forEach(x => { asp += x.sp || 0; as += x.s || 0; });
+    else { const T = adsBrandTotals(M).all; asp = T.sp; as = T.s; }
+    totals.push(['Money at stake (summary)', stake.firm, 'money'], ['Money at stake, provisional (summary)', stake.prov, 'money'], ['Ad spend (summary)', asp, 'money'],
+      ['Ad sales (summary)', as, 'money'], ['Burning money (box)', staBurnSum(L.burn).sp, 'money'], ['Burning money: term rows (box)', L.burn.length, 'int'],
+      ['Worth scaling: term rows (box)', L.scale.length, 'int'], ['Competing paths: search terms (box)', L.groups.length, 'int']);
+    note = `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
+      + (ST_VIEW === 'all' || ST_VIEW === 'paths' ? 'One row per path (a search term in one ad group), its search term\'s paths together. ' : '')
+      + 'Every row under the filters, not only the page shown.';
+  }
+  return { page: 'Search Term Analysis', brand: pick === 'ALL' ? 'All' : staBrandName(pick), from: String(from || '').slice(0, 10), to: String(to || '').slice(0, 10),
+    winNote, sources: staXlStSrc().concat(more), filters, totals, note, sheets: [pkSheet(view, cols, R.rows)] };
+}
+if (typeof pkExportReg === 'function') pkExportReg('st', staXlSpec);

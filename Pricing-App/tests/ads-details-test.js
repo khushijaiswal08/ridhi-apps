@@ -104,6 +104,7 @@ else (async () => {
     ok('the ten figures in the table (Impr. … CVR) for both lines', ['Impr.', 'Clicks', 'CTR', 'Spend', 'Ad sales', 'Orders', 'Units', 'ACoS', 'CPC', 'CVR'].every(h => body.includes(`<th class="num">${h}</th>`))
       && (body.match(/class="pk-wr7"/g) || []).length === 2);
     ok('units are not in the search-term report: "—", never 0', /Not in this report/.test(body));
+    ok('Product: each advertised ASIN with its SKU from the adGroup cache (ASIN linked)', /amazon\.com\/dp\/B0RUNNER01/.test(body) && /SKU <span class="pk-sku">RUN-01<\/span>/.test(body) && /SKU <span class="pk-sku">NAP-01<\/span>/.test(body));
     ok('the row carries its own change in the action column', /pk-fixed/.test(body) && /data-pkown="0"/.test(body));
     ok('numbers are labelled with the window and its dates', /14 Oct–12 Nov/.test(txt) && /Last 7 days, 26 Nov–2 Dec/.test(txt), txt.slice(txt.indexOf('Numbers'), txt.indexOf('Numbers') + 160));
     ok('the advertised product is shown with its ASIN', /B0RUNNER01/.test(body) && /amazon\.com\/dp\/B0RUNNER01/.test(body));

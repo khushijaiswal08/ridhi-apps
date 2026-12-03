@@ -1029,6 +1029,7 @@
           <option value="26">All 26 weeks</option>
         </select>
         <input id="wFilter" style="flex:1 1 150px;min-width:0" placeholder="Filter ASIN / product">
+        <select id="wParentF" style="flex:0 0 190px" title="Only one parent ASIN and its children"><option value="">All parent ASINs</option></select>
         <select id="wScope" style="flex:0 0 200px" title="How far back this Refresh should fetch. Sales always come back for the whole window in one pass — this controls the slow parts, ad spend and sessions.">
           <option value="2">Fetch: last 2 weeks</option>
           <option value="4">Fetch: last 4 weeks</option>
@@ -1036,7 +1037,7 @@
           <option value="26">Fetch: all 26 (backfill)</option>
         </select>
         <button id="wRefresh" class="ghost" title="Pull weekly sales, ad spend and sessions for the chosen span. Weeks already stored are never fetched again.">Refresh</button>
-        <button id="wExport" class="ghost">Export</button>
+        <button id="wExport" class="ghost">Export</button><button id="wXl" class="ghost pk-xl" type="button" data-pkxl="weekly" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
       <div id="wMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
     </div>
@@ -1101,7 +1102,7 @@
         <div class="sta-acts">
           <button id="stPlanBtn" class="ghost sta-planbtn" type="button" title="The 5–7 moves worth making first, from Sellora's top suggestions; one click ticks each move's rows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Plan my moves</button>
           <button id="stRlBtn" class="ghost sta-rl" type="button" title="Changes picked here, waiting to be approved and downloaded as an Amazon bulk file">Review list<span id="stRlN" class="sta-n hide">0</span></button>
-          <button id="stCsv" class="ghost" type="button" title="Every row of the view on screen, under the filters and the date window, as a CSV">Export</button>
+          <button id="stCsv" class="ghost" type="button" title="Every row of the view on screen, under the filters and the date window, as a CSV">Export</button><button id="stXl" class="ghost pk-xl" type="button" data-pkxl="st" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
           <button id="stSetBtn" class="ghost" type="button" title="Brand terms, product words, blocked words, competitor brands, break-even">Lists &amp; settings</button>
         </div>
       </div>
@@ -1239,7 +1240,7 @@
           <div class="sta-pf" id="ngPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
           <button id="ngRlBtn" class="ghost sta-rl" type="button" title="Changes picked here and in Search Term Analysis, waiting to be approved and downloaded as an Amazon bulk file">Review list<span id="ngRlN" class="sta-n hide">0</span></button>
-          <button id="ngCsv" class="ghost" type="button" title="Every row after the filters and the date window, as a CSV">Export</button>
+          <button id="ngCsv" class="ghost" type="button" title="Every row after the filters and the date window, as a CSV">Export</button><button id="ngXl" class="ghost pk-xl" type="button" data-pkxl="ngram" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
           <button id="ngXlsx" class="ghost hide" type="button" title="The Waste patterns on screen and the campaigns each would be negated in, as an Excel file">Download Excel</button>
         </div>
       </div>
@@ -1302,7 +1303,7 @@
           <div class="sta-pf" id="plcPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
           <button id="plxRlBtn" class="ghost sta-rl" type="button" title="Changes picked here and in Search Term Analysis, waiting to be approved and downloaded as an Amazon bulk file">Review list<span id="plxRlN" class="sta-n hide">0</span></button>
-          <button id="plcCsv" class="ghost" type="button" title="The decisions table, the placement totals and the spend with no orders, as one CSV">Export</button>
+          <button id="plcCsv" class="ghost" type="button" title="The decisions table, the placement totals and the spend with no orders, as one CSV">Export</button><button id="plcXl" class="ghost pk-xl" type="button" data-pkxl="plc" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
       <div class="toolbar sta-row2">
@@ -1383,7 +1384,7 @@
           <button id="dpDemoBtn" class="ghost" type="button" aria-pressed="false" title="The whole page on made-up figures, to see it without an upload. Nothing is saved or sent while it is on.">Demo data</button>
           <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
           <button id="dpLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
-          <button id="dpCsv" class="ghost" type="button" title="Every hour of the week on screen, with the schedule and the proposal, as a CSV">Export</button>
+          <button id="dpCsv" class="ghost" type="button" title="Every hour of the week on screen, with the schedule and the proposal, as a CSV">Export</button><button id="dpXl" class="ghost pk-xl" type="button" data-pkxl="daypart" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
     </div>
@@ -1435,7 +1436,7 @@
           <button id="igDemoBtn" class="ghost" type="button" aria-pressed="false" title="The page on made-up figures. Nothing is saved, sent or applied while it is on.">Demo data</button>
           <button id="igBulkBtn" class="ghost" type="button" title="Amazon's bulk file for the ticked rows: works today, with no switch">Download bulk file</button>
           <button id="igLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
-          <button id="igCsv" class="ghost" type="button" title="Every product on this page, as a CSV">Export</button>
+          <button id="igCsv" class="ghost" type="button" title="Every product on this page, as a CSV">Export</button><button id="igXl" class="ghost pk-xl" type="button" data-pkxl="invguard" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
       <!-- The filter row (igFiltersHtml): what to show, ads, cover, selling, actionable only, deal soon, sort. -->
@@ -1474,7 +1475,7 @@
           <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90" selected>Last 90 days</option><option value="365">Last 365 days</option>
         </select>
         <button id="ppchMoreBtn" class="ghost" type="button" aria-expanded="false" aria-controls="ppchMore" title="Person, action, change type, reached Amazon">Filters<span id="ppchMoreN" class="sta-n hide">0</span></button>
-        <button id="ppchCsv" class="ghost" type="button" title="Every row of the view on screen, as a CSV">Export</button>
+        <button id="ppchCsv" class="ghost" type="button" title="Every row of the view on screen, as a CSV">Export</button><button id="ppchXl" class="ghost pk-xl" type="button" data-pkxl="ppch" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
       <div id="ppchMore" class="toolbar sta-more-f hide">
         <select id="ppchFPerson" aria-label="Person"><option value="">Every person</option></select>
@@ -1528,7 +1529,7 @@
           <button id="rbDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report, Inventory Ledger and shipment contents, downloaded from Seller Central">Upload Amazon reports</button>
           <button id="rbLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora counts</button>
-          <button id="rbCsv" class="ghost" type="button" title="The action list below, every row under its choices, as a CSV">Export</button>
+          <button id="rbCsv" class="ghost" type="button" title="The action list below, every row under its choices, as a CSV">Export</button><button id="rbXl" class="ghost pk-xl" type="button" data-pkxl="reimb" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
       <div id="rbSampleNote" class="rb-banner rb-banner-rev hide" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
@@ -1592,7 +1593,7 @@
           <button id="rbqDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbqUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="Amazon's Reimbursements report, Inventory Ledger and shipment contents, downloaded from Seller Central">Upload Amazon reports</button>
           <button id="rbqLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora counts</button>
-          <button id="rbqCsv" class="ghost" type="button" title="Every row of the table under its choices (not only the first 50), as a CSV">Export</button>
+          <button id="rbqCsv" class="ghost" type="button" title="Every row of the table under its choices (not only the first 50), as a CSV">Export</button><button id="rbqXl" class="ghost pk-xl" type="button" data-pkxl="rbclaim" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
       <div class="toolbar sta-row2">
@@ -1639,7 +1640,7 @@
           <button id="rbshDemoBtn" class="ghost" type="button" aria-pressed="false" title="Every number on made-up data (the sample), this visit only. Case records made then stay in this browser; uploads are off.">Demo data</button>
           <button id="rbshUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The shipment contents, the Inventory Ledger and the Reimbursements report, downloaded from Seller Central">Upload</button>
           <button id="rbshLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
-          <button id="rbshCsv" class="ghost" type="button" title="The shipments under the choices, one line per SKU, as a CSV">Export</button>
+          <button id="rbshCsv" class="ghost" type="button" title="The shipments under the choices, one line per SKU, as a CSV">Export</button><button id="rbshXl" class="ghost pk-xl" type="button" data-pkxl="rbship" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
       <div class="toolbar sta-row2">
@@ -1754,7 +1755,7 @@
         </span>
         <span style="flex:1 1 auto"></span>
         <button id="tRefresh" class="ghost" title="Pull daily sales from the Orders workbooks and daily ad figures from the Amazon Ads API, for both brands.">Refresh</button>
-        <button id="tExport" class="ghost">Export</button>
+        <button id="tExport" class="ghost">Export</button><button id="tXl" class="ghost pk-xl" type="button" data-pkxl="trends" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
       <div id="tMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
     </div>
@@ -1806,7 +1807,7 @@
           <option value="weekday">Same weekday last year</option>
           <option value="date">Same date last year</option>
         </select>
-        <button id="yoyRefresh" class="ghost sa-btn-sm" title="Ask Amazon again now. It also re-reads every 5 minutes while this screen is open on today.">Refresh</button>
+        <button id="yoyRefresh" class="ghost sa-btn-sm" title="Ask Amazon again now. It also re-reads every 5 minutes while this screen is open on today.">Refresh</button><button id="yoyXl" class="ghost sa-btn-sm pk-xl" type="button" data-pkxl="yoy" title="The day by the hour and the From–To run, as on screen, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
       <!-- The period (Ravi, 2026-11-20: "day, week, month, quarterly and year"): Day = today by the hour, as before; the
            others = that period to date against the same period last year, from the nightly history (?live=hist) plus today. -->
@@ -2714,7 +2715,7 @@
         <button id="dImgs" class="ghost planOnly" title="Fetch the product photo for every parent from Amazon's catalog. Runs once — the pictures are cached and shared with everyone.">Fetch images</button>
         <button id="dImport" class="ghost" title="Import Amazon's Deal Recommendations, so the Events tab knows which windows exist. Open the .xlsx, go to the “Deal Recommendation Template” sheet, Save As CSV, then pick that file.">Import recs</button>
         <input id="dFile" type="file" accept=".csv,text/csv" style="display:none">
-        <button id="dExport" class="ghost">Export</button>
+        <button id="dExport" class="ghost">Export</button><button id="dXl" class="ghost pk-xl" type="button" data-pkxl="deals" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
       <div id="dMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
     </div>

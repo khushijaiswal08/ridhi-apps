@@ -259,6 +259,7 @@ function wellFormed(xml) {
   const s2 = files['xl/worksheets/sheet2.xml'];
   ok('numbers as numbers: money with 2 decimals (style 2), % as % (0.333, style 3), whole numbers (style 4)', /<c r="B2" s="2"><v>12.5<\/v><\/c>/.test(s2) && /<c r="C2" s="3"><v>0.333<\/v><\/c>/.test(s2) && /<c r="E2" s="4"><v>3<\/v><\/c>/.test(s2));
   ok('dates as dates (an Excel day number, d mmm yyyy)', /<c r="D2" s="6"><v>46361<\/v><\/c>/.test(s2) && /formatCode="d mmm yyyy"/.test(files['xl/styles.xml']) && /formatCode="0.0%"/.test(files['xl/styles.xml']));
+  ok('money is stored to the cent, as shown (the Summary\'s 123.456 → 123.46)', /<v>123\.46<\/v>/.test(files['xl/worksheets/sheet1.xml']) && !/123\.456/.test(files['xl/worksheets/sheet1.xml']));
   ok('no data left empty — never 0 (B3 and C3 and D3 have no cell); a real 0 stays 0', !/r="B3"/.test(s2) && !/r="C3"/.test(s2) && !/r="D3"/.test(s2) && /<c r="E3" s="4"><v>0<\/v><\/c>/.test(s2));
   ok('the heading bold and frozen, a filter on it (named for Excel)', /<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"\/>/.test(s2) && /<autoFilter ref="A1:E3"\/>/.test(s2) && /s="1"><is><t xml:space="preserve">ASIN</.test(s2)
     && /_xlnm\._FilterDatabase" localSheetId="1" hidden="1">'Out of stock ads running'!\$A\$1:\$E\$3</.test(files['xl/workbook.xml']));

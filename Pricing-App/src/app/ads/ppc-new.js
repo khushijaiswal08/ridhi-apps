@@ -1191,9 +1191,17 @@ function pxCtx() {
   // Everything one render needs, worked out once.
   const ents = pxEntities();
   const q = PX.q.trim().toLowerCase();
-  const found = q
-    ? ents.filter(e => (e.title + ' ' + e.key + ' ' + (e.sku || '') + ' ' + (e.size || '') + (e.find || '')).toLowerCase().includes(q))
+  // A whole ASIN typed (any case) also finds a child row by its parent ASIN; other text as before.
+  const qa = /^[a-z0-9]{10}$/.test(q) ? q.toUpperCase() : '';
+  let found = q
+    ? ents.filter(e => (e.title + ' ' + e.key + ' ' + (e.sku || '') + ' ' + (e.size || '') + (e.find || '')).toLowerCase().includes(q)
+      || (qa && (e.parent === qa || e.asins.includes(qa))))
     : ents;
+  // THE PARENT ASIN FILTER (3 Dec 2026, the toolbar's select): one parent and its sizes only. Its list: the parents in view
+  // (families; a stand-alone listing is its own parent); a parent the brand no longer has is let go.
+  const pars = pxParList(ents);
+  if (PX.par && !pars.some(p => p[0] === PX.par)) PX.par = '';
+  if (PX.par) found = found.filter(e => (PX.level === 'child' ? e.parent || e.key : e.key) === PX.par);
   let span, cols = null;
   if (PX.mode === 'cols') {
     cols = pxCols(PX.pc).map(([lo, hi]) => pxPlan(lo, hi));
@@ -1204,7 +1212,23 @@ function pxCtx() {
     span = pxPlan(lo, hi);
   }
   found.forEach(e => { e.st = pxStats(e.asins, span, true); });
-  return { ents, found, span, cols };
+  return { ents, found, span, cols, pars };
+}
+// The parents a row can be narrowed to: [[parent ASIN, title, ASINs under it]], families first, then stand-alone listings.
+function pxParList(ents) {
+  const m = new Map();
+  ents.forEach(e => {
+    if (e.old) return;
+    const p = PX.level === 'child' ? e.parent || e.key : e.key;
+    const x = m.get(p) || m.set(p, [p, PX.level === 'child' && e.parent ? '' : String(e.title || '').replace(/^~\s*/, ''), 0]).get(p);
+    x[2] += e.asins.length;
+  });
+  return [...m.values()].sort((a, b) => (b[2] > 1) - (a[2] > 1) || a[0].localeCompare(b[0]));
+}
+// The toolbar's parent ASIN select.
+function pxParSel(ctx) {
+  const o = (ctx.pars || []).map(([p, t, n]) => `<option value="${pxEsc(p)}"${PX.par === p ? ' selected' : ''}>${pxEsc(p)}${n > 1 ? ` · ${n} sizes` : ''}${t ? ' · ' + pxEsc(t.slice(0, 32)) : ''}</option>`).join('');
+  return `<select id="pxPar" class="px-btn" aria-label="Parent ASIN" title="Only one parent ASIN and its sizes"><option value="">All parent ASINs</option>${o}</select>`;
 }
 // A row's value for a sort key: title, SKU, one column's metric ('c:n'), the change ('chg'), or a totals field.
 function pxVal(e, k, ctx) {
@@ -1292,18 +1316,22 @@ const pxObar = v => (v == null ? '<span class="px-dim">—</span>'
   : `<span class="px-obar"><span>${pxPct(v)}</span><i style="--p:${Math.max(0, Math.min(100, v)).toFixed(0)}%"></i></span>`);
 const pxTacC = v => (v == null ? 'px-dim' : v >= 30 ? 'px-neg' : v <= 15 ? 'px-pos' : '');
 
+// A product's ASIN as a link to its Amazon page (the page kit's; plain text where the kit is not loaded), then its SKU when given.
+function pxAsinTxt(a, sku) {
+  return (a && typeof pkAsinLink === 'function' ? pkAsinLink(a) : pxEsc(a)) + (sku ? ` · ${pxEsc(sku)}` : '');
+}
 // The Product cell: picture, name and ASIN; a child row shows its size; a parent with several sizes gets the button.
 function pxProd(e, kid, bare) {
   if (kid) {
     const label = pxSize(e.key) || e.title || e.key;
-    return `<div class="px-prod">${pxPic([e.key], label, true)}<div><b class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(label)}</b><small>${pxEsc(e.key)}</small></div></div>`;
+    return `<div class="px-prod">${pxPic([e.key], label, true)}<div><b class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(label)}</b><small>${pxAsinTxt(e.key, (pxLookup()[e.key] || {}).sku)}</small></div></div>`;
   }
   const oldTag = e.disc ? '<span class="px-oldtag px-disctag" title="Discontinued by the team: shown last, not counted as a parent, left out of the recommendations. Its sales stay in the totals.">Discontinued</span>'
     : e.solo ? '<span class="px-oldtag px-solotag" title="Amazon lists this ASIN with no parent: a stand-alone listing, not counted as a parent.">stand-alone</span>'
     : '<span class="px-oldtag" title="In no family, and with no sales or ads in 30 days (or no longer on Amazon). Its figures are real and are in every total.">inactive or deleted</span>';
   if (PX.level === 'child') {
     return `<div class="px-prod">${pxPic([e.key], e.title)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(e.title || e.key)}</span>${e.size ? `<span class="px-var">${pxEsc(e.size)}</span>` : ''}${e.old || e.solo || e.disc ? oldTag : ''}</b>`
-      + `<small>${pxEsc(e.key)}${e.parent && e.parent !== e.key ? ' · parent ' + pxEsc(e.parent) : ''}</small></div></div>`;
+      + `<small>${pxAsinTxt(e.key)}${e.parent && e.parent !== e.key ? ' · parent ' + pxAsinTxt(e.parent) : ''}</small></div></div>`;
   }
   const n = e.asins.length;
   if (e.old) {
@@ -1315,7 +1343,7 @@ function pxProd(e, kid, bare) {
   // bare (the "What moved" card): the count only — its sizes open in the table, not there.
   const tag = n > 1 ? (bare ? `<span class="px-sizes px-sizes-q">${n} sizes</span>`
     : `<button class="px-sizes" data-pxopen="${pxEsc(e.key)}" aria-expanded="${PX.open.has(e.key)}">${n} sizes <i>▸</i></button>`) : '';
-  return `<div class="px-prod">${pxPic([e.key].concat(e.asins), e.title)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(e.title || e.key)}</span>${tag}${e.solo || e.disc ? oldTag : ''}</b><small>${pxEsc(e.key)}</small></div></div>`;
+  return `<div class="px-prod">${pxPic([e.key].concat(e.asins), e.title)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(e.title || e.key)}</span>${tag}${e.solo || e.disc ? oldTag : ''}</b><small>${pxAsinTxt(e.key)}</small></div></div>`;
 }
 // The range report's figure cells for one totals object, visible columns only; tot = the All row.
 // e (optional): the row's product — for its 8-week trend and its "Why?" button.
@@ -2140,7 +2168,9 @@ function pxRecs(ctx) {
   const K = new Map();
   const stock = e => (K.has(e) ? K.get(e) : (K.set(e, pxStockOf(e)), K.get(e)));
   const name = e => String(e.title || e.key).replace(/^~\s*/, '');
-  const prod = e => `<button type="button" class="px-recp" data-pxwhy="${pxEsc(e.key)}" title="Why did it move? — opens under the table">${pxPic([e.key].concat(e.asins), name(e), true)}<span>${pxEsc(name(e))}</span></button>`;
+  // (the ASIN under the button, as a link — and the SKU of a child row)
+  const prod = e => `<button type="button" class="px-recp" data-pxwhy="${pxEsc(e.key)}" title="Why did it move? — opens under the table">${pxPic([e.key].concat(e.asins), name(e), true)}<span>${pxEsc(name(e))}</span></button>`
+    + `<small class="px-dim"> ${pxAsinTxt(e.key, e.sku)}</small>`;
   const M = v => pxMoney(v), P = v => pxPct(v);
   const out = [];
   const add = (f, list, cells, money) => {
@@ -2527,7 +2557,7 @@ function pxRender(focusSel) {
   pane.innerHTML = `<div class="px-main">
     <div id="pxAsOf" class="ads-asofs"></div>
     <div class="px-ph"><div class="px-tb">${fresh}</div><span class="px-note">Click a product’s name for <b>Why did it move?</b> · press <kbd>/</kbd> to search · <button class="px-link" data-px="old" title="The retired PPC &amp; Organic screen, kept for the change-over">old view</button></span></div>
-    <div class="px-card px-toolbar"><div class="px-tb">${viewSeg}<span class="px-vsep"></span>${brandSeg}${lvl}${search}${showBtn}<button class="px-btn" data-px="csv">Download</button></div>
+    <div class="px-card px-toolbar"><div class="px-tb">${viewSeg}<span class="px-vsep"></span>${brandSeg}${lvl}${search}${empty ? '' : pxParSel(ctx)}${showBtn}<button class="px-btn" data-px="csv">Download</button>${typeof pkExportBtn === 'function' ? pkExportBtn('ppcn', pxXlSpec, 'pxXl') : ''}</div>
       <div class="px-row2">${chips}</div>${PX.pop === 'show' ? pxShowPop() : ''}</div>
     ${bcards}${empty ? '' : pcap}${pxCards(allAsins)}${strip}${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
     <div class="px-card px-flush">${hbar}${warn}${hint}${table}</div>
@@ -2627,6 +2657,104 @@ function pxCsv() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+/* EXCEL (3 Dec 2026, the page kit): Product Performance's "Download Excel" (the toolbar's, beside Download), the page as it is
+ * on screen — the rows of the quick filter, search and parent filter in the table's sort, all of them (the screen shows them
+ * 100 at a time), with ASIN, parent ASIN, SKU and title first and every figure of the CSV (hidden columns too) as a number;
+ * at parent level each row's sizes; one sheet per recommendation with its figures and the action it proposes. Summary: the
+ * dates, the filters, the totals strip and the money at stake. Reads only: no figure on the page changes. */
+// A figure's cell type: percent (points), a count, ROAS, or money.
+const pxXlType = k => (pxIsPct(k) || k === 'vp' ? 'pct' : pxIsCount(k) ? 'int' : k === 'roas' ? 'num' : 'money');
+// The sheet name, figures and action of each recommendation: id → [name, [[heading, type, (stats now, stats before, stock) → value]]].
+const PX_XL_RECS = {
+  stop: ['Stopped selling', [['Sales before', 'money', (o, p) => p.rev || 0], ['Sales now', 'money', () => 0], ['FBA stock now', 'int', (o, p, s) => (s.known ? s.qty : null)]]],
+  oos: ['Selling sizes out of stock', [['Sizes at 0', 'int', (o, p, s) => s.out], ['Sizes selling', 'int', (o, p, s) => s.sold], ['Units, 30 days', 'int', (o, p, s) => s.u30]]],
+  acos: ['SP ACoS 55%+', [['SP ad spend', 'money', o => o.spend], ['SP ad sales', 'money', o => o.adSales], ['SP ACoS', 'pct', o => o.acos],
+    ['Over target', 'money', o => Math.max(0, o.spend - o.adSales * 0.35)]]],
+  nosale: ['Ad spend, no ad sales', [['SP ad spend', 'money', o => o.spend], ['SP clicks', 'int', o => o.cl], ['Sales (all)', 'money', o => o.rev]]],
+  fall: ['Fell 30% or more', [['Sales before', 'money', o => o.rev / (1 + o.vp / 100)], ['Sales now', 'money', o => o.rev], ['Change', 'pct', o => o.vp]]],
+  low: ['Under 2 weeks of stock', [['FBA stock', 'int', (o, p, s) => s.qty], ['Units / day', 'num', (o, p, s) => Math.round(s.u30 / 30 * 10) / 10],
+    ['Days left', 'int', (o, p, s) => (s.cover == null ? null : Math.floor(s.cover))]]],
+  cvr: ['Clicks that rarely convert', [['SP clicks', 'int', o => o.cl], ['SP conv. rate', 'pct', o => o.cr], ['SP ad spend', 'money', o => o.spend]]],
+  grow: ['Could take more ad spend', [['SP ad sales', 'money', o => o.adSales], ['SP ACoS', 'pct', o => o.acos], ['SP ad orders', 'int', o => o.adO]]],
+  org: ['Selling on their own', [['Sales', 'money', o => o.rev], ['Organic share', 'pct', o => o.op], ['SP ad spend', 'money', o => o.spend]]],
+};
+function pxXlSpec() {
+  if (!Object.keys(WEEKLY.rows).length && !Object.keys(WDAY.rows).length) return null;
+  const ctx = pxCtx(), cm = PX.mode === 'cols', child = PX.level === 'child', look = pxLookup();
+  // --- the rows, exactly as pxRender filters and sorts them ---
+  const filtered = ctx.found.filter(e => (PX.chip === 'all' || (!e.old && !e.disc)) && PX_FILTERS[PX.chip][1](e.st));
+  const sorted = pxSorted(filtered, ctx);
+  const clean = t => String(t || '').replace(/^~\s*/, '');
+  const prod = e => (e.old ? { asin: '', sku: '', title: e.title, brand: e.brand }
+    : { asin: e.key, parent: child ? e.parent || '' : e.solo ? '' : e.key, brand: e.brand, title: clean(e.title),
+      sku: child ? e.sku : [...new Set(e.asins.map(a => (look[a] || {}).sku).filter(Boolean))] });
+  const kind = e => (e.old ? 'inactive or deleted listings' : e.disc ? 'discontinued' : e.solo ? 'stand-alone listing' : child ? 'size of a family' : 'family');
+  const lead = [['Brand', 'text', e => BRAND_NAME[e.brand] || e.brand || null], ['Kind', 'text', kind]]
+    .concat(child ? [['Size', 'text', e => e.size || null]] : [['ASINs', 'int', e => e.asins.length], ['Child ASINs', 'text', e => e.asins.join(', ')]]);
+  const figs = PX_RCOLS.filter(x => x[0] !== 'tr');
+  const sheets = [];
+  const main = `Products - ${child ? 'child ASINs' : 'parents'}`;
+  if (cm) {
+    sheets.push(pkSheet(main, pkProdCols(prod).concat(lead, ctx.cols.map((c, i) => [`${PX_METRICS[PX.metric]} · ${c.lo} to ${c.hi}`, pxXlType(PX.metric), e => pxStats(e.asins, ctx.cols[i])[PX.metric]]),
+      [[pxIsPct(PX.metric) ? 'Change (points, last finished column)' : 'Change % (last finished column)', 'pct', e => { const c = pxChange(e, ctx); return c ? c.v : null; }]]), sorted));
+  } else {
+    sheets.push(pkSheet(main, pkProdCols(prod).concat(lead, figs.map(([k, t]) => [t, pxXlType(k), e => e.st[k]])), sorted));
+    // at parent level, the sizes of those rows over the same dates
+    if (!child) {
+      const kids = [].concat(...sorted.map(e => e.asins.map(a => ({ e, a, st: pxStats([a], ctx.span, true) }))));
+      sheets.push(pkSheet('Sizes of those parents', pkProdCols(x => ({ asin: x.a, parent: x.e.old || x.e.solo ? '' : x.e.key, sku: (look[x.a] || {}).sku || '', title: wTitle(x.a) || '', brand: x.e.brand }))
+        .concat([['Brand', 'text', x => BRAND_NAME[x.e.brand] || x.e.brand || null], ['Size', 'text', x => pxSize(x.a) || null], ['Row', 'text', x => clean(x.e.title) || x.e.key]],
+          figs.map(([k, t]) => [t, pxXlType(k), x => x.st[k]])), kids));
+    }
+  }
+  // --- the recommendations on screen: one sheet each ---
+  const R = PX.recLast, recs = R ? R.found : [];
+  if (R) {
+    const prev = pxPrevPlan(R.plan);
+    recs.forEach(f => {
+      const d = PX_XL_RECS[f.id] || [f.cat, []];
+      const rows = f.rows.map(r => ({ e: r.e, o: pxStats(r.e.asins, R.plan, true), p: pxStats(r.e.asins, prev), s: pxStockOf(r.e) }));
+      sheets.push(Object.assign(pkSheet(d[0], pkProdCols(x => prod(x.e)).concat([['Brand', 'text', x => BRAND_NAME[x.e.brand] || x.e.brand || null]],
+        d[1].map(([h, t, g]) => [h, t, x => g(x.o, x.p, x.s)]), [['Proposed action', 'text', () => f.act], ['Suggestion', 'text', () => f.title]]), rows), { fid: f.id }));
+    });
+  }
+  // --- the totals strip, as pxRender works it out ---
+  const allAsins = ctx.found.flatMap(e => e.asins);
+  const tot = pxTotStats(allAsins, ctx.span);
+  const pp = ctx.span.src !== 'none' && ctx.span.hi < pxToday() ? pxPrevPlan(ctx.span) : null;
+  const prv = pp && pp.src !== 'none' ? pxTotStats(allAsins, pp) : null;
+  const vp = prv && prv.has && tot.has && prv.rev ? (tot.rev - prv.rev) / prv.rev * 100 : null;
+  const whole = pxWholeWeeks(ctx.span);
+  const lossV = recs.filter(f => f.money.kind === 'loss').reduce((s, f) => s + Math.abs(f.money.v), 0);
+  const totals = [['Sales', tot.has ? tot.rev : null, 'money'], ['Sales · vs prev', vp, 'pct'], ['Order items', tot.o, 'int'], ['Units', tot.has ? tot.u : null, 'int'],
+    ['SP ad units', tot.adU, 'int'], ['Organic units', tot.ou, 'int'], ['SP ad spend', tot.spend, 'money'], ['SP ad sales', tot.adSales, 'money'], ['SP ROAS', tot.roas, 'num'],
+    ['SP CPC', tot.cpc, 'money'], ['SP ACoS', tot.acos, 'pct'], ['SP TACoS', tot.tacos, 'pct'], ['Organic share', tot.op, 'pct'], ['Organic sales', tot.os, 'money'],
+    ['Sessions', whole || tot.seAmz ? tot.se : null, 'int'], ['Unit session %', whole || tot.seAmz ? tot.usp : null, 'pct'],
+    [`All ${child ? 'child ASINs' : 'parents'} (the All row)`, ctx.found.filter(e => !e.old && !e.solo && !e.disc).length, 'int'],
+    ['Rows after the quick filter', filtered.length, 'int']];
+  if (R) totals.push(['Recommendations · suggestions', recs.length, 'int'], ['Recommendations · money at stake', lossV, 'money']);
+  recs.forEach(f => totals.push([`Recommendations · ${f.title} · ${f.money.l}`, Math.abs(f.money.v), f.money.kind === 'count' ? 'int' : 'money']));
+  // --- the window, the filters and the sources ---
+  const from = cm ? ctx.cols[0].lo : ctx.span.lo, to = cm ? ctx.cols[ctx.cols.length - 1].hi : ctx.span.hi;
+  const nAt = WEEKLY.nAt || {};
+  const sortName = PX.sk === 't' ? 'Product' : PX.sk === 'sku' ? 'SKU' : PX.sk === 'chg' ? 'Change' : PX.sk.startsWith('c:') ? `column ${+PX.sk.slice(2) + 1}`
+    : (PX_RCOLS.find(x => x[0] === PX.sk) || [0, PX.sk])[1];
+  return {
+    page: 'Product Performance', brand: PX.brand === 'ALL' ? 'All' : BRAND_NAME[PX.brand] || PX.brand, from, to,
+    winNote: (cm ? `${pxColsDesc(PX.pc)} (${ctx.cols.length} columns)` : `${PX.dkey === 'custom' ? 'custom dates' : (PX_DATES[PX.dkey] || ['dates'])[0]}${pp ? `, vs prev ${pp.lo} to ${pp.hi}` : ''}`)
+      + (R ? ` · recommendations: ${R.dTxt}${R.fellBack ? ' (the last 7 complete days)' : ''}, before = ${R.pTxt}` : ''),
+    sources: [['Daily figures (sales by day)', WDAY.at ? `${WDAY.at}, from ${WDAY.from || '—'}` : ''], ['Weekly figures', WEEKLY.at || nAt.weekly || ''],
+      ['SP ad figures', nAt.adsAsin || WEEKLY.adAt || ''], ['Sessions', nAt.sessions || ''], ['Order items (Orders workbooks)', PXN.oAt || '']],
+    filters: [['Brand', PX.brand === 'ALL' ? 'Both' : BRAND_NAME[PX.brand] || PX.brand], ['Level', child ? 'Child' : 'Parent'], ['View', cm ? 'Columns by date' : 'Range report'],
+      ['Quick filter', PX.chip === 'all' ? '' : PX_FILTERS[PX.chip][0]], ['Search', PX.q.trim()], ['Parent ASIN', PX.par || ''],
+      ['Each column shows', cm ? PX_METRICS[PX.metric] : ''], ['Sort', `${sortName}, ${PX.sd > 0 ? 'low to high' : 'high to low'}`]],
+    totals,
+    note: `The table shows ${Math.min(PX.show, sorted.length)} of these ${sorted.length} rows at a time; the file has every one, and every column (the table hides ${PX.hide.length}).`,
+    sheets,
+  };
+}
+if (typeof pkExportReg === 'function') pkExportReg('ppcn', pxXlSpec);
 
 /* ---------- wiring: one set of delegated listeners, attached once ---------- */
 // Attach the page's listeners once: clicks (every button and sort header), keys, changes in the pop-ups, the
@@ -2890,6 +3018,12 @@ function pxWire() {
     if (t.id === 'pxEndIn' && t.value) {
       PX.draft.end = t.value;
       PX.draft.preset = null;
+    }
+    // the parent ASIN filter
+    if (t.id === 'pxPar') {
+      PX.par = t.value || '';
+      PX.show = PX_PAGE;
+      return go();
     }
     if (t.dataset.pxhide) {
       const k = t.dataset.pxhide;

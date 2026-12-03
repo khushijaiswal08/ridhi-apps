@@ -1,0 +1,440 @@
+/* Download Excel and ASINs on Search Term Analysis, N-Gram Analysis and Placement (the page kit, stage 3, 3 Dec 2026), over
+ * the real files in the stub page ppc-history-test.js uses (core/page-kit.js, ads/search-terms.js, ads/ngram.js,
+ * ads/placement.js, ads/placement-decide.js), with a small sample account whose campaigns, ad groups and keywords are in
+ * Amazon's record (adEntities) and whose products have parents.
+ *   node tests/xl-st-ng-plc-test.js
+ * Covers, per page: the file itself (unzipped, every XML part well formed, the content types and relationships naming every
+ * sheet); the main sheet holds every row on screen in the screen's order (not only the page shown); ad rows start with the
+ * campaign and ad group and their states, and carry the advertised ASINs (product rows: ASIN, parent, SKU, title first);
+ * money, percentages and counts are number cells with their formats, never text; the Summary's window dates are date cells,
+ * its filters say what is on, and its totals are the page's own (Burning money = staBurnSum, the boxes, the cards); an
+ * ASIN typed in the search finds the rows that advertise it (any case, the parent too) while other searches match as
+ * before; the parent filter narrows each page and its file; the ASIN links (a search term that is an ASIN, Campaign ×
+ * Product, Competing paths). */
+const { setup } = require('./ppc-history-test.js');
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
+const strip = html => String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ');
+const nowIst = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+
+// The real zip and XML helpers (Listing Content's), for the Excel files; the stub page has empty ones.
+const LCS = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'listing', 'listing-content.js'), 'utf8');
+const LC = new Function(LCS.slice(LCS.indexOf('const LC_CRC'), LCS.indexOf('/** One sheet, a bold frozen heading')) + '\nreturn { lcZip, lcXml, lcColName };')();
+// A stub page that keeps every download: dl.files [{ name, bytes }].
+function dlCtx(dl) {
+  let last = null;
+  return { lcZip: LC.lcZip, lcXml: LC.lcXml, lcColName: LC.lcColName,
+    Blob: class { constructor(p, o) { this.p = p; this.type = o && o.type; } },
+    URL: { createObjectURL: b => { last = b; return 'blob:' + dl.files.length; }, revokeObjectURL: u => dl.revoked.push(u) },
+    document: { addEventListener() {}, querySelectorAll: () => [], createElement: () => { const a = { click() { dl.files.push({ name: a.download, href: a.href, bytes: last.p[0], type: last.type }); } }; return a; } },
+    setTimeout: (f, ms) => { dl.timers.push(ms); if (!(ms > 2000)) Promise.resolve().then(f); return 0; } };
+}
+// A stored zip (no compression) → { name: text }.
+function unzip(u8) {
+  const out = {}, dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let i = 0;
+  while (i + 4 <= u8.length && dv.getUint32(i, true) === 0x04034b50) {
+    const size = dv.getUint32(i + 18, true), nl = dv.getUint16(i + 26, true), xl = dv.getUint16(i + 28, true);
+    const name = Buffer.from(u8.slice(i + 30, i + 30 + nl)).toString();
+    out[name] = Buffer.from(u8.slice(i + 30 + nl + xl, i + 30 + nl + xl + size)).toString('utf8');
+    i += 30 + nl + xl + size;
+  }
+  return out;
+}
+const colIx = s => [...s].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+const unXml = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+// A sheet's XML → rows of cells { v (a number for a number cell, else the text), s (style), text (an inline string) }.
+function sheetRows(xml) {
+  return [...xml.matchAll(/<row r="\d+">(.*?)<\/row>/g)].map(m => {
+    const row = [];
+    for (const c of m[1].matchAll(/<c r="([A-Z]+)\d+"( t="inlineStr")?(?: s="(\d+)")?>(?:<v>(.*?)<\/v>|<is><t[^>]*>(.*?)<\/t><\/is>)<\/c>/g)) {
+      row[colIx(c[1])] = { v: c[2] ? unXml(c[5]) : Number(c[4]), s: Number(c[3] || 0), text: !!c[2] };
+    }
+    return row;
+  });
+}
+function book(bytes) {
+  const z = unzip(bytes);
+  const names = [...z['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map(m => unXml(m[1]));
+  const sheets = {};
+  names.forEach((n, i) => { sheets[n] = sheetRows(z[`xl/worksheets/sheet${i + 1}.xml`]); });
+  return { names, sheets, z };
+}
+// Is this XML well formed? Every tag closed in order, one root, no bare "&" or "<" in text.
+function xmlOk(s) {
+  const body = s.replace(/^<\?xml[^>]*\?>/, '');
+  const stack = [];
+  let roots = 0;
+  const re = /<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[\w:.-]+="[^"<]*")*)\s*(\/?)>|<|&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g;
+  let m;
+  while ((m = re.exec(body))) {
+    if (!m[2]) return false;   // a bare "<" or "&"
+    if (m[1]) { if (stack.pop() !== m[2]) return false; continue; }
+    if (!stack.length) roots++;
+    if (!m[4]) stack.push(m[2]);
+  }
+  return !stack.length && roots === 1;
+}
+// The whole file: every part well formed, and the workbook, its relationships and the content types naming the same sheets.
+function fileOk(z, names) {
+  const parts = Object.keys(z);
+  const bad = parts.filter(p => !xmlOk(z[p]));
+  const sheetsIn = parts.filter(p => /^xl\/worksheets\/sheet\d+\.xml$/.test(p)).length;
+  const ct = z['[Content_Types].xml'] || '', rels = z['xl/_rels/workbook.xml.rels'] || '';
+  const named = names.every((n, i) => ct.includes(`/xl/worksheets/sheet${i + 1}.xml`) && rels.includes(`Target="worksheets/sheet${i + 1}.xml"`)
+    && new RegExp(`<sheet name="[^"]+" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).test(z['xl/workbook.xml']));
+  return { ok: !bad.length && sheetsIn === names.length && named && !!z['xl/styles.xml'] && !!z['_rels/.rels'], bad, sheetsIn };
+}
+const TS = { money: 2, pct: 3, int: 4, num: 5, date: 6 };
+// Every typed column of a spec's sheet: number cells with its style, never text. → '' when right, else the first wrong cell.
+function typedOk(sheetSpec, rows) {
+  for (let j = 0; j < sheetSpec.cols.length; j++) {
+    const t = sheetSpec.cols[j].t;
+    if (!TS[t]) continue;
+    for (let i = 1; i < rows.length; i++) {
+      const c = rows[i][j];
+      if (c && (c.text || typeof c.v !== 'number' || c.s !== TS[t])) return `${sheetSpec.cols[j].h} row ${i + 1}: ${JSON.stringify(c)}`;
+    }
+  }
+  return '';
+}
+const head = rows => (rows[0] || []).map(c => (c ? c.v : ''));
+const colOf = (rows, h) => head(rows).indexOf(h);
+const cellOf = (rows, i, h) => { const c = rows[i] && rows[i][colOf(rows, h)]; return c ? c.v : null; };
+const sumOf = (S, label) => { const r = (S || []).find(x => x[0] && x[0].v === label); return r && r[1] ? r[1].v : undefined; };
+const sumCell = (S, label) => { const r = (S || []).find(x => x[0] && x[0].v === label); return r ? r[1] : undefined; };
+const xlDay = iso => (Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5;
+const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 0.005;
+const specTot = (spec, label) => { const t = spec.totals.find(x => x[0] === label); return t ? t[1] : undefined; };
+
+const T = (t, cid, ag, c, sp, o, s, kw, mt) => ({ t, cid, ag, c, sp, o: o || 0, s: s || 0, i: c * 20, kw: kw || 'close-match', mt: mt || 'TARGETING_EXPRESSION_PREDEFINED' });
+const NAMES = ['ST', 'STS', 'STA', 'STA_SET_DEF', 'STA_F', 'staModel', 'renderSt', 'staLists', 'staBurnSum', 'staAsinIn', 'staRowAsins', 'staCpAsins', 'pkExportRun',
+  'staXlSpec', 'ngXlSpec', 'plxXlSpec', 'renderCp', 'NGS', 'renderNg', 'renderPlx', 'renderPlc', 'plxAsinHit',
+  'setView: (v, s) => { ST_VIEW = v; ST_SUB = s || ST_SUB; ST_PG = 0; }', 'getLast: () => ST_LAST', 'getAllG: () => STA_ALLG', 'getCpLast: () => CP_LAST',
+  'getNGLAST: () => NG_LAST', 'getPlx: () => PLX_LAST', 'setPlc: v => { PLC = v; }', 'setPlxAct: v => { PLX_ACT = v; }'];
+const TITLES = { B0RUNNER01: 'Plastic table runner, 14 x 72 in', B0NAPKIN01: 'Linen napkins, set of 6' };
+
+// Ridhi (SP): a runner campaign (c1, ad group a1) and an auto napkins campaign (c2, a2, the ad group paused); a third
+// campaign (c3, a3) advertises the runner too and sells "table runner" far worse than c1 (a competing path), and a fourth
+// (c4) advertises a placemat and has no search terms. Every product has a parent.
+function account(C) {
+  const SP = [
+    T('table runner', 'c1', 'a1', 200, 100, 20, 500, 'table runner', 'BROAD'),
+    T('table runner', 'c3', 'a3', 120, 90, 3, 110, 'runner', 'PHRASE'),
+    T('plastic table runner', 'c1', 'a1', 90, 27, 0, 0, 'table runner', 'BROAD'),
+    T('plastic table runner', 'c2', 'a2', 60, 18, 0, 0),
+    T('linen napkins', 'c2', 'a2', 40, 20, 6, 120),
+    T('linen placemats', 'c2', 'a2', 10, 6, 3, 60),
+    T('cotton throw', 'c2', 'a2', 12, 6, 0, 0),
+    T('plastic tablecloth', 'c2', 'a2', 140, 21, 0, 0),
+    T('vinyl runner', 'c1', 'a1', 90, 27, 0, 0, 'table runner', 'BROAD'),
+    T('vinyl runner', 'c2', 'a2', 160, 32, 0, 0),
+    T('plastic napkins', 'c2', 'a2', 150, 30, 0, 0),
+    T('b0zzz99999', 'c2', 'a2', 40, 16, 0, 0),
+  ];
+  const names = { c1: 'SP - Runner - Broad', c2: 'SP - Napkins - Auto', c3: 'SP - Runner - Phrase', c4: 'SP - Placemat - Launch', a1: 'Runner broad', a2: 'Napkins auto', a3: 'Runner phrase', a4: 'Placemat' };
+  const ST = C.ST;
+  ST.set = { at: nowIst(), d: { SP: { rows: SP, from: '2026-10-14', to: '2026-11-12', names, grams: [] } } };
+  ST.rec = { at: nowIst(), d: { SP: { rows: [{ ag: 'a1', t: 'plastic table runner', c: 12, sp: 3.6, o: 0, s: 0, i: 300 }], from: '2026-11-26', to: '2026-12-02' } } };
+  ST.tgts = { SP: { rows: [{ t: 'table runner', mt: 'BROAD', ag: 'a1', cid: 'c1', c: 290, sp: 127, o: 20, s: 500 }, { t: 'runner', mt: 'PHRASE', ag: 'a3', cid: 'c3', c: 120, sp: 90, o: 3, s: 110 },
+    { t: 'close-match', mt: 'TARGETING_EXPRESSION_PREDEFINED', ag: 'a2', cid: 'c2', c: 612, sp: 149, o: 9, s: 180 }], names } };
+  ST.terms = {};
+  ST.ag = { SP: { rows: [{ ag: 'a1', cid: 'c1', a: 'B0RUNNER01', sku: 'RUN-01', s: 500, sp: 127, c: 290, o: 20, i: 5800, st: 'E' },
+    { ag: 'a2', cid: 'c2', a: 'B0NAPKIN01', sku: 'NAP-01', s: 180, sp: 149, c: 612, o: 9, i: 12000, st: 'E' },
+    { ag: 'a3', cid: 'c3', a: 'B0RUNNER01', sku: 'RUN-01', s: 110, sp: 90, c: 120, o: 3, i: 2400, st: 'E' },
+    { ag: 'a4', cid: 'c4', a: 'B0MAT00001', sku: 'MAT-01', s: 0, sp: 0, c: 0, o: 0, i: 0, st: 'E' }],
+    groups: { a1: { a: ['B0RUNNER01'] }, a2: { a: ['B0NAPKIN01'] }, a3: { a: ['B0RUNNER01'] }, a4: { a: ['B0MAT00001'] } },
+    parent: { B0RUNNER01: 'B0RUNPAR01', B0NAPKIN01: 'B0NAPPAR01', B0MAT00001: 'B0MATPAR01' }, names } };
+  ST.ent = { at: nowIst(), d: { SP: {
+    kw: [['k1', 'a1', 'c1', 'table runner', 'BROAD', 0.9, 'ENABLED', 0], ['k3', 'a3', 'c3', 'runner', 'PHRASE', 0.8, 'ENABLED', 0]],
+    tg: [['t1', 'a2', 'c2', 'close-match', 0.6, 'ENABLED', 0]], neg: [],
+    cp: { c1: ['SP - Runner - Broad', 'ENABLED', 25, 'LEGACY_FOR_SALES', 20, 10, 10, 'MANUAL', '20260101'], c2: ['SP - Napkins - Auto', 'ENABLED', 15, 'LEGACY_FOR_SALES', 0, 0, 0, 'AUTO', '20260101'],
+      c3: ['SP - Runner - Phrase', 'PAUSED', 10, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'], c4: ['SP - Placemat - Launch', 'ENABLED', 10, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'] },
+    ag: { a1: ['c1', 'Runner broad', 0.75, 'ENABLED'], a2: ['c2', 'Napkins auto', 0.5, 'PAUSED'], a3: ['c3', 'Runner phrase', 0.5, 'ENABLED'], a4: ['c4', 'Placemat', 0.5, 'ENABLED'] } } } };
+  // Placement's settled report (the decisions) for the same campaigns.
+  ST.plc = { at: nowIst(), from: '2026-10-14', to: '2026-11-12', d: { SP: { from: '2026-10-14', to: '2026-11-12', rows: [
+    { cid: 'c1', cn: 'SP - Runner - Broad', p: 'Top of Search on-Amazon', i: 5000, c: 200, sp: 150, o: 12, s: 600 },
+    { cid: 'c1', cn: 'SP - Runner - Broad', p: 'Other on-Amazon', i: 3000, c: 100, sp: 60, o: 0, s: 0 },
+    { cid: 'c1', cn: 'SP - Runner - Broad', p: 'Detail Page on-Amazon', i: 2000, c: 50, sp: 20, o: 1, s: 40 },
+    { cid: 'c2', cn: 'SP - Napkins - Auto', p: 'Top of Search on-Amazon', i: 4000, c: 150, sp: 80, o: 9, s: 180 },
+    { cid: 'c2', cn: 'SP - Napkins - Auto', p: 'Other on-Amazon', i: 9000, c: 400, sp: 69, o: 0, s: 0 },
+  ] } } };
+  ST.plcr = { d: { SP: { rows: [{ cid: 'c1', p: 'Other on-Amazon', sp: 14.6, c: 20, o: 0, s: 0 }] } } };
+  ST.loaded = true; ST.extra = true; ST.costs = false;
+  const fresh = { ok: true, at: nowIst(), err: {} };
+  ST.src = { srchTerm: fresh, targeting: fresh, adGroup: fresh, adEntities: fresh, stSettled: fresh, tgtSettled: fresh, plcSettled: fresh };
+  C.STS.SP = Object.assign({}, C.STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 });
+  C.STS.where = 'fs';
+  C.STS.stamp = (C.STS.stamp || 0) + 1;
+}
+// The nightly placement cache (the lower half of Placement): 30 days.
+const NIGHTLY = { at: '03 Dec, 06:10', loaded: true, d: { SP: {
+  byPlace: { 'Top of Search on-Amazon': [30000, 9000, 1400, 60, 3000], 'Other on-Amazon': [24000, 6000, 900, 5, 150] },
+  mis: { 'Other on-Amazon': 700, 'Top of Search on-Amazon': 120 },
+  byDate: { '2026-11-01': { 'Top of Search on-Amazon': [1000, 300, 46, 2, 100] } },
+  worst: [{ cn: 'SP - Napkins - Auto', cid: 'c2', p: 'Other on-Amazon', c: 4000, sp: 700 }, { cn: 'SP - Runner - Broad', p: 'Top of Search on-Amazon', c: 400, sp: 120 }] } } };
+
+function page() {
+  const dl = { files: [], revoked: [], timers: [] };
+  const S = setup({ ngram: true, plc: true, names: NAMES,
+    ctx: Object.assign(dlCtx(dl), { wTitle: a => TITLES[a] || '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, pfCostOf: () => null, BRAND_NAME: { SP: 'Ridhi' } }) });
+  account(S.C);
+  S.$('stBrand').value = 'SP';
+  S.$('paneSt').classList.remove('hide');
+  S.dl = dl;
+  // Download a page's file through the bar's own route (pkExportRun) → the workbook read back, and the spec it was made from.
+  S.download = (key, specFn) => {
+    const spec = specFn();
+    const n = dl.files.length;
+    S.C.pkExportRun(key);
+    const f = dl.files[n];
+    return f ? Object.assign(book(f.bytes), { file: f, spec }) : { spec, names: [], sheets: {}, z: {} };
+  };
+  return S;
+}
+const clearF = C => { ['par', 'asin', 'cp'].forEach(k => C.STA_F[k].clear()); C.STA_F.stock = ''; C.STS.stamp = (C.STS.stamp || 0) + 1; };
+
+console.log('== Search Term Analysis: All terms ==');
+{
+  const S = page(), { C, $ } = S;
+  C.setView('all');
+  C.renderSt();
+  const groups = C.getAllG();
+  const nPaths = groups.reduce((t, g) => t + g.paths.length, 0);
+  const B = S.download('st', C.staXlSpec), sh = B.sheets['All terms'] || [], spec = B.spec;
+  ok('the file: Sellora_SearchTermAnalysis_Ridhi_<from>_<to>.xlsx, a Summary and one sheet named after the view', /^Sellora_SearchTermAnalysis_Ridhi_2026-10-14_2026-11-12\.xlsx$/.test(B.file.name)
+    && B.names.join('|') === 'Summary|All terms', B.file && B.file.name + ' ' + B.names.join('|'));
+  const F = fileOk(B.z, B.names);
+  ok('the file is well formed: every XML part parses, and the workbook, its relationships and the content types name every sheet', F.ok, JSON.stringify(F));
+  ok(`every path of every search term on screen, every page: ${nPaths} rows (the screen's ${C.getLast().length} term rows)`, sh.length - 1 === nPaths && nPaths === C.getLast().length && nPaths > 0, `${sh.length - 1} vs ${nPaths}`);
+  const order = groups.flatMap(g => g.paths.slice().sort((a, z) => z.sp - a.sp).map(r => r.term + '|' + r.ag));
+  ok('in the screen\'s order (search terms by spend, each one\'s paths together)', sh.slice(1).map((r, i) => cellOf(sh, i + 1, 'Search term') + '|' + cellOf(sh, i + 1, 'Ad group ID')).join(',') === order.join(','),
+    sh.slice(1, 4).map((r, i) => cellOf(sh, i + 1, 'Search term')).join(','));
+  ok('an ad row starts with Campaign, its state, Ad group, its state, the keyword\'s state; then the term', head(sh).slice(0, 6).join('|') === 'Campaign|Campaign state|Ad group|Ad group state|Keyword / target state|Search term', head(sh).slice(0, 7).join('|'));
+  const iNap = sh.findIndex((r, i) => i && cellOf(sh, i, 'Search term') === 'linen napkins'), iRun = sh.findIndex((r, i) => i && cellOf(sh, i, 'Search term') === 'table runner' && cellOf(sh, i, 'Ad group ID') === 'a1');
+  ok('the states are Amazon\'s (adEntities): campaign enabled, ad group paused, keyword enabled', cellOf(sh, iNap, 'Campaign state') === 'enabled' && cellOf(sh, iNap, 'Ad group state') === 'paused'
+    && cellOf(sh, iRun, 'Keyword / target state') === 'enabled' && cellOf(sh, iRun, 'Campaign') === 'SP - Runner - Broad', [cellOf(sh, iNap, 'Campaign state'), cellOf(sh, iNap, 'Ad group state'), cellOf(sh, iRun, 'Keyword / target state')].join());
+  ok('Advertised ASINs and their parents on every ad row', cellOf(sh, iNap, 'Advertised ASINs') === 'B0NAPKIN01' && cellOf(sh, iNap, 'Parent ASINs') === 'B0NAPPAR01'
+    && cellOf(sh, iRun, 'Advertised ASINs') === 'B0RUNNER01' && sh.slice(1).every((r, i) => /^B0/.test(cellOf(sh, i + 1, 'Advertised ASINs') || '')));
+  ok('a search term that is an ASIN says so in its own column', sh.some((r, i) => i && cellOf(sh, i, 'Search term is an ASIN') === 'B0ZZZ99999'));
+  ok('money, % and counts are number cells with their formats (money #,##0.00, % 0.0%, counts whole), never text', !typedOk(spec.sheets[0], sh), typedOk(spec.sheets[0], sh));
+  ok('…a figure as a number: Spend 100, ACoS 20% stored as 0.2, Clicks 200', cellOf(sh, iRun, 'Spend') === 100 && near(cellOf(sh, iRun, 'ACoS'), 0.2) && cellOf(sh, iRun, 'Clicks') === 200
+    && sh[iRun][colOf(sh, 'ACoS')].s === 3 && sh[iRun][colOf(sh, 'Spend')].s === 2 && sh[iRun][colOf(sh, 'Clicks')].s === 4);
+  ok('no sales → no ACoS: an empty cell, never 0', cellOf(sh, iNap, 'ACoS') != null && sh.some((r, i) => i && cellOf(sh, i, 'Ad sales') === 0 && cellOf(sh, i, 'ACoS') === null));
+  const Sm = B.sheets.Summary;
+  ok('the Summary\'s From and To are date cells (14 Oct and 12 Nov 2026)', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumCell(Sm, 'From').s === 6 && sumOf(Sm, 'To') === xlDay('2026-11-12'), JSON.stringify(sumCell(Sm, 'From')));
+  ok('…its window says its days and which report (settled, the last 7 days beside it)', /^14 Oct.12 Nov · settled 14 Oct – 12 Nov \(30 days\)/.test(String(sumOf(Sm, 'Window'))), sumOf(Sm, 'Window'));
+  ok('…the sources with their times', Sm.some(r => r[0] && /^Data as of · Search terms, nightly/.test(r[0].v)) && Sm.some(r => r[0] && /adEntities/.test(r[0].v)));
+  ok('…the filters: brand and view', /Brand: Ridhi/.test(sumOf(Sm, 'Filters applied')) && /View: All terms/.test(sumOf(Sm, 'Filters applied')), sumOf(Sm, 'Filters applied'));
+  const L = C.staLists(), sp = L.all.reduce((t, r) => t + r.sp, 0);
+  ok('…totals: the rows\' spend, and the boxes as the page counts them (Burning money = staBurnSum, Worth scaling, Competing paths)', near(sumOf(Sm, 'Spend'), sp)
+    && near(sumOf(Sm, 'Burning money (box)'), C.staBurnSum(L.burn).sp) && sumOf(Sm, 'Worth scaling: term rows (box)') === L.scale.length && sumOf(Sm, 'Competing paths: search terms (box)') === L.groups.length
+    && sumOf(Sm, 'Search terms (one row each on screen)') === groups.length, [sumOf(Sm, 'Spend'), sp, sumOf(Sm, 'Burning money (box)')].join());
+  const onStrip = k => Number(((strip($('stSum').innerHTML).match(new RegExp(k + ' \\$([\\d,]+)')) || [])[1] || 'NaN').replace(/,/g, ''));
+  ok('…and the strip: money at stake and the ad spend (the strip shows whole dollars)', Math.abs(sumOf(Sm, 'Money at stake (summary)') - onStrip('Money at stake')) <= 0.5
+    && Math.abs(sumOf(Sm, 'Ad spend (summary)') - onStrip('Ad spend')) <= 0.5, strip($('stSum').innerHTML).slice(0, 120));
+  // The ASIN link on a search term that is an ASIN.
+  const t = $('stTable').innerHTML;
+  ok('a search term that is an ASIN links to its Amazon page in a new tab, with a copy button (class sta-asin kept)',
+    /<span class="sta-asin"><a class="pk-asin" href="https:\/\/www\.amazon\.com\/dp\/B0ZZZ99999" target="_blank" rel="noopener"[^>]*>B0ZZZ99999<\/a><button type="button" class="pk-copy" data-pkcopy="B0ZZZ99999"/.test(t), (t.match(/<span class="sta-asin">.{0,300}/) || [''])[0]);
+  ok('nothing to download while nothing is read: null', (() => { const was = C.ST.loaded; C.ST.loaded = false; const had = C.ST.had; C.ST.had = false; const v = C.staXlSpec(); C.ST.loaded = was; C.ST.had = had; return v === null; })());
+}
+
+console.log('== Search Term Analysis: Burning money, the other views ==');
+{
+  const S = page(), { C, $ } = S;
+  C.setView('burn', 'term');
+  C.renderSt();
+  const B = S.download('st', C.staXlSpec), sh = B.sheets['Burning money · by search term'] || [], Sm = B.sheets.Summary;
+  ok('Burning money by search term: its own sheet, every term row on screen', sh.length - 1 === C.getLast().length && C.getLast().length > 0, `${sh.length - 1} vs ${C.getLast().length}`);
+  ok('…the Summary\'s Money burned = staBurnSum of the rows = the box', near(sumOf(Sm, 'Money burned'), C.staBurnSum(C.getLast()).sp) && near(sumOf(Sm, 'Burning money (box)'), C.staBurnSum(C.staLists().burn).sp)
+    && near(sumOf(Sm, 'Money burned'), sh.slice(1).reduce((t, r, i) => t + (cellOf(sh, i + 1, 'Money burned') || 0), 0)), [sumOf(Sm, 'Money burned'), C.staBurnSum(C.getLast()).sp].join());
+  ok('…typed and well formed', !typedOk(B.spec.sheets[0], sh) && fileOk(B.z, B.names).ok, typedOk(B.spec.sheets[0], sh));
+  C.setView('burn', 'target');
+  C.renderSt();
+  const B2 = S.download('st', C.staXlSpec), sh2 = B2.sheets['Burning money · by target'] || [];
+  ok('By target: one row per keyword or target, with Advertised ASINs and the keyword\'s state', sh2.length - 1 === C.getLast().length && sh2.length > 1
+    && sh2.slice(1).every((r, i) => /^B0/.test(cellOf(sh2, i + 1, 'Advertised ASINs') || '')) && !typedOk(B2.spec.sheets[0], sh2), `${sh2.length - 1} vs ${C.getLast().length}`);
+  C.setView('burn', 'word');
+  C.renderSt();
+  const B3 = S.download('st', C.staXlSpec), sh3 = B3.sheets['Burning money · by word'] || [];
+  ok('By word: campaigns first, and the products of those campaigns', sh3.length - 1 === C.getLast().length && head(sh3)[0] === 'Campaign'
+    && (sh3.length === 1 || sh3.slice(1).every((r, i) => /^B0/.test(cellOf(sh3, i + 1, 'Advertised ASINs') || ''))), `${sh3.length - 1} vs ${C.getLast().length}`);
+  C.setView('paths');
+  C.renderSt();
+  const gs = C.getLast(), B4 = S.download('st', C.staXlSpec), sh4 = B4.sheets['Competing paths'] || [];
+  ok('Competing paths: every path of every group on screen, with its role and the product of its lead', gs.length > 0 && sh4.length - 1 === gs.reduce((t, g) => t + g.shown.length, 0)
+    && cellOf(sh4, 1, 'Product (lead path)') === 'B0RUNPAR01' && sh4.slice(1).some((r, i) => cellOf(sh4, i + 1, 'Role') === 'Lead'), `${gs.length} groups, ${sh4.length - 1} rows`);
+  ok('…the group\'s product links to its Amazon page', /<a class="pk-asin" href="https:\/\/www\.amazon\.com\/dp\/B0RUNPAR01"/.test($('stTable').innerHTML), strip($('stTable').innerHTML).slice(0, 200));
+  C.setView('new');
+  C.renderSt();
+  const B5 = S.download('st', C.staXlSpec), sh5 = B5.sheets.New || [];
+  ok('New: its own sheet, the rows on screen (dates as date cells)', sh5.length - 1 === C.getLast().length && !typedOk(B5.spec.sheets[0], sh5), `${sh5.length - 1} vs ${C.getLast().length}`);
+}
+
+console.log('== Search Term Analysis: an ASIN in the search, the parent filter ==');
+{
+  const S = page(), { C, $ } = S;
+  // By target: a keyword or target row's own text has no ASIN in it; the ASIN of its ad group finds it now.
+  C.setView('burn', 'target');
+  $('stFilter').value = '';
+  C.renderSt();
+  const allT = C.getLast().length;
+  $('stFilter').value = 'B0NAPKIN01';
+  C.renderSt();
+  const napT = C.getLast();
+  ok(`an ASIN typed in capitals finds the keywords and targets of the ad groups advertising it (By target: ${napT.length} of ${allT})`, napT.length > 0 && napT.every(g => g.ag === 'a2'), napT.map(g => g.ag).join());
+  $('stFilter').value = 'b0nappar01';
+  C.renderSt();
+  ok('…its parent, in any case, too', C.getLast().length === napT.length);
+  $('stFilter').value = 'b0runner01';
+  C.setView('all');
+  C.renderSt();
+  ok('All terms: the runner\'s ASIN finds every path of the ad groups advertising it (a1, a3)', C.getLast().length > 0 && C.getLast().every(r => r.ag === 'a1' || r.ag === 'a3'));
+  $('stFilter').value = 'runner';
+  C.renderSt();
+  ok('another search matches as before (the term, keyword, campaign or ad group text)', C.getLast().every(r => r.hay.includes('runner')) && C.getLast().length === C.staModel().rows.filter(r => r.hay.includes('runner')).length);
+  $('stFilter').value = 'B0MAT00001';
+  ok('a campaign with no search terms yet (New) is found by the ASIN it advertises', C.staAsinIn({ brand: 'SP', cid: 'c4', type: 'new' }, 'b0mat00001') && !C.staAsinIn({ brand: 'SP', cid: 'c4', type: 'new' }, 'b0runner01'));
+  ok('…and a word through its campaigns', C.staAsinIn({ brand: 'SP', type: 'word', cps: [{ cid: 'c2' }] }, 'b0napkin01') && !C.staAsinIn({ brand: 'SP', type: 'word', cps: [{ cid: 'c2' }] }, 'b0runner01'));
+  $('stFilter').value = '';
+  // The parent filter.
+  C.STA_F.par.add('SP|B0NAPPAR01'); C.STS.stamp++;
+  C.setView('all');
+  C.renderSt();
+  const B = S.download('st', C.staXlSpec), sh = B.sheets['All terms'] || [];
+  ok('the parent filter narrows the view and its file to that product', C.getLast().length > 0 && C.getLast().every(r => r.ag === 'a2') && sh.length - 1 === C.getLast().length
+    && sh.slice(1).every((r, i) => cellOf(sh, i + 1, 'Parent ASINs') === 'B0NAPPAR01'), `${sh.length - 1} rows`);
+  ok('…and the Summary says so', /Parent product: /.test(sumOf(B.sheets.Summary, 'Filters applied')), sumOf(B.sheets.Summary, 'Filters applied'));
+  clearF(C);
+}
+
+console.log('== Search Term Analysis: Campaign × Product ==');
+{
+  const S = page(), { C, $ } = S;
+  C.setView('cp');
+  C.renderCp();
+  const t = $('stTable').innerHTML;
+  ok('the ASIN links to its Amazon page, with copy buttons for the ASIN and the SKU', /<a class="pk-asin" href="https:\/\/www\.amazon\.com\/dp\/B0RUNNER01" target="_blank"/.test(t)
+    && /data-pkcopy="B0RUNNER01"/.test(t) && /RUN-01<button type="button" class="pk-copy" data-pkcopy="RUN-01"/.test(t), strip(t).slice(0, 200));
+  const B = S.download('st', C.staXlSpec), sh = B.sheets['Campaign × Product'] || [];
+  ok('product rows: ASIN, Parent ASIN, SKU, Title first, then the campaign with its state', head(sh).slice(0, 6).join('|') === 'ASIN|Parent ASIN|SKU|Title|Campaign|Campaign state', head(sh).slice(0, 6).join('|'));
+  const i = sh.findIndex((r, k) => k && cellOf(sh, k, 'ASIN') === 'B0NAPKIN01');
+  ok('…the ASIN, its parent, SKU and title', i > 0 && cellOf(sh, i, 'Parent ASIN') === 'B0NAPPAR01' && cellOf(sh, i, 'SKU') === 'NAP-01' && cellOf(sh, i, 'Title') === 'Linen napkins, set of 6'
+    && cellOf(sh, i, 'Ad group state') === 'paused');
+  ok('every row on screen (CP_LAST, not only the first 300), typed', sh.length - 1 === C.getCpLast().length && !typedOk(B.spec.sheets[0], sh) && fileOk(B.z, B.names).ok, typedOk(B.spec.sheets[0], sh));
+  const Sm = B.sheets.Summary;
+  ok('…the Summary\'s counts are the footer\'s (bad / watch / good, running)', sumOf(Sm, 'Running') === C.getCpLast().filter(r => r.st === 'E').length
+    && near(sumOf(Sm, 'Spend'), C.getCpLast().reduce((a, r) => a + r.sp, 0)));
+}
+
+console.log('== N-Gram Analysis ==');
+{
+  const S = page(), { C, $ } = S;
+  $('paneNgram').classList.remove('hide');
+  $('ngBrand').value = 'SP';
+  C.NGS.size = 1; C.NGS.min = 1;
+  C.renderNg();
+  const rows = C.getNGLAST();
+  const B = S.download('ngram', C.ngXlSpec), sh = B.sheets['1-word patterns'] || [], Sm = B.sheets.Summary;
+  ok('the file: Summary and "1-word patterns", well formed', B.names.join('|') === 'Summary|1-word patterns' && fileOk(B.z, B.names).ok, B.names.join('|'));
+  ok(`every pattern on screen, in the table's order (${rows.length})`, rows.length > 0 && sh.length - 1 === rows.length && sh.slice(1).every((r, i) => cellOf(sh, i + 1, 'N-gram') === rows[i].term));
+  ok('a row starts with its campaigns and ad groups and their states, then the pattern', head(sh).slice(0, 5).join('|') === 'Campaign|Campaign state|Ad group|Ad group state|N-gram', head(sh).slice(0, 5).join('|'));
+  const iN = sh.findIndex((r, i) => i && cellOf(sh, i, 'N-gram') === 'napkins');
+  ok('…"napkins": the napkins campaign (enabled), its ad group (paused), its ASIN and parent', iN > 0 && cellOf(sh, iN, 'Campaign') === 'SP - Napkins - Auto' && cellOf(sh, iN, 'Campaign state') === 'enabled'
+    && cellOf(sh, iN, 'Ad group state') === 'paused' && cellOf(sh, iN, 'Advertised ASINs') === 'B0NAPKIN01' && cellOf(sh, iN, 'Parent ASINs') === 'B0NAPPAR01', iN > 0 ? sh[iN].map(c => c && c.v).slice(0, 14).join('|') : 'no row');
+  const iR = sh.findIndex((r, i) => i && cellOf(sh, i, 'N-gram') === 'runner');
+  ok('…"runner", in three campaigns: their states counted ("2 enabled · 1 paused"), every ASIN they advertise, the campaign IDs', iR > 0
+    && /2 enabled/.test(cellOf(sh, iR, 'Campaign state')) && /1 paused/.test(cellOf(sh, iR, 'Campaign state'))
+    && cellOf(sh, iR, 'Advertised ASINs').split(', ').sort().join() === 'B0NAPKIN01,B0RUNNER01' && cellOf(sh, iR, 'Campaign IDs').split(', ').sort().join() === 'c1,c2,c3',
+  iR > 0 ? [cellOf(sh, iR, 'Campaign state'), cellOf(sh, iR, 'Advertised ASINs'), cellOf(sh, iR, 'Campaign IDs')].join(' | ') : 'no row');
+  ok('typed: spend, ACoS, counts as numbers with their formats', !typedOk(B.spec.sheets[0], sh), typedOk(B.spec.sheets[0], sh));
+  const box = k => Number((($('ngBoxes').innerHTML.match(new RegExp(`aria-label="${k}: (\\d+) patterns`)) || [])[1]));
+  ok('the Summary\'s boxes are the page\'s (Waste, Winner, Mixed, Needs data)', sumOf(Sm, 'Waste patterns (box)') === box('Waste patterns') && sumOf(Sm, 'Winner patterns (box)') === box('Winner patterns')
+    && sumOf(Sm, 'Mixed (box)') === box('Mixed') && sumOf(Sm, 'Needs data (box)') === box('Needs data'), [sumOf(Sm, 'Waste patterns (box)'), box('Waste patterns')].join());
+  ok('…the rows\' totals: patterns and spend', sumOf(Sm, 'Patterns') === rows.length && near(sumOf(Sm, 'Ad spend (patterns overlap)'), rows.reduce((t, g) => t + g.sp, 0)));
+  ok('…the window\'s dates as date cells, and the filters', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumCell(Sm, 'To').s === 6 && /Pattern size: 1-word/.test(sumOf(Sm, 'Filters applied'))
+    && /Minimum clicks: 1/.test(sumOf(Sm, 'Filters applied')), sumOf(Sm, 'Filters applied'));
+  // An ASIN in the search.
+  $('ngFilter').value = 'B0NAPKIN01';
+  C.renderNg();
+  const B2 = S.download('ngram', C.ngXlSpec), sh2 = B2.sheets['1-word patterns'] || [];
+  ok('an ASIN typed in capitals finds the patterns of the search terms advertising it, and the file follows', C.getNGLAST().length > 0 && sh2.length - 1 === C.getNGLAST().length
+    && sh2.slice(1).every((r, i) => (cellOf(sh2, i + 1, 'Advertised ASINs') || '').includes('B0NAPKIN01')) && /Search: B0NAPKIN01/.test(sumOf(B2.sheets.Summary, 'Filters applied')));
+  $('ngFilter').value = 'b0nappar01';
+  C.renderNg();
+  ok('…its parent too', C.getNGLAST().length === sh2.length - 1);
+  $('ngFilter').value = '';
+  // The parent filter.
+  C.STA_F.par.add('SP|B0RUNPAR01'); C.STS.stamp++;
+  C.renderNg();
+  const B3 = S.download('ngram', C.ngXlSpec), sh3 = B3.sheets['1-word patterns'] || [];
+  ok('the parent filter narrows the patterns and the file to that product\'s search terms', C.getNGLAST().length > 0 && sh3.length - 1 === C.getNGLAST().length
+    && sh3.slice(1).every((r, i) => cellOf(sh3, i + 1, 'Parent ASINs') === 'B0RUNPAR01') && /Parent product: /.test(sumOf(B3.sheets.Summary, 'Filters applied')), `${sh3.length - 1} rows`);
+  clearF(C);
+}
+
+console.log('== Placement ==');
+{
+  const S = page(), { C, $ } = S;
+  C.setPlc(JSON.parse(JSON.stringify(NIGHTLY)));
+  $('plcBrand').value = 'SP';
+  $('panePlc').classList.remove('hide');
+  C.renderPlc();
+  C.renderPlx();
+  const P = C.getPlx(), shown = P.sorted.flatMap(c => c.rowsShown);
+  const B = S.download('plc', C.plxXlSpec), Sm = B.sheets.Summary, sh = B.sheets.Decisions || [];
+  ok('the file: Summary, Decisions, Campaigns, Placement totals, Spend with no orders; well formed', B.names.join('|') === 'Summary|Decisions|Campaigns|Placement totals|Spend with no orders' && fileOk(B.z, B.names).ok, B.names.join('|'));
+  ok(`Decisions: every campaign × placement row on screen, in the table's order (${shown.length})`, shown.length > 0 && sh.length - 1 === shown.length
+    && sh.slice(1).every((r, i) => cellOf(sh, i + 1, 'Placement') === shown[i].name && cellOf(sh, i + 1, 'Campaign ID') === String(shown[i].cid))
+    && ($('plxTable').innerHTML.match(/class="sta-subrow/g) || []).length === shown.length);
+  ok('a row starts with the campaign and its state; the advertised ASINs and parents are on it', head(sh).slice(0, 2).join('|') === 'Campaign|Campaign state'
+    && sh.slice(1).every((r, i) => /^B0/.test(cellOf(sh, i + 1, 'Advertised ASINs') || '')) && sh.some((r, i) => i && cellOf(sh, i, 'Advertised ASINs') === 'B0NAPKIN01' && cellOf(sh, i, 'Parent ASINs') === 'B0NAPPAR01'));
+  const iTos = sh.findIndex((r, i) => i && cellOf(sh, i, 'Campaign ID') === 'c1' && cellOf(sh, i, 'Placement') === 'Top of Search');
+  ok('the adjustment now is a % cell (+20% → 0.2), spend money, clicks whole numbers', near(cellOf(sh, iTos, 'Adjustment now'), 0.2) && sh[iTos][colOf(sh, 'Adjustment now')].s === 3
+    && cellOf(sh, iTos, 'Spend') === 150 && sh[iTos][colOf(sh, 'Clicks')].s === 4 && !typedOk(B.spec.sheets[0], sh), typedOk(B.spec.sheets[0], sh));
+  ok('Campaigns, Placement totals and Spend with no orders are typed too', [1, 2, 3].every(k => !typedOk(B.spec.sheets[k], B.sheets[B.names[k + 1]])));
+  const worst = B.sheets['Spend with no orders'];
+  ok('Spend with no orders: every row (not only the 200 shown), with the campaign\'s state and ASINs where its campaign is known', worst.length - 1 === 2
+    && cellOf(worst, 1, 'Advertised ASINs') === 'B0NAPKIN01' && cellOf(worst, 1, 'Campaign state') === 'enabled' && cellOf(worst, 2, 'Campaign ID') === 'c1');
+  ok('Placement totals: the nightly report, no TOTAL row (the Summary has it)', B.sheets['Placement totals'].length - 1 === 2 && !B.sheets['Placement totals'].some(r => r[0] && r[0].v === 'TOTAL'));
+  ok('the Summary\'s window: the decisions\' days as date cells, and what they are', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumOf(Sm, 'To') === xlDay('2026-11-12') && /Settled/.test(sumOf(Sm, 'Window')), sumOf(Sm, 'Window'));
+  const kpi = strip($('plxKpis').innerHTML);
+  const share = Number((kpi.match(/Top of Search share ([\d.]+)%/) || [])[1]), props = Number((kpi.match(/Placement proposals (\d+)/) || [])[1]);
+  ok('…the cards\' figures (Top of Search share, proposals)', Math.abs(sumOf(Sm, 'Top of Search share (card)') * 100 - share) < 0.1 && sumOf(Sm, 'Placement proposals (card)') === props, `${sumOf(Sm, 'Top of Search share (card)')} vs ${share}; ${sumOf(Sm, 'Placement proposals (card)')} vs ${props}`);
+  ok('…the nightly totals (spend with no orders = the table\'s TOTAL)', sumOf(Sm, 'Nightly: spend with no orders') === 820 && sumOf(Sm, 'Nightly: ad spend') === 2300);
+  ok('…the filters', /Brand: Ridhi/.test(sumOf(Sm, 'Filters applied')), sumOf(Sm, 'Filters applied'));
+  // An ASIN in the search.
+  $('plxFilter').value = 'B0NAPKIN01';
+  C.renderPlx();
+  ok('an ASIN typed in capitals finds the campaigns advertising it', C.getPlx().all.length === 1 && C.getPlx().all[0].cid === 'c2', C.getPlx().all.map(c => c.cid).join());
+  $('plxFilter').value = 'b0runpar01';
+  C.renderPlx();
+  ok('…its parent, in lower case, too', C.getPlx().all.map(c => c.cid).join() === 'c1');
+  $('plxFilter').value = 'napkins';
+  C.renderPlx();
+  ok('another search matches the campaign name as before', C.getPlx().all.map(c => c.cid).join() === 'c2');
+  $('plxFilter').value = 'B0ZZZ00000';
+  C.renderPlx();
+  ok('an ASIN no campaign advertises finds none', C.getPlx().all.length === 0);
+  $('plxFilter').value = '';
+  // The parent filter.
+  C.STA_F.par.add('SP|B0NAPPAR01'); C.STS.stamp++;
+  C.renderPlc();
+  C.renderPlx();
+  const B2 = S.download('plc', C.plxXlSpec), sh2 = B2.sheets.Decisions || [];
+  ok('the parent filter narrows the decisions and the file to the campaigns advertising it', C.getPlx().all.map(c => c.cid).join() === 'c2' && sh2.length - 1 === C.getPlx().sorted.flatMap(c => c.rowsShown).length
+    && sh2.slice(1).every((r, i) => cellOf(sh2, i + 1, 'Campaign ID') === 'c2') && /Parent product: /.test(sumOf(B2.sheets.Summary, 'Filters applied')));
+  ok('…and the spend with no orders follows it', (B2.sheets['Spend with no orders'] || []).length - 1 === 1);
+  clearF(C);
+  // A decision chip: only its rows.
+  C.setPlxAct('thin');
+  C.renderPlx();
+  const B3 = S.download('plc', C.plxXlSpec);
+  ok('a decision chip: the Decisions sheet holds its rows only, and the Summary says it', (B3.sheets.Decisions || []).slice(1).every((r, i) => cellOf(B3.sheets.Decisions, i + 1, 'Decision') === 'Not enough data')
+    && /Decision: Not enough data/.test(sumOf(B3.sheets.Summary, 'Filters applied')), sumOf(B3.sheets.Summary, 'Filters applied'));
+  C.setPlxAct('');
+}
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

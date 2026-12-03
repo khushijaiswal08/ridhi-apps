@@ -63,7 +63,8 @@
  *     ledger:  [{ brand, date, fnsku, sku, asin, title, kind: 'lost' | 'found' | 'damaged' | 'destroyed' | 'receipt' | 'other',
  *                 units (≥ 0), qty? (signed), txnId (the Reference ID: a transaction ID, or a shipment ID on a Receipt),
  *                 reason? (the code), unrec? (Unreconciled Quantity, null when blank) }],
- *     costs:   { [asin]: { sourcing: number | null, landed: number | null } } }
+ *     costs:   { [asin]: { sourcing: number | null, landed: number | null } },
+ *     parents?: { [asin]: parent ASIN } }   // optional (the sample's families); else the app's caches (rbParentOf, the pages)
  *   Dates are 'YYYY-MM-DD' or ISO times; each is read as its calendar day. Money is US dollars.
  *   have:    { inbound, payouts, ledger, ledgerBrands?, payoutBrands? }: which parts are there at all (rbLoad, reimb-data.js).
  *            A part that is missing is NOT read as zero: no reversal, lost or damaged item is judged without its brand's

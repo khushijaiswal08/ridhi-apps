@@ -23,9 +23,13 @@
  *                (rbBatchCheck: one brand, one type, at most 10) is refused, and the bar says why.
  *   empty        per type, saying what is missing: the shipment contents, the Inventory Ledger, the Reimbursements
  *                report — else "Nothing to claim right now".
- * Main functions: ensureRbclaim, renderRbclaim, rbqRows, rbqGo, rbqTick, rbqCsv. */
+ *   products     (3 Dec 2026) every product row shows its ASIN linked to amazon.com/dp (rbAsinHtml); the search also finds a
+ *                row by its parent ASIN typed in any case; a Parent ASIN filter sits in the table's head (rbParSel).
+ *   Excel        "Download Excel" (the page kit's pkExport, registered as 'rbclaim'): rbqXlSpec.
+ * Main functions: ensureRbclaim, renderRbclaim, rbqRows, rbqGo, rbqTick, rbqCsv, rbqXlSpec. */
 
-const RBQ = { brand: 'ALL', type: 'inbound', st: 'claim', expired: false, arch: false, q: '', focus: '', shown: 50, sel: [], open: new Set(), why: '' };
+// par: the Parent ASIN filter ('' = all; drawn in the table's head, beside the box filter).
+const RBQ = { brand: 'ALL', type: 'inbound', st: 'claim', expired: false, arch: false, q: '', focus: '', shown: 50, sel: [], open: new Set(), why: '', par: '' };
 const RBQ_PREFS = 'rbClaimPrefs';
 const RBQ_STEP = 50;          // rows before "Show more", and how many more each time
 let RBQ_ITEMS = [];           // the items of the last draw (ticks are checked against them)
@@ -66,17 +70,21 @@ function rbqHay(i) {
   (i.allSkus || []).forEach(x => bits.push(x.sku, x.asin, x.fnsku, x.title));
   return bits.filter(Boolean).join(' ').toLowerCase();
 }
+// Every ASIN in an item (a shipment: all its SKUs, as the search reads them).
+const rbqAsins = i => (i.type === 'inbound' ? (i.allSkus || i.skus || []).map(x => x.asin) : [i.asin]);
 // The rows of one type under the choices (o overrides any of them), sorted: Claim now (the fewest days left, then the highest
-// value), Wait (the soonest to open), Expired, Archived.
+// value), Wait (the soonest to open), Expired, Archived. The search also finds a row by its parent ASIN (any case); par: the
+// Parent ASIN filter.
 function rbqRows(items, o) {
-  o = Object.assign({ brand: RBQ.brand, type: RBQ.type, st: RBQ.st, expired: RBQ.expired, arch: RBQ.arch, focus: RBQ.focus, q: RBQ.q }, o || {});
+  o = Object.assign({ brand: RBQ.brand, type: RBQ.type, st: RBQ.st, expired: RBQ.expired, arch: RBQ.arch, focus: RBQ.focus, q: RBQ.q, par: RBQ.par }, o || {});
   const rank = { claim: 0, wait: 1, expired: 2, archived: 3 };
   const q = String(o.q || '').trim().toLowerCase();
   let list = items.filter(i => i.type === o.type && (o.brand === 'ALL' || !o.brand || i.brand === o.brand)
     && (i.status === o.st || (o.expired && i.status === 'expired') || (o.arch && i.status === 'archived')));
   if (o.focus === 'exp') list = list.filter(i => i.status === 'claim' && i.daysLeft <= RB.EXPIRING);
   if (o.focus === 'proof') list = list.filter(i => i.needsProof);
-  if (q) list = list.filter(i => rbqHay(i).includes(q));
+  if (q) list = list.filter(i => rbqHay(i).includes(q) || rbAsinHit(i, q, rbqAsins));
+  if (o.par) list = list.filter(i => rbAsinHit(i, o.par));
   const val = i => (i.value == null ? -1 : i.value);
   return list.sort((a, z) => (rank[a.status] - rank[z.status])
     || (a.status === 'claim' ? a.daysLeft - z.daysLeft : 0)
@@ -111,6 +119,8 @@ function renderRbclaim() {
   }
   const items = rbItems(RBD, RBC.recs, rbToday());
   RBQ_ITEMS = items;
+  // A parent no longer among the brand's products (another brand picked): back to All.
+  if (RBQ.par && !rbParSet(rbqMine(items)).has(RBQ.par)) RBQ.par = '';
   $('rbqSampleNote').classList.toggle('hide', !RBD.sample);
   const notes = [rbDataNote(), rbStoreNote(), RBD.costNote ? `<span class="sta-dash">${rbEsc(RBD.costNote)}: values at Amazon's rate where it paid for the product, else units only.</span>` : ''].filter(Boolean);
   $('rbqMsg').innerHTML = notes.join(' ') + (RB_NOTE ? ` <span class="rb-saved">${RB_NOTE}</span>` : '');
@@ -234,7 +244,7 @@ function rbqCk(it) {
   return `<td class="rbq-ck"><input type="checkbox" class="sta-cb" data-rbqsel="${rbEsc(it.key)}"${on ? ' checked' : ''}${can ? '' : ' disabled'} aria-label="Tick ${rbEsc(it.itemKey)}" title="${rbEsc(tip)}"></td>`;
 }
 const rbqBrandChip = it => (RBQ.brand === 'ALL' ? ' ' + staBadge(RB_BRANDS[it.brand], 'brand-' + it.brand) : '');
-const rbqProduct = it => `<td class="rb-item"><div class="rb-ttl" title="${rbEsc(it.title)}"><b>${rbEsc(it.title)}</b>${rbqBrandChip(it)}</div><small class="sta-s">${rbEsc(it.sku)} · ${rbEsc(it.fnsku)}</small></td>`;
+const rbqProduct = it => `<td class="rb-item"><div class="rb-ttl" title="${rbEsc(it.title)}"><b>${rbEsc(it.title)}</b>${rbqBrandChip(it)}</div><small class="sta-s">${rbEsc(it.sku)} · ${rbEsc(it.fnsku)} · ${rbAsinHtml(it.asin)}</small></td>`;
 // The two proof marks of an inbound row: the invoice, the tracking (or proof of delivery).
 function rbqProofCell(it) {
   const p = rbProofOf(it, it.rec);
@@ -256,13 +266,14 @@ function rbqRow(it) {
     const unk = it.unknown.length ? `<div class="rb-tags"><span class="rb-tag" title="${rbEsc(rbRecvTip({}))}">${staInt(it.unknown.length)} SKU${it.unknown.length === 1 ? '' : 's'} not known</span></div>` : '';
     const row = `<tr class="rb-row is-${it.status}${sel}">${rbqCk(it)}
       <td class="rb-item"><div class="rbq-ship"><button type="button" class="rbq-tog" data-rbqopen="${rbEsc(it.key)}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} the SKUs" aria-label="${open ? 'Hide' : 'Show'} the SKUs of ${rbEsc(it.itemKey)}">${open ? '▾' : '▸'}</button>`
-        + `<div><div class="sta-term">${rbEsc(it.itemKey)}${rbqBrandChip(it)}</div><small class="sta-s">${rbEsc(it.title)} · ${staInt((it.allSkus || []).length)} SKU${(it.allSkus || []).length === 1 ? '' : 's'}</small></div></div></td>
+        + `<div><div class="sta-term">${rbEsc(it.itemKey)}${rbqBrandChip(it)}</div><small class="sta-s">${rbEsc(it.title)} · ${staInt((it.allSkus || []).length)} SKU${(it.allSkus || []).length === 1 ? '' : 's'}`
+        + `${(it.allSkus || []).length === 1 ? ' · ' + rbAsinHtml(it.allSkus[0].asin) : ''}</small></div></div></td>
       <td><div>${rbDate(it.event)}</div><small class="sta-s" title="${rbEsc(from[1])}">${rbEsc(from[0])}</small></td>
       <td class="num">${staInt(it.shipped)}</td><td class="num" title="${rbEsc(src)}">${staInt(it.received)}${it.recvFrom.includes('ledger') ? '<div class="rb-tags"><span class="rb-tag">ledger</span></div>' : ''}${unk}</td>
       <td class="num"><b>${staInt(it.units)}</b>${part}</td><td class="num">${rbValHtml(it.value, it.approx, it.noCostUnits, it.rate)}</td>${st}${rbqProofCell(it)}${act}</tr>`;
     if (!open) return row;
     const sub = '<table class="xl rbq-skus"><thead><tr><th>SKU</th><th>FNSKU</th><th class="num">Shipped</th><th class="num">Received</th><th class="num">Paid by Amazon</th><th class="num">Missing</th><th class="num">Value</th></tr></thead><tbody>'
-      + it.allSkus.map(x => `<tr${x.missing > 0 ? '' : ' class="is-off"'}><td><div class="sta-dcn">${rbEsc(x.sku)}</div><small>${rbEsc(x.title)}</small></td><td>${rbEsc(x.fnsku)}<small>${rbEsc(x.asin)}</small></td>`
+      + it.allSkus.map(x => `<tr${x.missing > 0 ? '' : ' class="is-off"'}><td><div class="sta-dcn">${rbEsc(x.sku)}</div><small>${rbEsc(x.title)}</small></td><td>${rbEsc(x.fnsku)}<small>${rbAsinHtml(x.asin)}</small></td>`
         + `<td class="num">${staInt(x.shipped)}</td><td class="num" title="${rbEsc(rbRecvTip(x))}">${x.received == null ? '<span class="sta-dash">not known</span>' : staInt(x.received)}</td>`
         + `<td class="num">${x.paid ? staInt(x.paid) : '<span class="sta-dash">—</span>'}</td><td class="num"><b>${staInt(x.missing || 0)}</b></td>`
         + `<td class="num">${x.missing > 0 ? rbValHtml(x.val.v, x.val.approx, x.val.noCost ? x.missing : 0, x.val.basis === 'amazon') : '<span class="sta-dash">—</span>'}</td></tr>`).join('')
@@ -292,7 +303,7 @@ function rbqEmptyHtml(items) {
   if ((t === 'lost' || t === 'damaged') && !rbqHave('ledger')) return up('Inventory Ledger', `Lost and damaged units are read from its Adjustments${RBQ.brand !== 'ALL' ? ` for ${rbEsc(RB_BRANDS[RBQ.brand])}` : ''}.`);
   if (!rbqHave('payouts')) return up('Reimbursements report', t === 'reversal' ? 'Reversals are payouts with a negative amount.' : 'Without it Sellora cannot tell what Amazon already paid for.');
   if (t === 'reversal' && !rbqHave('ledger')) return up('Inventory Ledger', 'A reversal is judged only against the ledger (was the unit really found?).');
-  if (RBQ.q || RBQ.focus === 'exp' || RBQ.focus === 'proof') return 'Nothing here with these choices.';
+  if (RBQ.q || RBQ.par || RBQ.focus === 'exp' || RBQ.focus === 'proof') return 'Nothing here with these choices.';
   if (RBQ.st === 'wait') return '<b>Nothing waiting on Amazon.</b>';
   const w = rbqRows(items, { st: 'wait', focus: '', q: '' }).length;
   return `<span class="rb-tick" aria-hidden="true">✓</span><b>Nothing to claim right now.</b>${w ? ` ${staInt(w)} waiting on Amazon (the Wait chip).` : ''}`;
@@ -305,7 +316,8 @@ function rbqDrawTable(items) {
   $('rbqN').textContent = staInt(rows.length);
   $('rbqSub').textContent = (RBQ.st === 'wait' ? 'Not open yet: the soonest to open first.' : 'Claim now first, the fewest days left first, then the biggest.')
     + (RBQ.type === 'lost' || RBQ.type === 'damaged' ? ` Tick several of one brand to make one case (up to ${RB.MAX_ITEMS}).` : RBQ.type === 'inbound' ? ' One shipment per case; ▸ shows its SKUs.' : ' One reversal per case.');
-  $('rbqFocus').innerHTML = RBQ.focus ? `<span class="rb-focus">Showing: <b>${rbEsc(RBQ_FOCUS[RBQ.focus])}</b><button type="button" class="sta-fx" data-qfocusx="1" title="Show every row" aria-label="Show every row">✕</button></span>` : '';
+  $('rbqFocus').innerHTML = (RBQ.focus ? `<span class="rb-focus">Showing: <b>${rbEsc(RBQ_FOCUS[RBQ.focus])}</b><button type="button" class="sta-fx" data-qfocusx="1" title="Show every row" aria-label="Show every row">✕</button></span>` : '')
+    + rbParSel('data-rbqpar="1"', rbParSet(rbqMine(items)), RBQ.par);
   $('rbqTable').innerHTML = `<thead><tr>${rbqHead(RBQ.type)}</tr></thead><tbody>`
     + (shown.map(rbqRow).join('') || `<tr><td colspan="${cols}" class="rb-empty">${rbqEmptyHtml(items)}</td></tr>`) + '</tbody>';
   $('rbqFoot').innerHTML = rows.length > shown.length
@@ -354,6 +366,7 @@ function rbqGo(o) {
   RBQ.focus = o.focus || '';
   RBQ.st = 'claim';
   RBQ.q = '';
+  RBQ.par = '';
   RBQ.shown = RBQ_STEP;
   RBQ.sel = [];
   RBQ.why = '';
@@ -376,6 +389,49 @@ function rbqCsv() {
   a.download = `reimbursement-to-claim-${RBQ.type}-${RBQ.brand}${RBD.sample ? '-SAMPLE' : ''}-${rbIso(rbToday())}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+/* ---------- Download Excel (3 Dec 2026): the table under its choices, every row and column; the boxes in the Summary ---------- */
+// An inbound shipment's SKUs, one line each ({ it, x }): the shipment and its start, then the product, then the numbers.
+function rbqXlSkuCols() {
+  const val = e => (e.x.missing > 0 && e.x.val ? e.x.val : null);
+  const BASIS = { sourcing: 'sourcing', landed: 'landed (approx.)', amazon: "Amazon's rate (approx.)" };
+  return [['Shipment ID', 'text', e => e.it.itemKey], ['Start date', 'date', e => rbIso(e.it.event)]].concat(
+    pkProdCols(e => ({ asin: e.x.asin, parent: rbParentOf(e.x.asin, e.it.brand), sku: e.x.sku, title: e.x.title, brand: e.it.brand })),
+    [['FNSKU', 'text', e => e.x.fnsku], ['Brand', 'text', e => RB_BRANDS[e.it.brand] || e.it.brand], ['Shipment status', 'text', e => RB.STATUS[e.it.status].t],
+      ['Shipped', 'int', e => e.x.shipped], ['Received', 'int', e => e.x.received],
+      ['Received from', 'text', e => ({ amazon: "Amazon's shipment data", ledger: "the Inventory Ledger's Receipts" })[e.x.recvFrom] || 'not known: not judged'],
+      ['Paid by Amazon (units)', 'int', e => e.x.paid], ['Missing', 'int', e => e.x.missing || 0], ['In the claim', 'text', e => (e.x.missing > 0 ? 'yes' : '')],
+      ['Value $', 'money', e => (val(e) ? rbXlC(val(e).v) : null)], ['Value basis', 'text', e => (val(e) ? BASIS[val(e).basis] || 'no cost' : '')]]);
+}
+/**
+ * To Claim's workbook (its "Download Excel"): the table exactly as filtered and sorted (every row, not only the first 50), every
+ * column, the product first and the next step; an inbound table adds "SKU lines" (each shipment's SKUs). The Summary: today,
+ * the sources, the choices (type, status, expired, archived, box, search, parent ASIN), the four boxes and the table's totals.
+ */
+function rbqXlSpec() {
+  if (!RBD) return null;
+  const today = rbToday(), items = rbItems(RBD, RBC.recs, today), rows = rbqRows(items), mine = rbqMine(items);
+  const claim = mine.filter(i => i.status === 'claim'), exp = claim.filter(i => i.daysLeft <= RB.EXPIRING), wait = mine.filter(i => i.status === 'wait'), proof = mine.filter(i => i.needsProof);
+  const sumV = l => rbXlC(l.reduce((t, i) => t + (i.value || 0), 0)), sumU = l => l.reduce((t, i) => t + (Number(i.units) || 0), 0);
+  const und = items.filter(i => i.type === 'underpaid' && i.status === 'claim' && (RBQ.brand === 'ALL' || i.brand === RBQ.brand));
+  const sheets = [pkSheet(RBQ_TITLE[RBQ.type], rbXlItemCols(RBQ.type), rows)];
+  if (RBQ.type === 'inbound') sheets.push(pkSheet('SKU lines', rbqXlSkuCols(), rows.flatMap(it => (it.allSkus || []).map(x => ({ it, x })))));
+  return {
+    page: 'Reimbursement · To Claim', brand: rbXlBrand(RBQ.brand), to: rbIso(today), demo: !!RBD.sample,
+    winNote: 'as of today: every claim still open, and its deadline counted from this day', sources: rbXlSources(RBQ.brand),
+    filters: [['Type', RBQ_TITLE[RBQ.type]], ['Status', RBQ.st === 'wait' ? 'Wait' : 'Claim now'], ['Expired', RBQ.expired ? 'shown' : ''], ['Archived', RBQ.arch ? 'shown' : ''],
+      ['Box', RBQ.focus ? RBQ_FOCUS[RBQ.focus] : ''], ['Search', String(RBQ.q || '').trim()], ['Parent ASIN', RBQ.par]],
+    totals: [['Can claim now $', sumV(claim), 'money'], ['Can claim now · items', claim.length, 'int'], ['Can claim now · units', sumU(claim), 'int'],
+      [`Expiring in ${RB.EXPIRING} days $`, sumV(exp), 'money'], [`Expiring in ${RB.EXPIRING} days · items`, exp.length, 'int'],
+      ['Waiting on Amazon $', sumV(wait), 'money'], ['Waiting on Amazon · items', wait.length, 'int'],
+      ['Needs proof · shipments', proof.length, 'int'], ['Needs proof $', sumV(proof), 'money'],
+      ['Table · rows', rows.length, 'int'], ['Table · units still owed', sumU(rows), 'int'], ['Table · value $', sumV(rows), 'money']],
+    note: 'The boxes count every type of the brand picked, today; the table is one type under its choices, every row (the screen shows 50 at a time).'
+      + (und.length ? ` ${und.length} underpaid payout${und.length === 1 ? '' : 's'} (${rbFmt(und.reduce((t, i) => t + i.value, 0))}) are re-checked from Overview, not listed here.` : '')
+      + (RBD.costNote ? ` ${RBD.costNote}: values at Amazon's rate where it paid for the product, else units only.` : ''),
+    sheets,
+  };
 }
 
 /* ---------- wiring ---------- */
@@ -425,6 +481,8 @@ $('rbqBoxes').addEventListener('click', e => {
   rbqRedraw();
 });
 $('rbqFocus').addEventListener('click', e => { if (e.target.closest('[data-qfocusx]')) { RBQ.focus = ''; RBQ.shown = RBQ_STEP; rbqRedraw(); } });
+// The Parent ASIN filter (drawn in the table's head): like the search, it narrows the rows; the boxes stay the brand's.
+$('rbqFocus').addEventListener('change', e => { const s = e.target.closest('[data-rbqpar]'); if (s) { RBQ.par = s.value; RBQ.shown = RBQ_STEP; rbqRedraw(); } });
 $('rbqTable').addEventListener('click', e => {
   const o = e.target.closest('[data-rbqopen]'), c = e.target.closest('[data-rbqcase]'), a = e.target.closest('[data-rbarch]'), r = e.target.closest('[data-rbrestore]');
   const u = e.target.closest('[data-rbqup]');
@@ -449,3 +507,5 @@ $('rbqUpBtn').addEventListener('click', () => rbUpOpen(RBQ.brand));
 $('rbqLegendBtn').addEventListener('click', () => { $('rbLegendBody').innerHTML = rbLegendHtml(); $('rbLegend').classList.remove('hide'); });
 $('rbqCsv').addEventListener('click', rbqCsv);
 $('rbqDemoBtn').addEventListener('click', () => rbDemoSet(!(RBD && RBD.sample)));
+// "Download Excel" (index.html: data-pkxl="rbclaim", beside Export): the page kit runs rbqXlSpec when it is clicked.
+if (typeof pkExportReg === 'function') pkExportReg('rbclaim', rbqXlSpec);
