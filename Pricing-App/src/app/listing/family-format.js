@@ -20,7 +20,7 @@
  *   • THE SWITCH "Follow the family format" (step 2): ON by default only when the parent has LIVE children (buyable, stock > 0); OFF =
  *     exactly the old behaviour (the copied SKU's own text, no family checks).
  *   • SEATING (tablecloths): a sentence that names seating ("six to eight people", "seats 6-8", "a 6-seater") gets the new size's number
- *     by the team's seating table (FY_SEATS_DEF, editable in the card, shared at history/fyseats); no rule → "Check seating line".
+ *     by the team's seating table (FY_SEATS_DEF, editable in the card, shared at history/fyseats); no rule → the seating left out (3 Dec 2026).
  *   • (2 Dec 2026) sizes are accepted as written: no "the family writes 80x120 — house style says 120x80" flag and no size fix of the
  *     whole family (it was "Fix the whole family"'s only fix: the button is gone).
  *   • WRONG PRODUCT: before a child is used as the model, its title / bullets / description / search terms are read for another product
@@ -220,6 +220,7 @@ function fyLeaks(c, me, others) {
       if (re.test(s)) out.push(`${where} names ${col} (another child's colour)`);
     });
     fySizesIn(s).forEach(z => {
+      if (typeof aiSizeIsTip === 'function' && aiSizeIsTip(s, z)) return;     // (3 Dec 2026) "a 6 to 12 inch drop": a tip, not a size
       const zn = fyNumsOf(z);
       if (fySameSize(zn, myN)) return;
       if (others.sizes.some(n => fySameSize(zn, n))) out.push(`${where} names ${z.text} (another child's size)`);
@@ -253,6 +254,7 @@ async function fyPrepare() {
   if (typeof clF === 'function') clF.k = '';
   const heads = fyFamHeads(sk);
   const info = { model: md.sku, by: 'rules', note: '', fixedHeads: [] };
+  CL.fyFell = '';
   const aiFam = typeof aiOn === 'function' && aiOn() && typeof aiHas === 'function' && aiHas('follow_family');
   // the rules' text (always: the fallback, and what a rejected AI answer is replaced by)
   await clAiWrite({ prep: true, rules: true });
@@ -260,7 +262,7 @@ async function fyPrepare() {
   if (aiFam) {
     CL.busy = 'prep';
     const r = await fyAiAsk(sk, heads);
-    if (r.ok) { info.by = 'ai'; }
+    if (r.ok) { info.by = 'ai'; if (CL.fyFell) info.note = CL.fyFell; }
     else { CL.ai = rules; info.note = r.why; }
   } else if (typeof aiOn === 'function' && aiOn()) {
     // the backend without follow_family yet: the usual AI questions; bullets with other headings → our rules' (the family's)
@@ -277,7 +279,7 @@ async function fyPrepare() {
   // the headings exactly as the family writes them (a fix may have touched one)
   const bl = CL.ai.bullets;
   if (bl && !bl.err && Array.isArray(bl.text)) { const kh = fyKeepHeads(bl.text, heads); bl.text = kh.value; info.fixedHeads = kh.fixed; }
-  // seating ("fits … six to eight people") follows the new size by the seating table; no rule → "Check seating line"
+  // seating ("fits … six to eight people") follows the new size by the seating table; no rule → the seating sentence / clause left out
   if (fySeatPt()) [['title', 'the title'], ['bullets', ''], ['desc', 'the description'], ['kw', 'the search terms']].forEach(([f, where]) => {
     const s = CL.ai[f];
     if (!s || s.err) return;
@@ -300,10 +302,14 @@ async function fyPrepare() {
     const leaks = fyLeaks({ [k]: s.text }, me, others);
     if (leaks.length) s.left = [...new Set((s.left || []).concat(leaks))];
   });
-  // Item Highlights: the model's, the facts swapped
+  // Item Highlights: (3 Dec 2026) the writing's (listing-copy.js — true benefit phrases in the family's separator, never the title again;
+  // the AI's when it passed the checks); without it, the model's with the facts swapped
   const hl0 = fyHlOf(md);
   CL.fyHl = '';
-  if (hl0) { try { const F = typeof clF === 'function' ? clF() : null; CL.fyHl = F && typeof aiTextSwap === 'function' ? aiTextSwap(hl0, F, 'Item Highlights').value : hl0; } catch (e) { CL.fyHl = hl0; } }
+  if (CL.ai && CL.ai.hl && CL.ai.hl.text) CL.fyHl = CL.ai.hl.text;
+  else if (CL.ai && rules.hl && rules.hl.text) { CL.ai.hl = rules.hl; CL.fyHl = rules.hl.text; }
+  else if (hl0) { try { const F = typeof clF === 'function' ? clF() : null; CL.fyHl = F && typeof aiTextSwap === 'function' ? aiTextSwap(hl0, F, 'Item Highlights').value : hl0; } catch (e) { CL.fyHl = hl0; } }
+  if (CL.fyHlAi && CL.ai && CL.ai.hl && CL.ai.hl.by !== 'ai') CL.fyHlAi = '';      // an AI highlight that failed the checks is never put in
   CL.fy = Object.assign(info, { at: Date.now(), heads });
   CL.busy = '';
   return CL.ai;
@@ -317,10 +323,39 @@ async function fyAiAsk(sk, heads) {
   const d = { heads, model: { sku: md.sku, title: cut(md.t, 220), bullets: sk.model.bl.slice(0, 10).map(b => cut(b, 450)), description: cut(md.d, 1800), kw: cut(md.kw, 300), highlights: cut(fyHlOf(md), 300) },
     ours: { colour: CL.colour, size: F && F.fmt ? F.fmt : CL.size, shape: F ? F.shape : '', product: (CL.wb && CL.wb.product) || '', pattern: (CL.wb && CL.wb.design) || '', pack: (CL.wb && CL.wb.pack) || '' },
     was: { colour: sk.model.f.colour, size: sk.model.f.size, shape: F && F.old ? F.old.shape : '' }, max: 200, kwMax: typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249 };
+  // (3 Dec 2026) the writing's sources (listing-copy.js): the facts it may state, our PPC / scout words; the answer gives options per field
+  let cx = null, rules = null;
+  if (typeof cpyCtxClone === 'function') {
+    try {
+      const c0 = typeof clWithCat === 'function' ? clWithCat(() => clCtx()) : clCtx();
+      cx = cpyCtxClone(c0, F);
+      rules = CL.ai || null;
+      Object.assign(d, { facts: { material: cx.f.mat, care: cx.f.care, seats: cx.f.seats, handBlock: cx.f.block, madeInIndia: cx.f.india, pattern: cx.f.kind, brandName: cx.f.brandFull },
+        ppc: cx.W.ppc.slice(0, 15).map(e => e.w), scout: cx.W.scout.slice(0, 15).map(e => e.w) });
+    } catch (e) { cx = null; }
+  }
   const r = await aiAsk('follow_family', CL.brand, '', { d });
   if (r && !r.ok && r.timeout) CL.aiNote = "AI didn't answer";     // (2 Dec 2026) no answer in 25 s: said as such on the screen
   if (!r || !r.ok) return { ok: false, why: `✨ follow_family did not answer (${(r && r.reason) || 'no answer'}) — written by our rules from ${md.sku}.` };
-  const v = r.result || {};
+  const v = Object.assign({}, r.result || {});
+  // options → one text per field: each bullet the first of its options that passes our checks (else the rules' bullet), the first passing
+  // description and Item Highlights (else the rules'); an answer of the old shape (one text each) is taken as one option
+  if (cx && typeof cpyPickBullets === 'function') {
+    const rb = rules && rules.bullets && Array.isArray(rules.bullets.text) ? rules.bullets.text : [];
+    const ctx = Object.assign({}, cx, { heads });
+    const PB = cpyPickBullets(v.bullets, rb, ctx);
+    v.bullets = PB.text;
+    if (PB.ai < PB.n) v.fellNote = `✨ ${PB.n - PB.ai} of the AI's ${PB.n} bullets did not pass our checks (the family's heading, a fact we do not have, a claim) — written by our rules.`;
+    const rd = rules && rules.desc ? rules.desc.text : '', rh = rules && rules.hl ? rules.hl.text : '';
+    v.description = cpyPick('desc', v.descriptions || v.description, rd, Object.assign({}, ctx, { bullets: v.bullets })).text;
+    const H = cpyPick('hl', v.highlights, rh, ctx);
+    v.highlights = H.by === 'ai' ? H.text : '';
+    v.hlRules = H.by === 'ai' ? '' : rh;
+  } else {
+    v.bullets = (v.bullets || []).map(x => (Array.isArray(x) ? x[0] : x));
+    v.description = Array.isArray(v.descriptions) ? v.descriptions[0] || v.description : v.description;
+    if (Array.isArray(v.highlights)) v.highlights = v.highlights[0] || '';
+  }
   const bl = fyBl(v.bullets);
   const diff = !String(v.title || '').trim() || !bl.length ? 'no title or no bullets' : fyHeadsDiffer(bl, heads);
   // the model's own colour / size never stays
@@ -330,7 +365,9 @@ async function fyAiAsk(sk, heads) {
   try { c = typeof clWithCat === 'function' ? clWithCat(() => clCtx()) : clCtx(); } catch (e) { c = null; }
   const fix = (f, t) => Object.assign(typeof clFix === 'function' ? clFix(f, t, c, F) : { text: t, fixed: [], left: [] }, { by: 'ai', cost: r.costUsd, style: null });
   CL.ai = { title: fix('title', String(v.title)), bullets: fix('bullets', bl), desc: fix('desc', String(v.description || '')), kw: fix('kw', String(v.kw || '')) };
-  if (v.highlights) CL.fyHlAi = String(v.highlights);
+  if (v.fellNote) CL.fyFell = v.fellNote;
+  if (v.highlights) { CL.fyHlAi = String(v.highlights); CL.ai.hl = { text: CL.fyHlAi, by: 'ai', fixed: [], left: [] }; }
+  else if (v.hlRules) CL.ai.hl = { text: v.hlRules, by: 'rules', written: true, fixed: [], left: [] };
   return { ok: true };
 }
 /** Use all with a family: its Item Highlights too (when the box is empty). */
@@ -530,7 +567,9 @@ function fyStep2Cols(sk) {
 /* ----- SEATING BY SIZE (tablecloths): "fits … six to eight people" follows the new size; the table is the team's, editable ----- */
 // [sizes, seats]: "60x60 / 54x54" (exact, either order), "102–108" (the longer side in that range), "132+" (the longer side from 132),
 // "90 Round" (a round one; "60–70 Round", "100+ Round" too)
-const FY_SEATS_DEF = [['60x60 / 54x54', '2–4'], ['70x52 / 90x60', '4–6'], ['102–108', '6–8'], ['120x60 / 120x80', '8–10'], ['132+', '10–12'], ['90 Round', '4–6'], ['120 Round', '8–10']];
+// (3 Dec 2026) every round size of ours: 60 → 2–4, 72 → 4, 90 → 4–6, 110 → 6–8, 120 → 8, 132 → 8–10
+const FY_SEATS_DEF = [['60x60 / 54x54', '2–4'], ['70x52 / 90x60', '4–6'], ['102–108', '6–8'], ['120x60 / 120x80', '8–10'], ['132+', '10–12'],
+  ['60 Round', '2–4'], ['72 Round', '4'], ['90 Round', '4–6'], ['110 Round', '6–8'], ['120 Round', '8'], ['132 Round', '8–10']];
 const FY_SEATS_DOC = 'fyseats';
 const fySeatRows = () => (Array.isArray(FY.seats) && FY.seats.length ? FY.seats : FY_SEATS_DEF);
 // the shared table (history/fyseats), read once per page
@@ -567,8 +606,25 @@ const FY_SEAT_RANGE = `${FY_SEAT_N}(?:\\s*(?:–|—|-|to)\\s*${FY_SEAT_N})?`;
 // "six to eight people", "6–8 guests", "a 6-seater", "seats 6-8", "seating for 4"
 const FY_SEAT_RES = [new RegExp(`\\b(${FY_SEAT_RANGE})(?=\\s*-?\\s*(?:seaters?|people|persons|guests|diners|chairs)\\b)`, 'gi'), new RegExp(`\\b(?:seats|seating(?:\\s+for)?)\\s+(?:up\\s+to\\s+)?(${FY_SEAT_RANGE})\\b`, 'gi')];
 const fySeatNum = w => (/^\d+$/.test(w) ? Number(w) : FY_NUMW.indexOf(String(w).toLowerCase()));
+/** (3 Dec 2026) No seating rule for the size: the seating is LEFT OUT (never the model's number, no warning) — a sentence that is only
+ *  about seating goes ("It seats 4–6 people comfortably, …."), a seating clause inside a sentence goes (" and seats 4–6 people",
+ *  " for six to eight people", ", a 6-seater"). → the text */
+function fySeatCut(s) {
+  const R = FY_SEAT_RANGE, who = '(?:people|persons|guests|diners)';
+  let t = String(s || '');
+  // a sentence about seating only: "It seats 4–6 people comfortably, with room for …." / "Seats 6–8." / "Seating for 4."
+  t = t.replace(new RegExp(`(^|[.!?]\\s+|[-–—:]\\s+)(?:It\\s+)?(?:comfortably\\s+)?(?:seats|seating(?:\\s+for)?)\\s+(?:up\\s+to\\s+)?${R}\\b[^.!?]*[.!?]\\s*`, 'gi'), '$1');
+  // a clause: " and seats 4–6 people", " for six to eight people", ", a 6-seater", "(seats 4–6)"
+  t = t.replace(new RegExp(`,?\\s+and\\s+seats\\s+(?:up\\s+to\\s+)?${R}(?:\\s+${who})?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s+(?:that\\s+seats|seating|for)\\s+(?:up\\s+to\\s+)?${R}\\s*-?\\s*(?:${who}|seaters?)\\b`, 'gi'), '')
+    .replace(new RegExp(`,?\\s*\\(?(?:an?\\s+)?${R}\\s*-?\\s*seaters?\\)?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s*\\(?seats\\s+(?:up\\s+to\\s+)?${R}\\)?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s+${R}\\s+${who}\\b`, 'gi'), '');
+  if (t === String(s || '')) return t;                 // nothing about seating: the text exactly as it was (its line breaks too)
+  return t.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;:!?])/g, '$1').replace(/,([.!?])/g, '$1').replace(/[ \t]+$/gm, '');
+}
 /** The seating part of a text for a size: the number part rewritten in the text's own style ("six to eight" → "four to six", "6-8" → "4-6");
- *  no rule for the size → kept and flagged "Check seating line". → { value, fixed, left }. */
+ *  no rule for the size → the seating left out (fySeatCut — never the model's number, no warning). → { value, fixed, left }. */
 function fySeatSwap(value, size, where) {
   const list = Array.isArray(value) ? value.slice() : [String(value == null ? '' : value)];
   const fixed = [], left = [];
@@ -576,11 +632,15 @@ function fySeatSwap(value, size, where) {
   const out = list.map((s0, i) => {
     let s = String(s0 || '');
     const at = Array.isArray(value) ? `bullet ${i + 1}` : where || 'the text';
+    if (!want.length) {
+      const cut = fySeatCut(s);
+      if (cut !== s) fixed.push(`seating left out in ${at} (no seating rule for ${size})`);
+      return cut;
+    }
     FY_SEAT_RES.forEach(re => {
       s = s.replace(re, (all, part) => {
         const toks = part.split(/\s*(?:–|—|-|to)\s*/i);
         const sep = (part.match(/\s*(?:–|—|-|to)\s*/i) || [' to '])[0];
-        if (!want.length) { left.push(`Check seating line: ${at} says "${part}" — no seating rule for ${size}`); return all; }
         const words = !/^\d/.test(toks[0]);
         const cap = /^[A-Z]/.test(toks[0]);
         // in words when the text writes words ("Six to eight" — only the first keeps its capital), else digits
@@ -612,9 +672,9 @@ function fySeatRow(base, row) {
 function fySeatsHtml() {
   const rows = FY.seatEdit || fySeatRows();
   const z = typeof CL !== 'undefined' && CL.size ? CL.size : '';
-  return `<details class="fy-cmpbox fy-seats" data-fy-seats${FY.seatEdit ? ' open' : ''}><summary>Seating by size (tablecloths) — ${fyEsc(z ? `${z}: ${fySeatsFor(z) || 'no rule — check the seating line'}` : 'the table')}</summary>`
+  return `<details class="fy-cmpbox fy-seats" data-fy-seats${FY.seatEdit ? ' open' : ''}><summary>Seating by size (tablecloths) — ${fyEsc(z ? `${z}: ${fySeatsFor(z) || 'no rule — the seating is left out'}` : 'the table')}</summary>`
     + `<table class="fy-cmp"><thead><tr><th>Sizes</th><th>Seats</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td><input data-fy-seat="${i}|0" value="${fyEsc(r[0])}" aria-label="sizes"></td><td><input data-fy-seat="${i}|1" value="${fyEsc(r[1])}" aria-label="seats" style="max-width:90px"></td></tr>`).join('')}</tbody></table>`
-    + '<small class="muted">"60x60 / 54x54" exact sizes · "102–108" the longer side in that range · "132+" from 132 · "90 Round" a round one. A sentence that names seating gets the new size\'s number; no rule → "check seating line".</small><div class="cn-row">'
+    + '<small class="muted">"60x60 / 54x54" exact sizes · "102–108" the longer side in that range · "132+" from 132 · "90 Round" a round one. A sentence that names seating gets the new size\'s number; no rule → that seating is left out.</small><div class="cn-row">'
     + '<button type="button" class="ghost im-b" data-fy="seatadd">Add a row</button><button type="button" class="sp-main" data-fy="seatsave" style="width:auto;padding:3px 12px">Save the table</button><button type="button" class="ghost im-b" data-fy="seatdef">Back to the default</button></div></details>';
 }
 async function fySeatsSave(rows) {

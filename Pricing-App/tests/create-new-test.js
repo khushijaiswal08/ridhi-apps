@@ -179,19 +179,22 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     ok('…all 3 titles pass every title rule we check (after the fixes)', tj.every(r => r.pass), JSON.stringify(tj.map(r => r.fails)));
     ok('bullet 2: "80 x 120 inches" kept exactly as written (never turned round, no Fixed: for it)', /80 x 120 inches/.test(g.bullets[1].text) && !(g.bullets[1].fixed || []).some(f => /120 x 80/.test(f)), JSON.stringify(g.bullets[1]));
     const bj = g.bullets.map(b => C.cnJudge('bullet', b.text));
-    ok('COPIED-PHRASE GUARD: bullet 3 copies 12 words of B0COMPAAA1 — flagged with the words', bj[2].fails.some(f => /copies 12 words from B0COMPAAA1: “cotton made from soft cotton that gets softer with every single wash”/.test(f)), JSON.stringify(bj[2].fails));
+    // (3 Dec 2026) an AI bullet that copies a competitor is NOT used: that bullet is written by our rules instead (listing-copy.js cpyPickBullets)
+    ok('COPIED-PHRASE GUARD: the AI\'s bullet 3 copies 12 words of B0COMPAAA1 — the guard finds it, and that bullet is written by our rules instead', C.cnCopied(B7[2], C.cnS().comps).some(x => x.n === 12 && x.asin === 'B0COMPAAA1')
+      && !bj[2].fails.some(f => /copies/.test(f)) && g.bullets[2].text !== B7[2] && g.picked.bullets === 'mixed', JSON.stringify([bj[2].fails, g.bullets[2].text, g.picked]));
     ok('…a copied phrase is Important (🟠), never Can wait', C.prLevel ? C.prLevel({ stock: null, live: true, problems: ['copied'] }) === 'imp' : true);
     ok('…the other 6 bullets pass', bj.filter((r, i) => i !== 2).every(r => r.pass), JSON.stringify(bj.map(r => r.fails)));
-    ok('description: "80 x 120 inches" kept as written, passes', /80 x 120 inches/.test(g.desc.text) && C.cnJudge('desc', g.desc.text).pass, JSON.stringify(C.cnJudge('desc', g.desc.text)));
+    // (3 Dec 2026) the AI's description says "Machine wash cold" though no care was given: never invented — our rules' description instead
+    ok('description: the AI\'s says "Machine wash" (no care given) → our rules\' instead, the size as typed ("80x120 inches"), passes', g.picked.desc === 'rules' && !/machine wash/i.test(g.desc.text) && /80x120 inches/.test(g.desc.text) && C.cnJudge('desc', g.desc.text).pass, JSON.stringify([g.picked, C.cnJudge('desc', g.desc.text)]));
     ok('Item Highlights within 125, passes', g.hl.text.length <= 125 && C.cnJudge('hl', g.hl.text).pass, JSON.stringify(C.cnJudge('hl', g.hl.text)));
     ok('search terms: another brand (etopia) and an out-of-listing season (christmas) out by our word rules; ≤ 249 bytes; pass', !/etopia|christmas/.test(g.kw.text) && C.cnJudge('kw', g.kw.text).pass && C.lrKwCheck(g.kw.text, 249).bytes <= 249, g.kw.text);
     ok('the guard itself: 7 shared words are not "copied", 8 are', C.cnCopied('one two three four five six seven', [{ asin: 'B0X', title: 'one two three four five six seven', bullets: [] }]).length === 0
       && C.cnCopied('a b c d e f g h tail', [{ asin: 'B0X', title: 'zz a b c d e f g h', bullets: [] }]).length === 1);
     h = html(C);
-    ok('the options on screen: 3 title radios (first picked), 7 bullet rows with tick boxes, drag handles and ↑ ↓', (h.match(/data-cn-pick=/g) || []).length === 3 && /data-cn-pick="0" checked/.test(h)
+    ok('the options on screen: a radio per title (each 60–75, the best passing one picked), 7 bullet rows with tick boxes, drag handles and ↑ ↓', (h.match(/data-cn-pick=/g) || []).length === g.titles.length && g.titles.every(t => t.text.length >= 60 && t.text.length <= 75) && new RegExp(`data-cn-pick="${g.pick}" checked`).test(h)
       && (h.match(/data-cn-tick=/g) || []).length === 7 && (h.match(/draggable="true"/g) || []).length === 7 && (h.match(/data-cn="up"/g) || []).length === 7);
     ok('…first 5 bullets ticked: "5 of 5 allowed"; the other 2 cannot be ticked while 5 are', /data-cn-count>5 of 5 allowed</.test(h) && (h.match(/data-cn-tick="\d" aria-label="Use bullet \d" disabled/g) || []).length === 2);
-    ok('…issues in plain words; "Fixed:" lines; Use selected always there', /✕ copies 12 words/.test(h) && /Fixed: Square → Rectangle/.test(h) && /data-cn="use"/.test(h));
+    ok('…issues in plain words (a field the AI failed: "written by our rules instead"); "Fixed:" lines; Use selected always there', /data-cpy-fell="bullets">Some bullets failed our checks/.test(h) && /data-cpy-fell="desc"/.test(h) && /Fixed: Square → Rectangle/.test(h) && /data-cn="use"/.test(h));
     ok('ticking a 6th of 5 is refused; untick one then tick it', !C.cnTick(5, true) && C.cnTick(0, false) && C.cnTick(5, true) && s.gen.on.filter(Boolean).length === 5);
     C.cnTick(5, false); C.cnTick(0, true);
     ok('reorder: bullet 5 moved to the top (drag / ↑)', C.cnMove(4, 0) && s.gen.order[0] === 4);
@@ -241,7 +244,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     AIR.calls.length = 0;
     await D.cnGenerate();
     const g = D.cnS().gen;
-    ok('the AI not set up: our rules prepare it ("Prepared by our rules", the reason said); the titles in our order with the Square shape', g.by === 'rules' && g.titles[0].text === 'Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch' && /Prepared by our rules/.test(D.getCL().msg), JSON.stringify([AIR.calls.map(c => c.task), g.by, D.getCL().msg]));
+    ok('the AI not set up: our rules prepare it ("Prepared by our rules", the reason said); the titles in our order with the Square shape', g.by === 'rules' && /^Ridhi Indigo (\w+ )?Hand Block Print Square (\w+ )?Tablecloth 54x54 Inch$/.test(g.titles[0].text) && g.titles.every(t => t.text.length >= 60 && t.text.length <= 75) && /Prepared by our rules/.test(D.getCL().msg), JSON.stringify([AIR.calls.map(c => c.task), g.by, D.getCL().msg]));
     ok('…no competitor fact copied into ours (their 60 x 120, Blue never appear)', !JSON.stringify(g).match(/60 x 120|\bBlue\b/));
     ok('…a product type allowing 10 bullets: "N of 10 allowed"', D.cnS().bmax === 10 && /of 10 allowed/.test(html(D)));
     ok('…nothing sent', sends(D) === 0);
@@ -268,7 +271,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
       m + ' | ' + AIR.calls.map(x => x.task).join());
     D = await gen({ slow: 400, timeoutMs: 60 });
     g = D.cnS().gen; m = D.getCL().msg || '';
-    ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; our rules\' titles; not busy', g.by === 'rules' && /AI didn't answer — using our rules/.test(m + ' ' + html(D)) && g.titles[0].text === 'Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch' && !D.cnS().busy && !D.getCL().busy, m);
+    ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; our rules\' titles; not busy', g.by === 'rules' && /AI didn't answer — using our rules/.test(m + ' ' + html(D)) && /^Ridhi Indigo (\w+ )?Hand Block Print Square (\w+ )?Tablecloth 54x54 Inch$/.test(g.titles[0].text) && g.titles[0].text.length >= 60 && !D.cnS().busy && !D.getCL().busy, m);
     await new Promise(r => setTimeout(r, 450));
   }
 
@@ -286,8 +289,9 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     const g = D.cnS().gen, bl = g.bullets.map(x => x.text);
     ok('TABLECLOTH allows 7 bullets: 7 written from our facts (hand block, size, material, design, colour, use, care) — all 7 ticked', D.cnS().bmax === 7 && bl.length === 7 && g.on.filter(Boolean).length === 7, bl.join(' | '));
     ok('…from real facts only: no "printed in our own studio", no "the material is the one named here and on the label"', !/own studio|named here and on the label/i.test(JSON.stringify(g)), bl.join(' | '));
-    ok('…Material: "made of 100% cotton." · Design: "the Fern pattern in Indigo." · Care: the typed care', bl.includes('Material: made of 100% cotton.') && bl.includes('Design: the Fern pattern in Indigo.') && bl.includes('Care: Machine wash cold, tumble dry low.'), bl.join(' | '));
-    ok('the description\'s brand line: "From Cotton Print Club" (never "From CPC")', /From Cotton Print Club, hand block printed home textiles\./.test(g.desc.text) && !/From CPC\b/.test(g.desc.text), g.desc.text);
+    // (3 Dec 2026) written like a copywriter (listing-copy.js): our headings, benefit → fact → use, the same facts
+    ok('…the facts in them: 100% cotton, the Fern pattern in Indigo, the typed care, hand block printed', bl.some(b => /^SOFT FABRIC - Soft, breathable 100% cotton/.test(b)) && bl.some(b => /The Fern botanical pattern in Indigo/.test(b)) && bl.some(b => /^EASY CARE - .*Machine wash cold, tumble dry low\./.test(b)) && bl.some(b => /hand block printed/.test(b)), bl.join(' | '));
+    ok('the description\'s brand line: "From Cotton Print Club" (never "From CPC")', /From Cotton Print Club, hand block printed with care\./.test(g.desc.text) && !/From CPC\b/.test(g.desc.text), g.desc.text);
     const kw = g.kw.text;
     ok('search terms: no "enhances", no "charm", no lone "design" / "decor"', !/\benhances?\b|\bcharm/i.test(kw) && !/(^|\s)(design|decor)(\s|$)/i.test(kw), kw);
     // the schema not readable: TABLECLOTH still 7

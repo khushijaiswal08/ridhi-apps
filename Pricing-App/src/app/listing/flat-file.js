@@ -683,6 +683,8 @@ const ffRx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * 3. EACH ROW'S CONTENT — the chosen text with the row's colour, size and shape (the clone's own rules)
  * ============================================================================================ */
 const ffHl = () => String((CL.fields || {}).title_differentiation || '');
+// (3 Dec 2026) a size as people say it: a plain number or "N Round" → "90 Round"; anything else as typed ("120x80")
+const ffSizeShort = z => { const t = String(z || '').trim(), m = t.match(/^(\d+(?:\.\d+)?)(?:\s*(?:inch(?:es)?|in\.?|"))?(?:\s*round)?$/i); return ffTextile() && m ? `${m[1]} Round` : t; };
 /** { title, bullets, desc, kw, hl, fixed } for one row (an override wins field by field). */
 function ffContent(row) {
   const o = row.over || {};
@@ -703,7 +705,8 @@ function ffContent(row) {
     } else if (typeof aiTitleFacts === 'function' && (row.colour !== CL.colour || row.size !== CL.size)) {
       try {
         const c = typeof clCtx === 'function' ? clCtx() : null;
-        const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size });
+        // (3 Dec 2026) the row's OWN shape from its size (ffShapeOf: 60x60 Square, 90x60 Rectangle, 90 Round) decides its text's shape
+        const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size, round: row.shape ? /^round$/i.test(row.shape) : undefined });
         const t = aiTitleAutoFix(CL.title, F, c);
         const sw = (v, what) => aiTextSwap(v, F, what);
         const b = sw(base.bullets), d = sw(base.desc), w = sw(base.kw, 'the search terms'), h = sw(base.hl, 'Item Highlights');
@@ -712,6 +715,8 @@ function ffContent(row) {
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
+    // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
+    if (!row.parent && row.shape && ffTextile() && typeof cpyKwShape === 'function') { try { base = Object.assign({}, base, { kw: cpyKwShape(base.kw, row.shape, base.title) }); } catch (e) { /* as it is */ } }
     FF.cmemo.set(k, base);
     if (FF.cmemo.size > 2000) FF.cmemo.delete(FF.cmemo.keys().next().value);
   }
@@ -1365,8 +1370,13 @@ function ffPatternSuggest(col) {
 function ffSuggestOf(col) {
   if (ffPatternCol(col)) return ffPatternSuggest(col);
   if (!col.valid) return '';
-  const text = ' ' + [CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join(' ').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' ';
-  const hit = col.valid.find(v => { const w = v.toLowerCase(); return text.includes(' ' + w + ' ') || text.includes(' ' + w + 's ') || (w.endsWith('y') && text.includes(' ' + w.slice(0, -1) + 'ies ')); });
+  // (3 Dec 2026) the title first — what it names is THIS listing's (Christmas); the bullets, description and search terms name many
+  // occasions in general ("weddings, birthday parties and housewarmings")
+  const norm = s => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' ';
+  // the value our text names FIRST (our proven words lead the text: "farmhouse, boho, rustic, cottage…" → Farmhouse), not the list's first
+  const at = (text, v) => { const w = v.toLowerCase(); const ps = [' ' + w + ' ', ' ' + w + 's '].concat(w.endsWith('y') ? [' ' + w.slice(0, -1) + 'ies '] : []).map(p => text.indexOf(p)).filter(i => i >= 0); return ps.length ? Math.min(...ps) : -1; };
+  const hitIn = text => col.valid.map(v => [v, at(text, v)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0])[0];
+  const hit = hitIn(norm(CL.title)) || hitIn(norm([CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join(' ')));
   return hit || '';
 }
 // FBA / FBM: typed in step 3; else nothing (our listings' own way is offered as a one-click default)
@@ -1669,7 +1679,8 @@ function ffCheck() {
     if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
     if (r.imp) ffImpCheck(r, E, W);
     if (!r.parent) {
-      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : 'No price');
+      // (3 Dec 2026) the size named: "No price for 90 Round — type it in Prices"
+      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : `No price for ${ffSizeShort(r.size)} — type it in Prices`);
       if (!ffS().exempt && r.upc && !/^\d{12,14}$/.test(String(r.upc).replace(/\s/g, ''))) E(r, 'UPC', `"${r.upc}" is not a 12–14 digit UPC / EAN`);
     }
     const c = ffContent(r);

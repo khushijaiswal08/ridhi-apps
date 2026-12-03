@@ -212,7 +212,8 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     await D.clPrepare();
     const L = D.getCL();
     ok('no AI call; title / bullets / description / search terms prepared from the clone, fixed (Natural Spring → Indigo Garden, Rectangle → Square, 80x120 Inch → 54x54 Inch)', AIR.calls.length === 0
-      && L.ai.title.by === 'rules' && L.ai.title.text === 'Ridhi Indigo Garden Hand Block Print Square Tablecloth 54x54 Inch' && L.ai.kw.text === 'square tablecloth indigo garden hand block print table cover 54x54 cotton dining linen'
+      && L.ai.title.by === 'rules' && L.ai.title.text === 'Ridhi Indigo Garden Hand Block Print Square Tablecloth 54x54 Inch' && L.ai.kw.by === 'rules' && L.ai.kw.written && /^table cover/.test(L.ai.kw.text)
+      && !L.ai.kw.text.split(' ').some(w => /^(ridhi|indigo|garden|hand|block|print|square|tablecloth|54x54|inch)$/.test(w)) && L.ai.bullets.written && L.ai.hl && L.ai.hl.text
       && /Prepared suggestion/.test(html(D)), L.ai.title.text + ' | ' + L.ai.kw.text);
   }
 
@@ -306,7 +307,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
       AIR.calls.length === 0 && ['title', 'bullets', 'desc', 'kw'].every(k => L.ai[k] && L.ai[k].by === 'rules') && /^Prepared by our rules \(AI comes after the backend update\)/.test(L.msg) && !L.busy,
       L.msg + ' | ' + AIR.calls.map(q => q.task).join());
     ok('…the button is not left at "✨ Preparing…"', !/Preparing…/.test(html(K)));
-    ok('…Use all works: the four boxes take the rules texts', K.clAiUseAll() === 4 && L.title === L.ai.title.text && L.kw === L.ai.kw.text && L.bullets[0] === L.ai.bullets.text[0]);
+    ok('…Use all works: the four boxes take the rules texts, and Item Highlights its attribute', K.clAiUseAll() === 5 && L.fields.title_differentiation === L.ai.hl.text && L.title === L.ai.title.text && L.kw === L.ai.kw.text && L.bullets[0] === L.ai.bullets.text[0]);
     // the AI is asked but does not answer within the time (25 s; 60 ms here): our rules kept, said, the next questions not waited for
     AIR.tasks = undefined;
     const K2 = await setup();
@@ -322,7 +323,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     AIR.slow = 0;
     ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; every text by our rules; not busy', /^AI didn't answer — using our rules/.test(L.msg) && ['title', 'bullets', 'desc', 'kw'].every(k => L.ai[k] && L.ai[k].by === 'rules') && !L.busy, L.msg);
     ok('…asked ONCE, never waited for again (one timeout, not four)', AIR.calls.length === 1 && took < 1000, AIR.calls.length + ' calls, ' + took + ' ms');
-    ok('…Use all works', K2.clAiUseAll() === 4 && L.title === L.ai.title.text);
+    ok('…Use all works (the 4 texts + Item Highlights)', K2.clAiUseAll() === 5 && L.title === L.ai.title.text);
     ok('…the 25 s default', K2.AI.timeoutMs === 60 && /25000/.test(fs.readFileSync(path.join(__dirname, '../src/app/listing/listing-ai.js'), 'utf8').match(/AI_TIMEOUT_MS = \d+/)[0]));
     await new Promise(r => setTimeout(r, 450));                    // the slow answers settle before the next section
   }
