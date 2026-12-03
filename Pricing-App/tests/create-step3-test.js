@@ -89,7 +89,7 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
       kids.map(r => N.ffSizeText(r.size) + '/' + r.shape).join(', '));
     ok('…in the table too', /<span>90 Inch Round<\/span><span>Round<\/span>/.test(h));
     const t90 = N.ffContent(kids.find(r => r.size === '90 Round')).title;
-    ok('…each row\'s title has its own size by the house title rule ("Round Tablecloth 90 Inch"), no "×" / "x"', /Round Tablecloth 90 Inch$/.test(t90) && !/[×x]\s*\d|\d\s*[×x]/i.test(t90), t90);
+    ok('…each row\'s title has its own size by the house title rule ("Round … Tablecloth 90 Inch" — the 57-character title made 60–75 with "100% Cotton"), no "×" / "x"', /Round (?:100% )?Cotton Tablecloth 90 Inch$/.test(t90) && t90.length >= 60 && !/[×x]\s*\d|\d\s*[×x]/i.test(t90), t90);
 
     // the real template's columns (Amazon's own field codes)
     const s = N.ffS();
@@ -199,7 +199,7 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
     h = page(E);
     ok('…redrawn after typing the quantity: still the rows (the bug again on this tab)', /id="ffVt"/.test(h) && /data-ff="check"/.test(h));
     const r = E.ffRows()[0], t = E.ffContent(r).title;
-    ok('"90 Round": size "90 Inch Round", shape Round, the title "… Round Tablecloth 90 Inch" (the copied 90x60 / Rectangle gone)', E.ffSizeText(r.size) === '90 Inch Round' && r.shape === 'Round' && /Round Tablecloth 90 Inch$/.test(t) && !/90x60|Rectangle/.test(t), t);
+    ok('"90 Round": size "90 Inch Round", shape Round, the title "… Round Tablecloth 90 Inch" (the copied 90x60 / Rectangle gone)', E.ffSizeText(r.size) === '90 Inch Round' && r.shape === 'Round' && /Round (?:100% )?(?:Cotton )?Tablecloth 90 Inch$/.test(t) && !/90x60|Rectangle/.test(t), t);
     ok('…no console error', !E.errors.length, E.errors.join(' | '));
   }
 

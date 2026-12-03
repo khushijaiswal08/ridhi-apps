@@ -223,6 +223,11 @@ const aiKwMax = c => (typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249);
  * then re-checks with the same rules (aiCheck); "Use it" is enabled when nothing red is left. aiTextSwap does the same for bullets and the
  * description of a new listing: the old colour / size / shape → the new ones, and any other size or shape left is flagged. Nothing is sent. */
 const AI_SHAPE_RE = /\b(?:square|rectangle|rectangular|oblong|round|circle|circular|oval)\b/gi;
+// (3 Dec 2026) THE SHAPE SYNONYMS (listing-rules.js LR_SW_SHAPES): oblong / rectangular = Rectangle; circle / circular = Round; Oval; Square
+// only Square (square ≠ rectangle). A word of the row's own shape is never "another shape".
+const AI_SHAPE_SYN = typeof LR_SW_SHAPES !== 'undefined' ? LR_SW_SHAPES : { rectangle: ['rectangle', 'rectangular', 'oblong'], square: ['square'], round: ['round', 'circle', 'circular'], oval: ['oval'] };
+const aiShapeKey = w => { const k = String(w || '').toLowerCase(); return Object.keys(AI_SHAPE_SYN).find(s => AI_SHAPE_SYN[s].includes(k)) || ''; };
+const aiShapeSame = (word, shape) => !!aiShapeKey(word) && aiShapeKey(word) === aiShapeKey(shape);
 const AI_ROUND_SIZE_RE = /\b(?:round|dia(?:meter|\.)?|circle)\b|Ø/i;
 const aiNums = s => (String(s || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
 const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -361,6 +366,15 @@ function aiTitleAutoFix(text, F, c) {
   t = t.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/([-–,])\s*$/, '').replace(/\(\s*\)/g, '').trim();
   return { text: t, fixed: [...new Set(fixed)] };
 }
+// (3 Dec 2026) A measurement tip, not a product size: a number (or range) followed by drop / overhang / hang, or after "allow" / "leave"
+// ("allow a 6 to 12 inch drop", "a 12 inch overhang", "allow 6–8 inches") — never flagged as another size.
+function aiSizeIsTip(s, sz) {
+  const t = String(s || ''), at = t.indexOf(sz.text);
+  if (at < 0) return false;
+  const after = t.slice(at + sz.text.length, at + sz.text.length + 30), before = t.slice(Math.max(0, at - 30), at);
+  return /^\s*(?:inch(?:es)?\s*|"\s*|in\.?\s*)?(?:of\s+)?(?:drop|overhang|hang|fall)\b/i.test(after) || /\b(?:allow|leave|add|plus)\b(?:\s+(?:a|an|about|around|at least))?\s*(?:\d+(?:\.\d+)?\s*(?:to|–|-|—)\s*)?$/i.test(before)
+    || /\b\d+(?:\.\d+)?\s*(?:to|–|-|—)\s*$/.test(before) && /^\s*(?:inch(?:es)?\s*)?(?:drop|overhang)\b/i.test(after);
+}
 /** Bullets / description of a new listing: the old colour, size and shape → the new ones (each text as it writes them), and whatever
  *  other size or shape is left, flagged. value: a string or a list. → { value, fixed: [], left: ['bullet 3 still names 305 x 203 cm'] }. */
 function aiTextSwap(value, F, what) {
@@ -398,7 +412,8 @@ function aiTextSwap(value, F, what) {
       });
     }
     if (F.old.shape && F.shape) {
-      const variants = F.old.shape.toLowerCase() === 'rectangle' ? ['rectangular', 'rectangle'] : [F.old.shape];
+      // (3 Dec 2026) every word of the old shape (oblong / rectangular too) — none when the new shape is the same one
+      const variants = aiShapeSame(F.old.shape, F.shape) ? [] : (AI_SHAPE_SYN[aiShapeKey(F.old.shape)] || [F.old.shape]).slice().sort((a, b) => b.length - a.length);
       variants.forEach(v => {
         if (!aiHasPhrase(s, v)) return;
         s = s.replace(aiWordRe(v, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.shape.toLowerCase() : F.shape));
@@ -409,13 +424,12 @@ function aiTextSwap(value, F, what) {
     if (F.nums.length && typeof hTitleSizes === 'function') {
       hTitleSizes(s, F.round).forEach(sz => {
         const n = sz.one ? [sz.a] : sz.c == null ? [sz.a, sz.b] : [sz.a, sz.b, sz.c];
+        if (aiSizeIsTip(s, sz)) return;            // (3 Dec 2026) "a 6 to 12 inch drop", "12 inch overhang", "allow 6–8 inches": a tip, not a size
         if (!aiSameNums(n, F.nums) && !(F.round && n.length === 2 && n[0] === F.nums[0] && n[1] === F.nums[0])) left.push(`${where} still names another size: ${sz.text}`);
       });
     }
     if (F.shape) (s.match(AI_SHAPE_RE) || []).forEach(w => {
-      const k = w.toLowerCase(), want = F.shape.toLowerCase();
-      const fine = k === want || (want === 'round' && /^(circle|circular)$/.test(k)) || (want === 'rectangle' && k === 'rectangular') || (want === 'rectangular' && k === 'rectangle');
-      if (!fine) left.push(`${where} still says "${w}" (the new size is ${F.shape})`);
+      if (!aiShapeSame(w, F.shape)) left.push(`${where} still says "${w}" (the new size is ${F.shape})`);
     });
     if (F.old.colour && aiHasPhrase(s, F.old.colour)) left.push(`${where} still names the old colour ${F.old.colour}`);
     return s;
@@ -463,11 +477,7 @@ const aiKwKey = w => (typeof lrSwKey === 'function' ? lrSwKey(w) : String(w).toL
 // A shape word that the new size does not say (54x54 is Square: "rectangular", "oblong" go; Round keeps "circle" / "circular").
 function aiKwShapeWrong(k, shape) {
   if (!shape || !AI_KW_SHAPES.has(k)) return false;
-  const want = shape.toLowerCase();
-  if (k === want) return false;
-  if (want === 'round' && (k === 'circle' || k === 'circular')) return false;
-  if ((want === 'rectangle' || want === 'rectangular' || want === 'oblong') && (k === 'rectangle' || k === 'rectangular' || k === 'oblong')) return false;
-  return true;
+  return !aiShapeSame(k, shape);                 // (3 Dec 2026) the shape synonyms: oblong = rectangle, circle = round, square only square
 }
 function aiKwClean(c, text, before, o) {
   o = o || {};

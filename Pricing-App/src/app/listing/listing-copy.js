@@ -48,8 +48,11 @@ const CPY_THEMES = [
   { k: 'style', re: /farmhouse|boho|rustic|vintage|cottage|decor/i },
   { k: 'gift', re: /\bgift/i },
 ];
-const CPY_HOUSE_HEADS = { fit: 'SIZE & FIT', design: 'UNIQUE DESIGN', material: 'SOFT FABRIC', care: 'EASY CARE', occasion: 'FOR EVERY OCCASION', gift: 'THOUGHTFUL GIFT', brand: 'MADE WITH CARE' };
-const CPY_ORDER = ['fit', 'design', 'material', 'care', 'occasion', 'gift', 'brand'];
+const CPY_HOUSE_HEADS = { fit: 'SIZE & FIT', design: 'UNIQUE DESIGN', material: 'SOFT FABRIC', care: 'EASY CARE', occasion: 'FOR EVERY OCCASION', gift: 'THOUGHTFUL GIFT', brand: 'MADE WITH CARE',
+  decor: 'STYLE IT YOUR WAY', everyday: 'EVERYDAY TABLE' };
+// (3 Dec 2026) the category maximum always (7 for TABLECLOTH): a purpose whose fact we do not have (care, the brand's India craft) gives its
+// place to the next true one — styling the table, everyday use
+const CPY_ORDER = ['fit', 'design', 'material', 'care', 'occasion', 'gift', 'brand', 'decor', 'everyday'];
 // A heading's purpose by its words (the family's headings keep their words; only the sentence after them is written)
 const CPY_HEAD_PURPOSE = [[/gift/i, 'gift'], [/care|wash|clean|maintain/i, 'care'], [/packag|includ|\bsize|\bfit|dimension|measure|what you get|in the box|seat/i, 'fit'],
   [/design|print|pattern|unique|handcraft|hand[\s-]?made|artisan|block|craft|\bart\b/i, 'design'], [/material|fabric|cotton|linen|soft|quality|premium|feel|texture/i, 'material'],
@@ -268,6 +271,19 @@ function cpyPieces(purpose, f, K, used) {
       'Our patterns and colors are chosen to feel fresh and current while keeping the character of traditional block printing.',
       'A table that feels personal and made with care.',
     ] : [];
+    case 'decor': return f.table ? [
+      'Make the table the centerpiece of the room.',
+      'Layer it with chargers, candles and a low arrangement of greenery or flowers for a finished, put-together look.',
+      `The ${col ? col + ' ' : ''}${f.kind ? f.kind + ' print' : 'color'} works with wood, brass and white ceramics, and changes the feel of the room without new furniture.`,
+      'Swap it in with the seasons, or keep it out all year as part of your everyday decor.',
+      'A simple way to refresh the room before guests arrive.',
+    ] : [];
+    case 'everyday': return f.table ? [
+      'Made for real, everyday meals, not just special occasions.',
+      `It covers the table during breakfast, lunch, dinner and homework time, adding ${col ? 'a touch of ' + col : 'color'} to ordinary days.`,
+      'Keep one on the table and another folded in the drawer, so the table always looks cared for.',
+      'A small change that makes weeknight meals feel a little more special for the whole family.',
+    ] : [];
     default: return [];
   }
 }
@@ -285,7 +301,7 @@ function cpyFit(head, pieces, min, max) {
 const cpyHouseHead = p => `${CPY_HOUSE_HEADS[p]} -`;
 /** The purposes the facts allow, in our order (max of them). */
 function cpyPurposes(f, max) {
-  const ok = { fit: true, design: true, material: !!f.mat, care: !!f.care, occasion: f.textile, gift: f.textile, brand: f.india };
+  const ok = { fit: true, design: true, material: !!f.mat, care: !!f.care, occasion: f.textile, gift: f.textile, brand: f.india, decor: f.table, everyday: f.table };
   return CPY_ORDER.filter(p => ok[p]).slice(0, max || 7);
 }
 /** The bullets. o: { heads: [raw heading] (the family's / the copied SKU's; '' = none), bodies: [the model's bullet] (kept where a heading's
@@ -384,6 +400,57 @@ function cpyKw(f, W, o) {
   if (f.hand) ['handmade', 'block printed', 'artisan', 'indian'].forEach(add);
   CPY_KW_OCC.forEach(add);
   return text;
+}
+
+/** (3 Dec 2026) A row's search keywords for ITS OWN shape: another shape's words out ("round" on a Rectangle row; "oblong" /
+ *  "rectangular" on a Round row), its own shape's words the title does not say in (Round: circle circular; Rectangle: rectangular
+ *  oblong — Square: "square" is in its title already), each once, within the byte limit (the last words go first). */
+const CPY_KW_SHAPE = { rectangle: ['rectangular', 'oblong'], round: ['circle', 'circular'], square: [], oval: [] };
+function cpyKwShape(kw, shape, title, max) {
+  const keyOf = w => (typeof aiShapeKey === 'function' ? aiShapeKey(w) : '');
+  const key = keyOf(shape);
+  if (!key) return String(kw || '');
+  max = max || cpyKwMax();
+  const inTitle = new Set(cpyToks(title).map(cpyKey)), seen = new Set();
+  let at = -1;
+  const words = [];
+  String(kw || '').split(/\s+/).filter(Boolean).forEach(w => {
+    const k = keyOf(w), lk = w.toLowerCase();
+    if (k && at < 0) at = words.length;                                 // where the shape words stood
+    if (k && (k !== key || inTitle.has(cpyKey(w)))) return;            // another shape — or its own shape that the title says
+    if (k && seen.has(lk)) return;                                       // only shape words are touched here (a repeat of others is Check rows')
+    seen.add(lk); words.push(w);
+  });
+  // its own shape's words only while they fit (the person's own words are never cut here — Check rows says when they are too long)
+  const add = [];
+  (CPY_KW_SHAPE[key] || []).filter(w => !inTitle.has(w) && !seen.has(w)).forEach(w => { if (cpyBytes(words.concat(add, [w]).join(' ')) <= max) add.push(w); });
+  words.splice(at < 0 ? words.length : Math.min(at, words.length), 0, ...add);
+  return words.join(' ');
+}
+
+/** (3 Dec 2026) A title under the minimum (60) made longer IN OUR FORMAT with true words only — the design name and the pattern's kind
+ *  before the print words ("Marigold Floral Hand Block Print"), the material before the product ("100% Cotton Tablecloth") — never the
+ *  order changed, never the colour or size twice, never over the maximum. → the title (as it was when nothing fits). */
+function cpyTitleLong(t, f, o) {
+  o = o || {};
+  const min = o.min || 60, max = o.max || 75;
+  let title = cpyLine(t);
+  if (title.length >= min || !f) return title;
+  const has = w => cpyHas(title, w);
+  const before = (anchor, word) => { if (!anchor || !word || has(word)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(anchor)})(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${word} ${a}`) : ''; };
+  const printAt = (title.match(/\b(hand\s+block\s+print(?:ed)?|block\s+print(?:ed)?|hand\s+print(?:ed)?)\b/i) || [])[1] || f.shape || f.prod;
+  const matFull = f.mat ? cpyCap(f.mat.replace(/\s+/g, ' ')) : '', matBase = f.mat ? cpyCap(f.mat.replace(/\d+\s?%/g, '').trim()) : '';
+  const tries = [
+    () => before(f.prod, matFull), () => before(f.prod, matBase),
+    () => before(printAt, f.kind ? cpyCap(f.kind) : ''),
+    () => before(f.kind && has(f.kind) ? cpyCap(f.kind) : printAt, f.design),
+  ];
+  for (const t1 of tries) {
+    if (title.length >= min) break;
+    const x = t1();
+    if (x && x.length <= max) title = x;
+  }
+  return title;
 }
 
 /* ----- THE CHECKS (an AI answer passes them or is replaced by the rules) and THE SCORE ----- */

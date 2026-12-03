@@ -637,7 +637,14 @@ function clNowOf(field, F) {
 function clFix(field, text, c, F) {
   const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
   try {
-    if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
+    if (field === 'title' && typeof aiTitleAutoFix === 'function') {
+      const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed;
+      // (3 Dec 2026) never an under-60 title shown: made longer in our format with true words (listing-copy.js cpyTitleLong)
+      const lim = typeof ttLimits === 'function' ? ttLimits(c && c.cfg) || {} : {}, min = lim.min || 60, max = lim.max || 75;
+      if (s.text.length < min && typeof cpyTitleLong === 'function' && typeof cpyCtxClone === 'function') {
+        try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
+      }
+    }
     else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
     else if (field === 'kw' && typeof aiKwClean === 'function') {
       // search terms: corrected against the CURRENT ones (the clone's, new colour / size / shape in): phrases whole, the important words may

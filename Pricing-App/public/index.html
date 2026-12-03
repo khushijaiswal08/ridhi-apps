@@ -43166,6 +43166,11 @@ const aiKwMax = c => (typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249);
  * then re-checks with the same rules (aiCheck); "Use it" is enabled when nothing red is left. aiTextSwap does the same for bullets and the
  * description of a new listing: the old colour / size / shape → the new ones, and any other size or shape left is flagged. Nothing is sent. */
 const AI_SHAPE_RE = /\b(?:square|rectangle|rectangular|oblong|round|circle|circular|oval)\b/gi;
+// (3 Dec 2026) THE SHAPE SYNONYMS (listing-rules.js LR_SW_SHAPES): oblong / rectangular = Rectangle; circle / circular = Round; Oval; Square
+// only Square (square ≠ rectangle). A word of the row's own shape is never "another shape".
+const AI_SHAPE_SYN = typeof LR_SW_SHAPES !== 'undefined' ? LR_SW_SHAPES : { rectangle: ['rectangle', 'rectangular', 'oblong'], square: ['square'], round: ['round', 'circle', 'circular'], oval: ['oval'] };
+const aiShapeKey = w => { const k = String(w || '').toLowerCase(); return Object.keys(AI_SHAPE_SYN).find(s => AI_SHAPE_SYN[s].includes(k)) || ''; };
+const aiShapeSame = (word, shape) => !!aiShapeKey(word) && aiShapeKey(word) === aiShapeKey(shape);
 const AI_ROUND_SIZE_RE = /\b(?:round|dia(?:meter|\.)?|circle)\b|Ø/i;
 const aiNums = s => (String(s || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
 const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -43304,6 +43309,15 @@ function aiTitleAutoFix(text, F, c) {
   t = t.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/([-–,])\s*$/, '').replace(/\(\s*\)/g, '').trim();
   return { text: t, fixed: [...new Set(fixed)] };
 }
+// (3 Dec 2026) A measurement tip, not a product size: a number (or range) followed by drop / overhang / hang, or after "allow" / "leave"
+// ("allow a 6 to 12 inch drop", "a 12 inch overhang", "allow 6–8 inches") — never flagged as another size.
+function aiSizeIsTip(s, sz) {
+  const t = String(s || ''), at = t.indexOf(sz.text);
+  if (at < 0) return false;
+  const after = t.slice(at + sz.text.length, at + sz.text.length + 30), before = t.slice(Math.max(0, at - 30), at);
+  return /^\s*(?:inch(?:es)?\s*|"\s*|in\.?\s*)?(?:of\s+)?(?:drop|overhang|hang|fall)\b/i.test(after) || /\b(?:allow|leave|add|plus)\b(?:\s+(?:a|an|about|around|at least))?\s*(?:\d+(?:\.\d+)?\s*(?:to|–|-|—)\s*)?$/i.test(before)
+    || /\b\d+(?:\.\d+)?\s*(?:to|–|-|—)\s*$/.test(before) && /^\s*(?:inch(?:es)?\s*)?(?:drop|overhang)\b/i.test(after);
+}
 /** Bullets / description of a new listing: the old colour, size and shape → the new ones (each text as it writes them), and whatever
  *  other size or shape is left, flagged. value: a string or a list. → { value, fixed: [], left: ['bullet 3 still names 305 x 203 cm'] }. */
 function aiTextSwap(value, F, what) {
@@ -43341,7 +43355,8 @@ function aiTextSwap(value, F, what) {
       });
     }
     if (F.old.shape && F.shape) {
-      const variants = F.old.shape.toLowerCase() === 'rectangle' ? ['rectangular', 'rectangle'] : [F.old.shape];
+      // (3 Dec 2026) every word of the old shape (oblong / rectangular too) — none when the new shape is the same one
+      const variants = aiShapeSame(F.old.shape, F.shape) ? [] : (AI_SHAPE_SYN[aiShapeKey(F.old.shape)] || [F.old.shape]).slice().sort((a, b) => b.length - a.length);
       variants.forEach(v => {
         if (!aiHasPhrase(s, v)) return;
         s = s.replace(aiWordRe(v, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.shape.toLowerCase() : F.shape));
@@ -43352,13 +43367,12 @@ function aiTextSwap(value, F, what) {
     if (F.nums.length && typeof hTitleSizes === 'function') {
       hTitleSizes(s, F.round).forEach(sz => {
         const n = sz.one ? [sz.a] : sz.c == null ? [sz.a, sz.b] : [sz.a, sz.b, sz.c];
+        if (aiSizeIsTip(s, sz)) return;            // (3 Dec 2026) "a 6 to 12 inch drop", "12 inch overhang", "allow 6–8 inches": a tip, not a size
         if (!aiSameNums(n, F.nums) && !(F.round && n.length === 2 && n[0] === F.nums[0] && n[1] === F.nums[0])) left.push(`${where} still names another size: ${sz.text}`);
       });
     }
     if (F.shape) (s.match(AI_SHAPE_RE) || []).forEach(w => {
-      const k = w.toLowerCase(), want = F.shape.toLowerCase();
-      const fine = k === want || (want === 'round' && /^(circle|circular)$/.test(k)) || (want === 'rectangle' && k === 'rectangular') || (want === 'rectangular' && k === 'rectangle');
-      if (!fine) left.push(`${where} still says "${w}" (the new size is ${F.shape})`);
+      if (!aiShapeSame(w, F.shape)) left.push(`${where} still says "${w}" (the new size is ${F.shape})`);
     });
     if (F.old.colour && aiHasPhrase(s, F.old.colour)) left.push(`${where} still names the old colour ${F.old.colour}`);
     return s;
@@ -43406,11 +43420,7 @@ const aiKwKey = w => (typeof lrSwKey === 'function' ? lrSwKey(w) : String(w).toL
 // A shape word that the new size does not say (54x54 is Square: "rectangular", "oblong" go; Round keeps "circle" / "circular").
 function aiKwShapeWrong(k, shape) {
   if (!shape || !AI_KW_SHAPES.has(k)) return false;
-  const want = shape.toLowerCase();
-  if (k === want) return false;
-  if (want === 'round' && (k === 'circle' || k === 'circular')) return false;
-  if ((want === 'rectangle' || want === 'rectangular' || want === 'oblong') && (k === 'rectangle' || k === 'rectangular' || k === 'oblong')) return false;
-  return true;
+  return !aiShapeSame(k, shape);                 // (3 Dec 2026) the shape synonyms: oblong = rectangle, circle = round, square only square
 }
 function aiKwClean(c, text, before, o) {
   o = o || {};
@@ -45065,7 +45075,14 @@ function clNowOf(field, F) {
 function clFix(field, text, c, F) {
   const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
   try {
-    if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
+    if (field === 'title' && typeof aiTitleAutoFix === 'function') {
+      const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed;
+      // (3 Dec 2026) never an under-60 title shown: made longer in our format with true words (listing-copy.js cpyTitleLong)
+      const lim = typeof ttLimits === 'function' ? ttLimits(c && c.cfg) || {} : {}, min = lim.min || 60, max = lim.max || 75;
+      if (s.text.length < min && typeof cpyTitleLong === 'function' && typeof cpyCtxClone === 'function') {
+        try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
+      }
+    }
     else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
     else if (field === 'kw' && typeof aiKwClean === 'function') {
       // search terms: corrected against the CURRENT ones (the clone's, new colour / size / shape in): phrases whole, the important words may
@@ -45883,7 +45900,7 @@ function cnRulesDraft(fx) {
   // (3 Dec 2026) the writing (listing-copy.js): Item Highlights, bullets, description and search keywords like a top copywriter — from the
   // facts, our PPC / scout words and the competitors' themes; the titles above unchanged. The old plain text only if that cannot run.
   if (typeof cpyWrite === 'function') {
-    try { const w = cpyWrite(cpyCtxNew(fx)); if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw }; } catch (e) { console.error('Create Listing: the writing could not run', e); }
+    try { const w = cpyWrite(cpyCtxNew(fx), { max: cnS().bmax || CN_BMAX_DEF }); if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw }; } catch (e) { console.error('Create Listing: the writing could not run', e); }
   }
   const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care });
   // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
@@ -45930,6 +45947,7 @@ async function cnGenerate() {
   if (miss.length) { CL.msg = `Type the ${miss.join(', ')} first.`; clDraw(); return null; }
   CL.busy = 'cngen'; CL.msg = ''; clDraw();
   const bmax = await cnBulletMax(String(b.pt).toUpperCase());
+  s.bmax = bmax;                                    // (3 Dec 2026) the rules write exactly the category maximum
   const fx = cnFacts();
   const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
   let raw = null, by = 'rules', why = '', cost = 0;
@@ -45956,9 +45974,25 @@ async function cnGenerate() {
     } catch (e) { /* the answer as it is; every option is still checked below */ }
   } else if (raw) raw = Object.assign({}, raw, { hl: Array.isArray(raw.hl) ? raw.hl[0] || '' : raw.hl, desc: Array.isArray(raw.desc) ? raw.desc[0] || '' : raw.desc, bullets: (raw.bullets || []).map(x => (Array.isArray(x) ? x[0] : x)) });
   if (!raw) raw = cnRulesDraft(fx);
-  const titles = (raw.titles || []).slice(0, CN_TITLES).map(t => Object.assign({ was: t }, cnFix('title', cnLine(t), fx)));
+  const lim = typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {}, tMin = lim.min || 60, tMax = lim.max || 75;
+  let tctx = null;
+  try { tctx = typeof cpyCtxNew === 'function' ? cpyCtxNew(fx) : null; } catch (e) { tctx = null; }
+  const longer = o => {
+    if (o.text.length >= tMin || !tctx || typeof cpyTitleLong !== 'function') return o;
+    const t2 = cpyTitleLong(o.text, tctx.f, { min: tMin, max: tMax });
+    if (t2 === o.text) return o;
+    const o2 = cnFix('title', t2, fx);
+    return Object.assign(o2, { was: o.was, fixed: [...new Set((o.fixed || []).concat(o2.fixed || [], [`made longer: ${o.text.length} → ${o2.text.length} characters (${tMin}–${tMax})`]))] });
+  };
+  const seenT = new Set();
+  let titles = (raw.titles || []).slice(0, CN_TITLES).map(t => longer(Object.assign({ was: t }, cnFix('title', cnLine(t), fx)))).filter(o => { const k = o.text.toLowerCase(); if (seenT.has(k)) return false; seenT.add(k); return true; });
+  const inRange = titles.filter(o => o.text.length >= tMin && o.text.length <= tMax);
+  titles = inRange.length ? inRange : titles.sort((a, z) => z.text.length - a.text.length).slice(0, 1);
   const bullets = (raw.bullets || []).slice(0, CN_BULLETS).map(t => Object.assign({ was: t }, cnFix('bullet', cnLine(t), fx)));
-  s.gen = { by, why, cost, at: Date.now(), titles, pick: 0, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
+  // the best passing title picked (the longest that passes every title rule), never a short one
+  let pick = 0;
+  try { const ok = titles.map((o, i) => [i, cnJudge('title', o.text).pass, o.text.length]); const best = ok.filter(x => x[1]).sort((a, z) => z[2] - a[2])[0] || ok.sort((a, z) => z[2] - a[2])[0]; pick = best ? best[0] : 0; } catch (e) { pick = 0; }
+  s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
     hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
   s.bmax = bmax;
   CN_MEMO.clear();
@@ -46877,6 +46911,8 @@ const ffRx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * 3. EACH ROW'S CONTENT — the chosen text with the row's colour, size and shape (the clone's own rules)
  * ============================================================================================ */
 const ffHl = () => String((CL.fields || {}).title_differentiation || '');
+// (3 Dec 2026) a size as people say it: a plain number or "N Round" → "90 Round"; anything else as typed ("120x80")
+const ffSizeShort = z => { const t = String(z || '').trim(), m = t.match(/^(\d+(?:\.\d+)?)(?:\s*(?:inch(?:es)?|in\.?|"))?(?:\s*round)?$/i); return ffTextile() && m ? `${m[1]} Round` : t; };
 /** { title, bullets, desc, kw, hl, fixed } for one row (an override wins field by field). */
 function ffContent(row) {
   const o = row.over || {};
@@ -46906,6 +46942,8 @@ function ffContent(row) {
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
+    // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
+    if (!row.parent && row.shape && ffTextile() && typeof cpyKwShape === 'function') { try { base = Object.assign({}, base, { kw: cpyKwShape(base.kw, row.shape, base.title) }); } catch (e) { /* as it is */ } }
     FF.cmemo.set(k, base);
     if (FF.cmemo.size > 2000) FF.cmemo.delete(FF.cmemo.keys().next().value);
   }
@@ -47868,7 +47906,8 @@ function ffCheck() {
     if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
     if (r.imp) ffImpCheck(r, E, W);
     if (!r.parent) {
-      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : 'No price');
+      // (3 Dec 2026) the size named: "No price for 90 Round — type it in Prices"
+      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : `No price for ${ffSizeShort(r.size)} — type it in Prices`);
       if (!ffS().exempt && r.upc && !/^\d{12,14}$/.test(String(r.upc).replace(/\s/g, ''))) E(r, 'UPC', `"${r.upc}" is not a 12–14 digit UPC / EAN`);
     }
     const c = ffContent(r);
@@ -49195,6 +49234,7 @@ function fyLeaks(c, me, others) {
       if (re.test(s)) out.push(`${where} names ${col} (another child's colour)`);
     });
     fySizesIn(s).forEach(z => {
+      if (typeof aiSizeIsTip === 'function' && aiSizeIsTip(s, z)) return;     // (3 Dec 2026) "a 6 to 12 inch drop": a tip, not a size
       const zn = fyNumsOf(z);
       if (fySameSize(zn, myN)) return;
       if (others.sizes.some(n => fySameSize(zn, n))) out.push(`${where} names ${z.text} (another child's size)`);
@@ -49880,8 +49920,11 @@ const CPY_THEMES = [
   { k: 'style', re: /farmhouse|boho|rustic|vintage|cottage|decor/i },
   { k: 'gift', re: /\bgift/i },
 ];
-const CPY_HOUSE_HEADS = { fit: 'SIZE & FIT', design: 'UNIQUE DESIGN', material: 'SOFT FABRIC', care: 'EASY CARE', occasion: 'FOR EVERY OCCASION', gift: 'THOUGHTFUL GIFT', brand: 'MADE WITH CARE' };
-const CPY_ORDER = ['fit', 'design', 'material', 'care', 'occasion', 'gift', 'brand'];
+const CPY_HOUSE_HEADS = { fit: 'SIZE & FIT', design: 'UNIQUE DESIGN', material: 'SOFT FABRIC', care: 'EASY CARE', occasion: 'FOR EVERY OCCASION', gift: 'THOUGHTFUL GIFT', brand: 'MADE WITH CARE',
+  decor: 'STYLE IT YOUR WAY', everyday: 'EVERYDAY TABLE' };
+// (3 Dec 2026) the category maximum always (7 for TABLECLOTH): a purpose whose fact we do not have (care, the brand's India craft) gives its
+// place to the next true one — styling the table, everyday use
+const CPY_ORDER = ['fit', 'design', 'material', 'care', 'occasion', 'gift', 'brand', 'decor', 'everyday'];
 // A heading's purpose by its words (the family's headings keep their words; only the sentence after them is written)
 const CPY_HEAD_PURPOSE = [[/gift/i, 'gift'], [/care|wash|clean|maintain/i, 'care'], [/packag|includ|\bsize|\bfit|dimension|measure|what you get|in the box|seat/i, 'fit'],
   [/design|print|pattern|unique|handcraft|hand[\s-]?made|artisan|block|craft|\bart\b/i, 'design'], [/material|fabric|cotton|linen|soft|quality|premium|feel|texture/i, 'material'],
@@ -50100,6 +50143,19 @@ function cpyPieces(purpose, f, K, used) {
       'Our patterns and colors are chosen to feel fresh and current while keeping the character of traditional block printing.',
       'A table that feels personal and made with care.',
     ] : [];
+    case 'decor': return f.table ? [
+      'Make the table the centerpiece of the room.',
+      'Layer it with chargers, candles and a low arrangement of greenery or flowers for a finished, put-together look.',
+      `The ${col ? col + ' ' : ''}${f.kind ? f.kind + ' print' : 'color'} works with wood, brass and white ceramics, and changes the feel of the room without new furniture.`,
+      'Swap it in with the seasons, or keep it out all year as part of your everyday decor.',
+      'A simple way to refresh the room before guests arrive.',
+    ] : [];
+    case 'everyday': return f.table ? [
+      'Made for real, everyday meals, not just special occasions.',
+      `It covers the table during breakfast, lunch, dinner and homework time, adding ${col ? 'a touch of ' + col : 'color'} to ordinary days.`,
+      'Keep one on the table and another folded in the drawer, so the table always looks cared for.',
+      'A small change that makes weeknight meals feel a little more special for the whole family.',
+    ] : [];
     default: return [];
   }
 }
@@ -50117,7 +50173,7 @@ function cpyFit(head, pieces, min, max) {
 const cpyHouseHead = p => `${CPY_HOUSE_HEADS[p]} -`;
 /** The purposes the facts allow, in our order (max of them). */
 function cpyPurposes(f, max) {
-  const ok = { fit: true, design: true, material: !!f.mat, care: !!f.care, occasion: f.textile, gift: f.textile, brand: f.india };
+  const ok = { fit: true, design: true, material: !!f.mat, care: !!f.care, occasion: f.textile, gift: f.textile, brand: f.india, decor: f.table, everyday: f.table };
   return CPY_ORDER.filter(p => ok[p]).slice(0, max || 7);
 }
 /** The bullets. o: { heads: [raw heading] (the family's / the copied SKU's; '' = none), bodies: [the model's bullet] (kept where a heading's
@@ -50216,6 +50272,57 @@ function cpyKw(f, W, o) {
   if (f.hand) ['handmade', 'block printed', 'artisan', 'indian'].forEach(add);
   CPY_KW_OCC.forEach(add);
   return text;
+}
+
+/** (3 Dec 2026) A row's search keywords for ITS OWN shape: another shape's words out ("round" on a Rectangle row; "oblong" /
+ *  "rectangular" on a Round row), its own shape's words the title does not say in (Round: circle circular; Rectangle: rectangular
+ *  oblong — Square: "square" is in its title already), each once, within the byte limit (the last words go first). */
+const CPY_KW_SHAPE = { rectangle: ['rectangular', 'oblong'], round: ['circle', 'circular'], square: [], oval: [] };
+function cpyKwShape(kw, shape, title, max) {
+  const keyOf = w => (typeof aiShapeKey === 'function' ? aiShapeKey(w) : '');
+  const key = keyOf(shape);
+  if (!key) return String(kw || '');
+  max = max || cpyKwMax();
+  const inTitle = new Set(cpyToks(title).map(cpyKey)), seen = new Set();
+  let at = -1;
+  const words = [];
+  String(kw || '').split(/\s+/).filter(Boolean).forEach(w => {
+    const k = keyOf(w), lk = w.toLowerCase();
+    if (k && at < 0) at = words.length;                                 // where the shape words stood
+    if (k && (k !== key || inTitle.has(cpyKey(w)))) return;            // another shape — or its own shape that the title says
+    if (k && seen.has(lk)) return;                                       // only shape words are touched here (a repeat of others is Check rows')
+    seen.add(lk); words.push(w);
+  });
+  // its own shape's words only while they fit (the person's own words are never cut here — Check rows says when they are too long)
+  const add = [];
+  (CPY_KW_SHAPE[key] || []).filter(w => !inTitle.has(w) && !seen.has(w)).forEach(w => { if (cpyBytes(words.concat(add, [w]).join(' ')) <= max) add.push(w); });
+  words.splice(at < 0 ? words.length : Math.min(at, words.length), 0, ...add);
+  return words.join(' ');
+}
+
+/** (3 Dec 2026) A title under the minimum (60) made longer IN OUR FORMAT with true words only — the design name and the pattern's kind
+ *  before the print words ("Marigold Floral Hand Block Print"), the material before the product ("100% Cotton Tablecloth") — never the
+ *  order changed, never the colour or size twice, never over the maximum. → the title (as it was when nothing fits). */
+function cpyTitleLong(t, f, o) {
+  o = o || {};
+  const min = o.min || 60, max = o.max || 75;
+  let title = cpyLine(t);
+  if (title.length >= min || !f) return title;
+  const has = w => cpyHas(title, w);
+  const before = (anchor, word) => { if (!anchor || !word || has(word)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(anchor)})(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${word} ${a}`) : ''; };
+  const printAt = (title.match(/\b(hand\s+block\s+print(?:ed)?|block\s+print(?:ed)?|hand\s+print(?:ed)?)\b/i) || [])[1] || f.shape || f.prod;
+  const matFull = f.mat ? cpyCap(f.mat.replace(/\s+/g, ' ')) : '', matBase = f.mat ? cpyCap(f.mat.replace(/\d+\s?%/g, '').trim()) : '';
+  const tries = [
+    () => before(f.prod, matFull), () => before(f.prod, matBase),
+    () => before(printAt, f.kind ? cpyCap(f.kind) : ''),
+    () => before(f.kind && has(f.kind) ? cpyCap(f.kind) : printAt, f.design),
+  ];
+  for (const t1 of tries) {
+    if (title.length >= min) break;
+    const x = t1();
+    if (x && x.length <= max) title = x;
+  }
+  return title;
 }
 
 /* ----- THE CHECKS (an AI answer passes them or is replaced by the rules) and THE SCORE ----- */
@@ -50577,6 +50684,11 @@ function cwStep1Html() {
 }
 
 /* ----- step 2: what to write ----- */
+// (3 Dec 2026) a size typed as a plain number is a round one's diameter: said beside the box — "90 → 90 Round"
+function cwRoundHint(sizes) {
+  const plain = cwLines(sizes).filter(l => /^\d+(?:\.\d+)?$/.test(l.trim()));
+  return plain.length ? `<span class="muted cw-round" data-cw-round style="font-size:12px">${plain.map(l => `${cwEsc(l.trim())} → ${cwEsc(l.trim())} Round`).join(' · ')}</span>` : '';
+}
 function cwBasicsHtml() {
   const wb = cwWb(), textile = cwIsTextile();
   const sug = CL.mode === 'new' && typeof cnSuggest === 'function' ? cnSuggest((CL.cn && CL.cn.comps) || []) : {};
@@ -50594,7 +50706,7 @@ function cwBasicsHtml() {
     + box('product', 'Product name', textile ? 'e.g. Tablecloth' : 'e.g. Moisture Absorber', { need: true })
     + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
     + box('colours', 'Colour(s)', 'one per line (add "= 305" for its own SKU code)', { area: true, need: textile, opt: !textile, sug: cwCodeMiss() })
-    + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) })
+    + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) + (textile ? cwRoundHint(wb.sizes) : '') })
     + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
     + box('price', 'Price (US $)', '0.00')
     + (textile ? box('print', 'Print words', 'Hand Block Print', { opt: true }) + box('design', 'Pattern / design name', 'e.g. Marigold', { opt: true })

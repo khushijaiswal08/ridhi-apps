@@ -191,7 +191,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     ok('the guard itself: 7 shared words are not "copied", 8 are', C.cnCopied('one two three four five six seven', [{ asin: 'B0X', title: 'one two three four five six seven', bullets: [] }]).length === 0
       && C.cnCopied('a b c d e f g h tail', [{ asin: 'B0X', title: 'zz a b c d e f g h', bullets: [] }]).length === 1);
     h = html(C);
-    ok('the options on screen: 3 title radios (first picked), 7 bullet rows with tick boxes, drag handles and ↑ ↓', (h.match(/data-cn-pick=/g) || []).length === 3 && /data-cn-pick="0" checked/.test(h)
+    ok('the options on screen: a radio per title (each 60–75, the best passing one picked), 7 bullet rows with tick boxes, drag handles and ↑ ↓', (h.match(/data-cn-pick=/g) || []).length === g.titles.length && g.titles.every(t => t.text.length >= 60 && t.text.length <= 75) && new RegExp(`data-cn-pick="${g.pick}" checked`).test(h)
       && (h.match(/data-cn-tick=/g) || []).length === 7 && (h.match(/draggable="true"/g) || []).length === 7 && (h.match(/data-cn="up"/g) || []).length === 7);
     ok('…first 5 bullets ticked: "5 of 5 allowed"; the other 2 cannot be ticked while 5 are', /data-cn-count>5 of 5 allowed</.test(h) && (h.match(/data-cn-tick="\d" aria-label="Use bullet \d" disabled/g) || []).length === 2);
     ok('…issues in plain words (a field the AI failed: "written by our rules instead"); "Fixed:" lines; Use selected always there', /data-cpy-fell="bullets">Some bullets failed our checks/.test(h) && /data-cpy-fell="desc"/.test(h) && /Fixed: Square → Rectangle/.test(h) && /data-cn="use"/.test(h));
@@ -244,7 +244,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     AIR.calls.length = 0;
     await D.cnGenerate();
     const g = D.cnS().gen;
-    ok('the AI not set up: our rules prepare it ("Prepared by our rules", the reason said); the titles in our order with the Square shape', g.by === 'rules' && g.titles[0].text === 'Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch' && /Prepared by our rules/.test(D.getCL().msg), JSON.stringify([AIR.calls.map(c => c.task), g.by, D.getCL().msg]));
+    ok('the AI not set up: our rules prepare it ("Prepared by our rules", the reason said); the titles in our order with the Square shape', g.by === 'rules' && /^Ridhi Indigo (\w+ )?Hand Block Print Square (\w+ )?Tablecloth 54x54 Inch$/.test(g.titles[0].text) && g.titles.every(t => t.text.length >= 60 && t.text.length <= 75) && /Prepared by our rules/.test(D.getCL().msg), JSON.stringify([AIR.calls.map(c => c.task), g.by, D.getCL().msg]));
     ok('…no competitor fact copied into ours (their 60 x 120, Blue never appear)', !JSON.stringify(g).match(/60 x 120|\bBlue\b/));
     ok('…a product type allowing 10 bullets: "N of 10 allowed"', D.cnS().bmax === 10 && /of 10 allowed/.test(html(D)));
     ok('…nothing sent', sends(D) === 0);
@@ -271,7 +271,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
       m + ' | ' + AIR.calls.map(x => x.task).join());
     D = await gen({ slow: 400, timeoutMs: 60 });
     g = D.cnS().gen; m = D.getCL().msg || '';
-    ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; our rules\' titles; not busy', g.by === 'rules' && /AI didn't answer — using our rules/.test(m + ' ' + html(D)) && g.titles[0].text === 'Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch' && !D.cnS().busy && !D.getCL().busy, m);
+    ok('an AI that does not answer in time: "AI didn\'t answer — using our rules"; our rules\' titles; not busy', g.by === 'rules' && /AI didn't answer — using our rules/.test(m + ' ' + html(D)) && /^Ridhi Indigo (\w+ )?Hand Block Print Square (\w+ )?Tablecloth 54x54 Inch$/.test(g.titles[0].text) && g.titles[0].text.length >= 60 && !D.cnS().busy && !D.getCL().busy, m);
     await new Promise(r => setTimeout(r, 450));
   }
 

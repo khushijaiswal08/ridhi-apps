@@ -220,6 +220,7 @@ function fyLeaks(c, me, others) {
       if (re.test(s)) out.push(`${where} names ${col} (another child's colour)`);
     });
     fySizesIn(s).forEach(z => {
+      if (typeof aiSizeIsTip === 'function' && aiSizeIsTip(s, z)) return;     // (3 Dec 2026) "a 6 to 12 inch drop": a tip, not a size
       const zn = fyNumsOf(z);
       if (fySameSize(zn, myN)) return;
       if (others.sizes.some(n => fySameSize(zn, n))) out.push(`${where} names ${z.text} (another child's size)`);

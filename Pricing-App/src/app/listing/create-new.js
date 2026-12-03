@@ -432,7 +432,7 @@ function cnRulesDraft(fx) {
   // (3 Dec 2026) the writing (listing-copy.js): Item Highlights, bullets, description and search keywords like a top copywriter — from the
   // facts, our PPC / scout words and the competitors' themes; the titles above unchanged. The old plain text only if that cannot run.
   if (typeof cpyWrite === 'function') {
-    try { const w = cpyWrite(cpyCtxNew(fx)); if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw }; } catch (e) { console.error('Create Listing: the writing could not run', e); }
+    try { const w = cpyWrite(cpyCtxNew(fx), { max: cnS().bmax || CN_BMAX_DEF }); if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw }; } catch (e) { console.error('Create Listing: the writing could not run', e); }
   }
   const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care });
   // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
@@ -479,6 +479,7 @@ async function cnGenerate() {
   if (miss.length) { CL.msg = `Type the ${miss.join(', ')} first.`; clDraw(); return null; }
   CL.busy = 'cngen'; CL.msg = ''; clDraw();
   const bmax = await cnBulletMax(String(b.pt).toUpperCase());
+  s.bmax = bmax;                                    // (3 Dec 2026) the rules write exactly the category maximum
   const fx = cnFacts();
   const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
   let raw = null, by = 'rules', why = '', cost = 0;
@@ -505,9 +506,25 @@ async function cnGenerate() {
     } catch (e) { /* the answer as it is; every option is still checked below */ }
   } else if (raw) raw = Object.assign({}, raw, { hl: Array.isArray(raw.hl) ? raw.hl[0] || '' : raw.hl, desc: Array.isArray(raw.desc) ? raw.desc[0] || '' : raw.desc, bullets: (raw.bullets || []).map(x => (Array.isArray(x) ? x[0] : x)) });
   if (!raw) raw = cnRulesDraft(fx);
-  const titles = (raw.titles || []).slice(0, CN_TITLES).map(t => Object.assign({ was: t }, cnFix('title', cnLine(t), fx)));
+  const lim = typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {}, tMin = lim.min || 60, tMax = lim.max || 75;
+  let tctx = null;
+  try { tctx = typeof cpyCtxNew === 'function' ? cpyCtxNew(fx) : null; } catch (e) { tctx = null; }
+  const longer = o => {
+    if (o.text.length >= tMin || !tctx || typeof cpyTitleLong !== 'function') return o;
+    const t2 = cpyTitleLong(o.text, tctx.f, { min: tMin, max: tMax });
+    if (t2 === o.text) return o;
+    const o2 = cnFix('title', t2, fx);
+    return Object.assign(o2, { was: o.was, fixed: [...new Set((o.fixed || []).concat(o2.fixed || [], [`made longer: ${o.text.length} → ${o2.text.length} characters (${tMin}–${tMax})`]))] });
+  };
+  const seenT = new Set();
+  let titles = (raw.titles || []).slice(0, CN_TITLES).map(t => longer(Object.assign({ was: t }, cnFix('title', cnLine(t), fx)))).filter(o => { const k = o.text.toLowerCase(); if (seenT.has(k)) return false; seenT.add(k); return true; });
+  const inRange = titles.filter(o => o.text.length >= tMin && o.text.length <= tMax);
+  titles = inRange.length ? inRange : titles.sort((a, z) => z.text.length - a.text.length).slice(0, 1);
   const bullets = (raw.bullets || []).slice(0, CN_BULLETS).map(t => Object.assign({ was: t }, cnFix('bullet', cnLine(t), fx)));
-  s.gen = { by, why, cost, at: Date.now(), titles, pick: 0, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
+  // the best passing title picked (the longest that passes every title rule), never a short one
+  let pick = 0;
+  try { const ok = titles.map((o, i) => [i, cnJudge('title', o.text).pass, o.text.length]); const best = ok.filter(x => x[1]).sort((a, z) => z[2] - a[2])[0] || ok.sort((a, z) => z[2] - a[2])[0]; pick = best ? best[0] : 0; } catch (e) { pick = 0; }
+  s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
     hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
   s.bmax = bmax;
   CN_MEMO.clear();

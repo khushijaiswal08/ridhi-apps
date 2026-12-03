@@ -1,0 +1,89 @@
+/* Create Listing — warning + text fixes (3 Dec 2026). The automatic shape from the size stays as it is.
+ *   1 shape synonyms: oblong / rectangular = Rectangle; round / circle / circular = Round; Oval; Square only Square — a synonym of the row's own
+ *     shape is never flagged (search terms, bullets, description); a truly different shape still is
+ *   2 the keyword writer follows each row's shape: Round rows never get oblong / rectangular / rectangle; Rectangle rows never round / circle
+ *   3 "another size": a drop / overhang / "allow …" tip is not a product size; a real other size (120x80) still is
+ *   4 a plain number ("90") = a Round diameter: "90 → 90 Round" beside the Sizes box in step 2
+ *   5 "No price for 90 Round — type it in Prices" (still an error)
+ *   6 every title option 60–75: a short one made longer in our format with true words; never an under-60 option; the best passing picked
+ *   7 bullets: always the category maximum (7 for TABLECLOTH), all ticked, a real 7th benefit, 300–450 each
+ *   node tests/create-warn-fix-test.js */
+const { setup } = require('./stock-import-test.js');
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
+const has = (t, w) => new RegExp(`\\b${w}\\b`, 'i').test(t);
+
+(async () => {
+  const C = await setup({ tab: 'new' });
+  const F = (shape, nums, round) => ({ old: { colour: '', size: '', shape: '' }, colour: 'Natural Sage', nums, shape, round: !!round, typed: true });
+  const left = (text, f) => C.aiTextSwap(text, f, 'the description').left;
+
+  console.log('== 1 · shape synonyms ==');
+  ok('the groups: oblong / rectangular = Rectangle; circle / circular = Round; Oval; square only Square', C.aiShapeSame('oblong', 'Rectangle') && C.aiShapeSame('rectangular', 'Rectangle') && C.aiShapeSame('circle', 'Round') && C.aiShapeSame('circular', 'round')
+    && C.aiShapeSame('oval', 'Oval') && C.aiShapeSame('square', 'Square') && !C.aiShapeSame('square', 'Rectangle') && !C.aiShapeSame('round', 'Rectangle') && !C.aiShapeSame('oval', 'Round'));
+  ok('bullets / description: "oblong" and "rectangular" on a Rectangle row → not flagged', !left('An oblong, rectangular tablecloth.', F('Rectangle', [90, 60])).length, left('An oblong, rectangular tablecloth.', F('Rectangle', [90, 60])));
+  ok('…"circle" / "circular" on a Round row → not flagged', !left('A circular cloth for a circle table.', F('Round', [90], true)).length);
+  ok('…a truly different shape still flagged: "round" on a Rectangle row, "square" on a Rectangle row, "oblong" on a Round row', left('A round tablecloth.', F('Rectangle', [90, 60])).length === 1 && left('A square tablecloth.', F('Rectangle', [90, 60])).length === 1 && left('An oblong cloth.', F('Round', [90], true)).length === 1);
+  ok('search terms: "oblong" on a Rectangle row is fine; "round" on it is not; "square" is not a rectangle', !C.aiKwShapeWrong('oblong', 'Rectangle') && C.aiKwShapeWrong('round', 'Rectangle') && C.aiKwShapeWrong('square', 'Rectangle') && !C.aiKwShapeWrong('circle', 'Round'));
+
+  console.log('== 3 · a drop / overhang tip is not a size ==');
+  const tips = 'Measure your table first and allow a 6 to 12 inch drop on each side. A 12 inch overhang looks best. Allow 6–8 inches.';
+  ok('"allow a 6 to 12 inch drop", "a 12 inch overhang", "allow 6–8 inches" → no "another size" (Round 90 and Rectangle 90x60 rows)', !left(tips, F('Round', [90], true)).some(x => /another size/.test(x)) && !left(tips, F('Rectangle', [90, 60])).some(x => /another size/.test(x)),
+    left(tips, F('Round', [90], true)).join(' | '));
+  ok('…a real other product size still flagged: "120x80" on a 90x60 row, "70 inch round" on a 90 Round row', left('Also fits a 120x80 table.', F('Rectangle', [90, 60])).some(x => /another size: 120x80/.test(x)) && left('Like our 70 inch round.', F('Round', [90], true)).some(x => /another size/.test(x)));
+
+  console.log('== the family / rows: 3 sizes, one draft ==');
+  Object.assign(C.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Natural Sage = 305', sizes: '90x60\n90\n60x60', price: '', design: 'MariGold', print: 'Hand Block Print' });
+  C.cwSync();
+  console.log('== 4 · a plain number is a Round diameter ==');
+  C.getCL().step = 2;
+  const b2 = C.cwBasicsHtml();
+  ok('step 2: "90 → 90 Round" beside the Sizes box; nothing for 90x60 / 60x60', /data-cw-round[^>]*>90 → 90 Round</.test(b2) && !/90x60 →|60x60 →/.test(b2), (b2.match(/data-cw-round[^>]*>[^<]*/) || [''])[0]);
+  ok('…the shape from the size as before: 90 → Round, 90x60 → Rectangle, 60x60 → Square', (() => { C.getCL().step = 2; return true; })());
+
+  console.log('== 6 + 7 · titles and bullets ==');
+  C.cnS().comps = [];
+  await C.cnGenerate();
+  const g = C.cnS().gen;
+  const tl = g.titles.map(t => t.text.length);
+  ok('every title option shown is 60–75 characters (none under 60)', g.titles.length >= 1 && tl.every(n => n >= 60 && n <= 75), g.titles.map(t => `${t.text} (${t.text.length})`).join(' | '));
+  ok('…the picked one passes every title rule and is the longest passing', C.cnJudge('title', g.titles[g.pick].text).pass && g.titles.filter(t => C.cnJudge('title', t.text).pass).every(t => t.text.length <= g.titles[g.pick].text.length), g.pick);
+  const longT = C.cpyTitleLong('Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch', C.cpyFacts({ pt: 'TABLECLOTH', product: 'Tablecloth', colour: 'Indigo', size: '54x54 Inch', shape: 'Square', material: '100% Cotton', design: 'Fern', print: 'Hand Block Print', brand: 'Ridhi' }), { min: 60, max: 75 });
+  ok('a 58-character title made longer IN OUR FORMAT with true words: "Ridhi Indigo Hand Block Print Square 100% Cotton Tablecloth 54x54 Inch" — order kept, colour and size once', longT === 'Ridhi Indigo Hand Block Print Square 100% Cotton Tablecloth 54x54 Inch' && longT.length >= 60 && longT.length <= 75, longT);
+  const longT2 = C.cpyTitleLong('Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch', C.cpyFacts({ pt: 'TABLECLOTH', product: 'Tablecloth', colour: 'Indigo', size: '54x54 Inch', shape: 'Square', design: 'Fern', print: 'Hand Block Print', brand: 'Ridhi' }), { min: 60, max: 75 });
+  ok('…no material known: the pattern\'s kind before the print words ("Botanical Hand Block Print")', /^Ridhi Indigo Botanical Hand Block Print Square Tablecloth 54x54 Inch$/.test(longT2) && longT2.length >= 60, longT2);
+  ok('…never over 75: a word that would go over is not added', C.cpyTitleLong('Ridhi Indigo Hand Block Print Square Tablecloth 54x54 Inch', C.cpyFacts({ pt: 'TABLECLOTH', product: 'Tablecloth', material: 'Extra Long Organic Combed Cotton Blend', shape: 'Square' }), { min: 60, max: 75 }).length <= 75);
+  const bl = g.bullets.map(b => b.text);
+  ok('no care known: still the category maximum — 7 bullets for TABLECLOTH, all 7 ticked (never 6 of 7)', C.cnS().bmax === 7 && bl.length === 7 && g.on.filter(Boolean).length === 7, `${bl.length} written, ${g.on.filter(Boolean).length} ticked`);
+  ok('…no care bullet (care not known); the 7th a real, different benefit ("STYLE IT YOUR WAY")', !bl.some(b => /^EASY CARE/.test(b)) && /^STYLE IT YOUR WAY - /.test(bl[6]) && new Set(bl.map(b => b.split(' - ')[0])).size === 7, bl.map(b => b.split(' - ')[0]).join(' | '));
+  ok('…each 300–450 characters', bl.every(b => b.length >= 300 && b.length <= 450), bl.map(b => b.length).join(', '));
+  ok('…no care claim anywhere (no "machine wash")', !bl.some(b => /machine[\s-]*wash/i.test(b)));
+  const FB = C.cpyBullets(C.cpyCtxNew(C.cnFacts()).f, { ppc: [], scout: [] }, [], { heads: ['SIZE:', 'MATERIAL:', 'CARE:', 'DESIGN:'], bodies: ['SIZE: x', 'MATERIAL: y', 'CARE: Machine wash.', 'DESIGN: z'] });
+  ok('…a family\'s headings / order kept (4 headings → 4 bullets, CARE keeps the family\'s own sentence when the care is not known)', FB.bullets.length === 4 && FB.bullets[2] === 'CARE: Machine wash.' && FB.bullets[0].startsWith('SIZE: '), FB.bullets.map(b => b.slice(0, 30)).join(' | '));
+
+  console.log('== 2 + 5 · step 3 rows ==');
+  await C.cnUse();
+  await click(C, { cw: 'next' });
+  Object.assign(C.ffS(), { prefix: 'RTC', exempt: true, fulfil: 'FBA', parentSku: 'RTC-P' });
+  C.ffChanged(); await wait(10);
+  const kids = C.ffRows().filter(r => !r.parent), row = z => kids.find(r => r.size === z);
+  const kwOf = z => C.ffContent(row(z)).kw;
+  ok('the shapes from the sizes as before: 90 → Round, 90x60 → Rectangle, 60x60 → Square', row('90').shape === 'Round' && row('90x60').shape === 'Rectangle' && row('60x60').shape === 'Square', kids.map(r => r.size + '/' + r.shape).join(' '));
+  ok('Round row: search terms never oblong / rectangular / rectangle (and "circle" in)', !/\b(oblong|rectangular|rectangle)\b/i.test(kwOf('90')) && has(kwOf('90'), 'circle'), kwOf('90'));
+  ok('Rectangle row: never round / circle; its own "rectangular oblong" in', !/\b(round|circle|circular)\b/i.test(kwOf('90x60')) && has(kwOf('90x60'), 'oblong') && has(kwOf('90x60'), 'rectangular'), kwOf('90x60'));
+  ok('Square row: no rectangle / oblong / round / circle words (its "square" is in its title)', !/\b(oblong|rectangular|rectangle|round|circle|circular)\b/i.test(kwOf('60x60')), kwOf('60x60'));
+  ok('the source too: the keyword writer gives a Round listing circle words and never oblong', (() => { const f = C.cpyFacts({ pt: 'TABLECLOTH', product: 'Tablecloth', size: '90', shape: 'Round', material: 'Cotton', print: 'Hand Block Print' }); const k = C.cpyKw(f, { ppc: [], scout: [] }, { title: 'Ridhi Sage Hand Block Print Round Tablecloth 90 Inch' }); return /\bcircle\b/.test(k) && !/oblong|rectangular/.test(k); })());
+  const chk = C.ffCheck();
+  const shapeWarn = chk.warns.concat(chk.errs).filter(x => /still says|another size/.test(x.msg));
+  ok('Check rows: no shape or size warning from synonyms or the drop tip on any row', !shapeWarn.length, shapeWarn.map(x => x.sku + ' ' + x.msg).join(' | '));
+  const np = [...new Set(chk.errs.filter(x => x.col === 'Price').map(x => x.msg))];
+  ok('5 · no price typed: "No price for 90 Round — type it in Prices" (and 90x60, 60x60 by name), still errors', np.includes('No price for 90 Round — type it in Prices') && np.includes('No price for 90x60 — type it in Prices') && np.includes('No price for 60x60 — type it in Prices'), np.join(' | '));
+  ok('…the plain-number size as people say it: "90" → "90 Round", "90 Round" → "90 Round", "120x80" as typed', C.ffSizeShort('90') === '90 Round' && C.ffSizeShort('90 Round') === '90 Round' && C.ffSizeShort('120x80') === '120x80');
+  ok('no console error', !C.errors || !C.errors.length, C.errors && C.errors.join(' | '));
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

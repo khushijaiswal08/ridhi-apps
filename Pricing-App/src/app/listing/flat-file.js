@@ -683,6 +683,8 @@ const ffRx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * 3. EACH ROW'S CONTENT — the chosen text with the row's colour, size and shape (the clone's own rules)
  * ============================================================================================ */
 const ffHl = () => String((CL.fields || {}).title_differentiation || '');
+// (3 Dec 2026) a size as people say it: a plain number or "N Round" → "90 Round"; anything else as typed ("120x80")
+const ffSizeShort = z => { const t = String(z || '').trim(), m = t.match(/^(\d+(?:\.\d+)?)(?:\s*(?:inch(?:es)?|in\.?|"))?(?:\s*round)?$/i); return ffTextile() && m ? `${m[1]} Round` : t; };
 /** { title, bullets, desc, kw, hl, fixed } for one row (an override wins field by field). */
 function ffContent(row) {
   const o = row.over || {};
@@ -712,6 +714,8 @@ function ffContent(row) {
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
+    // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
+    if (!row.parent && row.shape && ffTextile() && typeof cpyKwShape === 'function') { try { base = Object.assign({}, base, { kw: cpyKwShape(base.kw, row.shape, base.title) }); } catch (e) { /* as it is */ } }
     FF.cmemo.set(k, base);
     if (FF.cmemo.size > 2000) FF.cmemo.delete(FF.cmemo.keys().next().value);
   }
@@ -1674,7 +1678,8 @@ function ffCheck() {
     if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
     if (r.imp) ffImpCheck(r, E, W);
     if (!r.parent) {
-      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : 'No price');
+      // (3 Dec 2026) the size named: "No price for 90 Round — type it in Prices"
+      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : `No price for ${ffSizeShort(r.size)} — type it in Prices`);
       if (!ffS().exempt && r.upc && !/^\d{12,14}$/.test(String(r.upc).replace(/\s/g, ''))) E(r, 'UPC', `"${r.upc}" is not a 12–14 digit UPC / EAN`);
     }
     const c = ffContent(r);
