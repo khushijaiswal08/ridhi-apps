@@ -378,6 +378,80 @@ function flowPpcSteps(o) {
   return [...printed, 'cutting', 'karigar stitches', ...done];
 }
 
+/* PPC SAVE ON THE NEW BACKEND (3 Dec; switch: localStorage 'erpBackend'). POST <erpBackend>/erp/action/ppc-plan, input
+ * PpcPlanInput (Backend/src/erp/actions/ppc-plan.ts). The page has already run its checks and built the plan, the print
+ * order items and the reservations; the server reads every record fresh and writes it all in one transaction. */
+async function flowPpcByBackend(base, o) {
+  const { rows, plans, pick, patch, pos, cover, locked, said, mneed } = o;
+  const inHand = p => (p.route === 'emb' || p.route === 'stitch') && p.fabric && p.fabric.noRfd;
+  const lines = [];
+  rows.forEach((x, i) => {
+    if (!pick(i)) return;
+    const p = plans[i], c = cover[i] || { fab: 0, unit: 'm', extra: {} }, key = x.s.key;
+    let body = false, ruffle = false, needDir = false;
+    if (flowPrinted(p.route) && !inHand(p)) {
+      const qty = +p.qty || 0, m = flowR2((+p.fabric.perPc || 0) * qty);
+      if (flowPrintsSomething(x.r, Object.assign({}, p, { fabric: Object.assign({}, p.fabric, { fromPrinted: 0, metres: m }) }))) {
+        const bodyLeft = c.unit === 'pcs' ? qty - (c.fab || 0) : m - (c.fab || 0);
+        const rufLeft = !p.ruffleNoPrint && (p.extra || []).some((e, j) => /^Ruffle — /.test(String(e.what || '')) && (+e.qty || 0) - ((c.extra || {})[j] || 0) > 0.01);
+        body = bodyLeft > 0.01; ruffle = !body && rufLeft;
+        try { needDir = !!flowPrintWhat(x.r, p).needDir; } catch (e) { needDir = false; }
+      }
+    }
+    const res = patch['pt_accReserve/' + key];
+    const plan = JSON.parse(JSON.stringify(p));
+    if (p.ruffleNoPrint) plan.rufflePrinter = { code: 'NOPRINT' };   // the server reads "no ruffle print" from this code
+    lines.push({ key, orderNo: x.r.orderNo, sku: obUC(x.r.sku), qty: +p.qty || 0, plan, expectAt: (x.s.plan && x.s.plan.at) || null,
+      cover: { fab: +c.fab || 0, unit: c.unit === 'pcs' ? 'pcs' : 'm', extra: Object.assign({}, c.extra || {}) },
+      prints: { body, ruffle }, needDir, masterFabric: null,   // null: the page's own fabric.how is kept
+      locked: !!(locked && x.s.plan), ruffleLocked: !!(locked && x.s.plan && typeof FLOW_RUF !== 'undefined' && flowChIndex()[key + FLOW_RUF]),
+      reserve: res && res.items ? Object.assign({}, res.items) : undefined, bigOk: true });   // the big-metres question was asked above
+  });
+  /* print orders: a whole new record → printNew (the server gives the number); an item path → printEdit (null = take off) */
+  const printNew = [], edits = {};
+  Object.entries(pos.patch || {}).forEach(([k, v]) => {
+    const m = k.match(/^pt_flowPrintOrders\/([^/]+)(?:\/items\/([^/]+))?$/); if (!m) return;   // .../cancelled: the server does it
+    if (!m[2]) { if (v && v.items) printNew.push({ orderNo: v.orderNo, printer: { code: String(v.printer.code), name: v.printer.name || String(v.printer.code) }, items: Object.assign({}, v.items) }); return; }
+    const e = edits[m[1]] || (edits[m[1]] = { no: m[1], put: {}, remove: [] });
+    if (v == null) e.remove.push(m[2]); else e.put[m[2]] = v;
+  });
+  /* the master BOM's blank fields (flowMasterPatch), grouped per row */
+  let mp = { patch: {}, said: [] }; try { mp = flowMasterPatch(rows, plans, pick, mneed); } catch (e) { mp = { patch: {}, said: [] }; }
+  const byRow = {};
+  Object.entries(mp.patch).forEach(([k, v]) => { const at = k.lastIndexOf('/'), path = k.slice(0, at), f = k.slice(at + 1);
+    if (f === 'updatedAt' || f === 'updatedBy') return; (byRow[path] = byRow[path] || {})[f] = v; });
+  const master = Object.entries(byRow).map(([path, fields]) => ({ path, fields }));
+  const requestId = 'ppc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  let out;
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const r = await fetch(base + '/erp/action/ppc-plan', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ idToken, requestId, test: rows.some(x => !!x.r.__t), voNeeded: false, lines, printNew, printEdit: Object.values(edits), master }) });
+    out = await r.json().catch(() => null);
+    if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+  } catch (e) { return 'Could not save (new backend): ' + (e.message || e); }
+  /* in-memory copy, as the old save does: the plans, reservations and fabric-ready clears; print order numbers come from the server, so reload */
+  FLOW.ppc = Object.assign({}, FLOW.ppc);
+  Object.entries(patch).filter(([k]) => k.startsWith('pt_ppc/')).forEach(([k, rec]) => { FLOW.ppc[k.slice(7)] = rec; });
+  const reserved = new Set(out.reserved || []);
+  if (reserved.size) { FLOW.res = Object.assign({}, FLOW.res); reserved.forEach(k => { if (patch['pt_accReserve/' + k]) FLOW.res[k] = patch['pt_accReserve/' + k]; }); }
+  Object.keys(patch).filter(k => k.startsWith('pt_flowDemand/')).forEach(k => { const key = k.split('/')[1]; FLOW.dem = Object.assign({}, FLOW.dem, { [key]: Object.assign({}, (FLOW.dem || {})[key], { fabricReady: null }) }); });
+  if (out.master === 'saved') { mp.said.forEach(x => Object.assign(x.row, x.vals)); if (typeof CUST_IX !== 'undefined') CUST_IX = { src: null, map: null }; }
+  const msg = [...said.filter(s => !/accessories reserved/.test(s)), ...(out.reserved || []).map(k => `${k.split('__')[1] || k}: accessories reserved`)];
+  if ((out.printOrders || []).length) msg.push('print order(s) ' + out.printOrders.join(', '));
+  if (out.master === 'no right') msg.push('master data NOT updated — ask for the Master Database right');
+  try { await flowLoad(true); } catch (e) { /* the save stands; Refresh shows it */ }
+  const raised = rows.filter((x, i) => pick(i)), left = rows.length - raised.length;
+  clearTimeout(FLOW_DRAFT_T);
+  flowPpcDraftDrop(raised.map(x => x.s.key));
+  if (left) flowPpcDraftSave(rows.map((x, i) => pick(i) ? '' : x.s.key));
+  setTimeout(() => { $('flMsg').className = 'muted'; $('flMsg').textContent = 'Plan saved (new backend)' + (msg.length ? ' · ' + msg.join(' · ') : '')
+    + (left ? ` · ${nf(left)} line(s) left in PPC as a draft` : ''); }, 0);
+  renderFlow();
+  return '';
+}
+
 function flowPpcOpen(orderNo, onlySku, keys) {
   /* SAME SKU, SAME DAY, ONE PLAN (Ravi, 15 Oct: "1 SKU ka same day order aay to wo sare order combine hokar dikhe PPC team
    * ko"): `keys` names lines of several orders, planned in one go — each keeps its own plan, its own print order. */
@@ -605,6 +679,10 @@ function flowPpcOpen(orderNo, onlySku, keys) {
       Object.assign(patch, pos.patch); said.push(...pos.said);
       /* …and for a real order, the Vendor Order(s) the printer sees — asked first, because the printer sees it at once. */
       const vop = await flowVoPrepare(pos.local, patch, key => patch['pt_ppc/' + key]);
+      /* NEW BACKEND (off unless localStorage 'erpBackend' is set): one call saves plan, reservations, print orders and master
+       * together. A save that also places a Vendor Order still goes the old way (the server refuses those for now). */
+      const backend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+      if (backend && !vop.placed.length) { vop.undo(); return flowPpcByBackend(backend, { rows, plans, pick, patch, pos, cover, locked, said, mneed }); }
       if (vop.ask && !confirm(vop.ask)) { vop.undo(); return 'Not saved — no Vendor Order was placed or changed.'; }
       /* Reservations made here take from the shared shelf: only if nobody else reserved since this screen read it. */
       if (Object.entries(patch).some(([k, v]) => k.startsWith('pt_accReserve/') && v) && await flowGuard('acc')) {

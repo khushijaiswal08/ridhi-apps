@@ -14,16 +14,32 @@ import { receiveOnChallan } from './actions/receive-challan.ts';
 import { approveSalesOrder } from './actions/approve-sales-order.ts';
 import { approveVendorOrder } from './actions/approve-vendor-order.ts';
 import { dueReceive } from './actions/due-receive.ts';
+import { savePpcPlan } from './actions/ppc-plan.ts';
+import { placeVendorOrder } from './actions/place-vendor-order.ts';
+import { acceptPrinterDelivery } from './actions/accept-printer-delivery.ts';
+import { qcPass } from './actions/qc-pass.ts';
+import { jobWorkCorrection } from './actions/job-work-correction.ts';
+import { freezePayout } from './actions/freeze-payout.ts';
+
+/* actions that need ONE database transaction as the person (the direct link); without it they say they are off */
+const TX_ACTIONS: Record<string, (email: string, p: any, deps: any) => Promise<any>> = {
+  'ppc-plan': savePpcPlan, 'place-vendor-order': placeVendorOrder, 'accept-printer-delivery': acceptPrinterDelivery,
+  'qc-pass': qcPass, 'job-work-correction': jobWorkCorrection, 'freeze-payout': freezePayout,
+};
+export const TX_ACTION_NAMES = Object.keys(TX_ACTIONS);
 
 /** A person's rights, read by the server with its own key — never taken from the page. null = cannot tell. */
-async function permsOf(d: DoorDeps, email: string): Promise<{ admin?: boolean; soApprove?: boolean; vreqApprove?: boolean; vendor?: boolean } | null> {
+async function permsOf(d: DoorDeps, email: string): Promise<{ admin?: boolean; soApprove?: boolean; vreqApprove?: boolean; vendor?: boolean; [right: string]: unknown } | null> {
   if (!d.rules) return null;
   const e = String(email || '').toLowerCase();
   if (e === SUPERUSER) return { admin: true };
   // the same document the ERP page reads at sign-in (core/auth.js: Firestore perms/<email>, now in ERP data)
   const p: any = d.rules.fsDoc ? await d.rules.fsDoc('perms', e) : null;
   const vendor = d.rules.isVendor ? await d.rules.isVendor(e) : false;
-  return { admin: p?.admin === true, soApprove: p?.soApprove === true, vreqApprove: p?.vreqApprove === true, vendor };
+  // every switch in the document as true/false only (an action reads the ones it needs); vendor is always the server's own look
+  const flags: Record<string, boolean> = {};
+  if (p && typeof p === 'object') for (const [k, v] of Object.entries(p)) if (typeof v === 'boolean') flags[k] = v === true;
+  return { ...flags, admin: p?.admin === true, soApprove: p?.soApprove === true, vreqApprove: p?.vreqApprove === true, vendor };
 }
 import type { DbLike } from '../lib/db.ts';
 
@@ -120,6 +136,8 @@ export async function erpDoor(d: DoorDeps, action: string, rawBody: string): Pro
         : name === 'approve-vendor-order' ? () => approveVendorOrder(email, p, { ...deps, perms: e => permsOf(d, e) })
         // one database transaction as this person (the direct link); without it the action says it is off
         : name === 'due-receive' ? (d.tx ? () => dueReceive(email, p, { tx: d.tx!, now }) : () => Promise.reject(new Error('Due receive is not switched on on this server.')))
+        : TX_ACTIONS[name] ? (d.tx ? () => TX_ACTIONS[name](email, p, { tx: d.tx!, now, perms: (e: string) => permsOf(d, e) })
+          : () => Promise.reject(new Error(`"${name}" is not switched on on this server.`)))
         : null;
       if (!go) return { ok: false, error: `The door has no "${action}".` };
       const id = `${email}|${name}|${String(p.requestId || '')}`;

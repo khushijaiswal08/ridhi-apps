@@ -1141,6 +1141,35 @@ function qcCheckRecords(r, entry, date, id) {
   return recs;
 }
 
+/** QC pass through the R-one backend (POST /erp/action/qc-pass): one call, one transaction. Returns '' or the plain reason. */
+async function qcInboxSaveByBackend(base, x, baseId, entry) {
+  const requestId = 'qcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const id = 'qc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // the server's id rule: qc_[a-z0-9]{4,40}
+  const e = entry || {};
+  const input = { baseId, id, ...(x.r.fromCut ? { fromCut: true } : {}),
+    passed: e.passed, forAlteration: e.forAlteration, rejected: e.rejected, spotting: e.spotting, touching: e.touching,
+    checkedBy: e.checkedBy, remarks: e.remarks, rejWhy: e.rejWhy, rejNote: e.rejNote, ...(e.date ? { date: ptIsoDate(e.date) } : {}) };
+  let out;
+  try {
+    const idToken = typeof auth !== 'undefined' && auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) return 'Sign in again.';
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const stop = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;   // never wait for ever on a dead backend
+    try {
+      const r = await fetch(base + '/erp/action/qc-pass', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, requestId, ...input }), ...(ctl ? { signal: ctl.signal } : {}) });
+      out = await r.json().catch(() => null);
+    } finally { if (stop) clearTimeout(stop); }
+  } catch (er) { return er && er.name === 'AbortError' ? 'The backend took too long to answer. Press Refresh to see if it saved before trying again.' : 'Could not reach the backend: ' + ((er && er.message) || er); }
+  if (!out || !out.ok) return 'Could not save: ' + ((out && out.error) || 'the backend did not answer.');
+  // show it at once on this page, as the old save does; the next refresh reads the saved checks anyway
+  const now = ptNow();
+  const recs = qcCheckRecords(x.r, entry, e.date ? ptStampFrom(now, e.date) : now, id);
+  const ids = recs.map(c => c.id);
+  QC.checks = (QC.checks || []).filter(c => !(c && ids.includes(c.id))).concat(recs.map(c => Object.assign({ _key: c.id }, c)));
+  return '';
+}
+
 /**
  * Write one QC check out of Waiting for QC. '' or why not.
  * `entry` = { passed, forAlteration, rejected, spotting, touching, checkedBy, remarks, date } — any may be left out.
@@ -1149,6 +1178,10 @@ async function qcInboxSave(baseId, entry) {
   const x = qcInboxRows().find(e => e.r.id === baseId);
   if (!x) return 'That entry is no longer waiting — press Refresh.';
   const why = qcInboxRefusal(x, entry); if (why) return why;
+  /* THE NEW BACKEND (3 Dec), off unless THIS browser has localStorage 'erpBackend' set (see flow-challan.js).
+   * On: the check and its spotting/touching sends go in ONE server transaction, the waiting pieces read fresh. */
+  const backend = typeof flowBackendUrl === 'function' ? flowBackendUrl() : '';
+  if (backend) return qcInboxSaveByBackend(backend, x, baseId, entry);
   const now = ptNow();
   const draft = qcDraftId('qc_', { baseId, entry }, qcNewCheckId);
   const recs = qcCheckRecords(x.r, entry, entry.date ? ptStampFrom(now, entry.date) : now, lineHoldOn() ? draft : '');
