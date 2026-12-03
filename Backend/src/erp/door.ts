@@ -30,8 +30,11 @@ const TX_ACTIONS: Record<string, (email: string, p: any, deps: any) => Promise<a
 };
 export const TX_ACTION_NAMES = Object.keys(TX_ACTIONS);
 
+/** sections an old "repl: true, no list" account gets; only the ones a server action checks matter here */
+const ERP_ALL_SECTIONS = ['qc', 'pbase'] as const;
+
 /** A person's rights, read by the server with its own key — never taken from the page. null = cannot tell. */
-async function permsOf(d: DoorDeps, email: string): Promise<{ admin?: boolean; soApprove?: boolean; vreqApprove?: boolean; vendor?: boolean; [right: string]: unknown } | null> {
+export async function permsOf(d: DoorDeps, email: string): Promise<{ admin?: boolean; soApprove?: boolean; vreqApprove?: boolean; vendor?: boolean; [right: string]: unknown } | null> {
   if (!d.rules) return null;
   const e = String(email || '').toLowerCase();
   if (e === SUPERUSER) return { admin: true };
@@ -41,7 +44,11 @@ async function permsOf(d: DoorDeps, email: string): Promise<{ admin?: boolean; s
   // every switch in the document as true/false only (an action reads the ones it needs); vendor is always the server's own look
   const flags: Record<string, boolean> = {};
   if (p && typeof p === 'object') for (const [k, v] of Object.entries(p)) if (typeof v === 'boolean') flags[k] = v === true;
-  return { ...flags, admin: p?.admin === true, soApprove: p?.soApprove === true, vreqApprove: p?.vreqApprove === true, vendor };
+  // the ERP sections this person may use, worked out as the ERP page does (core/auth.js:76-83): perms.replTabs; empty
+  // list + repl=true → every section (old accounts). NOT perms.tabs — that is the Sellora side's list. (3 Dec review)
+  const rt = Array.isArray(p?.replTabs) ? p.replTabs.filter((t: unknown) => typeof t === 'string').slice(0, 200) : [];
+  const tabs = rt.length ? rt : (p?.repl === true ? [...ERP_ALL_SECTIONS] : []);
+  return { ...flags, tabs, admin: p?.admin === true, soApprove: p?.soApprove === true, vreqApprove: p?.vreqApprove === true, vendor };
 }
 import type { DbLike } from '../lib/db.ts';
 
