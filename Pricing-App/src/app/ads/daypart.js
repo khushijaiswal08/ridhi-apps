@@ -50,6 +50,8 @@ const DP = {
 const DP_VALS = [['', 'Normal'], ['P', 'Paused'], [-20, '−20%'], [-10, '−10%'], [10, '+10%'], [20, '+20%']];
 const DP_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DP_DAYS_API = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+// Stage 5: the page's filters in the address and its saved views (pkFilters, wired in dpWire).
+let DP_F = null;
 const DP_METRICS = [['sp', 'Spend'], ['s', 'Sales'], ['o', 'Orders'], ['acos', 'ACoS'], ['cvr', 'CVR'], ['c', 'Clicks']];
 const DP_IDB = { name: 'selloraDaypart', stores: ['hourly', 'sched'] };
 // The page's state. hourly / sched: brand → the upload / the saved schedule; where: 'fs' shared, 'local' this browser, 'mem'
@@ -265,7 +267,8 @@ function dpWhereNote() {
 
 /* ---------- 3. the figures ---------- */
 // The uploaded rows of a brand: its last day, and the days of a period ending there.
-const dpRowsOf = b => (DPX.hourly[b] || {}).rows || [];
+// (Both brands, Stage 5: the two uploads' rows together — the hourly part only; a schedule is a brand's own.)
+const dpRowsOf = b => (b === 'ALL' ? ['SP', 'CPC'].flatMap(x => (DPX.hourly[x] || {}).rows || []) : (DPX.hourly[b] || {}).rows || []);
 const dpLast = b => dpRowsOf(b).reduce((m, x) => (x.d > m ? x.d : m), '');
 function dpSpan(b, days) {
   const to = dpLast(b);
@@ -541,6 +544,9 @@ async function ensureDaypart() {
     try { await dpLoad(); } catch (e) { DPX.err = String(e.message || e); }
   }
   if (!dpHas(DPX.brand)) { const other = ['SP', 'CPC'].find(dpHas); if (other) DPX.brand = other; }
+  if (DP_F) DP_F.read();
+  // the date range picked last on an Ads page, when it is one of this page's periods (7 / 14 / 30 days)
+  adsKit(() => pkRangeAdopt(String(DPX.period), k => DP.PERIODS.includes(Number(k)), k => { DPX.period = Number(k); }));
   renderDaypart();
 }
 
@@ -550,21 +556,39 @@ function renderDaypart() {
   $('dpBrand').value = b;
   // Each period chip says its own calendar days, ending on the last uploaded day (Stage 4).
   $('dpPeriod').classList.add('pk-dchips');
-  $('dpPeriod').innerHTML = DP.PERIODS.map(n => { const sp = dpSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('');
-  $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${dpMode(b) === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${dpMode(b) === k}"${k === 'auto' ? ' disabled title="Needs Sellora\'s hourly job on the new server."' : ''}>${t}${k === 'auto' ? ' 🔒' : ''}</button>`).join('');
-  $('dpModeNote').textContent = dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
-  adsAsOfPaint('dpAsOf', [b], b);
-  const last = dpLast(b), up = DPX.hourly[b];
-  $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> <span>${staBrandName(b)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`
+  // Stage 5: the Ads pages' seven ranges; this page's are the upload's last 7, 14 and 30 days, the others there but off.
+  const offWhy = 'not on this page: it reads the last 7, 14 or 30 days of the hourly upload, ending on its last day';
+  const off = k => adsKit(() => pkRangeOff(k, offWhy)) || '';
+  $('dpPeriod').innerHTML = off('y') + DP.PERIODS.map(n => { const sp = dpSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" data-pkr="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('')
+    + off('60') + off('lw') + off('13w');
+  if (DP_F) DP_F.write();
+  // Stage 5: with Demo data on (one brand), Auto opens as a preview — what the hourly job will do; nothing runs or is stored.
+  const autoPrev = !!(DPX.demo && DPX.autoPrev && b !== 'ALL'), autoTry = !!(DPX.demo && b !== 'ALL');
+  const modeNow = autoPrev ? 'auto' : dpMode(b);
+  $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${modeNow === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${modeNow === k}"${k === 'auto' ? (autoTry ? ' title="Demo data: see what Auto will do. Needs Sellora\'s hourly job on the new server."' : ' disabled title="Needs Sellora\'s hourly job on the new server."') : b === 'ALL' ? ' disabled title="A schedule is one brand\'s: pick Ridhi or Cotton Print Club"' : ''}>${t}${k === 'auto' ? (autoTry ? ' · preview' : ' 🔒') : ''}</button>`).join('');
+  $('dpModeNote').textContent = autoPrev ? 'Auto · demo preview: each hour Sellora\'s job would apply that hour\'s bid change from the schedule below by itself and write it to PPC History. In the demo nothing runs; on real data Auto stays locked.'
+    : dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
+  adsAsOfPaint('dpAsOf', b === 'ALL' ? ['SP', 'CPC'] : [b], b);
+  const upTxt = x => { const last = dpLast(x), up = DPX.hourly[x]; return `<span>${staBrandName(x)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`; };
+  $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> ${(b === 'ALL' ? ['SP', 'CPC'] : [b]).map(upTxt).join(' · ')}`
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
   $('dpDemoBtn').textContent = DPX.demo ? 'Back to real data' : 'Demo data';
   $('dpDemoBtn').setAttribute('aria-pressed', String(!!DPX.demo));
-  $('dpUpBtn').disabled = !!DPX.demo;
+  $('dpUpBtn').disabled = !!DPX.demo || b === 'ALL';
   $('dpDemoNote').classList.toggle('hide', !DPX.demo);
   $('dpDemoNote').innerHTML = DPX.demo ? '<b>Demo data</b> — made-up hours, schedule and daily sales, to see the page. Kept on this page only: nothing is saved, uploaded, sent to the review list or to Amazon.'
     + (DPX.demoMsg ? ` <span class="sta-bad">${dpEsc(DPX.demoMsg)}</span>` : '') + ' <button type="button" class="sta-linkbtn" data-dpdemo="0">Back to real data</button>' : '';
   dscPaint();
-  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
+  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b === 'ALL' ? 'SP' : b); return; }
+  if (b === 'ALL') {
+    // Both brands: the hours of both uploads together (the boxes, the heatmap, an hour's figures). ACoS has no one target to
+    // colour by, and a schedule, its proposals and Amazon's rules are each brand's own.
+    const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, null), P = { list: [] };
+    DPX.prop = null;
+    $('dpMain').innerHTML = dpBoxesHtml(A, null, P) + dpHeatHtml(A, null, P, sp) + dpStripHtml(A, null, sp)
+      + '<div class="card sta-msg dp-both" role="note"><b>Both brands</b>: the hours of both uploads together. Each brand has its own target, schedule and proposals: pick Ridhi or Cotton Print Club to colour ACoS by its target, edit its schedule or send changes.</div>';
+    return;
+  }
   const sched = dpSched(b), only = dpTicked(b, { cids: dpCidsNow(b) });
   const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, only), L = dpLines(b, only);
   const P = dpPropose(b, dpTicked(b, sched), sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: dpLines(b, dpTicked(b, sched)) });
@@ -584,14 +608,14 @@ function dpBoxesHtml(A, L, P) {
   const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)}${L.src === 'list' ? ' (Lists & settings)' : L.src === 'mixed' ? ' (unit costs and Lists & settings)' : ''}` : 'no target';
   const cls = acos == null || !L ? '' : acos <= L.tgt ? 'is-ok' : acos >= L.be ? 'is-bad' : 'is-mid';
   // Window and scope after a money box's label (Stage 4): the period's calendar days and the brand.
-  const sc = adsKit(() => pkScope(pkWinTxt('calendar', A.from, A.to), staBrandName(DPX.brand)));
+  const sc = adsKit(() => pkScope(pkWinTxt('calendar', A.from, A.to), DPX.brand === 'ALL' ? 'both brands' : staBrandName(DPX.brand)));
   const box = (k, label, big, unit, q, head) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l"><span>${label}${head || ''}</span></div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
   const nUp = P.list.filter(x => x.kind === 'strong').length, nDn = P.list.length - nUp;
   return '<div class="sta-boxes dp-boxes">'
     + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`, sc)
     + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`, sc)
     + box('acos', 'ACoS', `<span class="dp-acos ${cls}">${staPct(acos)}</span>`, '', dpEsc(tgtTxt))
-    + box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`)
+    + (DPX.brand === 'ALL' ? box('prop', 'Proposed hour changes', '—', '', 'Each brand\'s own: pick one') : box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`))
     + '</div>';
 }
 // A slot's value for a metric (null = no value).
@@ -925,6 +949,18 @@ function dpWire() {
   const pane = $('paneDaypart');
   const say = async (p) => { try { DPX.msg = await p; } catch (e) { DPX.msg = 'Could not save: ' + (e.message || e); } renderDaypart(); };
   $('dpBrand').addEventListener('change', e => { DPX.brand = e.target.value; DPX.draft = null; DPX.sel = null; renderDaypart(); });
+  // Stage 5: the brand, period and measure in the address ("#daypart?brand=ALL&period=14") and the saved views.
+  DP_F = (typeof pkFilters === 'function') ? pkFilters('daypart', {
+    form: { brand: 'dpBrand' },
+    get: () => ({ brand: DPX.brand, period: String(DPX.period), metric: DPX.metric }),
+    set: (o, reset) => {
+      if (['SP', 'CPC', 'ALL'].includes(o.brand)) { DPX.brand = o.brand; DPX.draft = null; DPX.sel = null; }
+      if (DP.PERIODS.includes(Number(o.period))) DPX.period = Number(o.period); else if (reset) DPX.period = 30;
+      if (DP_METRICS.some(m => m[0] === o.metric)) DPX.metric = o.metric;
+    },
+    def: { brand: 'SP', period: '30', metric: 'sp' },
+    views: 'dpViews', redraw: renderDaypart,
+  }) : null;
   $('dpUpBtn').addEventListener('click', dpUpOpen);
   $('dpLegendBtn').addEventListener('click', dpLegendOpen);
   $('dpCsv').addEventListener('click', dpCsv);
@@ -939,7 +975,10 @@ function dpWire() {
     if (t.dataset.dpdemo != null) { dpDemoSet(t.dataset.dpdemo === '1'); return; }
     if (t.dataset.dpp) { DPX.period = Number(t.dataset.dpp); renderDaypart(); }
     else if (t.dataset.dpm) { DPX.metric = t.dataset.dpm; renderDaypart(); }
-    else if (t.dataset.dpmode) { if (t.dataset.dpmode !== 'auto') say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
+    else if (t.dataset.dpmode) {
+      if (t.dataset.dpmode === 'auto') { if (DPX.demo && DPX.brand !== 'ALL') { DPX.autoPrev = !DPX.autoPrev; renderDaypart(); } }
+      else { DPX.autoPrev = false; say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
+    }
     else if (t.dataset.dpd != null && t.dataset.dph != null) { DPX.sel = { d: Number(t.dataset.dpd), h: Number(t.dataset.dph) }; renderDaypart(); dpFocusSel(); }
     else if (t.dataset.dpchip != null) { DPX.chip = dpChipVal(t.dataset.dpchip); renderDaypart(); }
     else if (t.dataset.dpedSave) say(dpSave());
@@ -1020,6 +1059,12 @@ function dpAdvertised(b, cids) {
   return { asins: [...a], skus: [...s] };
 }
 function dpXlSpec() {
+  // Both brands: each brand's file as the page makes it, put together (a Brand column on every sheet).
+  if (DPX.brand === 'ALL') {
+    const specs = [];
+    try { ['SP', 'CPC'].filter(dpHas).forEach(x => { DPX.brand = x; specs.push(dpXlSpec()); }); } finally { DPX.brand = 'ALL'; }
+    return adsKit(() => pkSpecMerge(specs)) || null;
+  }
   const b = DPX.brand;
   if (!dpHas(b)) return null;
   const sched = dpSched(b), saved = dpTicked(b, sched), cells = dpCellsNow(b), only = dpTicked(b, { cids: dpCidsNow(b) });

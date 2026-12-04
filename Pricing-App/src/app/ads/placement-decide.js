@@ -67,6 +67,12 @@ const PLX_CHIPS = [['raise', 'Raise'], ['lower', 'Lower'], ['keep', 'Keep'], ['t
   ['watch', 'Watch · sales still coming in'], ['cool', 'Recently changed'], ['budget', 'Out of budget'], ['launch', 'Launch / new'], ['notgt', STA_NOTGT], ['hold', 'Hold'],
   ['paused', 'Paused'], ['off', 'Off Amazon']];
 let PLX_ACT = '', PLX_PG = 0, PLX_SORT = { k: 'sp', d: -1 }, PLX_LAST = null;
+// Stage 5: a row's state — Off Amazon (no adjustment there), a paused campaign's, or enabled — and the State filter (one place:
+// "paused" and "off" are states, not decisions). Enabled is the default; the cards and totals still count every row.
+const plxStateOf = r => (r.pk === 'off' ? 'off' : r.camp && r.camp.state && !/enabled/i.test(r.camp.state) ? 'paused' : 'enabled');
+const PLX_STATES = { enabled: 'Enabled · on Amazon', paused: 'Paused campaigns', off: 'Off Amazon', '': 'Every state' };
+const plxStateNow = () => { const v = ($('plxState') || {}).value; return v == null ? 'enabled' : v in PLX_STATES ? v : 'enabled'; };
+const plxStateOk = (r, st) => !st || plxStateOf(r) === st;
 const PLX_SEL = new Map();
 
 const plxPct = v => v == null ? '—' : (v > 0 ? '+' : '') + Math.round(v) + '%';
@@ -277,8 +283,9 @@ function plxModel() {
   let camps = out.camps.filter(c => (!q || c.hay.includes(q) || (qa && plxAsinHit(c, qa, M))) && c.fpass);
   out.all = camps;
   out.rowsAll = camps.flatMap(c => c.rows.filter(r => !only || r.pk === only));
+  const st = plxStateNow();
   out.shown = camps.map(c => Object.assign(Object.create(c), {
-    rowsShown: c.rows.filter(r => (!only || r.pk === only) && (!PLX_ACT || r.chip === PLX_ACT)) })).filter(c => c.rowsShown.length);
+    rowsShown: c.rows.filter(r => (!only || r.pk === only) && plxStateOk(r, st) && (!PLX_ACT || r.chip === PLX_ACT)) })).filter(c => c.rowsShown.length);
   return out;
 }
 
@@ -356,6 +363,7 @@ function plxDecide(r, c, open, last, now) {
 /* ---------- drawing ---------- */
 function renderPlx() {
   if ($('panePlc').classList.contains('hide')) return;
+  if (PLX_F) PLX_F.write();
   const P = plxModel();
   PLX_LAST = P;
   plxBar(P);
@@ -527,7 +535,11 @@ function plxKpis(P) {
 
 // The decision chips over the table.
 function plxActBar(P) {
-  const rows = P.rowsAll || [];
+  const st = plxStateNow(), every = P.rowsAll || [], rows = every.filter(r => plxStateOk(r, st));
+  // The State list says how many rows each state holds.
+  const sel = $('plxState'), cnt = { '': every.length, enabled: 0, paused: 0, off: 0 };
+  every.forEach(r => { cnt[plxStateOf(r)]++; });
+  if (sel && sel.options) [...sel.options].forEach(o => { if (o.value in PLX_STATES) o.textContent = `${PLX_STATES[o.value]} (${staInt(cnt[o.value])})`; });
   const n = {};
   rows.forEach(r => { n[r.chip] = (n[r.chip] || 0) + 1; });
   if (PLX_ACT && !n[PLX_ACT]) PLX_ACT = '';
@@ -536,7 +548,7 @@ function plxActBar(P) {
   const allOn = tick.length && tick.every(r => PLX_SEL.has(r.key));
   $('plxActBar').classList.toggle('hide', !rows.length);
   $('plxActBar').innerHTML = '<span class="sta-actl" title="Campaign × placement rows by decision, over the campaigns shown: the same rows as the Placement proposals card">Decision · campaign × placement rows</span>' + chip('', 'All', rows.length)
-    + PLX_CHIPS.filter(([k]) => n[k]).map(([k, t]) => chip(k, t, n[k])).join('')
+    + PLX_CHIPS.filter(([k]) => n[k] && k !== 'paused' && k !== 'off').map(([k, t]) => chip(k, t, n[k])).join('')
     + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '');
 }
 
@@ -842,6 +854,7 @@ function plxXlSpec() {
   if (win !== '30') filters.push(['Window', staWinDef(win).t]);
   if (($('plxFilter').value || '').trim()) filters.push(['Search', $('plxFilter').value.trim()]);
   if ($('plxPlace').value) filters.push(['Placement', (PLX_META[$('plxPlace').value] || {}).name || $('plxPlace').value]);
+  filters.push(['State', PLX_STATES[plxStateNow()]]);
   if (PLX_ACT) filters.push(['Decision', (PLX_CHIPS.find(x => x[0] === PLX_ACT) || [PLX_ACT, PLX_ACT])[1]]);
   filters.push(...staXlPf());
   const lowWin = typeof PLC_WIN === 'string' ? PLC_WIN : 'Last 30 days · 30-day sales';
@@ -873,6 +886,20 @@ if (typeof pkExportReg === 'function') pkExportReg('plc', plxXlSpec);   // Downl
 let PLX_T = 0;
 $('plxFilter').addEventListener('input', () => { clearTimeout(PLX_T); PLX_T = setTimeout(() => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); }, 200); });
 $('plxPlace').addEventListener('change', () => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); });
+$('plxState').addEventListener('change', () => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); });
+// Stage 5: the filters in the address ("#plc?state=paused") and the saved views.
+const PLX_F = (typeof pkFilters === 'function') ? pkFilters('plc', {
+  form: { brand: 'plcBrand', q: 'plxFilter', place: 'plxPlace', state: 'plxState' },
+  get: () => ({ win: STA_WIN, act: PLX_ACT }),
+  set: (o, reset) => {
+    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } adsKit(() => pkRangeSet(o.win)); } else if (reset) STA_WIN = '30';
+    if (PLX_CHIPS.some(c => c[0] === o.act)) PLX_ACT = o.act; else if (reset) PLX_ACT = '';
+    PLX_PG = 0;
+    PLX_SEL.clear();
+  },
+  def: { brand: 'ALL', win: '30', state: 'enabled' },
+  views: 'plcViews', redraw: () => { if (typeof renderPlc === 'function') renderPlc(); renderPlx(); },
+}) : null;
 $('plxRlBtn').onclick = () => {
   if (ST.loaded && ST_RL.where) staRlOpen();
   else $('plxFoot').insertAdjacentHTML('afterbegin', '<span class="plx-note">The review list opens once Search Term Analysis data has loaded (it loads with this page; a moment).</span>');

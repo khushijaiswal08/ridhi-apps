@@ -544,6 +544,52 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     ok('…once the Overview has run: its figure beside Inventory Guard\'s, and why they differ', why().includes('Overview · Out of stock, still spending $43 (2 SKUs, Ridhi)')
       && why().includes('One looks back 30 days, the other 7 days ahead'), why().slice(0, 300));
   }
+  console.log('== Stage 5: Dayparting — Both brands on the hourly part, the seven ranges, the address ==');
+  {
+    const C = DPT.app();
+    C.run(`STS.SP = Object.assign({}, STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 }); STS.stamp = 1;`);
+    const rows = DPT.sample((d, w, h) => [10, 2 + (h % 5), h % 3 ? 20 : 0, h % 3 ? 1 : 0]);   // 2 Nov – 1 Dec
+    C.run(`DPX.hourly.SP = { key: 'SP', brand: 'SP', uploadedAt: Date.parse('2026-12-01T09:30:00Z'), of: 1, trail: [], rows: ${JSON.stringify(rows)} };
+      DPX.hourly.CPC = { key: 'CPC', brand: 'CPC', uploadedAt: Date.parse('2026-12-01T10:30:00Z'), of: 1, trail: [], rows: ${JSON.stringify(rows)}.map(r => Object.assign({}, r, { cid: 'c' + r.cid, sp: r.sp / 2 })) };
+      DPX.brand = 'SP'; DPX.period = 30;`);
+    C.run(`$('paneDaypart').classList.remove('hide'); renderDaypart();`);
+    const spOne = /Ad spend · calendar 2 Nov–1 Dec · Ridhi \$([\d,]+)/.exec(strip(C.els.dpMain.innerHTML));
+    const per = C.els.dpPeriod.innerHTML;
+    ok('the period bar: the Ads pages\' seven ranges in order; 7, 14 and 30 days on (data-pkr), the others off with their days and why',
+      (per.match(/<button/g) || []).length === 7 && /^<button[^>]*pk-roff[^>]*>Yesterday<small>/.test(per) && /data-dpp="30" data-pkr="30"/.test(per)
+      && /title="60 days \([^)]+\): not on this page: it reads the last 7, 14 or 30 days of the hourly upload/.test(per) && per.indexOf('60 days') > per.indexOf('data-dpp="30"') && /13 weeks<small>[^<]+<\/small><\/button>$/.test(per), per.slice(0, 200));
+    C.run(`DPX.brand = 'ALL'; renderDaypart();`);
+    const main = strip(C.els.dpMain.innerHTML);
+    const both = /Ad spend · calendar 2 Nov–1 Dec · both brands \$([\d,]+)/.exec(main);
+    ok('Both brands: Ad spend is the two uploads\' hours together (Ridhi $2,820 + Cotton Print Club half of it)', spOne && both && Number(both[1].replace(/,/g, '')) === Math.round(Number(spOne[1].replace(/,/g, '')) * 1.5), [spOne && spOne[1], both && both[1]].join(' / '));
+    ok('…the heatmap is drawn; ACoS has no one target to colour by; proposals are each brand\'s own ("—")', /data-dpd="0" data-dph="0"/.test(C.els.dpMain.innerHTML) && /Proposed hour changes — Each brand's own: pick one/.test(main)
+      && /Each brand has its own target, schedule and proposals/.test(main) && !/data-dped/.test(C.els.dpMain.innerHTML), main.slice(0, 400));
+    ok('…Observe / Review off (a schedule is one brand\'s), Upload off; the data line names both uploads', /data-dpmode="review"[^>]*disabled title="A schedule is one brand's/.test(C.els.dpModeSeg.innerHTML) && C.els.dpUpBtn.disabled === true
+      && /Ridhi: to <b>1 Dec<\/b>[\s\S]*Cotton Print Club: to <b>1 Dec<\/b>/.test(C.els.dpDataLine.innerHTML));
+    const X = C.run(`dpXlSpec()`);
+    ok('…Download Excel: both brands\' files as one ("Ridhi + Cotton Print Club"), a Brand column first', X && X.brand === 'Ridhi + Cotton Print Club' && X.sheets.every(s => !s.cols || s.cols[0].h === 'Brand' || s.cols.some(c => c.h === 'Brand'))
+      && X.sheets.some(s => s.rows.some(r => r[0] === 'Ridhi')) && X.sheets.some(s => s.rows.some(r => r[0] === 'Cotton Print Club')), X && X.sheets.map(s => s.name).join());
+    // the shared range, from another Ads page
+    C.run(`globalThis.__ss = new Map(); globalThis.sessionStorage = { getItem: k => (__ss.has(k) ? __ss.get(k) : null), setItem: (k, v) => __ss.set(k, String(v)) };`);
+    C.run(`sessionStorage.setItem('sellora.adsRange', '14'); DPX.period = 30; pkRangeAdopt(String(DPX.period), k => DP.PERIODS.includes(Number(k)), k => { DPX.period = Number(k); });`);
+    ok('opening on "14 days" picked on another Ads page: the period follows', C.run('DPX.period') === 14);
+    C.run(`sessionStorage.setItem('sellora.adsRange', 'lw'); pkRangeAdopt(String(DPX.period), k => DP.PERIODS.includes(Number(k)), k => { DPX.period = Number(k); });`);
+    ok('…"Last full week" (not a period here): stays on 14 days', C.run('DPX.period') === 14);
+  }  {
+    // Stage 5: with Demo data on, Auto opens as a preview (one brand); off again with the demo, locked on real data.
+    const D = DPT.app();
+    D.run(`$('paneDaypart').classList.remove('hide'); DSC.ready = true; DPX.brand = 'SP'; renderDaypart();`);
+    ok('Stage 5 · Auto on real data: locked as before (disabled, 🔒)', /data-dpmode="auto"[^>]*disabled title="Needs Sellora's hourly job/.test(D.els.dpModeSeg.innerHTML) && /Auto 🔒/.test(D.els.dpModeSeg.innerHTML));
+    await D.run('dpDemoSet(true)');
+    D.run(`DPX.brand = 'SP'; renderDaypart();`);
+    ok('…Demo data on: Auto can be opened ("Auto · preview")', !/data-dpmode="auto"[^>]*disabled/.test(D.els.dpModeSeg.innerHTML) && /Auto · preview/.test(D.els.dpModeSeg.innerHTML));
+    D.run(`DPX.autoPrev = true; renderDaypart();`);
+    ok('…picked: Auto shown on, the note says what it would do and that nothing runs; the saved mode unchanged', /data-dpmode="auto" aria-pressed="true"/.test(D.els.dpModeSeg.innerHTML)
+      && /Auto · demo preview: each hour Sellora's job would apply/.test(D.els.dpModeNote.textContent) && /nothing runs/.test(D.els.dpModeNote.textContent) && D.run(`dpMode('SP')`) !== 'auto');
+    await D.run('dpDemoSet(false)');
+    D.run(`renderDaypart();`);
+    ok('…Back to real data: the preview gone, Auto locked again', D.run('DPX.autoPrev') === false && /data-dpmode="auto"[^>]*disabled/.test(D.els.dpModeSeg.innerHTML));
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

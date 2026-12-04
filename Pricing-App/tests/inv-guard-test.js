@@ -466,6 +466,62 @@ if (require.main === module) (async () => {
   ok('the drawer\'s Product section: "Open its forecast" (where the Forecast is loaded) and, overstocked, "Plan a deal"', /data-igfo="B0A6">Open its forecast/.test(F5.els.pkDrBody.innerHTML) && /data-pkgo="deals">Plan a deal/.test(F5.els.pkDrBody.innerHTML));
   F5.run(`igDrawerOpen('B0A2')`);
   ok('…a product not overstocked: no deal link; and none of it in the demo', !/Plan a deal/.test(F5.els.pkDrBody.innerHTML) && (() => { F5.run(`igDemoSet(true); igDrawerOpen('B0DEMO06')`); return !/data-igfo=/.test(F5.els.pkDrBody.innerHTML); })());
+  console.log('== Stage 5: Cover as a number range; Both brands ==');
+  {
+    const G = app();
+    fixture(G);
+    G.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+    const shown = () => G.run(`(() => { const V = igVisible(IG_M); return Object.values(V).flatMap(v => v.items.concat(v.idle)).filter(c => c.p).map(c => c.p.asin).sort(); })()`);
+    G.run(`IG.f.cover = 'over'; renderInvGuard();`);
+    const over = shown();
+    ok('the "> 90 d" preset fills the range: "more than 90" in the first box, the second empty', /data-igfcmin="1" value="90"/.test(G.els.igFilters.innerHTML) && /data-igfcmax="1" value=""/.test(G.els.igFilters.innerHTML), G.els.igFilters.innerHTML.match(/ig-crange.{0,400}/));
+    G.run(`IG.f.cover = ''; IG.f.cmin = '90'; IG.f.cmax = ''; renderInvGuard();`);
+    ok('…typing "more than 90" shows the same products as the preset', shown().join() === over.join() && over.length > 0, shown().join() + ' / ' + over.join());
+    G.run(`IG.f.cmin = ''; IG.f.cmax = String(IG_M.set.low); renderInvGuard();`);
+    const lt14 = shown();
+    G.run(`IG.f.cmax = ''; IG.f.cover = 'low'; renderInvGuard();`);
+    ok('…"under 5" (this account\'s low-cover line) = the "< 5 d" preset', G.run('IG_M.set.low') === 5 && shown().join() === lt14.join() && lt14.length > 0, lt14.join());
+    G.run(`IG.f.cover = ''; IG.f.cmin = '10'; IG.f.cmax = '200'; renderInvGuard();`);
+    const cov = G.run(`IG_M.products.filter(p => igPass(p, IG_M)).map(p => p.cover)`);
+    ok('…a range both ways: every product shown has cover more than 10 and under 200 days', cov.length > 0 && cov.every(c => c > 10 && c < 200), cov.join());
+    ok('…its Excel filter line says it ("more than 10 and under 200 d")', G.run(`JSON.stringify(igXlSpec().filters)`).includes('["Cover","more than 10 and under 200 d"]'));
+    ok('…no preset on while typed days are in', !/data-igfcover="(low|watch|over)" aria-pressed="true"/.test(G.els.igFilters.innerHTML) && !/class="segbtn on" type="button" data-igfcover/.test(G.els.igFilters.innerHTML));
+    G.run(`IG.f = Object.assign({}, IG_F_DEF); renderInvGuard();`);
+    // Both brands: the same products under Cotton Print Club too (a copy of Ridhi's stock, ads and settings).
+    G.run(`VI.data.stock.CPC = JSON.parse(JSON.stringify(VI.data.stock.SP)); ST.ag.CPC = JSON.parse(JSON.stringify(ST.ag.SP)); ST.ent.d.CPC = JSON.parse(JSON.stringify(ST.ent.d.SP));
+      STS.CPC = Object.assign({}, STS.SP); Object.keys(WEEKLY.rows).forEach(a => { WEEKLY.rows[a].brand = WEEKLY.rows[a].brand; });`);
+    const one = b => G.run(`(() => { const S = igSources(); const M = igModel(S, '${b}'); return { boxes: M.boxes, n: M.products.length }; })()`);
+    const sp = one('SP'), cpc = one('CPC');
+    G.run(`IG.brand = 'ALL'; renderInvGuard();`);
+    const main = G.els.igMain.innerHTML;
+    ok('"Both brands": Ridhi\'s part, then Cotton Print Club\'s, each with its own boxes and table', /<section class="ig-bsec" data-igb="SP"><h3 class="ig-bh">Ridhi<\/h3>/.test(main) && /<section class="ig-bsec" data-igb="CPC"><h3 class="ig-bh">Cotton Print Club<\/h3>/.test(main)
+      && main.indexOf('data-igb="SP"') < main.indexOf('data-igb="CPC"') && (main.match(/ig-bsec/g) || []).length === 2);
+    ok('…the filter row counts both (the boxes added up, every product)', G.run(`IG_M.b`) === 'ALL' && G.run(`IG_M.boxes.oos`) === sp.boxes.oos + cpc.boxes.oos && G.run(`IG_M.boxes.risk`) === sp.boxes.risk + cpc.boxes.risk
+      && G.run(`IG_M.products.length`) === sp.n + cpc.n, JSON.stringify([G.run('IG_M.boxes'), sp.boxes, cpc.boxes]));
+    ok('…nothing ticked or offered for both at once (each brand acts in its own account)', G.run(`igTicked().length`) >= 0 && /0 ticked/.test(G.els.igSel.innerHTML) || G.els.igSel.classList.contains('hide'));
+    const sec = { dataset: { igb: 'CPC' } };
+    const ev = el => ({ target: { closest: s => (s === '[data-igb]' ? sec : s === 'button,input,select,[data-igitem],[data-igopen]' ? el : null) } });
+    ok('…a button inside Cotton Print Club\'s part opens Cotton Print Club, saying so', G.run(`igBothRoute`)(ev({})) === true && G.run('IG.brand') === 'CPC' && /Showing Cotton Print Club to act on it/.test(G.run('IG.msg')));
+    G.run(`IG.brand = 'ALL'; IG.msg = ''; renderInvGuard();`);
+    const evBox = { target: { closest: s => (s === '[data-igb]' ? sec : /data-igbox/.test(s) ? {} : null) } };
+    ok('…a box, the sort or the forecast days work across both (no switch)', G.run(`igBothRoute`)(evBox) === false && G.run('IG.brand') === 'ALL');
+    const X = G.run(`igXlSpec()`);
+    ok('…Download Excel holds both brands: "Ridhi + Cotton Print Club", every product row of each', X && X.brand === 'Ridhi + Cotton Print Club'
+      && X.sheets.find(s => s.name === 'Products').rows.length === (() => { G.run(`IG.brand = 'SP'; renderInvGuard();`); const a = G.run(`igXlSpec()`).sheets.find(s => s.name === 'Products').rows.length; G.run(`IG.brand = 'CPC'; renderInvGuard();`); const c = G.run(`igXlSpec()`).sheets.find(s => s.name === 'Products').rows.length; G.run(`IG.brand = 'ALL'; renderInvGuard();`); return a + c; })(),
+      X && X.sheets.map(s => s.name + ':' + s.rows.length).join());
+  }  {
+    // Stage 5: Inventory Guard's filters in the address and as a saved view.
+    const G = app();
+    fixture(G);
+    G.URLSearchParams = URLSearchParams; G.decodeURIComponent = decodeURIComponent;
+    G.run(`globalThis.TAB_NOW = 'invguard'; location.pathname = '/'; globalThis.history = { state: null, replaceState(s, t, u) { location.hash = u.slice(u.indexOf('#')); } };`);
+    G.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.f.cover = 'low'; IG.f.act = false; IG.q = 'runner'; renderInvGuard();`);
+    ok('Stage 5 · the address holds the filters that differ from the defaults ("#invguard?q=runner&cover=low&act=0")', G.run('location.hash') === '#invguard?q=runner&cover=low&act=0', G.run('location.hash'));
+    G.run(`pkViewSave('invguard', 'Low, all'); location.hash = '#invguard?brand=CPC&cmin=30&deal=1'; IG_F.read();`);
+    ok('…read back on opening: brand, cover range, deal soon; the rest kept', G.run('IG.brand') === 'CPC' && G.run('IG.f.cmin') === '30' && G.run('IG.f.deal') === true && G.run('IG.f.cover') === 'low');
+    G.run(`IG.brand = 'SP'; pkViewPick('invguard', 'v:Low, all')`);
+    ok('…the saved view picked: exactly its filters (deal and the range back to the defaults)', G.run('IG.f.cover') === 'low' && G.run('IG.f.act') === false && G.run('IG.q') === 'runner' && G.run('IG.f.deal') === false && G.run('IG.f.cmin') === '' && G.run('IG.brand') === 'SP');
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

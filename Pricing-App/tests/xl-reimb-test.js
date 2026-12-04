@@ -411,6 +411,76 @@ function realApp() {
     ok(`…each = its own page's tile: Owed now ${big(ov, 'owed')}, Can claim now ${big(q, 'claim')}, Claimable now ${big(sh, 'claim')}`, fig(A.h, 'Overview · Owed now') === big(ov, 'owed')
       && fig(A.h, 'To Claim · Can claim now') === big(q, 'claim') && fig(A.h, 'Shipments · Claimable now') === big(sh, 'claim'), [fig(A.h, 'Overview · Owed now'), fig(A.h, 'To Claim · Can claim now'), fig(A.h, 'Shipments · Claimable now')].join());
     ok('…and says what each counts and that one rule decides claimable / waiting / expired', /every type owed today/.test(A.h) && /what can be filed as a case today/.test(A.h) && /inbound shortages only/.test(A.h) && /One rule says claimable, waiting or expired on all three pages/.test(A.h) && /Items you can claim today/.test(A.h));
+  }  console.log('== Stage 5: To Claim — one filter bar, More filters, the address and saved views; Shipments "In progress"; the demo preview ==');
+  {
+    const C = sampleApp();
+    C.URLSearchParams = URLSearchParams; C.decodeURIComponent = decodeURIComponent; C.encodeURIComponent = encodeURIComponent;
+    C.run(`globalThis.TAB_NOW = 'rbclaim'; $('paneRbclaim').classList.remove('hide'); RBQ.type = 'lost'; renderRbclaim();`);
+    ok('the page draws (no card failed)', !fails(C).length, fails(C));
+    const page = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
+    const bar = page.slice(page.indexOf('id="rbqQ"'), page.indexOf('id="rbqCard"'));
+    ok('one filter bar: the Parent ASIN and box picked (rbqFocus) beside the search, More filters and Views; none left in the table head', /id="rbqFocus"/.test(bar) && /id="rbqMoreBtn"/.test(bar) && /id="rbqViews"/.test(bar)
+      && (page.match(/id="rbqFocus"/g) || []).length === 1 && !/id="rbqFocus"/.test(page.slice(page.indexOf('id="rbqCard"'), page.indexOf('id="rbqCard"') + 600)));
+    const items = C.run('rbItems(RBD, RBC.recs, rbToday())'), L = C.rbqRows(items, { mf: {} });
+    const code = (L.find(i => i.code) || {}).code;
+    ok('the lost rows hold reason codes (the sample), so the filter has something to pick', L.length > 1 && !!code, L.map(i => i.code).join());
+    const run = mf => C.rbqRows(items, { mf });
+    const byCode = run({ rc: String(code) });
+    ok(`reason code ${code}: only its rows, all of them`, byCode.length > 0 && byCode.length === L.filter(i => String(i.code) === String(code)).length && byCode.every(i => String(i.code) === String(code)));
+    const dl = L.map(i => i.daysLeft).filter(d => d != null).sort((a, b) => a - b), lo = dl[0], hi = dl[Math.floor(dl.length / 2)];
+    const byDays = run({ dlo: String(lo), dhi: String(hi) });
+    ok(`days left ${lo}–${hi}: the rows within, ends included`, byDays.length === L.filter(i => i.daysLeft != null && i.daysLeft >= lo && i.daysLeft <= hi).length && byDays.every(i => i.daysLeft >= lo && i.daysLeft <= hi));
+    const v = L.map(i => i.value || 0).sort((a, b) => a - b)[Math.floor(L.length / 2)];
+    ok(`value at least ${v}: the rows worth that or more`, run({ minv: String(v) }).length === L.filter(i => i.value != null && i.value >= v).length);
+    ok('no unit cost only: the rows with units that have no unit cost', run({ nocost: '1' }).length === L.filter(i => i.noCostUnits > 0).length);
+    ok('case status "No case yet": the rows with no case record; "In a case": those in one', run({ cs: 'none' }).length === L.filter(i => !i.rec || !i.rec.status).length
+      && run({ cs: 'in_case' }).length === L.filter(i => i.rec && i.rec.status === 'in_case').length);
+    ok('nothing picked: the same rows as before Stage 5', run({ cs: '', rc: '', dlo: '', dhi: '', minv: '', nocost: '' }).map(i => i.key).join() === C.rbqRows(items).map(i => i.key).join());
+    C.run(`RBQ.mf = Object.assign({}, RBQ_MF_DEF, { rc: ${JSON.stringify(String(code))}, minv: '1' }); renderRbclaim();`);
+    const f = xl(C, 'rbclaim'), sheet = f.rows['Lost in the warehouse'], shown = C.rbqRows(items);
+    ok('…Download Excel: the rows as filtered, the filters named (Reason code, Value at least)', sheet.length === shown.length && new RegExp(`Reason code: ${code}`).test(V(f.sum['Filters applied'])) && /Value at least: \$1/.test(V(f.sum['Filters applied'])), V(f.sum['Filters applied']));
+    ok('…the More filters button counts them (2); the row lists this type\'s reason codes', C.els.rbqMoreN.textContent === 2 && new RegExp(`<option value="${code}" selected>`).test(C.els.rbqMore.innerHTML) && /data-rbqmf="nocost"/.test(C.els.rbqMore.innerHTML));
+    ok('…the boxes stay the brand\'s (the More filters narrow the table only)', near(V(f.sum['Can claim now $']), C.run('rbqMine')(items).filter(i => i.status === 'claim').reduce((t, i) => t + (i.value || 0), 0)));
+    ok('the address: "#rbclaim?type=lost&rc=…&minv=1" (only what differs from the defaults)', new RegExp(`#rbclaim\\?type=lost&rc=${code}&minv=1$`).test(C.run('history.last') || ''), C.run('history.last'));
+    C.run(`location.hash = '#rbclaim?type=inbound&dlo=5&nocost=1'; RBQ_F.read();`);
+    ok('…read back on opening: the type and More filters from the address', C.run('RBQ.type') === 'inbound' && C.run('RBQ.mf.dlo') === '5' && C.run('RBQ.mf.nocost') === '1' && C.run('RBQ.mf.rc') === String(code));
+    C.run(`pkViewSave('rbclaim', 'Lost, one code'); RBQ_F.set({}, true);`);
+    ok('…Save view, then everything back to the defaults', C.run('RBQ.type') === 'inbound' && C.run('rbqMfTxt(RBQ.mf).length') === 0);
+    C.run(`pkViewPick('rbclaim', 'v:Lost, one code')`);
+    ok('…the saved view picked: its filters back', C.run('RBQ.type') === 'inbound' && C.run('RBQ.mf.dlo') === '5' && C.run('RBQ.mf.nocost') === '1');
+    C.run(`globalThis.showTab = () => {}; RBQ.par = 'B0SAMPLEPA'; rbqGo({ brand: 'ALL', focus: '', type: 'lost', par: '' });`);
+    ok('Overview\'s "See all in To Claim →": its type and parent handed over, the More filters cleared', C.run('RBQ.type') === 'lost' && C.run('RBQ.par') === '' && C.run('rbqMfTxt(RBQ.mf).length') === 0);
+    const ovSrc = fs.readFileSync(path.join(APP, 'reimb', 'reimb-overview.js'), 'utf8');
+    ok('…the link passes Do this week\'s type and parent', /rbqGo\(\{ brand: RBS\.brand, focus: '', type: RBS\.type, par: RBS\.par \}\)/.test(ovSrc));
+    // The coming types: a demo preview with Demo data, off on real data.
+    C.run(`renderRbclaim();`);
+    ok('Demo data: Removals / Disposals / Returns open a preview ("demo preview", not disabled)', /data-qsoon="removal"[^>]*>Removals<small>demo preview<\/small>/.test(C.els.rbqTypes.innerHTML) && !/data-qsoon="removal"[^>]*disabled/.test(C.els.rbqTypes.innerHTML));
+    C.run(`RBQ_SOONP = 'returns'; rbqDrawChips(RBQ_ITEMS);`);
+    ok('…Returns picked: made-up rows, said so, counted nowhere', !C.els.rbqSoonPrev.classList.contains('hide') && /Returns · demo preview/.test(C.els.rbqSoonPrev.innerHTML)
+      && (C.els.rbqSoonPrev.innerHTML.match(/<tr>/g) || []).length === 4 && /counted in no box, total or download/.test(C.els.rbqSoonPrev.innerHTML));
+    const R = realApp();
+    R.run(`$('paneRbclaim').classList.remove('hide'); renderRbclaim();`);
+    ok('…real data: still "coming soon", disabled, no preview', /data-qsoon="returns"[^>]*disabled[^>]*>Returns<small>coming soon<\/small>/.test(R.els.rbqTypes.innerHTML) && R.els.rbqSoonPrev.classList.contains('hide'));
+    // Shipments: Working and Shipped are one "In progress".
+    const H = sampleApp();
+    H.run(`RBSH.period = '12'; $('paneReimbShip').classList.remove('hide'); renderReimbShip();`);
+    const M = H.run('RBSH_M'), all = H.rbshRows(M, { st: [], q: '', par: '' });
+    const prog = all.filter(sh => ['WORKING', 'SHIPPED', 'IN_TRANSIT', 'DELIVERED'].includes(sh.status));
+    ok('Shipments status chips: In progress, Receiving, Closed (Working and Shipped one chip, counted together)', (H.els.rbshSt.innerHTML.match(/data-rbshst=/g) || []).length === 3
+      && new RegExp(`data-rbshst="progress"[^>]*>In progress<span>${prog.length}</span>`).test(H.els.rbshSt.innerHTML) && !/data-rbshst="working"/.test(H.els.rbshSt.innerHTML), H.els.rbshSt.innerHTML.slice(0, 300));
+    ok('…In progress picked: those shipments only', H.rbshRows(M, { st: ['progress'], q: '', par: '' }).length === prog.length);
+    ok('…a choice kept from before ("working", "shipped") reads as In progress', JSON.stringify(H.run(`rbshStKeys(['working', 'shipped', 'closed', 'nope'])`)) === '["progress","closed"]');
+    ok('…each row still says Amazon\'s own status, Working coloured as before', H.run(`rbshCls({ status: 'WORKING', group: 'progress' })`) === 'rb-st-wait' && H.run(`rbshCls({ status: 'SHIPPED', group: 'progress' })`) === 'rb-st-case');
+  }  {
+    // Stage 5: Shipments' filters in the address and as a saved view.
+    const H = sampleApp();
+    H.URLSearchParams = URLSearchParams; H.decodeURIComponent = decodeURIComponent;
+    H.run(`globalThis.TAB_NOW = 'reimbShip'; RBSH.period = '12'; RBSH.st = ['progress', 'closed']; RBSH.q = 'fba'; $('paneReimbShip').classList.remove('hide'); renderReimbShip();`);
+    ok('Shipments · the address: "#reimbShip?period=12&st=progress%2Cclosed&q=fba"', /#reimbShip\?period=12&st=progress%2Cclosed&q=fba$/.test(H.run('history.last') || ''), H.run('history.last'));
+    H.run(`pkViewSave('reimbShip', 'Year, done'); location.hash = '#reimbShip?st=working&brand=SP'; RBSH_F.read();`);
+    ok('…read back: an old "working" link opens on In progress; the brand from the address', JSON.stringify(H.run('RBSH.st')) === '["progress"]' && H.run('RBSH.brand') === 'SP' && H.run('RBSH.period') === '12');
+    H.run(`pkViewPick('reimbShip', 'v:Year, done')`);
+    ok('…the saved view picked: its filters back, the brand to the default', JSON.stringify(H.run('RBSH.st')) === '["progress","closed"]' && H.run('RBSH.q') === 'fba' && H.run('RBSH.brand') === 'ALL');
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

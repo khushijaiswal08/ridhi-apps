@@ -51,10 +51,14 @@ const RBSH_FOLLOW = 7;      // days with no answer from Amazon before "follow up
 const RBSH_OLD = 7;         // shipment contents uploaded, or a ledger ending, more than this many days ago: red in the bar
 const RBSH_MAX_FILE = 15 * 1024 * 1024;   // one invoice or proof file, at most (this browser keeps it)
 const RBSH_PERIODS = ['3', '6', '12'];
-// Amazon's shipment statuses, in the four groups the status filter shows.
-const RBSH_GROUPS = [['working', 'Working', ['WORKING']], ['shipped', 'Shipped', ['SHIPPED', 'IN_TRANSIT', 'DELIVERED']],
+// Amazon's shipment statuses, in the three groups the status filter shows. Stage 5: Working and Shipped are one "In progress"
+// (nothing to claim before Amazon receives); the row still says Amazon's own status, coloured as before.
+const RBSH_GROUPS = [['progress', 'In progress', ['WORKING', 'SHIPPED', 'IN_TRANSIT', 'DELIVERED']],
   ['receiving', 'Receiving', ['CHECKED_IN', 'RECEIVING']], ['closed', 'Closed', ['CLOSED']]];
-const RBSH_GROUP_CLS = { working: 'rb-st-wait', shipped: 'rb-st-case', receiving: 'rb-d-rev', closed: 'rb-st-paid', '': 'rb-st-archived' };
+const RBSH_GROUP_CLS = { progress: 'rb-st-case', receiving: 'rb-d-rev', closed: 'rb-st-paid', '': 'rb-st-archived' };
+const rbshCls = sh => (sh.status === 'WORKING' ? 'rb-st-wait' : RBSH_GROUP_CLS[sh.group]);
+// A choice kept from before Stage 5 ("working", "shipped") reads as In progress.
+const rbshStKeys = l => [...new Set((l || []).map(k => (k === 'working' || k === 'shipped' ? 'progress' : k)))].filter(k => RBSH_GROUPS.some(g => g[0] === k));
 // A case's stages: words, look, and the status To Claim and Overview read.
 const RBSH_STAGE = {
   none: { t: 'No case', cls: 'rb-st-archived' },
@@ -87,7 +91,7 @@ let RBSH_DR = null;   // the open drawer: { key, n, ticks, inv, pods, carrier, t
     const p = JSON.parse(localStorage.getItem(RBSH_PREFS) || '{}') || {};
     if (p.brand in RB_BRANDS) RBSH.brand = p.brand;
     if (RBSH_PERIODS.includes(p.period)) RBSH.period = p.period;
-    if (Array.isArray(p.st)) RBSH.st = p.st.filter(k => RBSH_GROUPS.some(g => g[0] === k));
+    if (Array.isArray(p.st)) RBSH.st = rbshStKeys(p.st);
   } catch (e) { /* the defaults */ }
 })();
 function rbshPrefsSave() {
@@ -96,6 +100,7 @@ function rbshPrefsSave() {
 
 /* ---------- loading: the same data and case records as Overview and To Claim ---------- */
 async function ensureReimbShip() {
+  if (RBSH_F) RBSH_F.read();
   if (!RBD) {
     renderReimbShip();
     try { await rbLoadAll(); } catch (e) { RB_ERR = String((e && e.message) || e); }
@@ -400,6 +405,7 @@ const rbshCanGo = (from, to) => (RBSH_NEXT[from] || []).includes(to);
 function renderReimbShip() {
   if (!$('paneReimbShip') || $('paneReimbShip').classList.contains('hide')) return;
   rbCard('rbshBarInfo', rbshDrawBar);
+  if (RBSH_F) RBSH_F.write();
   if (!RBD) {
     if (RB_ERR) {
       $('rbshMsg').innerHTML = `<span class="sta-bad">✗ The reimbursement data could not be read: ${rbEsc(RB_ERR)}</span> <button type="button" class="sta-btn sm" data-rbshretry="1">Try again</button>`;
@@ -585,7 +591,7 @@ function rbshRowHtml(sh) {
   const row = `<tr class="rb-row rbsh-row" data-rbshrow="${rbEsc(sh.key)}">
     <td class="rbq-ck"><button type="button" class="rbq-tog" data-rbshopen="${rbEsc(sh.key)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} the SKUs of ${rbEsc(sh.id)}">${open ? '▾' : '▸'}</button></td>
     <td class="rb-item"><div class="sta-term">${rbEsc(sh.id)}${brand}</div><small class="sta-s">${rbEsc(sh.name)}</small></td>
-    <td><span class="rb-st ${RBSH_GROUP_CLS[sh.group]}">${rbEsc(sh.status ? sh.status.toLowerCase().replace(/_/g, ' ') : 'not known')}</span></td>
+    <td><span class="rb-st ${rbshCls(sh)}">${rbEsc(sh.status ? sh.status.toLowerCase().replace(/_/g, ' ') : 'not known')}</span></td>
     <td>${rbshDay(sh.created)}</td><td>${cl}</td><td class="num">${staInt(sh.skus.length)}</td>
     <td class="num">${staInt(sh.shipped)}</td><td class="num">${staInt(sh.received)}${sh.unknown ? `<div class="rb-tags"><span class="rb-tag">${staInt(sh.unknown)} not known</span></div>` : ''}</td>
     <td class="num">${rbshDiffHtml(sh.short, sh.over, sh.skus.length > sh.unknown)}</td><td class="num">${val}</td>
@@ -697,7 +703,7 @@ function rbshDrDraw() {
   const { sh, parts, part, rec, stage } = c, st = RBSH_DR, I = rbshDrItems(c);
   const fig = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
   $('rbshDrTitle').textContent = `${sh.id}${parts.length > 1 ? ` · case ${part.n} of ${parts.length}` : ''}`;
-  $('rbshDrSub').innerHTML = `${rbEsc(RB_BRANDS[sh.brand])} · ${rbEsc(sh.name)} · <span class="rb-st ${RBSH_GROUP_CLS[sh.group]}">${rbEsc(sh.status ? sh.status.toLowerCase().replace(/_/g, ' ') : 'status not known')}</span> ${rbshStagePill(stage)}`;
+  $('rbshDrSub').innerHTML = `${rbEsc(RB_BRANDS[sh.brand])} · ${rbEsc(sh.name)} · <span class="rb-st ${rbshCls(sh)}">${rbEsc(sh.status ? sh.status.toLowerCase().replace(/_/g, ' ') : 'status not known')}</span> ${rbshStagePill(stage)}`;
   // a) the shipment: dates, FC, the deadline, carrier and tracking.
   const head = `<section class="rbsh-sec">${parts.length > 1 ? `<div class="seg rbsh-parts" role="group" aria-label="The cases of this shipment">${parts.map(p => `<button type="button" class="segbtn${p.n === part.n ? ' on' : ''}" data-rbshpart="${p.n}" aria-pressed="${p.n === part.n}">Case ${p.n} · ${rbEsc((RBSH_STAGE[p.rec ? rbshStageOf(p.rec) : 'none'].short) || RBSH_STAGE[p.rec ? rbshStageOf(p.rec) : 'none'].t)}</button>`).join('')}</div>` : ''}`
     + `<div class="sta-figs rb-figs">${fig('Created', rbshDay(sh.created))}${fig(sh.delivered != null ? 'Delivered' : 'Closed', rbshDay(sh.delivered != null ? sh.delivered : sh.closed))}`
@@ -1059,6 +1065,20 @@ function rbshXlSpec() {
 
 /* ---------- wiring ---------- */
 const rbshRedraw = () => renderReimbShip();
+// Stage 5: the filters in the address ("#reimbShip?period=12&st=closed") and as saved views.
+const RBSH_F = (typeof pkFilters === 'function') ? pkFilters('reimbShip', {
+  get: () => ({ brand: RBSH.brand, period: RBSH.period, st: RBSH.st.join(','), q: RBSH.q, par: RBSH.par, find: RBSH.find ? '1' : '' }),
+  set: (o, reset) => {
+    if ('brand' in o || reset) RBSH.brand = o.brand in RB_BRANDS ? o.brand : 'ALL';
+    if ('period' in o || reset) RBSH.period = RBSH_PERIODS.includes(o.period) ? o.period : '6';
+    if ('st' in o || reset) RBSH.st = rbshStKeys(String(o.st || '').split(',').filter(Boolean));
+    if ('q' in o || reset) RBSH.q = String(o.q || '');
+    if ('par' in o || reset) RBSH.par = String(o.par || '').toUpperCase();
+    if ('find' in o || reset) RBSH.find = o.find === '1';
+    RBSH.shown = RBSH_STEP;
+  },
+  def: { brand: 'ALL', period: '6' }, views: 'rbshViews', redraw: rbshRedraw,
+}) : null;
 $('rbshBrand').addEventListener('change', () => { RBSH.brand = $('rbshBrand').value in RB_BRANDS ? $('rbshBrand').value : 'ALL'; RBSH.shown = RBSH_STEP; rbshPrefsSave(); rbshRedraw(); });
 $('rbshPeriod').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; RBSH.period = b.dataset.p; RBSH.shown = RBSH_STEP; rbshPrefsSave(); rbshRedraw(); });
 $('rbshSt').addEventListener('click', e => {

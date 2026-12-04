@@ -3164,7 +3164,7 @@
     background:linear-gradient(90deg,var(--k),color-mix(in srgb,var(--k) 45%,transparent))}
   #panePpcn .px-pcard:hover,#panePpcn .px-bcard:hover{transform:translateY(-3px);background:linear-gradient(160deg,color-mix(in srgb,var(--k) 14%,var(--card)) 0%,var(--card) 70%);
     border-color:color-mix(in srgb,var(--k) 45%,var(--line));box-shadow:0 2px 4px rgba(15,23,42,.06),0 14px 28px -10px color-mix(in srgb,var(--k) 45%,transparent)}
-  #panePpcn .px-pcard[aria-pressed="true"],#panePpcn .px-bcard[aria-pressed="true"]{border-color:var(--k);
+  #panePpcn .px-pcard[aria-pressed="true"],#panePpcn .px-bcard[aria-pressed="true"],#panePpcn .px-bcard[aria-current="true"]{border-color:var(--k);
     background:linear-gradient(160deg,color-mix(in srgb,var(--k) 16%,var(--card)) 0%,color-mix(in srgb,var(--k) 5%,var(--card)) 100%);
     box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 20%,transparent),0 10px 24px -12px color-mix(in srgb,var(--k) 50%,transparent)}
   #panePpcn .px-pc-h b{font-size:14.5px;color:color-mix(in srgb,var(--k) 70%,var(--ink))}
@@ -3178,7 +3178,9 @@
   .px-bc-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   .px-bc-h b{font-size:14.5px;color:color-mix(in srgb,var(--k) 70%,var(--ink))}
   .px-bc-h small{font-size:11px;color:var(--muted);font-weight:600}
-  #panePpcn .px-bcard[aria-pressed="true"] .px-bc-h small{color:color-mix(in srgb,var(--k) 75%,var(--ink))}
+  #panePpcn .px-bcard[aria-pressed="true"] .px-bc-h small,#panePpcn .px-bcard[aria-current="true"] .px-bc-h small{color:color-mix(in srgb,var(--k) 75%,var(--ink))}
+  #panePpcn .px-bcard.px-bc-ro{cursor:default}
+  #panePpcn .px-bcard.px-bc-ro:hover{transform:none}
   .px-bc-body{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 28px;align-items:center}
   .px-bc-side{display:grid;gap:8px}
   .px-bc-nums{display:flex;gap:22px;align-items:baseline}
@@ -6492,6 +6494,9 @@
      rows, sortable headings, pages, hold reasons, brand chips, the lists dialog, the legend, the bulk-file preview. */
   .sta-more-f{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
   .sta-more-f select{flex:0 0 190px}
+  /* Stage 5: a number or a from–to pair in a filter row (min impressions, ACoS). */
+  .sta-scope .sta-rng{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .sta-scope .sta-rng input{flex:0 0 84px;width:84px;height:var(--ctl);padding-top:0;padding-bottom:0}
   .sta-sum{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1px;margin:12px 0 0;border-radius:var(--r-row);overflow:hidden;
     background:var(--line);border:1px solid var(--line)}
   .sta-sum>div{background:var(--card);padding:9px 12px}
@@ -7123,6 +7128,11 @@
   #paneInvguard .ig-filters{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   #paneInvguard .ig-frow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}
   #paneInvguard .ig-frow>.sta-lab{align-self:center;margin:0}
+  #paneInvguard .ig-cover{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  #paneInvguard .ig-bsec{margin-top:18px}
+  #paneInvguard .ig-bh{margin:0 0 10px;font-size:15px;font-weight:700;padding-bottom:6px;border-bottom:2px solid var(--line)}
+  #paneInvguard .ig-crange{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  #paneInvguard .ig-crange input{width:64px;height:var(--ctl)}
   #paneInvguard .ig-show{flex-wrap:wrap}
   #paneInvguard label.ig-tog{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);margin:0;font-size:12.5px;font-weight:600;color:var(--ink);text-transform:none;letter-spacing:0;cursor:pointer}
   #paneInvguard .ig-frow select{height:var(--ctl)}
@@ -7228,6 +7238,14 @@
   .rb-scope .rb-sk2{width:40%;height:24px}
   .rb-scope .rb-sk3{width:78%;height:11px}
   .rb-scope .rb-later{margin:8px 2px 0;font-size:12px;color:var(--faint)}
+  /* Stage 5: To Claim's More filters row, and the coming types' demo preview. */
+  #paneRbclaim .rbq-more{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}
+  #paneRbclaim .rbq-more select{height:var(--ctl);flex:0 0 auto;width:190px}
+  #paneRbclaim .rbq-range{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  #paneRbclaim .rbq-range input,#paneRbclaim .rbq-more input[type=number]{width:72px;height:var(--ctl)}
+  #paneRbclaim label.rbq-nocost{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);margin:0;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer}
+  #paneRbclaim .rbq-soonprev{margin-top:10px;border-style:dashed}
+  #paneRbclaim .rbq-soonprev .sta-thead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
   @media (max-width:1500px){.rb-scope .rb-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:760px){.rb-scope .rb-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
   /* The cards. */
@@ -8056,6 +8074,8 @@
   .seg.pk-dchips .segbtn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
   .pk-chipd{display:block;font-size:9.5px;font-weight:600;color:var(--muted);letter-spacing:.01em;white-space:nowrap}
   .segbtn.on .pk-chipd{color:inherit;opacity:.85}
+  /* Stage 5: a range not on this page (pkRangeOff) — its days under the name, like every other chip's. */
+  .segbtn.pk-roff small{display:block;font-size:9.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap}
   /* inside a tile that is a button, the scope wraps with its label */
   .adx-l .pk-scope{font-size:11px}
   .adx-l>span:has(>.pk-scope){white-space:normal;line-height:1.3}
@@ -9099,7 +9119,8 @@
         </select>
         <input id="wFilter" style="flex:1 1 150px;min-width:0" placeholder="Filter ASIN / product">
         <select id="wParentF" style="flex:0 0 190px" title="Only one parent ASIN and its children"><option value="">All parent ASINs</option></select>
-        <select id="wScope" style="flex:0 0 200px" title="How far back this Refresh should fetch. Sales always come back for the whole window in one pass — this controls the slow parts, ad spend and sessions.">
+        <!-- Stage 5: off the screen; Refresh still reads it (2 weeks, its default). -->
+        <select id="wScope" class="hide" style="flex:0 0 200px" title="How far back this Refresh should fetch. Sales always come back for the whole window in one pass — this controls the slow parts, ad spend and sessions.">
           <option value="2">Fetch: last 2 weeks</option>
           <option value="4">Fetch: last 4 weeks</option>
           <option value="13">Fetch: last 13 weeks</option>
@@ -9181,13 +9202,18 @@
         <label class="sta-fld"><span class="sta-lab">Min spend</span>
           <input id="stMinSpend" class="sta-minsp" type="number" min="0" step="1" placeholder="$ 0" aria-label="Minimum spend"></label>
         <div class="sta-fld"><span class="sta-lab">More filters</span>
-          <button id="stMoreBtn" class="ghost" type="button" aria-expanded="false" title="Match type, campaign type, verdict and tag">Match type, campaign type, verdict, tag<span id="stMoreN" class="sta-n hide">0</span></button></div>
+          <button id="stMoreBtn" class="ghost" type="button" aria-expanded="false" title="Match type, campaign type, verdict, tag, impressions, ACoS and recent changes">Match type, verdict, tag, impressions, ACoS…<span id="stMoreN" class="sta-n hide">0</span></button></div>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too, so a link opens the same view.">Views</span>
+          <span id="stViews"></span></div>
       </div>
       <div id="stMore" class="toolbar sta-more-f hide">
         <select id="stFMt" aria-label="Match type"><option value="">Every match type</option><option value="exact">Exact</option><option value="phrase">Phrase</option><option value="broad">Broad</option><option value="auto">Auto targets</option><option value="pt">Product / category targets</option></select>
         <select id="stFCt" aria-label="Campaign type"><option value="">Every campaign type</option><option value="auto">Auto campaigns</option><option value="kw">Manual keyword</option><option value="pt">Manual product targeting</option></select>
         <select id="stFV" aria-label="Verdict"><option value="">Every verdict</option><option value="act">To act on</option><option value="burn">Burning money</option><option value="scale">Worth scaling</option><option value="watch">Watch</option><option value="hold">On hold</option><option value="ok">Selling / winner</option><option value="check">Data check</option></select>
         <select id="stFTag" aria-label="Tag"><option value="">Every tag</option><option value="brand">Brand term</option><option value="leak">Brand leak (outside brand campaigns)</option><option value="product">Product word</option><option value="main">Main keyword</option><option value="season">Seasonal</option><option value="own">Own product ASIN</option><option value="sister">Sister-brand ASIN</option><option value="comp">Competitor ASIN</option><option value="new">New or launch</option><option value="halo">Mostly other products' sales</option></select>
+        <label class="sta-rng">Min impressions <input id="stFMinI" type="number" min="0" step="1" placeholder="0" aria-label="Minimum impressions"></label>
+        <span class="sta-rng" title="A term with spend and no sales has no ACoS ceiling: it passes a &quot;from&quot; and not a &quot;to&quot;.">ACoS <input id="stFAcosLo" type="number" min="0" step="1" placeholder="from %" aria-label="ACoS from (%)"> – <input id="stFAcosHi" type="number" min="0" step="1" placeholder="to %" aria-label="ACoS to (%)"></span>
+        <select id="stFChg" aria-label="Changed lately" title="A bid or a pause Sellora sent for the keyword or target (the review list)"><option value="">Changed or not</option><option value="14">Changed by Sellora in the last 14 days</option></select>
         <button id="stFClear" class="ghost" type="button">Clear filters</button>
       </div>
       <div id="stChips" class="sta-fchips hide" role="group" aria-label="Active filters"></div>
@@ -9324,10 +9350,17 @@
           <select id="ngMin" class="sta-ngmin" aria-label="Minimum clicks" title="Patterns with fewer clicks are Needs data">
             <option value="5">5+ clicks</option><option value="10" selected>10+ clicks</option><option value="20">20+ clicks</option><option value="50">50+ clicks</option>
           </select></label>
-        <label class="sta-fld"><span class="sta-lab">Classification</span>
+        <label class="sta-fld"><span class="sta-lab" title="Patterns whose search terms were shown at least this often">Min impressions</span>
+          <input id="ngMinI" class="sta-minsp" type="number" min="0" step="1" placeholder="0" aria-label="Minimum impressions"></label>
+        <div class="sta-fld"><span class="sta-lab" title="A pattern with spend and no sales has no ACoS ceiling: it passes a &quot;from&quot; and not a &quot;to&quot;.">ACoS</span>
+          <span class="sta-rng"><input id="ngAcosLo" type="number" min="0" step="1" placeholder="from %" aria-label="ACoS from (%)"> – <input id="ngAcosHi" type="number" min="0" step="1" placeholder="to %" aria-label="ACoS to (%)"></span></div>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="ngViews"></span></div>
+        <!-- Stage 5: the classification is picked with the boxes (one place); this list stays for the code, off the screen. -->
+        <div class="hide"><label class="sta-fld"><span class="sta-lab">Classification</span>
           <select id="ngClass" class="sta-ngcls" aria-label="Classification">
             <option value="">Every classification</option><option value="waste">Waste</option><option value="waste-ns">Waste · no sales</option><option value="waste-be">Waste · over break-even</option><option value="winner">Winner</option><option value="mixed">Mixed</option><option value="need">Needs data</option>
-          </select></label>
+          </select></label></div>
         <button id="ngLegendBtn" class="ghost sta-row2btn" type="button" aria-haspopup="dialog">How Sellora decides</button>
       </div>
       <div id="ngChips" class="sta-fchips hide" role="group" aria-label="Active filters"></div>
@@ -9382,6 +9415,12 @@
           <select id="plxPlace" aria-label="Placement">
             <option value="">Every placement</option><option value="tos">Top of Search</option><option value="ros">Rest of Search</option><option value="pp">Product Page</option><option value="off">Off Amazon</option>
           </select></label>
+        <label class="sta-fld"><span class="sta-lab" title="Enabled campaigns' on-Amazon placements by default: a paused campaign and Off Amazon have no adjustment to change. The figures above count every row.">State</span>
+          <select id="plxState" aria-label="State">
+            <option value="enabled" selected>Enabled · on Amazon</option><option value="paused">Paused campaigns</option><option value="off">Off Amazon</option><option value="">Every state</option>
+          </select></label>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="plcViews"></span></div>
       </div>
       <div id="plcChips" class="sta-fchips hide" role="group" aria-label="Active filters"></div>
       <div id="plcWinNote" class="sta-winnote hide" role="note"></div>
@@ -9444,11 +9483,13 @@
     <div class="card sta-barcard">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
-          <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+          <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
         <div class="sta-fld"><span class="sta-lab" title="The last 7, 14 or 30 days of the uploaded hourly data, ending on its last day">Period</span>
           <div class="seg" id="dpPeriod" role="group" aria-label="Period"></div></div>
         <div class="sta-fld"><span class="sta-lab" title="Observe: look only. Review: save, send to review, apply. Auto: Sellora's hourly job (locked)">Mode</span>
           <div class="seg" id="dpModeSeg" role="group" aria-label="Mode"></div><small id="dpModeNote" class="sta-dash dp-modenote"></small></div>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="dpViews"></span></div>
         <div class="sta-acts">
           <button id="dpDemoBtn" class="ghost" type="button" aria-pressed="false" title="The whole page on made-up figures, to see it without an upload. Nothing is saved or sent while it is on.">Demo data</button>
           <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
@@ -9498,9 +9539,11 @@
     <div class="card sta-barcard">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
-          <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+          <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="igQ" type="search" placeholder="SKU, ASIN, title or campaign" aria-label="Search the products" autocomplete="off"></label>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="igViews"></span></div>
         <div class="sta-acts">
           <button id="igDemoBtn" class="ghost" type="button" aria-pressed="false" title="The page on made-up figures. Nothing is saved, sent or applied while it is on.">Demo data</button>
           <button id="igBulkBtn" class="ghost" type="button" title="Amazon's bulk file for the ticked rows: works today, with no switch">Download bulk file</button>
@@ -9670,17 +9713,24 @@
           <div class="sta-chips rbq-chips" id="rbqSt" role="group" aria-label="Status"></div></div>
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="rbqQ" type="search" placeholder="Shipment, SKU, ASIN, FNSKU or title" aria-label="Search the claims" autocomplete="off"></label>
+        <!-- Stage 5: one filter bar — the parent ASIN and the box picked (rbqFocus) moved here from the table's head. -->
+        <div class="sta-tools rbq-focus" id="rbqFocus"></div>
+        <div class="sta-fld"><span class="sta-lab">More filters</span>
+          <button id="rbqMoreBtn" class="ghost" type="button" aria-expanded="false" aria-controls="rbqMore" title="Case status, reason code, days left, value and products with no unit cost">Case, reason, days left, value…<span id="rbqMoreN" class="sta-n hide">0</span></button></div>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="rbqViews"></span></div>
       </div>
+      <div id="rbqMore" class="toolbar sta-more-f rbq-more hide"></div>
       <div id="rbqSampleNote" class="rb-banner rb-banner-rev hide" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
         <div><b>Sample data</b> — Amazon's reimbursement reports aren't connected yet. The numbers are made up to show the page.</div></div>
       <div id="rbqMsg" class="sta-msg"></div>
     </div>
     <div id="rbqBoxes" class="rb-boxes rbq-boxes"></div>
     <p id="rbqLater" class="rb-later"></p>
+    <div id="rbqSoonPrev" class="card rbq-soonprev hide" aria-live="polite"></div>
     <div class="card sta-tcard" id="rbqCard">
       <div class="sta-thead">
         <div class="tt"><b><span id="rbqTitle">To claim</span> <span class="rb-count" id="rbqN"></span></b><small id="rbqSub"></small></div>
-        <div class="sta-tools" id="rbqFocus"></div>
       </div>
       <div id="rbqBody"><div class="sta-wrap"><table id="rbqTable" class="xl"></table></div></div>
       <div id="rbqFoot" class="sta-more"></div>
@@ -9718,6 +9768,8 @@
           <div class="sta-chips rbq-chips" id="rbshSt" role="group" aria-label="Shipment status"></div></div>
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="rbshQ" type="search" placeholder="Shipment ID, name, SKU, ASIN or FNSKU" aria-label="Search the shipments" autocomplete="off"></label>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="rbshViews"></span></div>
       </div>
       <div id="rbshAsOf" class="rbsh-asof"></div>
       <div id="rbshSampleNote" class="rb-banner rb-banner-rev hide" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
@@ -9826,6 +9878,9 @@
         <button id="tRefresh" class="ghost" title="Pull daily sales from the Orders workbooks and daily ad figures from the Amazon Ads API, for both brands.">Refresh</button>
         <button id="tExport" class="ghost">Export</button><button id="tXl" class="ghost pk-xl" type="button" data-pkxl="trends" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
+      <!-- Stage 5: the Ads pages' seven date ranges, each set as this page's period and "Last N" (placement.js, tRangeBar). -->
+      <div class="toolbar t-rangerow"><span class="sta-lab" title="The same seven ranges on every Ads page; the one picked follows you to the next page this visit">Date range</span>
+        <div class="seg pk-dchips" id="tRangeSeg" role="group" aria-label="Date range"></div></div>
       <div id="tMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
     </div>
 
@@ -14033,7 +14088,8 @@ var TAB_NOW = '';
  * screen opened is one Back / Forward step. TAB_OK(t): may this account open t from the address (set by applyPerms). */
 var TAB_HASH = 'off';
 var TAB_OK = () => false;
-const tabFromHash = () => { try { return decodeURIComponent(String(location.hash || '').slice(1)); } catch (e) { return ''; } };
+// The screen is the part before "?": a page keeps its filters after it (#st?brand=SP&win=7 — page-kit's pkHashSet).
+const tabFromHash = () => { try { return decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]); } catch (e) { return ''; } };
 // Back / Forward (or a typed #tab): open that screen when this account may see it.
 window.addEventListener('hashchange', () => {
   const t = tabFromHash();
@@ -14045,7 +14101,7 @@ window.addEventListener('hashchange', () => {
 // A function, not a const: showTab runs once while the page is still being set up (above).
 function navAnchorHash() {
   let h = '';
-  try { h = decodeURIComponent(String(location.hash || '').slice(1)); } catch (e) { h = ''; }
+  try { h = decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]); } catch (e) { h = ''; }
   return !!h && !TABS.includes(h) && !!document.getElementById(h);
 }
 function showTab(which) {
@@ -14055,7 +14111,7 @@ function showTab(which) {
   TAB_NOW = which;
   if (changed && !navAnchorHash() && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
   // (TAB_HASH is still undefined during the load-time showTab above: only 'replace' / 'push' write the address)
-  if ((TAB_HASH === 'replace' || TAB_HASH === 'push') && location.hash !== '#' + which) history[TAB_HASH === 'push' ? 'pushState' : 'replaceState'](null, '', '#' + which);
+  if ((TAB_HASH === 'replace' || TAB_HASH === 'push') && tabFromHash() !== which) history[TAB_HASH === 'push' ? 'pushState' : 'replaceState'](null, '', '#' + which);
   // --- buttons and panes ---
   TABS.forEach(t => {
     $('tab' + capId(t)).classList.toggle('on', which === t);
@@ -14950,6 +15006,189 @@ function pkWhyKeys(e) {
   if (e.key === 'Escape' && pkWhyClose()) { e.preventDefault(); e.stopPropagation(); }
 }
 
+/* ---------- Stage 5: one date range across the Ads pages, filters in the address, saved views ----------
+ * THE SHARED RANGE: the window the person last picked on an Ads page — Yesterday · 7 · 14 · 30 · 60 days · Last full week ·
+ * 13 weeks — kept for this visit (sessionStorage), so the next Ads page opens on it when it has those days. Every page shows
+ * the same seven chips with its own real days (pkRangeChips); one it cannot show is there, disabled, saying why. A chip
+ * keeps the page's own attribute, so the page's click handler is the one that switches; the kit only records the pick. */
+const PK_RANGES = [['y', 'Yesterday'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['60', '60 days'], ['lw', 'Last full week'], ['13w', '13 weeks']];
+const PK_RANGE_KEY = 'sellora.adsRange';
+const pkRangeOk = k => PK_RANGES.some(r => r[0] === k);
+function pkRangeGet() { try { const v = sessionStorage.getItem(PK_RANGE_KEY); return pkRangeOk(v) ? v : ''; } catch (e) { return ''; } }
+function pkRangeSet(k) { try { if (pkRangeOk(k)) sessionStorage.setItem(PK_RANGE_KEY, k); } catch (e) { /* private mode: this page only */ } }
+const pkRangeName = k => (PK_RANGES.find(r => r[0] === k) || [k, k])[1];
+/* A key's calendar days, to yesterday (today is still coming in): Yesterday; the last 7…60 days; the last full Sunday–Saturday
+ * week; the 13 full weeks before this one. today: YYYY-MM-DD (US Pacific, sdToday) — the browser's date when there is none. */
+function pkRangeDays(k, today) {
+  const t = String(today || (typeof sdToday === 'function' ? sdToday() : new Date().toISOString().slice(0, 10))).slice(0, 10);
+  const add = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const sun = add(t, -new Date(Date.parse(t + 'T00:00:00Z')).getUTCDay());
+  if (k === 'y') return { from: add(t, -1), to: add(t, -1) };
+  if (k === 'lw') return { from: add(sun, -7), to: add(sun, -1) };
+  if (k === '13w') return { from: add(sun, -91), to: add(sun, -1) };
+  const n = Number(k);
+  return n > 0 ? { from: add(t, -n), to: add(t, -1) } : null;
+}
+/* A chip the page cannot show: disabled, its days under it (or soon: "coming soon"), and why in its tip. */
+function pkRangeOff(k, why, soon) {
+  const t = pkRangeName(k), D = pkRangeDays(k), dt = D ? pkWinTxt('calendar', D.from, D.to).replace(/^calendar /, '') : '';
+  return `<button type="button" class="segbtn pk-roff" disabled aria-disabled="true" title="${pkEsc(`${t}${dt ? ' (' + dt + ')' : ''}: ${why || 'not on this page'}`)}">${pkEsc(t)}<small>${pkEsc(soon || dt || 'not on this page')}</small></button>`;
+}
+/* o = { cur: the key on, of: k => { attr: 'data-win="30"', from, to, kind, title } | { off: 'why', soon } }. A chip is
+ * drawn for every key: on the page (its attribute, its days), coming (soon: its small text), or not on this page. */
+function pkRangeChips(o) {
+  return PK_RANGES.map(([k, t]) => {
+    const d = o.of(k) || { off: 'not on this page' };
+    if (d.off) return pkRangeOff(k, d.off, d.soon);
+    const on = o.cur === k;
+    return `<button type="button" class="segbtn${on ? ' on' : ''}${d.cls ? ' ' + d.cls : ''}" ${d.attr} data-pkr="${k}" aria-pressed="${on}"${d.title ? ` title="${pkEsc(d.title)}"` : ''}>${pkEsc(t)}`
+      + `${d.from || d.to ? pkChipDates(d.kind || 'calendar', d.from, d.to) : d.small ? `<small>${pkEsc(d.small)}</small>` : ''}</button>`;
+  }).join('');
+}
+/* A page opening: the shared key, when it differs from the page's own and the page has it (has(k)), is applied (set(k)).
+ * Returns whether it switched. */
+function pkRangeAdopt(cur, has, set) {
+  const k = pkRangeGet();
+  if (!k || k === cur || !has(k)) return false;
+  set(k);
+  return true;
+}
+
+/* FILTERS IN THE ADDRESS: "#st?brand=SP&win=7&q=runner" — the screen is the part before "?" (core/nav.js reads only that),
+ * the page's filters after it, so a link opens the same view. Written with replaceState (no Back step per keystroke), only
+ * while that screen is open; read once when the screen opens. */
+function pkHashGet(tab) {
+  try {
+    const h = String(location.hash || '').slice(1), i = h.indexOf('?');
+    if (i < 0 || decodeURIComponent(h.slice(0, i)) !== tab) return {};
+    return Object.fromEntries(new URLSearchParams(h.slice(i + 1)));
+  } catch (e) { return {}; }
+}
+function pkHashSet(tab, o) {
+  try {
+    if (typeof TAB_NOW !== 'undefined' && TAB_NOW && TAB_NOW !== tab) return;
+    const q = new URLSearchParams(Object.entries(o || {}).filter(([, v]) => v != null && v !== '' && v !== false).map(([k, v]) => [k, String(v)])).toString();
+    const want = '#' + tab + (q ? '?' + q : '');
+    if (location.hash !== want) history.replaceState(history.state, '', location.pathname + location.search + want);
+  } catch (e) { /* no address to write */ }
+}
+
+/* A page's filters held in its own inputs and lists, map = { key: element id }: read as { key: value }, and set back — only
+ * the keys given (an address link), or every key with a blank for the missing ones (reset: a saved view). A list's value
+ * that is not one of its choices is left alone. */
+function pkFormGet(map) {
+  const o = {};
+  Object.entries(map).forEach(([k, id]) => { const el = $(id); if (el) o[k] = String(el.value == null ? '' : el.value); });
+  return o;
+}
+function pkFormSet(map, o, reset) {
+  Object.entries(map).forEach(([k, id]) => {
+    const el = $(id);
+    if (!el || !(k in (o || {}) || reset)) return;
+    const v = String((o || {})[k] == null ? '' : o[k]);
+    if (String(el.tagName || '').toUpperCase() === 'SELECT' && el.options && ![...el.options].some(x => x.value === v)) return;
+    el.value = v;
+  });
+}
+// The keys whose value is not the page's default (the address keeps only those).
+const pkNotDef = (o, def) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== '' && v != null && v !== (def || {})[k]));
+
+/* One page's filters, wired once: o = { form: { key: element id }, get: () → its other keys (state not in an input), set: (o,
+ * reset) → applies those, def: the defaults (left out of the address), views: the id the Views control is drawn in, redraw }.
+ * Returns { get, set, read: the address as the page opens (true when it held filters), write: the address and the Views
+ * control, after each draw }. The page registers as a saved-views page too. */
+function pkFilters(page, o) {
+  const F = {
+    get: () => Object.assign(pkFormGet(o.form || {}), o.get ? o.get() : {}),
+    set: (s, reset) => { s = s || {}; pkFormSet(o.form || {}, s, reset); if (o.set) o.set(s, !!reset); },
+    read: () => { const h = pkHashGet(page); if (!Object.keys(h).length) return false; F.set(h, false); return true; },
+    write: () => {
+      pkHashSet(page, pkNotDef(F.get(), o.def));
+      const el = o.views ? $(o.views) : null;
+      if (el) el.innerHTML = pkViewsHtml(page);
+    },
+  };
+  pkViewPage(page, { get: F.get, set: s => { F.set(s, true); if (o.redraw) o.redraw(); } });
+  return F;
+}
+
+/* Both brands' Download Excel files as one (Stage 5): the sheets of the same name put together, a Brand column first (unless
+ * the sheet has one); counts and money in the totals added up, any other figure kept only when both brands agree; each
+ * brand's sources and notes. */
+function pkSpecMerge(specs) {
+  specs = (specs || []).filter(Boolean);
+  if (specs.length < 2) return specs[0] || null;
+  const S0 = specs[0], names = [...new Set(specs.flatMap(s => (s.sheets || []).map(sh => sh.name)))];
+  const sheets = names.map(n => {
+    const parts = specs.map(s => [s, (s.sheets || []).find(sh => sh.name === n)]).filter(x => x[1]), first = parts[0][1];
+    if (!first.cols) return Object.assign({}, first, { rows: parts.flatMap(([, sh]) => sh.rows || []) });
+    const has = first.cols.some(c => c.h === 'Brand');
+    return Object.assign({}, first, { cols: has ? first.cols : [{ h: 'Brand', t: 'text' }].concat(first.cols),
+      rows: parts.flatMap(([s, sh]) => (has ? sh.rows : sh.rows.map(r => [s.brand].concat(r)))) });
+  });
+  const totals = (S0.totals || []).map(([l, v, t]) => {
+    const all = specs.map(s => ((s.totals || []).find(x => x[0] === l) || [])[1]);
+    return [l, t === 'int' || t === 'money' ? all.reduce((a, x) => a + (Number(x) || 0), 0) : all.every(x => x === v) ? v : null, t];
+  });
+  return Object.assign({}, S0, { brand: specs.map(s => s.brand).join(' + '), sheets, totals,
+    sources: specs.flatMap(s => (s.sources || []).map(([k, v]) => [`${s.brand} · ${k}`, v])), note: specs.map(s => s.note).filter(Boolean).join(' · ') });
+}
+
+/* SAVED VIEWS: up to 10 per page in this browser (localStorage), each a name and the page's filters (the same object as the
+ * address). A page registers pkViewPage(page, { get, set }): get() → its filters, set(o) → applies them and redraws. */
+const PK_VIEWS_MAX = 10;
+const PK_VIEW_PAGES = {};
+const pkViewPage = (page, fns) => { PK_VIEW_PAGES[page] = fns; };
+function pkViewsOf(page) {
+  try { const v = JSON.parse(localStorage.getItem('sellora.views.' + page) || '[]'); return Array.isArray(v) ? v.filter(x => x && x.name && x.s && typeof x.s === 'object') : []; } catch (e) { return []; }
+}
+function pkViewsPut(page, list) { try { localStorage.setItem('sellora.views.' + page, JSON.stringify(list.slice(0, PK_VIEWS_MAX))); return true; } catch (e) { return false; } }
+// Save the page's filters now under a name (the same name replaces); 'full' when ten are saved already.
+function pkViewSave(page, name) {
+  const P = PK_VIEW_PAGES[page];
+  name = String(name || '').trim().slice(0, 40);
+  if (!P || !name) return false;
+  const list = pkViewsOf(page).filter(v => v.name !== name);
+  if (list.length >= PK_VIEWS_MAX) return 'full';
+  list.unshift({ name, s: P.get() });
+  return pkViewsPut(page, list);
+}
+function pkViewApply(page, name) {
+  const P = PK_VIEW_PAGES[page], v = pkViewsOf(page).find(x => x.name === name);
+  if (!P || !v) return false;
+  P.set(v.s);
+  return true;
+}
+const pkViewDel = (page, name) => pkViewsPut(page, pkViewsOf(page).filter(v => v.name !== name));
+// The control: a "Saved views" menu (apply one, or delete one) and "Save view".
+function pkViewsHtml(page) {
+  const list = pkViewsOf(page);
+  return `<span class="pk-views"><select class="pk-viewsel" data-pkview="${pkEsc(page)}" aria-label="Saved views"><option value="">Saved views${list.length ? ` (${list.length})` : ''}</option>`
+    + list.map(v => `<option value="v:${pkEsc(v.name)}">${pkEsc(v.name)}</option>`).join('')
+    + (list.length ? `<optgroup label="Delete">${list.map(v => `<option value="d:${pkEsc(v.name)}">Delete “${pkEsc(v.name)}”</option>`).join('')}</optgroup>` : '')
+    + `</select><button type="button" class="ghost pk-viewsave" data-pkviewsave="${pkEsc(page)}"${list.length >= PK_VIEWS_MAX ? ' disabled title="Ten views saved: delete one first"' : ' title="Keep these filters under a name, in this browser"'}>Save view</button></span>`;
+}
+// The control drawn again in place (after a save or a delete).
+function pkViewsRedraw(page) {
+  try {
+    document.querySelectorAll('.pk-views').forEach(el => { const s = el.querySelector('[data-pkview]'); if (s && s.dataset.pkview === page) el.outerHTML = pkViewsHtml(page); });
+  } catch (e) { /* no page to draw on */ }
+}
+// "Save view": a name (asked; "View 3" when nothing is typed), then the filters on screen kept under it.
+function pkViewSaveAsk(page) {
+  let name = `View ${pkViewsOf(page).length + 1}`;
+  try { const v = window.prompt('Name this view. It keeps the filters on screen, in this browser.', name); if (v === null) return false; name = String(v).trim() || name; } catch (e) { /* no prompt: the default name */ }
+  const r = pkViewSave(page, name);
+  pkMsg(r === 'full' ? 'Ten views are saved on this page: delete one first.' : r ? `Saved the view “${name}”.` : 'Could not save: this browser keeps nothing here.', r !== true);
+  pkViewsRedraw(page);
+  return r;
+}
+// The menu: "v:<name>" applies a view, "d:<name>" deletes it.
+function pkViewPick(page, v) {
+  if (!v) return false;
+  if (v.startsWith('d:')) { pkViewDel(page, v.slice(2)); pkViewsRedraw(page); pkMsg(`Deleted the view “${v.slice(2)}”.`); return true; }
+  return v.startsWith('v:') ? pkViewApply(page, v.slice(2)) : false;
+}
 /* ---------- empty · loading · error ---------- */
 const pkEmpty =(text, fix) => `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`;
 const pkLoading = text => `<div class="pk-state pk-loading" role="status" aria-busy="true"><span class="pk-spin" aria-hidden="true"></span>${pkEsc(text || 'Loading…')}</div>`;
@@ -15787,6 +16026,10 @@ function pkExportRun(page) {
 function pkClick(e) {
   const t = e.target && e.target.closest ? e.target : null;
   if (!t) return;
+  const rg = t.closest('[data-pkr]');
+  if (rg && !rg.disabled) pkRangeSet(rg.dataset.pkr);   // the page's own handler switches; the kit keeps the pick for the next page
+  const vs = t.closest('[data-pkviewsave]');
+  if (vs) { pkViewSaveAsk(vs.dataset.pkviewsave); return; }
   const cp = t.closest('[data-pkcopy]');
   if (cp) {
     e.preventDefault();
@@ -15811,6 +16054,7 @@ function pkClick(e) {
 function pkChange(e) {
   const t = e.target;
   if (!t || !t.dataset) return;
+  if (t.dataset.pkview) { pkViewPick(t.dataset.pkview, t.value); t.value = ''; return; }
   const id = t.dataset.pkid, rows = id ? PK.where[id] || [] : null;
   if (!id) return;
   if (t.dataset.pkown != null) { const R = PK_REC[id], c = R && R.own[Number(t.dataset.pkown)]; if (c) c.on = !!t.checked; document.querySelectorAll(`[data-pkown="${t.dataset.pkown}"][data-pkid="${id}"]`).forEach(x => { x.checked = !!t.checked; }); }
@@ -18306,7 +18550,7 @@ function renderReimb() {
   rbCard('rbWeekBody', () => rbDrawWeek(items));
   rbCard('rbChartBody', () => rbDrawChart(today));
   rbCard('rbLostBody', () => rbDrawLost(today));
-  rbCard('rbWeekGo', () => { $('rbWeekGo').innerHTML = `<button type="button" class="sta-linkbtn rb-golink" data-rbgo="1">See all in To Claim →</button>`; });
+  rbCard('rbWeekGo', () => { $('rbWeekGo').innerHTML = `<button type="button" class="sta-linkbtn rb-golink" data-rbgo="1" title="To Claim has every filter: case status, reason code, days left, value…">See all in To Claim →</button>`; });
 }
 // The bar: the chosen brand and period, the data's day, Sample data.
 function rbDrawBar() {
@@ -19156,7 +19400,7 @@ $('rbArch').addEventListener('change', () => { RBS.arch = $('rbArch').checked; r
 // "Download Excel" (index.html: data-pkxl="reimb", beside Export): the page kit runs rbXlSpec when it is clicked.
 if (typeof pkExportReg === 'function') pkExportReg('reimb', rbXlSpec);
 $('rbFoot').addEventListener('click', e => { if (e.target.closest('[data-rball]')) { RBS.all = !RBS.all; rbRedraw(); } });
-$('rbWeekGo').addEventListener('click', e => { if (e.target.closest('[data-rbgo]') && typeof rbqGo === 'function') rbqGo({ brand: RBS.brand, focus: '' }); });
+$('rbWeekGo').addEventListener('click', e => { if (e.target.closest('[data-rbgo]') && typeof rbqGo === 'function') rbqGo({ brand: RBS.brand, focus: '', type: RBS.type, par: RBS.par }); });
 $('rbTable').addEventListener('click', e => {
   const o = e.target.closest('[data-rbopen]'), a = e.target.closest('[data-rbarch]'), r = e.target.closest('[data-rbrestore]');
   if (o) { const why = rbOpen(o.dataset.rbopen); if (why) { RB_NOTE = `<span class="sta-bad">${rbEsc(why)}</span>`; renderReimb(); } }
@@ -19272,7 +19516,33 @@ $('rbArchOk').addEventListener('click', rbArchDo);
  * Main functions: ensureRbclaim, renderRbclaim, rbqRows, rbqGo, rbqTick, rbqCsv, rbqXlSpec. */
 
 // par: the Parent ASIN filter ('' = all; drawn in the table's head, beside the box filter).
-const RBQ = { brand: 'ALL', type: 'inbound', st: 'claim', expired: false, arch: false, q: '', focus: '', shown: 50, sel: [], open: new Set(), why: '', par: '' };
+const RBQ = { brand: 'ALL', type: 'inbound', st: 'claim', expired: false, arch: false, q: '', focus: '', shown: 50, sel: [], open: new Set(), why: '', par: '',
+  mf: { cs: '', rc: '', dlo: '', dhi: '', minv: '', nocost: '' } };
+// Stage 5's More filters: the case record's status ('draft' = proof saved, no case yet), the ledger's reason code (lost and
+// damaged), days left from–to, a minimum value, and only the rows with units that have no unit cost.
+const RBQ_MF_DEF = { cs: '', rc: '', dlo: '', dhi: '', minv: '', nocost: '' };
+const RBQ_CS = [['none', 'No case yet'], ['draft', 'Proof saved, no case'], ['in_case', 'In a case'], ['paid', 'Paid']];
+const rbqCaseSt = i => (!i.rec || !i.rec.status ? 'none' : i.rec.status);
+const rbqNum = v => (v === '' || v == null || !isFinite(Number(v)) ? null : Number(v));
+function rbqMfPass(M) {
+  M = M || {};
+  const lo = rbqNum(M.dlo), hi = rbqNum(M.dhi), mv = rbqNum(M.minv);
+  if (!M.cs && !M.rc && lo == null && hi == null && mv == null && !M.nocost) return null;
+  return i => (!M.cs || rbqCaseSt(i) === M.cs) && (!M.rc || String(i.code || '') === M.rc)
+    && (lo == null || (i.daysLeft != null && i.daysLeft >= lo)) && (hi == null || (i.daysLeft != null && i.daysLeft <= hi))
+    && (mv == null || (i.value != null && i.value >= mv)) && (!M.nocost || i.noCostUnits > 0);
+}
+// The More filters as words: [label, value] (the chips' count, Download Excel's filters).
+function rbqMfTxt(M) {
+  M = M || {};
+  const out = [], lo = rbqNum(M.dlo), hi = rbqNum(M.dhi), mv = rbqNum(M.minv);
+  if (M.cs) out.push(['Case', (RBQ_CS.find(c => c[0] === M.cs) || [M.cs, M.cs])[1]]);
+  if (M.rc) out.push(['Reason code', M.rc]);
+  if (lo != null || hi != null) out.push(['Days left', lo != null && hi != null ? `${lo}–${hi}` : lo != null ? `${lo} or more` : `${hi} or fewer`]);
+  if (mv != null) out.push(['Value at least', rbFmt(mv)]);
+  if (M.nocost) out.push(['No unit cost', 'only']);
+  return out;
+}
 const RBQ_PREFS = 'rbClaimPrefs';
 const RBQ_STEP = 50;          // rows before "Show more", and how many more each time
 let RBQ_ITEMS = [];           // the items of the last draw (ticks are checked against them)
@@ -19298,6 +19568,7 @@ function rbqPrefsSave() {
 
 /* ---------- loading: the same data and case records as Overview ---------- */
 async function ensureRbclaim() {
+  if (typeof RBQ_F !== 'undefined' && RBQ_F) RBQ_F.read();
   if (!RBD) {
     renderRbclaim();
     try { await rbLoadAll(); } catch (e) { RB_ERR = String((e && e.message) || e); }
@@ -19319,7 +19590,7 @@ const rbqAsins = i => (i.type === 'inbound' ? (i.allSkus || i.skus || []).map(x 
 // value), Wait (the soonest to open), Expired, Archived. The search also finds a row by its parent ASIN (any case); par: the
 // Parent ASIN filter.
 function rbqRows(items, o) {
-  o = Object.assign({ brand: RBQ.brand, type: RBQ.type, st: RBQ.st, expired: RBQ.expired, arch: RBQ.arch, focus: RBQ.focus, q: RBQ.q, par: RBQ.par }, o || {});
+  o = Object.assign({ brand: RBQ.brand, type: RBQ.type, st: RBQ.st, expired: RBQ.expired, arch: RBQ.arch, focus: RBQ.focus, q: RBQ.q, par: RBQ.par, mf: RBQ.mf }, o || {});
   const rank = { claim: 0, wait: 1, expired: 2, archived: 3 };
   const q = String(o.q || '').trim().toLowerCase();
   let list = items.filter(i => i.type === o.type && (o.brand === 'ALL' || !o.brand || i.brand === o.brand)
@@ -19328,6 +19599,8 @@ function rbqRows(items, o) {
   if (o.focus === 'proof') list = list.filter(i => i.needsProof);
   if (q) list = list.filter(i => rbqHay(i).includes(q) || rbAsinHit(i, q, rbqAsins));
   if (o.par) list = list.filter(i => rbAsinHit(i, o.par));
+  const mf = rbqMfPass(o.mf);
+  if (mf) list = list.filter(mf);
   const val = i => (i.value == null ? -1 : i.value);
   return list.sort((a, z) => (rank[a.status] - rank[z.status])
     || (a.status === 'claim' ? a.daysLeft - z.daysLeft : 0)
@@ -19351,6 +19624,7 @@ function renderRbclaim() {
   if (!RBD) {
     $('rbqTypes').innerHTML = '';
     $('rbqSt').innerHTML = '';
+    rbqDrawSoon();
     if (RB_ERR) {
       $('rbqMsg').innerHTML = `<span class="sta-bad">✗ The reimbursement data could not be read: ${rbEsc(RB_ERR)}</span> <button type="button" class="sta-btn sm" data-rbqretry="1">Try again</button>`;
       $('rbqBoxes').innerHTML = '';
@@ -19371,7 +19645,29 @@ function renderRbclaim() {
   rbCard('rbqLater', () => rbqDrawLater(items));
   rbCard('rbqTypes', () => rbqDrawChips(items));
   rbCard('rbqBody', () => rbqDrawTable(items));
+  rbCard('rbqMore', () => rbqDrawMore(items));
   rbCard('rbqSel', () => rbqDrawSel());
+  if (RBQ_F) { RBQ_F.write(); }
+}
+// The More filters row (Stage 5): case status, the reason codes of this type's rows, days left from–to, minimum value, no unit
+// cost. A reason code picked stays listed while no row has it, so it can be cleared.
+function rbqDrawMore(items) {
+  const M = RBQ.mf, codes = new Set(rbqMine(items).filter(i => i.type === RBQ.type && i.code).map(i => String(i.code)));
+  if (M.rc) codes.add(M.rc);
+  const sel = (attr, label, list, cur, all) => `<label class="sta-fld"><span class="sta-lab">${label}</span><select data-rbqmf="${attr}" aria-label="${rbEsc(label)}"><option value="">${all}</option>`
+    + list.map(([k, t]) => `<option value="${rbEsc(k)}"${k === cur ? ' selected' : ''}>${rbEsc(t)}</option>`).join('') + '</select></label>';
+  const num = (attr, ph, label) => `<input type="number" min="0" step="1" data-rbqmf="${attr}" value="${rbEsc(M[attr])}" placeholder="${ph}" aria-label="${rbEsc(label)}">`;
+  const noCodes = RBQ.type !== 'lost' && RBQ.type !== 'damaged';
+  $('rbqMore').innerHTML = sel('cs', 'Case', RBQ_CS, M.cs, 'Any case status')
+    + (noCodes ? '<label class="sta-fld" title="Reason codes are the Inventory Ledger\'s: lost and damaged rows"><span class="sta-lab">Reason code</span><select disabled aria-label="Reason code"><option>Lost and damaged only</option></select></label>'
+      : sel('rc', 'Reason code', [...codes].sort().map(c => [c, c]), M.rc, 'Any reason code'))
+    + `<div class="sta-fld"><span class="sta-lab">Days left</span><span class="rbq-range">${num('dlo', 'from', 'Days left from')} – ${num('dhi', 'to', 'Days left to')}</span></div>`
+    + `<label class="sta-fld"><span class="sta-lab">Value at least ($)</span>${num('minv', '$ 0', 'Minimum value')}</label>`
+    + `<label class="ig-tog rbq-nocost"><input type="checkbox" class="sta-cb" data-rbqmf="nocost"${M.nocost ? ' checked' : ''}> <span>No unit cost only</span></label>`
+    + '<button type="button" class="sta-linkbtn" data-rbqmfclear="1">Clear these</button>';
+  const n = rbqMfTxt(M).length;
+  $('rbqMoreN').textContent = n;
+  $('rbqMoreN').classList.toggle('hide', !n);
 }
 function rbqDrawBar() {
   $('rbqBrand').value = RBQ.brand;
@@ -19439,8 +19735,13 @@ function rbqDrawChips(items) {
   const cnt = t => rbqRows(items, { type: t, focus: RBQ.focus === 'proof' && t !== 'inbound' ? '' : RBQ.focus }).length;
   $('rbqTypes').innerHTML = RB.CLAIM_TYPES.map(t => chip(`data-qtype="${t}" style="--d:var(${RB.TYPES[t].c})"`, RBQ.type === t, rbEsc(RBQ_CHIP[t]), cnt(t), 'rb-tc')).join('')
     + '<span class="rb-sep" aria-hidden="true"></span>'
-    + RB.COMING.map(t => chip(`data-qsoon="${t}" style="--d:var(${RB.TYPES[t].c})"`, false, `${rbEsc(RBQ_CHIP[t])}<small>coming soon</small>`, null, 'rb-tc rbq-soon',
-      ` disabled aria-disabled="true" title="${rbEsc(`Coming soon: needs Amazon's ${RBQ_SOON[t]}`)}"`)).join('');
+    + RB.COMING.map(t => (RBD && RBD.sample
+      // Stage 5: with Demo data on, a coming type opens a preview of its list (made-up rows, counted nowhere).
+      ? chip(`data-qsoon="${t}" style="--d:var(${RB.TYPES[t].c})"`, RBQ_SOONP === t, `${rbEsc(RBQ_CHIP[t])}<small>demo preview</small>`, null, 'rb-tc rbq-soon',
+        ` title="${rbEsc(`Coming soon: needs Amazon's ${RBQ_SOON[t]}. Demo data: see how the list will look`)}"`)
+      : chip(`data-qsoon="${t}" style="--d:var(${RB.TYPES[t].c})"`, false, `${rbEsc(RBQ_CHIP[t])}<small>coming soon</small>`, null, 'rb-tc rbq-soon',
+        ` disabled aria-disabled="true" title="${rbEsc(`Coming soon: needs Amazon's ${RBQ_SOON[t]}`)}"`))).join('');
+  rbqDrawSoon();
   const base = { focus: '', st: 'claim', expired: false, arch: false };
   const n = o => rbqRows(items, Object.assign({}, base, o)).length;
   $('rbqSt').innerHTML = chip('data-qst="claim"', RBQ.st === 'claim', 'Claim now', n({}), 'rbq-st')
@@ -19448,6 +19749,31 @@ function rbqDrawChips(items) {
     + '<span class="rb-sep" aria-hidden="true"></span>'
     + chip('data-qexp="1"', RBQ.expired, 'Show expired', rbqRows(items, { st: '', expired: true, arch: false, focus: '' }).length, 'rb-tc rb-tc-exp')
     + chip('data-qarch="1"', RBQ.arch, 'Show archived', rbqRows(items, { st: '', expired: false, arch: true, focus: '' }).length, 'rbq-st');
+}
+
+// The coming types' preview (Demo data only): what the list will hold once Amazon's reports are read. Made-up rows, fixed
+// (no randomness), counted in no box, total or download. Real data, or the chip clicked again: gone.
+let RBQ_SOONP = '';
+const RBQ_SOON_DEMO = {
+  removal: { h: ['Removal order', 'SKU', 'Units asked back', 'Units returned', 'Missing', 'Value', 'Days left'],
+    rows: [['DEMO-RMV-101', 'DEMO-TC-01', 12, 9, 3, 41.85, 44], ['DEMO-RMV-102', 'DEMO-NP-04', 30, 30, 0, 0, 51], ['DEMO-RMV-103', 'DEMO-RN-03', 8, 5, 3, 26.4, 9]] },
+  disposal: { h: ['Disposal order', 'SKU', 'Units disposed', 'Units we asked for', 'Disposed without asking', 'Value', 'Days left'],
+    rows: [['DEMO-DSP-201', 'DEMO-PC-05', 6, 0, 6, 52.2, 38], ['DEMO-DSP-202', 'DEMO-TC-07', 4, 4, 0, 0, 60]] },
+  returns: { h: ['Order', 'SKU', 'Refunded', 'Returned to stock', 'Not returned (45 days)', 'Value', 'Days left'],
+    rows: [['DEMO-111-0001', 'DEMO-TC-02', 1, 0, 1, 18.6, 12], ['DEMO-111-0002', 'DEMO-RN-08', 2, 2, 0, 0, 33], ['DEMO-111-0003', 'DEMO-PC-06', 1, 0, 1, 14.9, 27]] },
+};
+function rbqDrawSoon() {
+  const el = $('rbqSoonPrev');
+  if (!el) return;
+  if (!(RBD && RBD.sample) || !RBQ_SOON_DEMO[RBQ_SOONP]) { RBQ_SOONP = ''; el.classList.add('hide'); el.innerHTML = ''; return; }
+  const D = RBQ_SOON_DEMO[RBQ_SOONP], num = i => i >= 2;
+  const cell = (v, i) => `<td${num(i) ? ' class="num"' : ''}>${i === 5 ? (v ? rbEsc(rbFmt(v)) : '—') : rbEsc(String(v))}</td>`;
+  el.classList.remove('hide');
+  el.innerHTML = `<div class="sta-thead"><div class="tt"><b>${rbEsc(RBQ_CHIP[RBQ_SOONP])} · demo preview</b>`
+    + `<small>Amazon's ${rbEsc(RBQ_SOON[RBQ_SOONP])} are not read yet. This is how the list will look once they are: made-up rows, counted in no box, total or download.</small></div>`
+    + '<button type="button" class="sta-linkbtn" data-qsoonx="1">Close</button></div>'
+    + `<div class="sta-wrap"><table class="xl rbq-soont"><thead><tr>${D.h.map((h, i) => `<th${num(i) ? ' class="num"' : ''}>${rbEsc(h)}</th>`).join('')}</tr></thead>`
+    + `<tbody>${D.rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- the table, by type ---------- */
@@ -19605,14 +19931,17 @@ function rbqCaseMade(keys) {
 }
 
 /* ---------- from Overview: its boxes and "See all in To Claim" ---------- */
-// o: { brand, focus ('' | 'exp') }. Opens To Claim on Claim now with that filter, on a type that has rows for it.
+// o: { brand, focus ('' | 'exp'), type, par }. Opens To Claim on Claim now with that filter, on a type that has rows for it.
+// Stage 5: Overview's "Do this week" hands over its type and parent ASIN, so the list goes on where the filters live.
 function rbqGo(o) {
   o = o || {};
   if (o.brand in RB_BRANDS) RBQ.brand = o.brand;
+  if (RB.CLAIM_TYPES.includes(o.type)) RBQ.type = o.type;
   RBQ.focus = o.focus || '';
   RBQ.st = 'claim';
   RBQ.q = '';
-  RBQ.par = '';
+  RBQ.par = String(o.par || '');
+  RBQ.mf = Object.assign({}, RBQ_MF_DEF);
   RBQ.shown = RBQ_STEP;
   RBQ.sel = [];
   RBQ.why = '';
@@ -19667,7 +19996,7 @@ function rbqXlSpec() {
     page: 'Reimbursement · To Claim', brand: rbXlBrand(RBQ.brand), to: rbIso(today), demo: !!RBD.sample,
     winNote: 'as of today: every claim still open, and its deadline counted from this day', sources: rbXlSources(RBQ.brand),
     filters: [['Type', RBQ_TITLE[RBQ.type]], ['Status', RBQ.st === 'wait' ? 'Wait' : 'Claim now'], ['Expired', RBQ.expired ? 'shown' : ''], ['Archived', RBQ.arch ? 'shown' : ''],
-      ['Box', RBQ.focus ? RBQ_FOCUS[RBQ.focus] : ''], ['Search', String(RBQ.q || '').trim()], ['Parent ASIN', RBQ.par]],
+      ['Box', RBQ.focus ? RBQ_FOCUS[RBQ.focus] : ''], ['Search', String(RBQ.q || '').trim()], ['Parent ASIN', RBQ.par]].concat(rbqMfTxt(RBQ.mf)),
     totals: [['Can claim now $', sumV(claim), 'money'], ['Can claim now · items', claim.length, 'int'], ['Can claim now · units', sumU(claim), 'int'],
       [`Expiring in ${RB.EXPIRING} days $`, sumV(exp), 'money'], [`Expiring in ${RB.EXPIRING} days · items`, exp.length, 'int'],
       ['Waiting on Amazon $', sumV(wait), 'money'], ['Waiting on Amazon · items', wait.length, 'int'],
@@ -19682,10 +20011,45 @@ function rbqXlSpec() {
 
 /* ---------- wiring ---------- */
 const rbqRedraw = () => renderRbclaim();
+// Stage 5: the More filters (shown or not; a change redraws from the first 50 rows), the address ("#rbclaim?type=lost&rc=E")
+// and the saved views.
+$('rbqMoreBtn').addEventListener('click', () => { const open = $('rbqMore').classList.toggle('hide'); $('rbqMoreBtn').setAttribute('aria-expanded', String(!open)); });
+$('rbqMore').addEventListener('change', e => {
+  const t = e.target.closest('[data-rbqmf]');
+  if (!t) return;
+  const k = t.dataset.rbqmf;
+  RBQ.mf = Object.assign({}, RBQ.mf, { [k]: k === 'nocost' ? (t.checked ? '1' : '') : String(t.value == null ? '' : t.value).trim() });
+  rbqReset();
+  rbqRedraw();
+});
+$('rbqMore').addEventListener('click', e => { if (e.target.closest('[data-rbqmfclear]')) { RBQ.mf = Object.assign({}, RBQ_MF_DEF); rbqReset(); rbqRedraw(); } });
+const RBQ_F = (typeof pkFilters === 'function') ? pkFilters('rbclaim', {
+  get: () => Object.assign({ brand: RBQ.brand, type: RBQ.type, st: RBQ.st, expired: RBQ.expired ? '1' : '', arch: RBQ.arch ? '1' : '', q: RBQ.q, focus: RBQ.focus, par: RBQ.par }, RBQ.mf),
+  set: (o, reset) => {
+    const has = k => k in o || reset;
+    if (has('brand')) RBQ.brand = o.brand in RB_BRANDS ? o.brand : 'ALL';
+    if (RB.CLAIM_TYPES.includes(o.type)) RBQ.type = o.type;
+    if (o.st === 'claim' || o.st === 'wait') RBQ.st = o.st; else if (reset) RBQ.st = 'claim';
+    if (has('expired')) RBQ.expired = o.expired === '1';
+    if (has('arch')) RBQ.arch = o.arch === '1';
+    if (has('q')) RBQ.q = String(o.q || '');
+    if (has('focus')) RBQ.focus = o.focus in RBQ_FOCUS ? o.focus : '';
+    if (has('par')) RBQ.par = String(o.par || '').toUpperCase();
+    const mf = Object.assign({}, reset ? RBQ_MF_DEF : RBQ.mf);
+    Object.keys(RBQ_MF_DEF).forEach(k => { if (k in o) mf[k] = String(o[k] == null ? '' : o[k]); });
+    RBQ.mf = mf;
+    if (rbqMfTxt(mf).length) { $('rbqMore').classList.remove('hide'); $('rbqMoreBtn').setAttribute('aria-expanded', 'true'); }
+    rbqReset();
+  },
+  def: { brand: 'ALL', type: 'inbound', st: 'claim' },
+  views: 'rbqViews', redraw: rbqRedraw,
+}) : null;
 // A new view: back to the first 50 rows, no ticks carried over (a case is one brand, one type).
 const rbqReset = () => { RBQ.shown = RBQ_STEP; RBQ.sel = []; RBQ.why = ''; RBQ.open = new Set(); };
 $('rbqBrand').addEventListener('change', () => { RBQ.brand = $('rbqBrand').value in RB_BRANDS ? $('rbqBrand').value : 'ALL'; rbqReset(); rbqPrefsSave(); rbqRedraw(); });
 $('rbqTypes').addEventListener('click', e => {
+  const p = e.target.closest('[data-qsoon]');
+  if (p && !p.disabled) { RBQ_SOONP = RBQ_SOONP === p.dataset.qsoon ? '' : p.dataset.qsoon; rbCard('rbqTypes', () => rbqDrawChips(RBQ_ITEMS)); return; }
   const b = e.target.closest('[data-qtype]');
   if (!b || b.dataset.qtype === RBQ.type) return;
   RBQ.type = b.dataset.qtype;
@@ -19748,6 +20112,7 @@ $('rbqSel').addEventListener('click', e => {
   if (e.target.closest('[data-rbqclear]')) { RBQ.sel = []; RBQ.why = ''; rbqRedraw(); return; }
   if (e.target.closest('[data-rbqmake]')) { const why = rbOpen(RBQ.sel); RBQ.why = why ? `Not one case: ${why}.` : ''; rbqDrawSel(); }
 });
+$('rbqSoonPrev').addEventListener('click', e => { if (e.target.closest('[data-qsoonx]')) { RBQ_SOONP = ''; rbCard('rbqTypes', () => rbqDrawChips(RBQ_ITEMS)); } });
 $('rbqMsg').addEventListener('click', e => { if (e.target.closest('[data-rbqretry]')) { RB_ERR = ''; ensureRbclaim(); } });
 $('rbqUpBtn').addEventListener('click', () => rbUpOpen(RBQ.brand));
 $('rbqLegendBtn').addEventListener('click', () => { $('rbLegendBody').innerHTML = rbLegendHtml(); $('rbLegend').classList.remove('hide'); });
@@ -19809,10 +20174,14 @@ const RBSH_FOLLOW = 7;      // days with no answer from Amazon before "follow up
 const RBSH_OLD = 7;         // shipment contents uploaded, or a ledger ending, more than this many days ago: red in the bar
 const RBSH_MAX_FILE = 15 * 1024 * 1024;   // one invoice or proof file, at most (this browser keeps it)
 const RBSH_PERIODS = ['3', '6', '12'];
-// Amazon's shipment statuses, in the four groups the status filter shows.
-const RBSH_GROUPS = [['working', 'Working', ['WORKING']], ['shipped', 'Shipped', ['SHIPPED', 'IN_TRANSIT', 'DELIVERED']],
+// Amazon's shipment statuses, in the three groups the status filter shows. Stage 5: Working and Shipped are one "In progress"
+// (nothing to claim before Amazon receives); the row still says Amazon's own status, coloured as before.
+const RBSH_GROUPS = [['progress', 'In progress', ['WORKING', 'SHIPPED', 'IN_TRANSIT', 'DELIVERED']],
   ['receiving', 'Receiving', ['CHECKED_IN', 'RECEIVING']], ['closed', 'Closed', ['CLOSED']]];
-const RBSH_GROUP_CLS = { working: 'rb-st-wait', shipped: 'rb-st-case', receiving: 'rb-d-rev', closed: 'rb-st-paid', '': 'rb-st-archived' };
+const RBSH_GROUP_CLS = { progress: 'rb-st-case', receiving: 'rb-d-rev', closed: 'rb-st-paid', '': 'rb-st-archived' };
+const rbshCls = sh => (sh.status === 'WORKING' ? 'rb-st-wait' : RBSH_GROUP_CLS[sh.group]);
+// A choice kept from before Stage 5 ("working", "shipped") reads as In progress.
+const rbshStKeys = l => [...new Set((l || []).map(k => (k === 'working' || k === 'shipped' ? 'progress' : k)))].filter(k => RBSH_GROUPS.some(g => g[0] === k));
 // A case's stages: words, look, and the status To Claim and Overview read.
 const RBSH_STAGE = {
   none: { t: 'No case', cls: 'rb-st-archived' },
@@ -19845,7 +20214,7 @@ let RBSH_DR = null;   // the open drawer: { key, n, ticks, inv, pods, carrier, t
     const p = JSON.parse(localStorage.getItem(RBSH_PREFS) || '{}') || {};
     if (p.brand in RB_BRANDS) RBSH.brand = p.brand;
     if (RBSH_PERIODS.includes(p.period)) RBSH.period = p.period;
-    if (Array.isArray(p.st)) RBSH.st = p.st.filter(k => RBSH_GROUPS.some(g => g[0] === k));
+    if (Array.isArray(p.st)) RBSH.st = rbshStKeys(p.st);
   } catch (e) { /* the defaults */ }
 })();
 function rbshPrefsSave() {
@@ -19854,6 +20223,7 @@ function rbshPrefsSave() {
 
 /* ---------- loading: the same data and case records as Overview and To Claim ---------- */
 async function ensureReimbShip() {
+  if (RBSH_F) RBSH_F.read();
   if (!RBD) {
     renderReimbShip();
     try { await rbLoadAll(); } catch (e) { RB_ERR = String((e && e.message) || e); }
@@ -20158,6 +20528,7 @@ const rbshCanGo = (from, to) => (RBSH_NEXT[from] || []).includes(to);
 function renderReimbShip() {
   if (!$('paneReimbShip') || $('paneReimbShip').classList.contains('hide')) return;
   rbCard('rbshBarInfo', rbshDrawBar);
+  if (RBSH_F) RBSH_F.write();
   if (!RBD) {
     if (RB_ERR) {
       $('rbshMsg').innerHTML = `<span class="sta-bad">✗ The reimbursement data could not be read: ${rbEsc(RB_ERR)}</span> <button type="button" class="sta-btn sm" data-rbshretry="1">Try again</button>`;
@@ -20343,7 +20714,7 @@ function rbshRowHtml(sh) {
   const row = `<tr class="rb-row rbsh-row" data-rbshrow="${rbEsc(sh.key)}">
     <td class="rbq-ck"><button type="button" class="rbq-tog" data-rbshopen="${rbEsc(sh.key)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} the SKUs of ${rbEsc(sh.id)}">${open ? '▾' : '▸'}</button></td>
     <td class="rb-item"><div class="sta-term">${rbEsc(sh.id)}${brand}</div><small class="sta-s">${rbEsc(sh.name)}</small></td>
-    <td><span class="rb-st ${RBSH_GROUP_CLS[sh.group]}">${rbEsc(sh.status ? sh.status.toLowerCase().replace(/_/g, ' ') : 'not known')}</span></td>
+    <td><span class="rb-st ${rbshCls(sh)}">${rbEsc(sh.status ? sh.status.toLowerCase().replace(/_/g, ' ') : 'not known')}</span></td>
     <td>${rbshDay(sh.created)}</td><td>${cl}</td><td class="num">${staInt(sh.skus.length)}</td>
     <td class="num">${staInt(sh.shipped)}</td><td class="num">${staInt(sh.received)}${sh.unknown ? `<div class="rb-tags"><span class="rb-tag">${staInt(sh.unknown)} not known</span></div>` : ''}</td>
     <td class="num">${rbshDiffHtml(sh.short, sh.over, sh.skus.length > sh.unknown)}</td><td class="num">${val}</td>
@@ -20455,7 +20826,7 @@ function rbshDrDraw() {
   const { sh, parts, part, rec, stage } = c, st = RBSH_DR, I = rbshDrItems(c);
   const fig = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
   $('rbshDrTitle').textContent = `${sh.id}${parts.length > 1 ? ` · case ${part.n} of ${parts.length}` : ''}`;
-  $('rbshDrSub').innerHTML = `${rbEsc(RB_BRANDS[sh.brand])} · ${rbEsc(sh.name)} · <span class="rb-st ${RBSH_GROUP_CLS[sh.group]}">${rbEsc(sh.status ? sh.status.toLowerCase().replace(/_/g, ' ') : 'status not known')}</span> ${rbshStagePill(stage)}`;
+  $('rbshDrSub').innerHTML = `${rbEsc(RB_BRANDS[sh.brand])} · ${rbEsc(sh.name)} · <span class="rb-st ${rbshCls(sh)}">${rbEsc(sh.status ? sh.status.toLowerCase().replace(/_/g, ' ') : 'status not known')}</span> ${rbshStagePill(stage)}`;
   // a) the shipment: dates, FC, the deadline, carrier and tracking.
   const head = `<section class="rbsh-sec">${parts.length > 1 ? `<div class="seg rbsh-parts" role="group" aria-label="The cases of this shipment">${parts.map(p => `<button type="button" class="segbtn${p.n === part.n ? ' on' : ''}" data-rbshpart="${p.n}" aria-pressed="${p.n === part.n}">Case ${p.n} · ${rbEsc((RBSH_STAGE[p.rec ? rbshStageOf(p.rec) : 'none'].short) || RBSH_STAGE[p.rec ? rbshStageOf(p.rec) : 'none'].t)}</button>`).join('')}</div>` : ''}`
     + `<div class="sta-figs rb-figs">${fig('Created', rbshDay(sh.created))}${fig(sh.delivered != null ? 'Delivered' : 'Closed', rbshDay(sh.delivered != null ? sh.delivered : sh.closed))}`
@@ -20817,6 +21188,20 @@ function rbshXlSpec() {
 
 /* ---------- wiring ---------- */
 const rbshRedraw = () => renderReimbShip();
+// Stage 5: the filters in the address ("#reimbShip?period=12&st=closed") and as saved views.
+const RBSH_F = (typeof pkFilters === 'function') ? pkFilters('reimbShip', {
+  get: () => ({ brand: RBSH.brand, period: RBSH.period, st: RBSH.st.join(','), q: RBSH.q, par: RBSH.par, find: RBSH.find ? '1' : '' }),
+  set: (o, reset) => {
+    if ('brand' in o || reset) RBSH.brand = o.brand in RB_BRANDS ? o.brand : 'ALL';
+    if ('period' in o || reset) RBSH.period = RBSH_PERIODS.includes(o.period) ? o.period : '6';
+    if ('st' in o || reset) RBSH.st = rbshStKeys(String(o.st || '').split(',').filter(Boolean));
+    if ('q' in o || reset) RBSH.q = String(o.q || '');
+    if ('par' in o || reset) RBSH.par = String(o.par || '').toUpperCase();
+    if ('find' in o || reset) RBSH.find = o.find === '1';
+    RBSH.shown = RBSH_STEP;
+  },
+  def: { brand: 'ALL', period: '6' }, views: 'rbshViews', redraw: rbshRedraw,
+}) : null;
 $('rbshBrand').addEventListener('change', () => { RBSH.brand = $('rbshBrand').value in RB_BRANDS ? $('rbshBrand').value : 'ALL'; RBSH.shown = RBSH_STEP; rbshPrefsSave(); rbshRedraw(); });
 $('rbshPeriod').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; RBSH.period = b.dataset.p; RBSH.shown = RBSH_STEP; rbshPrefsSave(); rbshRedraw(); });
 $('rbshSt').addEventListener('click', e => {
@@ -57529,13 +57914,40 @@ async function staSetSave(b, data) {
 // Called when the tab opens: the caches, the optional caches, stock / sales / costs, the review list and the lists, all at
 // the same time; then draw; then the product titles in the background (they name ASINs and find product words). A read that
 // fails is tried again by itself (staLoadSure); the screen says which try it is on, then the error with "Try again".
+// Stage 5: the page's filters as one object (the address "#st?…" and a saved view hold it), and set back from one.
+const ST_FORM = { brand: 'stBrand', q: 'stFilter', minsp: 'stMinSpend', mt: 'stFMt', ct: 'stFCt', v: 'stFV', tag: 'stFTag',
+  mini: 'stFMinI', alo: 'stFAcosLo', ahi: 'stFAcosHi', chg: 'stFChg' };
+const STA_ST_DEF = { brand: 'ALL', win: '30', view: 'all', sub: 'term' };
+const staStGet = () => Object.assign(adsKit(() => pkFormGet(ST_FORM)) || {}, { win: STA_WIN, view: ST_VIEW, sub: ST_SUB, act: ST_ACT });
+function staStSet(o, reset) {
+  o = o || {};
+  adsKit(() => pkFormSet(ST_FORM, o, reset));
+  if (STA_WINS.some(w => w.k === o.win)) {
+    STA_WIN = o.win;
+    try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* kept for this visit */ }
+    adsKit(() => pkRangeSet(o.win));
+  } else if (reset) STA_WIN = '30';
+  if (['burn', 'scale', 'paths', 'all', 'new', 'cp'].includes(o.view)) ST_VIEW = o.view; else if (reset) ST_VIEW = 'all';
+  if (['term', 'target', 'word'].includes(o.sub)) ST_SUB = o.sub; else if (reset) ST_SUB = 'term';
+  if (STA_ACTS.some(a => a[0] === o.act)) ST_ACT = o.act; else if (reset || 'view' in o) ST_ACT = '';
+  ST_PG = 0;
+  if (STA_MORE_IDS.some(id => ($(id) || {}).value)) { $('stMore').classList.remove('hide'); $('stMoreBtn').setAttribute('aria-expanded', 'true'); }
+}
+// A link with filters ("#st?brand=SP&win=7"): applied as the page opens.
+function staFromHash() {
+  const h = adsKit(() => pkHashGet('st')) || {};
+  if (Object.keys(h).length) staStSet(h, false);
+}
+adsKit(() => pkViewPage('st', { get: staStGet, set: o => { staStSet(o, true); if (ST_VIEW === 'cp' && !CP.loaded) ensureCp().then(renderSt); else renderSt(); } }));
 async function ensureSt() {
+  staFromHash();
   if (!staHave()) {
     stMsg('Loading the search terms, targets, ad groups, the review list and the lists…');
     $('stTable').innerHTML = '';
     stFoot('');
   }
   await staLoadSure();
+  staRangeAdopt();
   renderSt();
 }
 // Everything Search Term Analysis and Placement read, once (both pages share it): the nightly caches, the Ads backend's,
@@ -58751,8 +59163,10 @@ function staPass() {
   const fMt = $('stFMt').value, fCt = $('stFCt').value, fV = $('stFV').value, fTag = $('stFTag').value;
   // An ASIN typed (any case) also finds the rows whose products hold it: advertised in the ad group, or as their parent.
   const qa = staIsAsin(q) ? q : '';
+  const more = staMorePass(STA_MORE_ST);
   return r => {
     if (minSp && r.sp < minSp) return false;
+    if (more && !more(r)) return false;
     if (q && !r.hay.includes(q) && !(qa && staAsinIn(r, qa))) return false;
     if (r.type === 'word') return !fMt && !fCt && (!fTag || (fTag === 'brand' && r.protect === 'brand term')) && staVPass(r, fV);
     if (fMt && staMtGroup(r.mt) !== fMt) return false;
@@ -58760,6 +59174,39 @@ function staPass() {
     if (fTag && !(r.tagSet && r.tagSet.has(fTag))) return false;
     return staVPass(r, fV);
   };
+}
+// Stage 5's More filters, one test for Search Term Analysis and N-Gram Analysis: at least this many impressions; an ACoS
+// from–to (%; a row with spend and no sales has no ceiling, so it passes a "from" and fails a "to"; one with neither, no);
+// changed by Sellora in the last 14 days (a bid or a pause sent for the keyword or target: staLastChange, the review list).
+// ids: { mi, lo, hi, chg }. null when none is set.
+function staMorePass(ids) {
+  const num = id => { const v = String(($(id) || {}).value == null ? '' : $(id).value).trim(); return v === '' || !isFinite(Number(v)) ? null : Number(v); };
+  const minI = (ids.mi && num(ids.mi)) || 0, lo = ids.lo ? num(ids.lo) : null, hi = ids.hi ? num(ids.hi) : null;
+  const chg = ids.chg ? (($(ids.chg) || {}).value || '') : '';
+  if (!minI && lo == null && hi == null && !chg) return null;
+  const since = Date.now() - 14 * 86400000, seen = new Map();
+  const lastOf = k => (seen.has(k) ? seen.get(k) : seen.set(k, staLastChange(k)).get(k));
+  return r => {
+    if (minI && !((r.i || 0) >= minI)) return false;
+    if (lo != null || hi != null) {
+      const a = r.acos != null ? r.acos : r.sp > 0 ? Infinity : null;
+      if (a == null || (lo != null && a < lo) || (hi != null && a > hi)) return false;
+    }
+    return !chg || !!(r.pathKey && lastOf(r.pathKey) >= since);
+  };
+}
+const STA_MORE_ST = { mi: 'stFMinI', lo: 'stFAcosLo', hi: 'stFAcosHi', chg: 'stFChg' };
+// The More filters' lists and boxes (cleared together, counted on the button: the ACoS range counts once).
+const STA_MORE_IDS = ['stFMt', 'stFCt', 'stFV', 'stFTag', 'stFMinI', 'stFAcosLo', 'stFAcosHi', 'stFChg'];
+const staMoreN = () => ['stFMt', 'stFCt', 'stFV', 'stFTag', 'stFMinI', 'stFChg'].filter(id => ($(id) || {}).value).length
+  + (($('stFAcosLo') || {}).value || ($('stFAcosHi') || {}).value ? 1 : 0);
+// The chips and the download's filter lines for them: [key, label, value].
+function staMoreTxt(ids) {
+  const v = id => String(($(id) || {}).value || '').trim(), out = [];
+  if (Number(v(ids.mi)) > 0) out.push(['sel:' + ids.mi, 'Min impressions', staInt(Number(v(ids.mi)))]);
+  if (v(ids.lo) || v(ids.hi)) out.push(['acos', 'ACoS', v(ids.lo) && v(ids.hi) ? `${v(ids.lo)}–${v(ids.hi)}%` : v(ids.lo) ? `from ${v(ids.lo)}%` : `to ${v(ids.hi)}%`]);
+  if (ids.chg && v(ids.chg)) out.push(['sel:' + ids.chg, 'Changed', 'by Sellora, last 14 days']);
+  return out;
 }
 // The verdict filter.
 function staVPass(r, v) {
@@ -58845,8 +59292,18 @@ function staWinPick(k, on) {
   if (!(on || staWinOn)(k) || k === STA_WIN) return;
   STA_WIN = k;
   try { localStorage.setItem(STA_WIN_KEY, k); } catch (e) { /* kept for this visit */ }
+  adsKit(() => pkRangeSet(k));
   staPg0(true);
   staRedrawAds();
+}
+// Opening Search Term Analysis, N-Gram or Placement (Stage 5): the date range picked last on any Ads page this visit, when it
+// is one of these pages' windows (7 / 14 / 30 / 60 days). Yesterday, Last full week and 13 weeks are not, so the window stays.
+function staRangeAdopt() {
+  return adsKit(() => pkRangeAdopt(STA_WIN, k => STA_WINS.some(w => w.k === k), k => {
+    STA_WIN = k;
+    try { localStorage.setItem(STA_WIN_KEY, k); } catch (e) { /* kept for this visit */ }
+    staPg0(true);
+  }));
 }
 // The window switch: 7 / 14 / 30 / 60 days; one not there yet is greyed, "coming soon". One switch for the three pages (the
 // window picked is shared and remembered); o (Placement): { on: k → can it be picked, cur: the window in use, need: k → the
@@ -58868,8 +59325,13 @@ function staWinBar(id, o) {
     const tip = w.k === '7' ? (can ? o.seven || 'The last 7 days. Sales are still coming in, so nothing is negated or paused from it: watch only, a lower bid at most.' : 'The last 7 days: not read yet.')
       : w.k === '30' ? 'Days 8–37 ago, whose sales are final: what Sellora judges on. The default.'
         : can ? `The last ${w.t} report.` : `${w.t}: coming soon (needs the backend${o.need ? ': ' + o.need(w.k) : ''}). It switches on by itself once the ${w.t} report is written.`;
-    return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}" aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
+    return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}"${can ? ` data-pkr="${w.k}"` : ''} aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
   }).join('');
+  // The Ads pages' other ranges (Stage 5), there with their days but off: these pages read Amazon's 7-, 14-, 30- and 60-day
+  // reports, none for one day, a Sunday week or 13 weeks.
+  const why = o.offWhy || "not on this page: it reads Amazon's 7-, 14-, 30- and 60-day reports";
+  const off = k => adsKit(() => pkRangeOff(k, why)) || '';
+  el.innerHTML = off('y') + el.innerHTML + off('lw') + off('13w');
 }
 // The note under the bar while the window's sales are still coming in (7 days): what that means, and the way back.
 function staWinNote(id, M, pg) {
@@ -59143,8 +59605,11 @@ function renderSt() {
   const noTgtWhat = 'only search terms with no sales, over 100% ACoS and brand terms are judged: nothing is called above break-even, a Winner or worth scaling, and Campaign × Product says "no target"';
   staTgtWarn('stTgtWarn', brandsNow, noTgtWhat);
   $('stCpTarget').textContent = `Target ACoS: ${ST.costs ? 'unit costs, else ' : ''}${brandsNow.map(b => { const f = staFb(b); return `${staBrandName(b)} ${f ? Math.round(f.tgt) + '%' : 'no target'}`; }).join(' · ')} →`;
-  const nF = ['stFMt', 'stFCt', 'stFV', 'stFTag'].filter(id => $(id).value).length;
+  const nF = staMoreN();
   $('stMoreN').textContent = nF;
+  // Stage 5: the filters in the address, and the saved views.
+  adsKit(() => pkHashSet('st', pkNotDef(staStGet(), STA_ST_DEF)));
+  if ($('stViews')) $('stViews').innerHTML = adsKit(() => pkViewsHtml('st')) || '';
   $('stMoreN').classList.toggle('hide', !nF);
   // Nothing read yet: loading (with its try), or the error and "Try again" — never "No search terms yet" for a failed read.
   if (!staHave() && !isCp) {
@@ -59211,6 +59676,7 @@ function staStBar(L) {
   const min = Number($('stMinSpend').value) || 0;
   if (min) ex.push({ k: 'min', t: 'Min spend', v: staMoney0(min) });
   [['stFMt', 'Match type'], ['stFCt', 'Campaign type'], ['stFV', 'Verdict'], ['stFTag', 'Tag']].forEach(([id, t]) => { if ($(id).value) ex.push({ k: 'sel:' + id, t, v: staOptText(id) }); });
+  staMoreTxt(STA_MORE_ST).forEach(([k, t, v]) => ex.push({ k, t, v }));
   staFChips('stChips', L.all.length, M.rows.length, ex);
   $('stSumSub').textContent = (staFOn() ? 'the products, campaigns and stock picked' : 'every keyword and target of the brands in view') + ' · ' + staWindowTxt(M);
 }
@@ -61559,7 +62025,7 @@ async function staPlanMake(force) {
 }
 // What a plan is made from: the window, the filters of the bar, the search, minimum spend and Filters — the same rows the
 // boxes and chips count, so a change to any of them makes a new plan.
-const staPlanView = () => [staWin(), staFSig(), ...['stFilter', 'stMinSpend', 'stFMt', 'stFCt', 'stFV', 'stFTag'].map(id => ($(id) || {}).value || '')].join('|');
+const staPlanView = () => [staWin(), staFSig(), ...['stFilter', 'stMinSpend'].concat(STA_MORE_IDS).map(id => ($(id) || {}).value || '')].join('|');
 // The plan's first line: Burning money as the box and the chips count it (staBurnSum, the same rows), and how much of it the
 // moves cover (staMoveMoney, each term row once). moves: the plan's moves (left out: none). { html, sp, n, cover, money }.
 function staPlanHead(L, moves) {
@@ -61731,8 +62197,13 @@ $('stCpTarget').addEventListener('click', () => staSetOpen($('stBrand').value, '
   ST_PG = 0;
   ST_FT = setTimeout(renderSt, 250);
 }));
-['stFMt', 'stFCt', 'stFV', 'stFTag'].forEach(id => $(id).addEventListener('change', () => { ST_PG = 0; renderSt(); }));
-$('stFClear').addEventListener('click', () => { ['stFMt', 'stFCt', 'stFV', 'stFTag'].forEach(id => { $(id).value = ''; }); ST_PG = 0; renderSt(); });
+['stFMt', 'stFCt', 'stFV', 'stFTag', 'stFChg'].forEach(id => $(id).addEventListener('change', () => { ST_PG = 0; renderSt(); }));
+['stFMinI', 'stFAcosLo', 'stFAcosHi'].forEach(id => $(id).addEventListener('input', () => {
+  clearTimeout(ST_FT);
+  ST_PG = 0;
+  ST_FT = setTimeout(renderSt, 250);
+}));
+$('stFClear').addEventListener('click', () => { STA_MORE_IDS.forEach(id => { $(id).value = ''; }); ST_PG = 0; renderSt(); });
 $('stMoreBtn').addEventListener('click', () => {
   const on = $('stMore').classList.toggle('hide');
   $('stMoreBtn').setAttribute('aria-expanded', on ? 'false' : 'true');
@@ -61743,9 +62214,10 @@ staBarWire({ pg: 'st', win: 'stWin', pf: 'stPf', chips: 'stChips', note: 'stWinN
   if (k === 'all') {
     $('stFilter').value = '';
     $('stMinSpend').value = '';
-    ['stFMt', 'stFCt', 'stFV', 'stFTag'].forEach(id => { $(id).value = ''; });
+    STA_MORE_IDS.forEach(id => { $(id).value = ''; });
   } else if (k === 'q') $('stFilter').value = '';
   else if (k === 'min') $('stMinSpend').value = '';
+  else if (k === 'acos') { $('stFAcosLo').value = ''; $('stFAcosHi').value = ''; }
   else if (k.startsWith('sel:')) $(k.slice(4)).value = '';
   else return false;
   return true;
@@ -62631,6 +63103,7 @@ function staXlSpec() {
   if (isCp) { if ($('stCpShow').value) filters.push(['Show', staOptText('stCpShow')]); }
   else {
     [['stFMt', 'Match type'], ['stFCt', 'Campaign type'], ['stFV', 'Verdict'], ['stFTag', 'Tag']].forEach(([id, t]) => { if ($(id).value) filters.push([t, staOptText(id)]); });
+    staMoreTxt(STA_MORE_ST).forEach(([, t, v]) => filters.push([t, v]));
     if (ST_ACT) filters.push(['Next step', (STA_ACTS.find(a => a[0] === ST_ACT) || [ST_ACT, ST_ACT])[1]]);
   }
   filters.push(...staXlPf());
@@ -62793,10 +63266,11 @@ function ngBuild(M) {
       const live = x.terms.filter(r => !r.negated);
       if (!live.length && !x.tn) return;
       const g = { key: 'w:' + b + '|' + x.gram, brand: b, gram: x.gram, words: x.words, terms: live, n: live.length + x.tn, tn: x.tn,
-        c: x.tc, sp: x.tail, s: x.ts, o: x.to, zsp: x.to > 0 ? 0 : x.tail, conv: 0, cps: new Map(), negN: x.terms.length - live.length, p, rt, info };
+        c: x.tc, sp: x.tail, s: x.ts, o: x.to, zsp: x.to > 0 ? 0 : x.tail, conv: 0, cps: new Map(), negN: x.terms.length - live.length, p, rt, info, i: 0 };
       let tw = 0, bw = 0, w = 0;
       live.forEach(r => {
         g.c += r.c; g.sp += r.sp; g.s += r.s; g.o += r.o;
+        g.i += r.i || 0;   // impressions of the listed search terms (Stage 5's Min impressions; the small ones have none)
         if (r.o > 0) g.conv++; else g.zsp += r.sp;
         const cp = g.cps.get(r.cid) || g.cps.set(r.cid, { cid: r.cid, cn: r.cn, c: 0, sp: 0, tsp: 0, s: 0, o: 0, n: 0 }).get(r.cid);
         cp.c += r.c; cp.sp += r.sp; cp.s += r.s; cp.o += r.o; cp.n++;
@@ -63072,9 +63546,11 @@ function ngFilters() {
 // solo: true for the n-grams of one search term instead (left out of the table, judged in Search Term Analysis).
 function ngRows(X, f, solo) {
   const list = (solo ? X.solo : X.views)[f.size || 0] || [];
+  const more = staMorePass(NG_MORE);   // Stage 5: min impressions, the ACoS range
   return list.filter(g => (f.brand === 'ALL' || g.brand === f.brand)
-    && (!f.q || g.hay.includes(f.q) || g.terms.some(r => r.hay.includes(f.q))));
+    && (!f.q || g.hay.includes(f.q) || g.terms.some(r => r.hay.includes(f.q))) && (!more || more(g)));
 }
+const NG_MORE = { mi: 'ngMinI', lo: 'ngAcosLo', hi: 'ngAcosHi' };
 // No-order spend, every pattern of every class (Mixed too): its spend on search terms with no order — the small terms not
 // listed one by one included (they have no order by definition). (The spend in the campaigns it would be negated in is the
 // plan's own: ngNegSp.)
@@ -63105,6 +63581,8 @@ function ngSorted(rows) {
 // tried again by itself while the caches cannot be read (staLoadSure) — and draws again. A failure is never kept: the next
 // open, or "Try again", reads again.
 async function ensureNgram() {
+  if (NG_F) NG_F.read();
+  staRangeAdopt();
   renderNg();
   try { await staLoadSure(); } catch (e) { ST.loadErr = String((e && e.message) || e); }
   renderNg();
@@ -63122,6 +63600,7 @@ function ngAdded(text) {
 function renderNg() {
   if (!$('paneNgram') || $('paneNgram').classList.contains('hide')) return;
   ngRlBadge();
+  if (NG_F) NG_F.write();
   staWinBar('ngWin');
   $('ngSize').querySelectorAll('[data-n]').forEach(x => { const on = Number(x.dataset.n) === NGS.size; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
   $('ngClass').value = NGS.cls;
@@ -63177,6 +63656,7 @@ function ngBar(M, X, f) {
   if (f.q) ex.push({ k: 'q', t: 'Search', v: $('ngFilter').value.trim() });
   if (f.cls) ex.push({ k: 'cls', t: 'Classification', v: ngClsName(f.cls) });
   if (f.prot) ex.push({ k: 'prot', t: 'Protected', v: 'only' });
+  staMoreTxt(NG_MORE).forEach(([k, t, v]) => ex.push({ k, t, v }));
   staFChips('ngChips', V.rows.filter(r => inB(r) && (!f.q || r.hay.includes(f.q))).length, M.rows.filter(inB).length, ex);
 }
 // The status dropdown: the window, the brands, unit costs and targets, Amazon's data.
@@ -63274,15 +63754,12 @@ function ngBoxes(cnt, f, M) {
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');
 }
-// The classification chips, like Search Term Analysis's next-step chips: the four classes add up to All. Protected only is a
-// separate toggle at the end (a flag on any class), with how many are protected.
-// After Waste, its two kinds as small chips of their own (they add up to Waste).
+// Stage 5: the classification is picked in one place, the boxes above (they add up to every pattern); the bar keeps the two
+// kinds of Waste (they add up to the Waste box), Protected only (a flag on any class, with how many) and Rows.
 function ngChips(cnt, all, nProt) {
-  const on = k => NGS.cls === k || (k === 'waste' && ngIsWaste(NGS.cls));
-  const chip = (k, t, c) => `<button type="button" class="sta-chip${on(k) ? ' on' : ''}${k ? ' a-' + NG_CHIP[k] : ''}" data-a="${k}" aria-pressed="${on(k)}">${t}<span>${staInt(c)}</span></button>`;
   const wkChip = (v, t) => `<button type="button" class="sta-chip ng-wk${NGS.cls === v ? ' on' : ''}" data-wk="${v}" aria-pressed="${NGS.cls === v}" title="${staEsc(NG_WK[NG_WK_CLS[v]])}">${t}<span>${staInt(cnt.waste.filter(g => g.wk === NG_WK_CLS[v]).length)}</span></button>`;
-  $('ngActBar').innerHTML = '<span class="sta-actl">Classification</span>' + chip('', 'All', all)
-    + NG_CLS.map(([k, t]) => chip(k, t, cnt[k].length) + (k === 'waste' ? `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>` : '')).join('')
+  $('ngActBar').innerHTML = `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Waste</span>`
+    + `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>`
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
     + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
 }
@@ -63723,14 +64200,32 @@ $('ngBrand').addEventListener('change', () => { NGS.sel.clear(); ngRe(); });
 // The date window, the filter lists, the stock chip and the chips: Search Term Analysis's, one set for both screens
 // (staBarWire). A chip of this screen's own (its search, classification, Protected only) clears that choice.
 staBarWire({ pg: 'ng', win: 'ngWin', pf: 'ngPf', chips: 'ngChips', note: 'ngWinNote', redraw: renderNg, fx: k => {
-  if (k === 'all') { $('ngFilter').value = ''; ngSetCls(''); NGS.prot = false; }
+  if (k === 'all') { $('ngFilter').value = ''; ngSetCls(''); NGS.prot = false; ['ngMinI', 'ngAcosLo', 'ngAcosHi'].forEach(id => { $(id).value = ''; }); }
   else if (k === 'q') $('ngFilter').value = '';
   else if (k === 'cls') ngSetCls('');
   else if (k === 'prot') NGS.prot = false;
+  else if (k === 'sel:ngMinI') $('ngMinI').value = '';
+  else if (k === 'acos') { $('ngAcosLo').value = ''; $('ngAcosHi').value = ''; }
   else return false;
   return true;
 } });
 $('ngMin').addEventListener('change', () => { NGS.min = Number($('ngMin').value) || NG.MIN_CLICKS; ngRe(); });
+['ngMinI', 'ngAcosLo', 'ngAcosHi'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(NG_FT); NG_FT = setTimeout(ngRe, 250); }));
+// Stage 5: the filters in the address ("#ngram?brand=SP&size=2") and the saved views.
+const NG_F = (typeof pkFilters === 'function') ? pkFilters('ngram', {
+  form: { brand: 'ngBrand', q: 'ngFilter', mini: 'ngMinI', alo: 'ngAcosLo', ahi: 'ngAcosHi' },
+  get: () => ({ win: STA_WIN, size: String(NGS.size), min: String(NGS.min), cls: NGS.cls, prot: NGS.prot ? '1' : '' }),
+  set: (o, reset) => {
+    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } adsKit(() => pkRangeSet(o.win)); } else if (reset) STA_WIN = '30';
+    if (['0', '1', '2', '3'].includes(o.size)) NGS.size = Number(o.size); else if (reset) NGS.size = 1;
+    if ([...$('ngMin').options].some(x => x.value === o.min)) { NGS.min = Number(o.min); $('ngMin').value = o.min; } else if (reset) { NGS.min = NG.MIN_CLICKS; $('ngMin').value = String(NG.MIN_CLICKS); }
+    if (o.cls === '' || NG_CLS.some(c => c[0] === o.cls) || o.cls in NG_WK_CLS) ngSetCls(o.cls); else if (reset) ngSetCls('');
+    if ('prot' in o || reset) NGS.prot = o.prot === '1';
+    NGS.pg = 0;
+  },
+  def: { brand: 'ALL', win: '30', size: '1', min: String(NG.MIN_CLICKS) },
+  views: 'ngViews', redraw: renderNg,
+}) : null;
 $('ngClass').addEventListener('change', () => { ngSetCls($('ngClass').value); ngRe(); });
 $('ngSize').addEventListener('click', e => {
   const b = e.target.closest('[data-n]');
@@ -63941,6 +64436,8 @@ function plcMsg(t, bad) {
 // (Search Term Analysis's load: the Ads backend's 7-day placement reports, Amazon's record, unit costs, the review list),
 // together, once; then draw both halves.
 async function ensurePlc() {
+  if (typeof PLX_F !== 'undefined' && PLX_F) PLX_F.read();
+  if (typeof staRangeAdopt === 'function') staRangeAdopt();
   if (!PLC.loaded || !(ST.loaded && ST.extra)) {
     plcMsg('Loading the placements, Amazon\'s record of your campaigns, unit costs and the review list…');
     const one = PLC.loaded ? Promise.resolve() : baCall({ cache: 'placement' }).then(r => {
@@ -64236,6 +64733,8 @@ async function ensureTrends() {
     await loadTrends();
     tMsg('');
   }
+  // the date range picked last on an Ads page this visit (Stage 5), as this page's period and stretch
+  adsKit(() => pkRangeAdopt(tRangeKey(), k => k in T_RANGE, tRangeApply));
   renderTrends();
   // --- last night's run ---
   // Fold in last night's run before anything else, so the tab is current on arrival rather than one
@@ -64653,6 +65152,7 @@ function renderTrends() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   try { tSpanAuto(); } catch (e) { /* the page keeps the stretch it has */ }
+  tRangeBar();
   // --- the periods and their totals ---
   const { keys, agg, adKnown } = tSeries();
   const total = new Array(T_LEN).fill(0);
@@ -64891,6 +65391,53 @@ function tSpanName(n) {
   if (r.n === 1) return T_GRAN === 'day' ? 'yesterday' : 'the last full ' + T_GRAN;
   return `last ${n} ${T_GRAN}${n === 1 ? '' : 's'}`;
 }
+/* Stage 5: the Ads pages' seven date ranges on the Overview, each one of the page's own period and "Last N": Yesterday = Day ·
+ * Last 1, 7–60 days = Day · Last n, Last full week = Week · Last 1, 13 weeks = Week · Last 13. A chip shows the days it reads
+ * (the store's own periods, as the boxes count them); picking one sets the period and the stretch, and keeps it for the visit. */
+const T_RANGE = { y: ['day', 1], 7: ['day', 7], 14: ['day', 14], 30: ['day', 30], 60: ['day', 60], lw: ['week', 1], '13w': ['week', 13] };
+function tRangeKey() {
+  const r = tRange();
+  return r.from ? '' : Object.keys(T_RANGE).find(k => T_RANGE[k][0] === T_GRAN && T_RANGE[k][1] === r.n) || '';
+}
+// The days a range reads now: its periods' first and last day (a week to its Saturday, never past yesterday); null when none.
+function tRangeDays(k) {
+  const [g, n] = T_RANGE[k], keep = T_GRAN;
+  T_GRAN = g;
+  try {
+    const s = tSeries({ n });
+    if (!s.keys.length) return null;
+    const last = s.keys[s.keys.length - 1], y = sdShift(sdToday(), -1);
+    return { from: s.keys[0], to: g === 'week' ? [sdShift(last, 6), y].sort()[0] : last };
+  } finally { T_GRAN = keep; }
+}
+function tRangeBar() {
+  const el = $('tRangeSeg');
+  if (!el) return;
+  el.innerHTML = adsKit(() => pkRangeChips({ cur: tRangeKey(), of: k => {
+    const D = tRangeDays(k);
+    return D ? { attr: `data-trange="${k}"`, from: D.from, to: D.to, kind: 'calendar' } : { off: 'no figures for these days yet', soon: 'no figures yet' };
+  } })) || '';
+}
+// Set a range as the page's period and stretch (no redraw); tRangePick redraws.
+function tRangeApply(k) {
+  const x = T_RANGE[k];
+  if (!x) return false;
+  T_SPAN_TOUCHED = true;
+  T_GRAN = x[0];
+  ['Day', 'Week', 'Month', 'Quarter'].forEach(y => { if ($('tGran' + y)) $('tGran' + y).classList.toggle('on', y.toLowerCase() === x[0]); });
+  $('tSpan').innerHTML = tSpanOptions(x[0], x[1]);
+  $('tSpan').value = String(x[1]);
+  if ($('tCustom')) $('tCustom').classList.add('hide');
+  return true;
+}
+function tRangePick(k) {
+  if (!tRangeApply(k)) return;
+  adsKit(() => pkRangeSet(k));
+  renderTrends();
+}
+// A period or stretch picked by hand that is one of the seven: kept as the visit's range too.
+const tRangeKeep = () => { const k = tRangeKey(); if (k) adsKit(() => pkRangeSet(k)); };
+if ($('tRangeSeg')) $('tRangeSeg').addEventListener('click', e => { const b = e.target.closest('[data-trange]'); if (b && !b.disabled) tRangePick(b.dataset.trange); });
 function tSetGran(g) {
   const from = T_GRAN;
   if (from !== g) T_SPAN_TOUCHED = true;
@@ -64901,6 +65448,7 @@ function tSetGran(g) {
     const s = $('tSpan');
     s.innerHTML = tSpanOptions(g, tSpanFit(from, s.value === 'custom' ? 'custom' : Number(s.value) || 26, g));
   }
+  tRangeKeep();
   renderTrends();
 }
 // The four period buttons; brand and span redraw at once; Refresh.
@@ -64913,6 +65461,7 @@ function tSpanChange() {
     box.classList.toggle('hide', !on);
     if (on) tDatesFill($('tFrom'), $('tTo'));
   }
+  tRangeKeep();
   renderTrends();
 }
 $('tBrand').addEventListener('change', renderTrends);
@@ -65012,6 +65561,12 @@ const PLX_CHIPS = [['raise', 'Raise'], ['lower', 'Lower'], ['keep', 'Keep'], ['t
   ['watch', 'Watch · sales still coming in'], ['cool', 'Recently changed'], ['budget', 'Out of budget'], ['launch', 'Launch / new'], ['notgt', STA_NOTGT], ['hold', 'Hold'],
   ['paused', 'Paused'], ['off', 'Off Amazon']];
 let PLX_ACT = '', PLX_PG = 0, PLX_SORT = { k: 'sp', d: -1 }, PLX_LAST = null;
+// Stage 5: a row's state — Off Amazon (no adjustment there), a paused campaign's, or enabled — and the State filter (one place:
+// "paused" and "off" are states, not decisions). Enabled is the default; the cards and totals still count every row.
+const plxStateOf = r => (r.pk === 'off' ? 'off' : r.camp && r.camp.state && !/enabled/i.test(r.camp.state) ? 'paused' : 'enabled');
+const PLX_STATES = { enabled: 'Enabled · on Amazon', paused: 'Paused campaigns', off: 'Off Amazon', '': 'Every state' };
+const plxStateNow = () => { const v = ($('plxState') || {}).value; return v == null ? 'enabled' : v in PLX_STATES ? v : 'enabled'; };
+const plxStateOk = (r, st) => !st || plxStateOf(r) === st;
 const PLX_SEL = new Map();
 
 const plxPct = v => v == null ? '—' : (v > 0 ? '+' : '') + Math.round(v) + '%';
@@ -65222,8 +65777,9 @@ function plxModel() {
   let camps = out.camps.filter(c => (!q || c.hay.includes(q) || (qa && plxAsinHit(c, qa, M))) && c.fpass);
   out.all = camps;
   out.rowsAll = camps.flatMap(c => c.rows.filter(r => !only || r.pk === only));
+  const st = plxStateNow();
   out.shown = camps.map(c => Object.assign(Object.create(c), {
-    rowsShown: c.rows.filter(r => (!only || r.pk === only) && (!PLX_ACT || r.chip === PLX_ACT)) })).filter(c => c.rowsShown.length);
+    rowsShown: c.rows.filter(r => (!only || r.pk === only) && plxStateOk(r, st) && (!PLX_ACT || r.chip === PLX_ACT)) })).filter(c => c.rowsShown.length);
   return out;
 }
 
@@ -65301,6 +65857,7 @@ function plxDecide(r, c, open, last, now) {
 /* ---------- drawing ---------- */
 function renderPlx() {
   if ($('panePlc').classList.contains('hide')) return;
+  if (PLX_F) PLX_F.write();
   const P = plxModel();
   PLX_LAST = P;
   plxBar(P);
@@ -65472,7 +66029,11 @@ function plxKpis(P) {
 
 // The decision chips over the table.
 function plxActBar(P) {
-  const rows = P.rowsAll || [];
+  const st = plxStateNow(), every = P.rowsAll || [], rows = every.filter(r => plxStateOk(r, st));
+  // The State list says how many rows each state holds.
+  const sel = $('plxState'), cnt = { '': every.length, enabled: 0, paused: 0, off: 0 };
+  every.forEach(r => { cnt[plxStateOf(r)]++; });
+  if (sel && sel.options) [...sel.options].forEach(o => { if (o.value in PLX_STATES) o.textContent = `${PLX_STATES[o.value]} (${staInt(cnt[o.value])})`; });
   const n = {};
   rows.forEach(r => { n[r.chip] = (n[r.chip] || 0) + 1; });
   if (PLX_ACT && !n[PLX_ACT]) PLX_ACT = '';
@@ -65481,7 +66042,7 @@ function plxActBar(P) {
   const allOn = tick.length && tick.every(r => PLX_SEL.has(r.key));
   $('plxActBar').classList.toggle('hide', !rows.length);
   $('plxActBar').innerHTML = '<span class="sta-actl" title="Campaign × placement rows by decision, over the campaigns shown: the same rows as the Placement proposals card">Decision · campaign × placement rows</span>' + chip('', 'All', rows.length)
-    + PLX_CHIPS.filter(([k]) => n[k]).map(([k, t]) => chip(k, t, n[k])).join('')
+    + PLX_CHIPS.filter(([k]) => n[k] && k !== 'paused' && k !== 'off').map(([k, t]) => chip(k, t, n[k])).join('')
     + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '');
 }
 
@@ -65787,6 +66348,7 @@ function plxXlSpec() {
   if (win !== '30') filters.push(['Window', staWinDef(win).t]);
   if (($('plxFilter').value || '').trim()) filters.push(['Search', $('plxFilter').value.trim()]);
   if ($('plxPlace').value) filters.push(['Placement', (PLX_META[$('plxPlace').value] || {}).name || $('plxPlace').value]);
+  filters.push(['State', PLX_STATES[plxStateNow()]]);
   if (PLX_ACT) filters.push(['Decision', (PLX_CHIPS.find(x => x[0] === PLX_ACT) || [PLX_ACT, PLX_ACT])[1]]);
   filters.push(...staXlPf());
   const lowWin = typeof PLC_WIN === 'string' ? PLC_WIN : 'Last 30 days · 30-day sales';
@@ -65818,6 +66380,20 @@ if (typeof pkExportReg === 'function') pkExportReg('plc', plxXlSpec);   // Downl
 let PLX_T = 0;
 $('plxFilter').addEventListener('input', () => { clearTimeout(PLX_T); PLX_T = setTimeout(() => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); }, 200); });
 $('plxPlace').addEventListener('change', () => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); });
+$('plxState').addEventListener('change', () => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); });
+// Stage 5: the filters in the address ("#plc?state=paused") and the saved views.
+const PLX_F = (typeof pkFilters === 'function') ? pkFilters('plc', {
+  form: { brand: 'plcBrand', q: 'plxFilter', place: 'plxPlace', state: 'plxState' },
+  get: () => ({ win: STA_WIN, act: PLX_ACT }),
+  set: (o, reset) => {
+    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } adsKit(() => pkRangeSet(o.win)); } else if (reset) STA_WIN = '30';
+    if (PLX_CHIPS.some(c => c[0] === o.act)) PLX_ACT = o.act; else if (reset) PLX_ACT = '';
+    PLX_PG = 0;
+    PLX_SEL.clear();
+  },
+  def: { brand: 'ALL', win: '30', state: 'enabled' },
+  views: 'plcViews', redraw: () => { if (typeof renderPlc === 'function') renderPlc(); renderPlx(); },
+}) : null;
 $('plxRlBtn').onclick = () => {
   if (ST.loaded && ST_RL.where) staRlOpen();
   else $('plxFoot').insertAdjacentHTML('afterbegin', '<span class="plx-note">The review list opens once Search Term Analysis data has loaded (it loads with this page; a moment).</span>');
@@ -65970,6 +66546,8 @@ const DP = {
 const DP_VALS = [['', 'Normal'], ['P', 'Paused'], [-20, '−20%'], [-10, '−10%'], [10, '+10%'], [20, '+20%']];
 const DP_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DP_DAYS_API = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+// Stage 5: the page's filters in the address and its saved views (pkFilters, wired in dpWire).
+let DP_F = null;
 const DP_METRICS = [['sp', 'Spend'], ['s', 'Sales'], ['o', 'Orders'], ['acos', 'ACoS'], ['cvr', 'CVR'], ['c', 'Clicks']];
 const DP_IDB = { name: 'selloraDaypart', stores: ['hourly', 'sched'] };
 // The page's state. hourly / sched: brand → the upload / the saved schedule; where: 'fs' shared, 'local' this browser, 'mem'
@@ -66185,7 +66763,8 @@ function dpWhereNote() {
 
 /* ---------- 3. the figures ---------- */
 // The uploaded rows of a brand: its last day, and the days of a period ending there.
-const dpRowsOf = b => (DPX.hourly[b] || {}).rows || [];
+// (Both brands, Stage 5: the two uploads' rows together — the hourly part only; a schedule is a brand's own.)
+const dpRowsOf = b => (b === 'ALL' ? ['SP', 'CPC'].flatMap(x => (DPX.hourly[x] || {}).rows || []) : (DPX.hourly[b] || {}).rows || []);
 const dpLast = b => dpRowsOf(b).reduce((m, x) => (x.d > m ? x.d : m), '');
 function dpSpan(b, days) {
   const to = dpLast(b);
@@ -66461,6 +67040,9 @@ async function ensureDaypart() {
     try { await dpLoad(); } catch (e) { DPX.err = String(e.message || e); }
   }
   if (!dpHas(DPX.brand)) { const other = ['SP', 'CPC'].find(dpHas); if (other) DPX.brand = other; }
+  if (DP_F) DP_F.read();
+  // the date range picked last on an Ads page, when it is one of this page's periods (7 / 14 / 30 days)
+  adsKit(() => pkRangeAdopt(String(DPX.period), k => DP.PERIODS.includes(Number(k)), k => { DPX.period = Number(k); }));
   renderDaypart();
 }
 
@@ -66470,21 +67052,39 @@ function renderDaypart() {
   $('dpBrand').value = b;
   // Each period chip says its own calendar days, ending on the last uploaded day (Stage 4).
   $('dpPeriod').classList.add('pk-dchips');
-  $('dpPeriod').innerHTML = DP.PERIODS.map(n => { const sp = dpSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('');
-  $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${dpMode(b) === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${dpMode(b) === k}"${k === 'auto' ? ' disabled title="Needs Sellora\'s hourly job on the new server."' : ''}>${t}${k === 'auto' ? ' 🔒' : ''}</button>`).join('');
-  $('dpModeNote').textContent = dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
-  adsAsOfPaint('dpAsOf', [b], b);
-  const last = dpLast(b), up = DPX.hourly[b];
-  $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> <span>${staBrandName(b)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`
+  // Stage 5: the Ads pages' seven ranges; this page's are the upload's last 7, 14 and 30 days, the others there but off.
+  const offWhy = 'not on this page: it reads the last 7, 14 or 30 days of the hourly upload, ending on its last day';
+  const off = k => adsKit(() => pkRangeOff(k, offWhy)) || '';
+  $('dpPeriod').innerHTML = off('y') + DP.PERIODS.map(n => { const sp = dpSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" data-pkr="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('')
+    + off('60') + off('lw') + off('13w');
+  if (DP_F) DP_F.write();
+  // Stage 5: with Demo data on (one brand), Auto opens as a preview — what the hourly job will do; nothing runs or is stored.
+  const autoPrev = !!(DPX.demo && DPX.autoPrev && b !== 'ALL'), autoTry = !!(DPX.demo && b !== 'ALL');
+  const modeNow = autoPrev ? 'auto' : dpMode(b);
+  $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${modeNow === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${modeNow === k}"${k === 'auto' ? (autoTry ? ' title="Demo data: see what Auto will do. Needs Sellora\'s hourly job on the new server."' : ' disabled title="Needs Sellora\'s hourly job on the new server."') : b === 'ALL' ? ' disabled title="A schedule is one brand\'s: pick Ridhi or Cotton Print Club"' : ''}>${t}${k === 'auto' ? (autoTry ? ' · preview' : ' 🔒') : ''}</button>`).join('');
+  $('dpModeNote').textContent = autoPrev ? 'Auto · demo preview: each hour Sellora\'s job would apply that hour\'s bid change from the schedule below by itself and write it to PPC History. In the demo nothing runs; on real data Auto stays locked.'
+    : dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
+  adsAsOfPaint('dpAsOf', b === 'ALL' ? ['SP', 'CPC'] : [b], b);
+  const upTxt = x => { const last = dpLast(x), up = DPX.hourly[x]; return `<span>${staBrandName(x)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`; };
+  $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> ${(b === 'ALL' ? ['SP', 'CPC'] : [b]).map(upTxt).join(' · ')}`
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
   $('dpDemoBtn').textContent = DPX.demo ? 'Back to real data' : 'Demo data';
   $('dpDemoBtn').setAttribute('aria-pressed', String(!!DPX.demo));
-  $('dpUpBtn').disabled = !!DPX.demo;
+  $('dpUpBtn').disabled = !!DPX.demo || b === 'ALL';
   $('dpDemoNote').classList.toggle('hide', !DPX.demo);
   $('dpDemoNote').innerHTML = DPX.demo ? '<b>Demo data</b> — made-up hours, schedule and daily sales, to see the page. Kept on this page only: nothing is saved, uploaded, sent to the review list or to Amazon.'
     + (DPX.demoMsg ? ` <span class="sta-bad">${dpEsc(DPX.demoMsg)}</span>` : '') + ' <button type="button" class="sta-linkbtn" data-dpdemo="0">Back to real data</button>' : '';
   dscPaint();
-  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
+  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b === 'ALL' ? 'SP' : b); return; }
+  if (b === 'ALL') {
+    // Both brands: the hours of both uploads together (the boxes, the heatmap, an hour's figures). ACoS has no one target to
+    // colour by, and a schedule, its proposals and Amazon's rules are each brand's own.
+    const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, null), P = { list: [] };
+    DPX.prop = null;
+    $('dpMain').innerHTML = dpBoxesHtml(A, null, P) + dpHeatHtml(A, null, P, sp) + dpStripHtml(A, null, sp)
+      + '<div class="card sta-msg dp-both" role="note"><b>Both brands</b>: the hours of both uploads together. Each brand has its own target, schedule and proposals: pick Ridhi or Cotton Print Club to colour ACoS by its target, edit its schedule or send changes.</div>';
+    return;
+  }
   const sched = dpSched(b), only = dpTicked(b, { cids: dpCidsNow(b) });
   const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, only), L = dpLines(b, only);
   const P = dpPropose(b, dpTicked(b, sched), sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: dpLines(b, dpTicked(b, sched)) });
@@ -66504,14 +67104,14 @@ function dpBoxesHtml(A, L, P) {
   const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)}${L.src === 'list' ? ' (Lists & settings)' : L.src === 'mixed' ? ' (unit costs and Lists & settings)' : ''}` : 'no target';
   const cls = acos == null || !L ? '' : acos <= L.tgt ? 'is-ok' : acos >= L.be ? 'is-bad' : 'is-mid';
   // Window and scope after a money box's label (Stage 4): the period's calendar days and the brand.
-  const sc = adsKit(() => pkScope(pkWinTxt('calendar', A.from, A.to), staBrandName(DPX.brand)));
+  const sc = adsKit(() => pkScope(pkWinTxt('calendar', A.from, A.to), DPX.brand === 'ALL' ? 'both brands' : staBrandName(DPX.brand)));
   const box = (k, label, big, unit, q, head) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l"><span>${label}${head || ''}</span></div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
   const nUp = P.list.filter(x => x.kind === 'strong').length, nDn = P.list.length - nUp;
   return '<div class="sta-boxes dp-boxes">'
     + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`, sc)
     + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`, sc)
     + box('acos', 'ACoS', `<span class="dp-acos ${cls}">${staPct(acos)}</span>`, '', dpEsc(tgtTxt))
-    + box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`)
+    + (DPX.brand === 'ALL' ? box('prop', 'Proposed hour changes', '—', '', 'Each brand\'s own: pick one') : box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`))
     + '</div>';
 }
 // A slot's value for a metric (null = no value).
@@ -66845,6 +67445,18 @@ function dpWire() {
   const pane = $('paneDaypart');
   const say = async (p) => { try { DPX.msg = await p; } catch (e) { DPX.msg = 'Could not save: ' + (e.message || e); } renderDaypart(); };
   $('dpBrand').addEventListener('change', e => { DPX.brand = e.target.value; DPX.draft = null; DPX.sel = null; renderDaypart(); });
+  // Stage 5: the brand, period and measure in the address ("#daypart?brand=ALL&period=14") and the saved views.
+  DP_F = (typeof pkFilters === 'function') ? pkFilters('daypart', {
+    form: { brand: 'dpBrand' },
+    get: () => ({ brand: DPX.brand, period: String(DPX.period), metric: DPX.metric }),
+    set: (o, reset) => {
+      if (['SP', 'CPC', 'ALL'].includes(o.brand)) { DPX.brand = o.brand; DPX.draft = null; DPX.sel = null; }
+      if (DP.PERIODS.includes(Number(o.period))) DPX.period = Number(o.period); else if (reset) DPX.period = 30;
+      if (DP_METRICS.some(m => m[0] === o.metric)) DPX.metric = o.metric;
+    },
+    def: { brand: 'SP', period: '30', metric: 'sp' },
+    views: 'dpViews', redraw: renderDaypart,
+  }) : null;
   $('dpUpBtn').addEventListener('click', dpUpOpen);
   $('dpLegendBtn').addEventListener('click', dpLegendOpen);
   $('dpCsv').addEventListener('click', dpCsv);
@@ -66859,7 +67471,10 @@ function dpWire() {
     if (t.dataset.dpdemo != null) { dpDemoSet(t.dataset.dpdemo === '1'); return; }
     if (t.dataset.dpp) { DPX.period = Number(t.dataset.dpp); renderDaypart(); }
     else if (t.dataset.dpm) { DPX.metric = t.dataset.dpm; renderDaypart(); }
-    else if (t.dataset.dpmode) { if (t.dataset.dpmode !== 'auto') say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
+    else if (t.dataset.dpmode) {
+      if (t.dataset.dpmode === 'auto') { if (DPX.demo && DPX.brand !== 'ALL') { DPX.autoPrev = !DPX.autoPrev; renderDaypart(); } }
+      else { DPX.autoPrev = false; say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
+    }
     else if (t.dataset.dpd != null && t.dataset.dph != null) { DPX.sel = { d: Number(t.dataset.dpd), h: Number(t.dataset.dph) }; renderDaypart(); dpFocusSel(); }
     else if (t.dataset.dpchip != null) { DPX.chip = dpChipVal(t.dataset.dpchip); renderDaypart(); }
     else if (t.dataset.dpedSave) say(dpSave());
@@ -66940,6 +67555,12 @@ function dpAdvertised(b, cids) {
   return { asins: [...a], skus: [...s] };
 }
 function dpXlSpec() {
+  // Both brands: each brand's file as the page makes it, put together (a Brand column on every sheet).
+  if (DPX.brand === 'ALL') {
+    const specs = [];
+    try { ['SP', 'CPC'].filter(dpHas).forEach(x => { DPX.brand = x; specs.push(dpXlSpec()); }); } finally { DPX.brand = 'ALL'; }
+    return adsKit(() => pkSpecMerge(specs)) || null;
+  }
   const b = DPX.brand;
   if (!dpHas(b)) return null;
   const sched = dpSched(b), saved = dpTicked(b, sched), cells = dpCellsNow(b), only = dpTicked(b, { cids: dpCidsNow(b) });
@@ -67440,6 +68061,7 @@ function dpDemoEvents(today) {
 // in; off: the real ones back, the demo forgotten.
 async function dpDemoSet(on) {
   if (!!DPX.demo === !!on) return;
+  DPX.autoPrev = false;
   if (on) {
     if (!DPX.loaded) { try { await dpLoad(); } catch (e) { /* the demo needs none of it */ } }
     const today = sdToday();
@@ -67523,7 +68145,7 @@ const IG_CT = { ad: 'application/vnd.spProductAd.v3+json', cp: 'application/vnd.
 // f: the filter row (IG_F_DEF); shown: recommendations shown per card; open: the change lists opened; touched: the person ticked
 // or unticked something (the selection bar shows only then — the default ticks live on each recommendation's own buttons).
 const IG = { brand: 'SP', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '',
-  f: { ads: '', cover: '', sell: '', act: true, deal: false, sort: 'out', parent: '' }, shown: {}, open: {}, touched: false };
+  f: { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' }, shown: {}, open: {}, touched: false };
 let IG_M = null;   // the model of the last draw
 
 /* ---------- settings ---------- */
@@ -67932,6 +68554,7 @@ async function igBulk(list) {
 /* ---------- loading: each store through its own page's loader ---------- */
 function ensureInvGuard() {
   igWire();
+  if (IG_F) IG_F.read();
   // A test link: ?demo=1 opens the page on its demo data (once; "Back to real data" leaves it). Nothing is saved or sent in it.
   if (!IG.demoAsked) {
     IG.demoAsked = true;
@@ -67966,17 +68589,85 @@ function renderInvGuard() {
   PX_MEMO = new Map();   // Product Performance's sums are read fresh (its own pxRender does the same)
   PX_ADEND = null;
   $('igBrand').value = b;
+  if (IG_F) IG_F.write();
   $('igDemoBtn').textContent = IG.demo ? 'Back to real data' : 'Demo data';
   $('igDemoBtn').setAttribute('aria-pressed', String(IG.demo));
   $('igDemoNote').classList.toggle('hide', !IG.demo);
   $('igDemoNote').innerHTML = IG.demo ? `<b>Demo data</b> — made-up stock, sales and ads, to see the page. Nothing is saved, sent to the review list, put in a file or applied.${IG.demoMsg ? ` <span class="sta-bad">${staEsc(IG.demoMsg)}</span>` : ''} <button type="button" class="sta-linkbtn" data-igdemo="0">Back to real data</button>` : '';
   if (IG.loading && !IG.demo) { $('igMain').innerHTML = '<div class="sta-msg">Reading stock, sales and ads from the pages that hold them…</div>'; return; }
+  if (b === 'ALL') { igRenderBoth(S); return; }
   const M = IG_M = igModel(S, b);
   $('igAsOf').innerHTML = igAsOfHtml(S, M);
   if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igEmptyHtml(S); igActBar(); return; }
   $('igFilters').innerHTML = igFiltersHtml(M);
   $('igMain').innerHTML = igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S);
   igActBar();
+}
+/* ---------- Both brands (Stage 5) ----------
+ * Each brand's part one after the other — its boxes, cards, next 14 days and table, judged on its own settings — under one
+ * filter row. Each brand's ads change in its own account, so a button, a tick or a product's details inside a brand's part
+ * open that brand first ("Showing Ridhi to act on it"); the boxes, the sort, the forecast days and "Show more" work across
+ * both. Download Excel holds both brands' rows (a Brand column on every product); the CSV too. */
+const IG_BRANDS = ['SP', 'CPC'];
+function igRenderBoth(S) {
+  const Ms = [], parts = [], asof = [];
+  IG_BRANDS.forEach(x => {
+    IG.brand = x;
+    const head = `<h3 class="ig-bh">${staEsc(staBrandName(x))}</h3>`;
+    if (!S.stock[x]) { asof.push(igAsOfHtml(S, null)); parts.push(`<section class="ig-bsec" data-igb="${x}">${head}${igEmptyHtml(S)}</section>`); return; }
+    const M = IG_M = igModel(S, x);
+    Ms.push(M);
+    asof.push(igAsOfHtml(S, M));
+    parts.push(`<section class="ig-bsec" data-igb="${x}">${head}` + igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S) + '</section>');
+  });
+  IG.brand = 'ALL';
+  IG_M = igMerge(Ms);
+  $('igAsOf').innerHTML = asof.join('');
+  $('igFilters').innerHTML = IG_M ? igFiltersHtml(IG_M) : '';
+  $('igMain').innerHTML = '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
+    + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>' + parts.join('');
+  igActBar();
+}
+// The two brands' models as one, for the filter row's counts, the CSV and Download Excel: products, cards and the next 14 days
+// together; the boxes added up. M.models: each brand's own.
+function igMerge(Ms) {
+  if (!Ms.length) return null;
+  const M0 = Ms[0], cards = {}, boxes = {};
+  Object.keys(M0.cards).forEach(k => { cards[k] = Ms.flatMap(M => M.cards[k] || []); });
+  Object.keys(M0.boxes).forEach(k => { boxes[k] = Ms.reduce((t, M) => t + (M.boxes[k] || 0), 0); });
+  const forecast = M0.forecast.map((d, i) => { const ds = Ms.map(M => M.forecast[i] || {}); return Object.assign({}, d, { out: ds.flatMap(x => x.out || []), spend: igSum(ds, x => x.spend || 0), sales: igSum(ds, x => x.sales || 0), fix: igSum(ds, x => x.fix || 0) }); });
+  Ms.forEach(M => M.products.forEach(p => { p.brandK = M.b; }));
+  return Object.assign({}, M0, { b: 'ALL', products: Ms.flatMap(M => M.products), cards, boxes, forecast, models: Ms,
+    lost: { stockNoAsin: Ms.flatMap(M => M.lost.stockNoAsin), adNoStock: Ms.flatMap(M => M.lost.adNoStock) },
+    fresh: Ms.every(M => M.fresh), fcKnown: Ms.some(M => M.fcKnown), adsOk: Ms.every(M => M.adsOk), inbKnown: Ms.some(M => M.inbKnown) });
+}
+// Both brands on screen: a control inside one brand's part opens that brand (true: handled).
+function igBothRoute(e) {
+  if (IG.brand !== 'ALL' || !e.target || !e.target.closest) return false;
+  const sec = e.target.closest('[data-igb]');
+  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],a.pk-asin,[data-pkcopy],summary,[data-igrs],[data-igfo]')) return false;
+  if (!e.target.closest('button,input,select,[data-igitem],[data-igopen]')) return false;
+  IG.brand = sec.dataset.igb;
+  IG.ticks = {};
+  IG.touched = false;
+  IG.msg = `Showing ${staBrandName(IG.brand)} to act on it: each brand's ads change in its own account. Pick "Both brands" to see both again.`;
+  renderInvGuard();
+  return true;
+}
+// Download Excel with both brands: each brand's file as the page makes it, the sheets of the same name put together.
+function igXlBoth() {
+  const M = IG_M;
+  if (!M || !M.models) return null;
+  const specs = [];
+  M.models.forEach(x => { IG.brand = x.b; IG_M = x; const s = igXlSpec(); if (s) specs.push(s); });
+  IG.brand = 'ALL';
+  IG_M = M;
+  if (!specs.length) return null;
+  const S0 = specs[0], names = [...new Set(specs.flatMap(s => s.sheets.map(sh => sh.name)))];
+  const sheets = names.map(n => { const all = specs.map(s => s.sheets.find(sh => sh.name === n)).filter(Boolean); return Object.assign({}, all[0], { rows: all.flatMap(sh => sh.rows) }); });
+  const totals = S0.totals.map(([l, v, t]) => [l, typeof v === 'number' ? specs.reduce((a, s) => a + (Number((s.totals.find(x => x[0] === l) || [])[1]) || 0), 0) : v, t]);
+  return Object.assign({}, S0, { brand: specs.map(s => s.brand).join(' + '), sheets, totals,
+    sources: specs.flatMap(s => s.sources.map(([k, v]) => [`${s.brand} · ${k}`, v])), note: specs.map(s => s.note).filter(Boolean).join(' · ') });
 }
 // "Data as of": each store's own time; stock over 24 h red.
 function igAsOfHtml(S, M) {
@@ -68086,7 +68777,33 @@ function igLostHtml(M) {
 const IG_ACT_TXT = { 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad', 'pause-cp': 'Pause campaign', 'enable-cp': 'Enable campaign', bid: 'Bid', create: 'Create auto campaign' };
 const IG_PAGE = 8;   // recommendations shown per card before "Show more"
 /* ---------- the filters (the row above the cards; the cards and the table both follow them) ---------- */
-const IG_F_DEF = { ads: '', cover: '', sell: '', act: true, deal: false, sort: 'out', parent: '' };
+const IG_F_DEF = { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' };
+// Stage 5: the filters in the address ("#invguard?brand=CPC&cover=low") and as saved views: brand, search, box and the filter
+// row (Actionable only as act=0 when off). A brand or box from a link that is not there falls back to the defaults.
+const IG_F = (typeof pkFilters === 'function') ? pkFilters('invguard', {
+  get: () => Object.assign({ brand: IG.brand, q: IG.q, box: IG.box }, IG.f, { act: IG.f.act ? '1' : '0', deal: IG.f.deal ? '1' : '' }),
+  set: (o, reset) => {
+    if ('brand' in o || reset) IG.brand = ['SP', 'CPC', 'ALL'].includes(o.brand) ? o.brand : 'SP';
+    if ('q' in o || reset) { IG.q = String(o.q || ''); if ($('igQ')) $('igQ').value = IG.q; }
+    if ('box' in o || reset) IG.box = String(o.box || '');
+    const f = Object.assign({}, reset ? IG_F_DEF : IG.f);
+    ['ads', 'cover', 'cmin', 'cmax', 'sell', 'sort', 'parent'].forEach(k => { if (k in o) f[k] = String(o[k] == null ? '' : o[k]); });
+    if ('act' in o) f.act = o.act !== '0';
+    if ('deal' in o) f.deal = o.deal === '1';
+    if (!f.sort) f.sort = 'out';
+    IG.f = f;
+    IG.shown = {};
+  },
+  def: { brand: 'SP', act: '1', sort: 'out' }, views: 'igViews', redraw: () => renderInvGuard(),
+}) : null;
+// Stage 5: Cover as a number range — more than cmin and under cmax days (either left empty: no bound). The presets (< low,
+// < watch, > over days) fill it; typed days replace the preset. { gt, lt } (null: no bound), or null when there is none.
+function igCoverRange(F, set) {
+  const n = v => (v === '' || v == null || !isFinite(Number(v)) ? null : Number(v));
+  if (n(F.cmin) != null || n(F.cmax) != null) return { gt: n(F.cmin), lt: n(F.cmax) };
+  return F.cover === 'low' ? { gt: null, lt: set.low } : F.cover === 'watch' ? { gt: null, lt: set.watch } : F.cover === 'over' ? { gt: set.over, lt: null } : null;
+}
+const igCoverTxt = R => (!R ? '' : R.gt != null && R.lt != null ? `more than ${R.gt} and under ${R.lt} d` : R.gt != null ? `> ${R.gt} d` : `< ${R.lt} d`);
 const IG_SORTS = [['out', 'Runs out soonest (out of stock: 7-day spend)'], ['risk', 'Spend at risk'], ['spend', 'Ad spend (30 d)'], ['units', 'Units a day'], ['stock', 'Fulfillable']];
 // An ASIN typed in the search (any case) → the ASIN in capitals, else '' (then the search is the plain text search).
 const igAsinQ = q => { const t = String(q || '').trim().toUpperCase(); return /^(B0[A-Z0-9]{8}|\d{9}[\dX])$/.test(t) ? t : ''; };
@@ -68099,16 +68816,14 @@ function igPass(p, M, cn, ps) {
   // a campaign (campaign safety): its name for the search; a running campaign only for Ads "Any" / "Running"; never under a
   // product's own filter (cover, selling, deal)
   if (!p) return (!q || String(cn || '').toLowerCase().includes(q) || (!!aq && (ps || []).some(x => x.asin === aq || igPar(x.asin) === aq)))
-    && (!F.parent || (ps || []).some(x => igPar(x.asin) === F.parent || x.asin === F.parent)) && (!F.ads || F.ads === 'run') && !F.cover && !F.sell && !F.deal;
+    && (!F.parent || (ps || []).some(x => igPar(x.asin) === F.parent || x.asin === F.parent)) && (!F.ads || F.ads === 'run') && !igCoverRange(F, M.set) && !F.sell && !F.deal;
   if (q && ![p.asin, p.title, p.cpn || '', ...p.skus].join(' ').toLowerCase().includes(q) && !(aq && igPar(p.asin) === aq)) return false;
   if (F.parent && igPar(p.asin) !== F.parent && p.asin !== F.parent) return false;
   if (F.ads === 'run' && !p.ads.some(igRunning)) return false;
   if (F.ads === 'paused' && !p.ads.some(r => r.st !== 'E')) return false;
   if (F.ads === 'none' && p.ads.length) return false;
-  const c = p.cover;
-  if (F.cover === 'low' && !(c != null && c < M.set.low)) return false;
-  if (F.cover === 'watch' && !(c != null && c < M.set.watch)) return false;
-  if (F.cover === 'over' && !(c != null && c > M.set.over)) return false;
+  const c = p.cover, CR = igCoverRange(F, M.set);
+  if (CR && !(c != null && (CR.gt == null || c > CR.gt) && (CR.lt == null || c < CR.lt))) return false;
   if (F.sell === 'yes' && !(p.v > 0)) return false;
   if (F.sell === 'no' && p.v > 0) return false;
   if (F.deal && !p.deal) return false;
@@ -68240,7 +68955,8 @@ function igFiltersHtml(M) {
     const on = (IG.box || '') === k;
     return `<button type="button" class="sta-chip${on ? ' on' : ''}" data-igshow="${k}" aria-pressed="${on}">${staEsc(t)}${k ? `<span>${staInt(count(k))}</span>` : ''}</button>`;
   }).join('');
-  const any = F.ads || F.cover || F.sell || F.deal || !F.act || IG.box || IG.q || F.parent;
+  const CR = igCoverRange(F, M.set), cv = v => (v == null ? '' : staEsc(String(v)));
+  const any = F.ads || CR || F.sell || F.deal || !F.act || IG.box || IG.q || F.parent;
   // the parents of the brand's products (with how many), and the one picked even when none of them has it now
   const pars = new Map();
   M.products.forEach(p => { const x = igPar(p.asin); if (x) pars.set(x, (pars.get(x) || 0) + 1); });
@@ -68249,7 +68965,9 @@ function igFiltersHtml(M) {
     + `<option value="">Any parent</option>${[...pars.entries()].sort((a, z) => (a[0] < z[0] ? -1 : 1)).map(([x, n]) => `<option value="${staEsc(x)}"${F.parent === x ? ' selected' : ''}>${staEsc(x)} (${staInt(n)})</option>`).join('')}</select></label>`;
   return `<div class="ig-frow"><span class="sta-lab">Show</span><div class="sta-chips ig-show">${chips}</div></div>`
     + `<div class="ig-frow"><div class="sta-fld"><span class="sta-lab">Ads</span>${seg('data-igfads', [['', 'Any'], ['run', 'Running'], ['paused', 'Paused'], ['none', 'In no campaign']], F.ads)}</div>`
-    + `<div class="sta-fld"><span class="sta-lab">Cover</span>${seg('data-igfcover', [['', 'Any'], ['low', `< ${M.set.low} d`], ['watch', `< ${M.set.watch} d`], ['over', `> ${M.set.over} d`]], F.cover)}</div>`
+    + `<div class="sta-fld"><span class="sta-lab" title="Days of stock at the current pace: more than the first number and under the second (either may be empty). The buttons fill them.">Cover, days</span>`
+    + `<div class="ig-cover"><span class="ig-crange">more than <input type="number" min="0" step="1" data-igfcmin="1" value="${CR ? cv(CR.gt) : ''}" placeholder="0" aria-label="Cover more than (days)"> under <input type="number" min="0" step="1" data-igfcmax="1" value="${CR ? cv(CR.lt) : ''}" placeholder="any" aria-label="Cover under (days)"></span>`
+    + `${seg('data-igfcover', [['', 'Any'], ['low', `< ${M.set.low} d`], ['watch', `< ${M.set.watch} d`], ['over', `> ${M.set.over} d`]], F.cmin !== '' || F.cmax !== '' ? '-' : F.cover)}</div></div>`
     + `<div class="sta-fld"><span class="sta-lab">Selling</span>${seg('data-igfsell', [['', 'Any'], ['yes', 'Selling'], ['no', 'Not selling']], F.sell)}</div>`
     + `<label class="ig-tog"><input type="checkbox" class="sta-cb" data-igfact="1"${F.act ? ' checked' : ''}> <span>Actionable only</span></label>`
     + `<label class="ig-tog"><input type="checkbox" class="sta-cb" data-igfdeal="1"${F.deal ? ' checked' : ''}> <span>Deal in 7 days</span></label>`
@@ -68309,7 +69027,7 @@ function igTableHtml(M, S) {
 // Shown only once the person has ticked or unticked something, or after an action said something: each recommendation and
 // each card carries its own buttons, so the page's default ticks never make a "820 ticked" bar.
 function igActBar() {
-  const list = igTicked(), el = $('igSel'), left = staApplySteps().filter(s => !s.ok);
+  const list = IG.brand === 'ALL' ? [] : igTicked(), el = $('igSel'), left = staApplySteps().filter(s => !s.ok);
   el.classList.toggle('hide', !(IG.touched && list.length) && !IG.msg);
   el.innerHTML = `<span><b>${staInt(list.length)} ticked</b> <small>in what the filters show</small></span>${IG.msg ? `<span class="rbq-why">${staEsc(IG.msg)}</span><button type="button" class="sta-linkbtn" data-igmsgx="1">OK</button>` : ''}`
     + `<button type="button" data-igact="apply"${list.length && !left.length ? '' : ' disabled'} title="${staEsc(left.length ? 'Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; ') : 'Dry run first, then for real, with an undo')}">Apply…</button>`
@@ -68434,7 +69152,7 @@ function igWire() {
   if (IG.wired || !$('paneInvguard')) return;
   IG.wired = true;
   const pane = $('paneInvguard');
-  $('igBrand').addEventListener('change', e => { IG.brand = e.target.value === 'CPC' ? 'CPC' : 'SP'; IG.ticks = {}; renderInvGuard(); });
+  $('igBrand').addEventListener('change', e => { IG.brand = e.target.value === 'CPC' ? 'CPC' : e.target.value === 'ALL' ? 'ALL' : 'SP'; IG.ticks = {}; IG.msg = ''; renderInvGuard(); });
   { let t = 0; $('igQ').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { IG.q = $('igQ').value; renderInvGuard(); }, 150); }); }
   $('igDemoBtn').addEventListener('click', () => igDemoSet(!IG.demo));
   $('igLegendBtn').addEventListener('click', () => { $('igLegendBody').innerHTML = igLegendHtml(); $('igLegend').classList.remove('hide'); });
@@ -68442,6 +69160,7 @@ function igWire() {
   $('igBulkBtn').addEventListener('click', async () => { IG.msg = await igBulk(igTicked()); renderInvGuard(); });
   pane.addEventListener('click', async e => {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
+    if (igBothRoute(e)) return;
     const t = e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igopen],[data-igdemo],[data-igact],[data-iggo],[data-igdo],[data-igcdo],[data-igmore],[data-igshow],[data-igfads],[data-igfcover],[data-igfsell],[data-igfclear],[data-igmsgx],[data-igchoose]');
     // a click on a recommendation (not on one of its controls) opens its details
     if (!t && !e.target.closest('button,a,input,select,label,summary,textarea')) { const it = e.target.closest('[data-igitem]'); if (it) igDrawerOpen(it.dataset.igitem); return; }
@@ -68460,7 +69179,7 @@ function igWire() {
     if (d.igshow != null) { IG.box = d.igshow; IG.shown = {}; renderInvGuard(); return; }
     if (d.igfads != null || d.igfcover != null || d.igfsell != null) {
       if (d.igfads != null) IG.f.ads = d.igfads;
-      if (d.igfcover != null) IG.f.cover = d.igfcover;
+      if (d.igfcover != null) { IG.f.cover = d.igfcover; IG.f.cmin = ''; IG.f.cmax = ''; }
       if (d.igfsell != null) IG.f.sell = d.igfsell;
       IG.shown = {};
       renderInvGuard();
@@ -68479,12 +69198,20 @@ function igWire() {
     else if (d.igact === 'bulk') { IG.msg = await igBulk(igTicked()); renderInvGuard(); }
   });
   pane.addEventListener('change', e => {
+    if (igBothRoute(e)) return;
     const c = e.target.closest('[data-igtick]');
     if (c) { IG.ticks[c.dataset.igtick] = c.checked; IG.touched = true; renderInvGuard(); return; }
     if (e.target.closest('[data-igfact]')) { IG.f.act = e.target.checked; IG.shown = {}; renderInvGuard(); }
     else if (e.target.closest('[data-igfdeal]')) { IG.f.deal = e.target.checked; IG.shown = {}; renderInvGuard(); }
     else if (e.target.closest('[data-igfsort]')) { IG.f.sort = e.target.value; renderInvGuard(); }
     else if (e.target.closest('[data-igfparent]')) { IG.f.parent = String(e.target.value || '').toUpperCase(); IG.shown = {}; renderInvGuard(); }
+    else if (e.target.closest('[data-igfcmin],[data-igfcmax]')) {
+      // both boxes as they stand (one may still show a preset's days), typed days replacing the preset
+      const row = e.target.closest('.ig-crange') || e.target.parentNode, val = sel => { const el = row && row.querySelector ? row.querySelector(sel) : null; const v = String(el ? el.value : '').trim(); return v !== '' && Number(v) >= 0 ? String(Number(v)) : ''; };
+      IG.f.cmin = val('[data-igfcmin]'); IG.f.cmax = val('[data-igfcmax]'); IG.f.cover = '';
+      IG.shown = {};
+      renderInvGuard();
+    }
   });
   // the stock refresh, wherever it is offered (the data line, a card's banner, the details drawer outside the page)
   // (and a product's forecast, from its details)
@@ -68507,7 +69234,7 @@ function igCsv() {
   if (!IG_M) return;
   const cell = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const lines = [['Brand', 'ASIN', 'SKUs', 'Title', 'Fulfillable', 'FC transfer', 'Inbound', 'Velocity', 'Velocity 7 d', 'Cover days', 'Runs out', 'Product ads', 'Running', 'Ad spend 7 d', 'Ad sales 7 d', 'Card', 'Why'].join(',')];
-  IG_M.products.forEach(p => lines.push([IG.brand, p.asin, p.skus.join(' '), p.title, p.ful, p.fc, p.inb, p.v == null ? '' : p.v.toFixed(2), p.v7 == null ? '' : p.v7.toFixed(2),
+  IG_M.products.forEach(p => lines.push([p.brandK || IG.brand, p.asin, p.skus.join(' '), p.title, p.ful, p.fc, p.inb, p.v == null ? '' : p.v.toFixed(2), p.v7 == null ? '' : p.v7.toFixed(2),
     p.cover == null ? '' : isFinite(p.cover) ? p.cover.toFixed(1) : 'no sales', p.outDate, p.ads.length, p.ads.filter(igRunning).length, p.spend7, p.sales7, p.card, p.why].map(cell).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
@@ -68535,6 +69262,7 @@ function igLegendHtml() {
  * stores' times, the filters, the boxes. */
 const IG_XL_SHOWN = { items: 'Recommendation', nospend: 'Folded: no ad spend in 7 days', idle: 'Folded: nothing to change', block: 'Folded: waiting for the fix above' };
 function igXlSpec() {
+  if (IG.brand === 'ALL') return igXlBoth();
   const M = IG_M, S = igSources(), b = IG.brand, st = S.stock[b];
   if (!M || M.b !== b || !st || (IG.loading && !IG.demo)) return null;
   const V = igVisible(M), set = M.set, E = S.ent(b), yes = v => (v ? 'yes' : 'no');
@@ -68602,7 +69330,7 @@ function igXlSpec() {
       ['Units & ad figures (PPC & Organic\'s daily figures)', S.wAt ? `${S.wAt} · from ${S.wFrom || S.today}` : ''], ['Product ads (adGroup cache)', (S.ag[b] || {}).stAt || ''], ['Campaigns (ads entities)', S.entAt || '']],
     filters: [['Search', IG.q.trim()], ['Show', IG.box === 'watch' ? 'Watch' : IG.box === 'risk' ? 'Spend at risk' : IG.box ? cardName(IG.box) : ''],
       ['Ads', F.ads ? lab([['run', 'Running'], ['paused', 'Paused'], ['none', 'In no campaign']], F.ads) : ''],
-      ['Cover', F.cover ? lab([['low', `< ${set.low} d`], ['watch', `< ${set.watch} d`], ['over', `> ${set.over} d`]], F.cover) : ''],
+      ['Cover', igCoverTxt(igCoverRange(F, set))],
       ['Selling', F.sell ? lab([['yes', 'Selling'], ['no', 'Not selling']], F.sell) : ''], ['Actionable only', F.act ? 'on' : 'off'], ['Deal in 7 days', F.deal ? 'on' : ''],
       ['Parent ASIN', F.parent], ['Sort', lab(IG_SORTS, F.sort)], ['Forecast day', IG.fday >= 0 && M.forecast[IG.fday] ? M.forecast[IG.fday].d : ''],
       ['Products sorted by', `${IG.sort.k} ${IG.sort.dir > 0 ? 'ascending' : 'descending'}`]],
@@ -70022,6 +70750,9 @@ const ADSX = (() => {
     });
   }
   const GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Qtr']];
+  // Stage 5: one Day / Week / Month / Quarter control on the Overview, the page's; the charts follow it. A chart's own period
+  // and stretch (ctlHtml) stay in the code, off the screen (T_CH_OWN false).
+  const T_CH_OWN = false;
   // Run fn with the page's period swapped for g, so every helper that reads T_GRAN (period keys, labels, "finished") reads
   // g instead. Synchronous, and always put back.
   function withGran(g, fn) {
@@ -70065,7 +70796,7 @@ const ADSX = (() => {
   }
   // A chart card's head: title and its own line under it, its controls; then anything extra, then the legend.
   const chartHead = (id, title, legend, extra) => `<div class="adx-ch-head"><div class="adx-ch-tt"><h3 class="ui-card-title">${title}</h3>`
-    + `<div class="ui-note adx-ch-sub" data-sub="${id}"></div></div>${ctlHtml(id)}</div>${extra || ''}${legend ? `<div class="adx-legend">${legend}</div>` : ''}`;
+    + `<div class="ui-note adx-ch-sub" data-sub="${id}"></div></div>${T_CH_OWN ? ctlHtml(id) : ''}</div>${extra || ''}${legend ? `<div class="adx-legend">${legend}</div>` : ''}`;
   const legendKey = (c, t, sq) => `<span><i${sq ? ' class="adx-sq"' : ''} style="--c:var(--adx-${c})"></i>${t}</span>`;
   // A legend key that switches its line on and off in chart id.
   const legendBtn = (id, c, t) => {
@@ -84440,7 +85171,8 @@ function pxBrandCounts(span) {
 /* DISCONTINUED IN ONE UNIT (30 Nov audit: the brand card said 6, the table 2 — the card counted ASINs, the table its rows,
  * which at parent level are families). Both now say the ASINs AND the families they make up, the same way. */
 const pxDiscTxt = (asins, fams) => `${asins.toLocaleString('en-US')} ASIN${asins === 1 ? '' : 's'} in ${fams.toLocaleString('en-US')} famil${fams === 1 ? 'y' : 'ies'}`;
-// The row of brand cards; clicking one picks that brand. The dates' label says what "sold" covers.
+// The row of brand cards: what each brand holds, the one on view marked "showing". (Stage 5: the brand is picked in one place,
+// the toolbar's Brand switch; the cards only show.) The dates' label says what "sold" covers.
 function pxBrandCards(span, dates) {
   const allowed = adBrands(), c = pxBrandCounts(span);
   const keys = (allowed.length > 1 ? ['ALL'] : []).concat(allowed);
@@ -84449,8 +85181,8 @@ function pxBrandCards(span, dates) {
     const x = c[b], name = b === 'ALL' ? 'Both brands' : BRAND_NAME[b] || b;
     const on = PX.brand === b || (allowed.length === 1);
     const meter = (n, d, l) => `<span class="px-bc-m" title="${n.toLocaleString('en-US')} of ${d.toLocaleString('en-US')} ${l} sold in ${pxEsc(dates)}"><i style="width:${pc(n, d)}%"></i></span>`;
-    return `<button class="px-bcard px-b${b === 'ALL' ? 'all' : i}" data-pxbrand="${b}" aria-pressed="${on}">`
-      + `<span class="px-bc-h"><b>${pxEsc(name)}</b><small>${on ? 'showing' : 'click to show'}</small></span>`
+    return `<div class="px-bcard px-bc-ro px-b${b === 'ALL' ? 'all' : i}" role="group" aria-label="${pxEsc(name)}" aria-current="${on}">`
+      + `<span class="px-bc-h"><b>${pxEsc(name)}</b><small>${on ? 'showing' : 'not on view'}</small></span>`
       + '<span class="px-bc-body"><span class="px-bc-nums">'
       + `<span><b>${x.par.toLocaleString('en-US')}</b><small>parents</small></span>`
       + `<span><b>${x.kid.toLocaleString('en-US')}</b><small>child ASINs</small></span></span><span class="px-bc-side">`
@@ -84463,7 +85195,7 @@ function pxBrandCards(span, dates) {
       + (x.disc ? `<span class="px-bc-l px-bc-old" title="Products the team has discontinued (PX_DISC in ads/ppc-new.js): shown last in the table, never counted as parents; their sales stay in the totals."><small>Discontinued</small><b>${pxDiscTxt(x.disc, x.discFam)}</b></span>` : '')
       + (x.old ? `<span class="px-bc-l px-bc-old" title="ASINs with stored figures that are in no family: stand-alone listings with no sales or ads in 30 days and not in Listing Health, or ASINs Amazon no longer knows. Their sales are in every total; they are not counted as parents or children.">`
         + `<small>Inactive or deleted listings</small><b>${x.old.toLocaleString('en-US')} ASINs · ${x.oldSold.toLocaleString('en-US')} sold</b></span>` : '')
-      + '</span></span></button>';
+      + '</span></span></div>';
   }).join('') + '</div>';
 }
 

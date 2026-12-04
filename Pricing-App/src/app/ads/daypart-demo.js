@@ -63,6 +63,7 @@ function dpDemoEvents(today) {
 // in; off: the real ones back, the demo forgotten.
 async function dpDemoSet(on) {
   if (!!DPX.demo === !!on) return;
+  DPX.autoPrev = false;
   if (on) {
     if (!DPX.loaded) { try { await dpLoad(); } catch (e) { /* the demo needs none of it */ } }
     const today = sdToday();

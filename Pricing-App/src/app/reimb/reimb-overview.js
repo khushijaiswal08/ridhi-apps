@@ -283,7 +283,7 @@ function renderReimb() {
   rbCard('rbWeekBody', () => rbDrawWeek(items));
   rbCard('rbChartBody', () => rbDrawChart(today));
   rbCard('rbLostBody', () => rbDrawLost(today));
-  rbCard('rbWeekGo', () => { $('rbWeekGo').innerHTML = `<button type="button" class="sta-linkbtn rb-golink" data-rbgo="1">See all in To Claim →</button>`; });
+  rbCard('rbWeekGo', () => { $('rbWeekGo').innerHTML = `<button type="button" class="sta-linkbtn rb-golink" data-rbgo="1" title="To Claim has every filter: case status, reason code, days left, value…">See all in To Claim →</button>`; });
 }
 // The bar: the chosen brand and period, the data's day, Sample data.
 function rbDrawBar() {
@@ -1133,7 +1133,7 @@ $('rbArch').addEventListener('change', () => { RBS.arch = $('rbArch').checked; r
 // "Download Excel" (index.html: data-pkxl="reimb", beside Export): the page kit runs rbXlSpec when it is clicked.
 if (typeof pkExportReg === 'function') pkExportReg('reimb', rbXlSpec);
 $('rbFoot').addEventListener('click', e => { if (e.target.closest('[data-rball]')) { RBS.all = !RBS.all; rbRedraw(); } });
-$('rbWeekGo').addEventListener('click', e => { if (e.target.closest('[data-rbgo]') && typeof rbqGo === 'function') rbqGo({ brand: RBS.brand, focus: '' }); });
+$('rbWeekGo').addEventListener('click', e => { if (e.target.closest('[data-rbgo]') && typeof rbqGo === 'function') rbqGo({ brand: RBS.brand, focus: '', type: RBS.type, par: RBS.par }); });
 $('rbTable').addEventListener('click', e => {
   const o = e.target.closest('[data-rbopen]'), a = e.target.closest('[data-rbarch]'), r = e.target.closest('[data-rbrestore]');
   if (o) { const why = rbOpen(o.dataset.rbopen); if (why) { RB_NOTE = `<span class="sta-bad">${rbEsc(why)}</span>`; renderReimb(); } }

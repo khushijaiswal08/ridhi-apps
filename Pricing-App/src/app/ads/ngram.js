@@ -113,10 +113,11 @@ function ngBuild(M) {
       const live = x.terms.filter(r => !r.negated);
       if (!live.length && !x.tn) return;
       const g = { key: 'w:' + b + '|' + x.gram, brand: b, gram: x.gram, words: x.words, terms: live, n: live.length + x.tn, tn: x.tn,
-        c: x.tc, sp: x.tail, s: x.ts, o: x.to, zsp: x.to > 0 ? 0 : x.tail, conv: 0, cps: new Map(), negN: x.terms.length - live.length, p, rt, info };
+        c: x.tc, sp: x.tail, s: x.ts, o: x.to, zsp: x.to > 0 ? 0 : x.tail, conv: 0, cps: new Map(), negN: x.terms.length - live.length, p, rt, info, i: 0 };
       let tw = 0, bw = 0, w = 0;
       live.forEach(r => {
         g.c += r.c; g.sp += r.sp; g.s += r.s; g.o += r.o;
+        g.i += r.i || 0;   // impressions of the listed search terms (Stage 5's Min impressions; the small ones have none)
         if (r.o > 0) g.conv++; else g.zsp += r.sp;
         const cp = g.cps.get(r.cid) || g.cps.set(r.cid, { cid: r.cid, cn: r.cn, c: 0, sp: 0, tsp: 0, s: 0, o: 0, n: 0 }).get(r.cid);
         cp.c += r.c; cp.sp += r.sp; cp.s += r.s; cp.o += r.o; cp.n++;
@@ -392,9 +393,11 @@ function ngFilters() {
 // solo: true for the n-grams of one search term instead (left out of the table, judged in Search Term Analysis).
 function ngRows(X, f, solo) {
   const list = (solo ? X.solo : X.views)[f.size || 0] || [];
+  const more = staMorePass(NG_MORE);   // Stage 5: min impressions, the ACoS range
   return list.filter(g => (f.brand === 'ALL' || g.brand === f.brand)
-    && (!f.q || g.hay.includes(f.q) || g.terms.some(r => r.hay.includes(f.q))));
+    && (!f.q || g.hay.includes(f.q) || g.terms.some(r => r.hay.includes(f.q))) && (!more || more(g)));
 }
+const NG_MORE = { mi: 'ngMinI', lo: 'ngAcosLo', hi: 'ngAcosHi' };
 // No-order spend, every pattern of every class (Mixed too): its spend on search terms with no order — the small terms not
 // listed one by one included (they have no order by definition). (The spend in the campaigns it would be negated in is the
 // plan's own: ngNegSp.)
@@ -425,6 +428,8 @@ function ngSorted(rows) {
 // tried again by itself while the caches cannot be read (staLoadSure) — and draws again. A failure is never kept: the next
 // open, or "Try again", reads again.
 async function ensureNgram() {
+  if (NG_F) NG_F.read();
+  staRangeAdopt();
   renderNg();
   try { await staLoadSure(); } catch (e) { ST.loadErr = String((e && e.message) || e); }
   renderNg();
@@ -442,6 +447,7 @@ function ngAdded(text) {
 function renderNg() {
   if (!$('paneNgram') || $('paneNgram').classList.contains('hide')) return;
   ngRlBadge();
+  if (NG_F) NG_F.write();
   staWinBar('ngWin');
   $('ngSize').querySelectorAll('[data-n]').forEach(x => { const on = Number(x.dataset.n) === NGS.size; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
   $('ngClass').value = NGS.cls;
@@ -497,6 +503,7 @@ function ngBar(M, X, f) {
   if (f.q) ex.push({ k: 'q', t: 'Search', v: $('ngFilter').value.trim() });
   if (f.cls) ex.push({ k: 'cls', t: 'Classification', v: ngClsName(f.cls) });
   if (f.prot) ex.push({ k: 'prot', t: 'Protected', v: 'only' });
+  staMoreTxt(NG_MORE).forEach(([k, t, v]) => ex.push({ k, t, v }));
   staFChips('ngChips', V.rows.filter(r => inB(r) && (!f.q || r.hay.includes(f.q))).length, M.rows.filter(inB).length, ex);
 }
 // The status dropdown: the window, the brands, unit costs and targets, Amazon's data.
@@ -594,15 +601,12 @@ function ngBoxes(cnt, f, M) {
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');
 }
-// The classification chips, like Search Term Analysis's next-step chips: the four classes add up to All. Protected only is a
-// separate toggle at the end (a flag on any class), with how many are protected.
-// After Waste, its two kinds as small chips of their own (they add up to Waste).
+// Stage 5: the classification is picked in one place, the boxes above (they add up to every pattern); the bar keeps the two
+// kinds of Waste (they add up to the Waste box), Protected only (a flag on any class, with how many) and Rows.
 function ngChips(cnt, all, nProt) {
-  const on = k => NGS.cls === k || (k === 'waste' && ngIsWaste(NGS.cls));
-  const chip = (k, t, c) => `<button type="button" class="sta-chip${on(k) ? ' on' : ''}${k ? ' a-' + NG_CHIP[k] : ''}" data-a="${k}" aria-pressed="${on(k)}">${t}<span>${staInt(c)}</span></button>`;
   const wkChip = (v, t) => `<button type="button" class="sta-chip ng-wk${NGS.cls === v ? ' on' : ''}" data-wk="${v}" aria-pressed="${NGS.cls === v}" title="${staEsc(NG_WK[NG_WK_CLS[v]])}">${t}<span>${staInt(cnt.waste.filter(g => g.wk === NG_WK_CLS[v]).length)}</span></button>`;
-  $('ngActBar').innerHTML = '<span class="sta-actl">Classification</span>' + chip('', 'All', all)
-    + NG_CLS.map(([k, t]) => chip(k, t, cnt[k].length) + (k === 'waste' ? `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>` : '')).join('')
+  $('ngActBar').innerHTML = `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Waste</span>`
+    + `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>`
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
     + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
 }
@@ -1043,14 +1047,32 @@ $('ngBrand').addEventListener('change', () => { NGS.sel.clear(); ngRe(); });
 // The date window, the filter lists, the stock chip and the chips: Search Term Analysis's, one set for both screens
 // (staBarWire). A chip of this screen's own (its search, classification, Protected only) clears that choice.
 staBarWire({ pg: 'ng', win: 'ngWin', pf: 'ngPf', chips: 'ngChips', note: 'ngWinNote', redraw: renderNg, fx: k => {
-  if (k === 'all') { $('ngFilter').value = ''; ngSetCls(''); NGS.prot = false; }
+  if (k === 'all') { $('ngFilter').value = ''; ngSetCls(''); NGS.prot = false; ['ngMinI', 'ngAcosLo', 'ngAcosHi'].forEach(id => { $(id).value = ''; }); }
   else if (k === 'q') $('ngFilter').value = '';
   else if (k === 'cls') ngSetCls('');
   else if (k === 'prot') NGS.prot = false;
+  else if (k === 'sel:ngMinI') $('ngMinI').value = '';
+  else if (k === 'acos') { $('ngAcosLo').value = ''; $('ngAcosHi').value = ''; }
   else return false;
   return true;
 } });
 $('ngMin').addEventListener('change', () => { NGS.min = Number($('ngMin').value) || NG.MIN_CLICKS; ngRe(); });
+['ngMinI', 'ngAcosLo', 'ngAcosHi'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(NG_FT); NG_FT = setTimeout(ngRe, 250); }));
+// Stage 5: the filters in the address ("#ngram?brand=SP&size=2") and the saved views.
+const NG_F = (typeof pkFilters === 'function') ? pkFilters('ngram', {
+  form: { brand: 'ngBrand', q: 'ngFilter', mini: 'ngMinI', alo: 'ngAcosLo', ahi: 'ngAcosHi' },
+  get: () => ({ win: STA_WIN, size: String(NGS.size), min: String(NGS.min), cls: NGS.cls, prot: NGS.prot ? '1' : '' }),
+  set: (o, reset) => {
+    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } adsKit(() => pkRangeSet(o.win)); } else if (reset) STA_WIN = '30';
+    if (['0', '1', '2', '3'].includes(o.size)) NGS.size = Number(o.size); else if (reset) NGS.size = 1;
+    if ([...$('ngMin').options].some(x => x.value === o.min)) { NGS.min = Number(o.min); $('ngMin').value = o.min; } else if (reset) { NGS.min = NG.MIN_CLICKS; $('ngMin').value = String(NG.MIN_CLICKS); }
+    if (o.cls === '' || NG_CLS.some(c => c[0] === o.cls) || o.cls in NG_WK_CLS) ngSetCls(o.cls); else if (reset) ngSetCls('');
+    if ('prot' in o || reset) NGS.prot = o.prot === '1';
+    NGS.pg = 0;
+  },
+  def: { brand: 'ALL', win: '30', size: '1', min: String(NG.MIN_CLICKS) },
+  views: 'ngViews', redraw: renderNg,
+}) : null;
 $('ngClass').addEventListener('change', () => { ngSetCls($('ngClass').value); ngRe(); });
 $('ngSize').addEventListener('click', e => {
   const b = e.target.closest('[data-n]');

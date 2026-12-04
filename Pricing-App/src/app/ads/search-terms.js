@@ -408,13 +408,40 @@ async function staSetSave(b, data) {
 // Called when the tab opens: the caches, the optional caches, stock / sales / costs, the review list and the lists, all at
 // the same time; then draw; then the product titles in the background (they name ASINs and find product words). A read that
 // fails is tried again by itself (staLoadSure); the screen says which try it is on, then the error with "Try again".
+// Stage 5: the page's filters as one object (the address "#st?…" and a saved view hold it), and set back from one.
+const ST_FORM = { brand: 'stBrand', q: 'stFilter', minsp: 'stMinSpend', mt: 'stFMt', ct: 'stFCt', v: 'stFV', tag: 'stFTag',
+  mini: 'stFMinI', alo: 'stFAcosLo', ahi: 'stFAcosHi', chg: 'stFChg' };
+const STA_ST_DEF = { brand: 'ALL', win: '30', view: 'all', sub: 'term' };
+const staStGet = () => Object.assign(adsKit(() => pkFormGet(ST_FORM)) || {}, { win: STA_WIN, view: ST_VIEW, sub: ST_SUB, act: ST_ACT });
+function staStSet(o, reset) {
+  o = o || {};
+  adsKit(() => pkFormSet(ST_FORM, o, reset));
+  if (STA_WINS.some(w => w.k === o.win)) {
+    STA_WIN = o.win;
+    try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* kept for this visit */ }
+    adsKit(() => pkRangeSet(o.win));
+  } else if (reset) STA_WIN = '30';
+  if (['burn', 'scale', 'paths', 'all', 'new', 'cp'].includes(o.view)) ST_VIEW = o.view; else if (reset) ST_VIEW = 'all';
+  if (['term', 'target', 'word'].includes(o.sub)) ST_SUB = o.sub; else if (reset) ST_SUB = 'term';
+  if (STA_ACTS.some(a => a[0] === o.act)) ST_ACT = o.act; else if (reset || 'view' in o) ST_ACT = '';
+  ST_PG = 0;
+  if (STA_MORE_IDS.some(id => ($(id) || {}).value)) { $('stMore').classList.remove('hide'); $('stMoreBtn').setAttribute('aria-expanded', 'true'); }
+}
+// A link with filters ("#st?brand=SP&win=7"): applied as the page opens.
+function staFromHash() {
+  const h = adsKit(() => pkHashGet('st')) || {};
+  if (Object.keys(h).length) staStSet(h, false);
+}
+adsKit(() => pkViewPage('st', { get: staStGet, set: o => { staStSet(o, true); if (ST_VIEW === 'cp' && !CP.loaded) ensureCp().then(renderSt); else renderSt(); } }));
 async function ensureSt() {
+  staFromHash();
   if (!staHave()) {
     stMsg('Loading the search terms, targets, ad groups, the review list and the lists…');
     $('stTable').innerHTML = '';
     stFoot('');
   }
   await staLoadSure();
+  staRangeAdopt();
   renderSt();
 }
 // Everything Search Term Analysis and Placement read, once (both pages share it): the nightly caches, the Ads backend's,
@@ -1630,8 +1657,10 @@ function staPass() {
   const fMt = $('stFMt').value, fCt = $('stFCt').value, fV = $('stFV').value, fTag = $('stFTag').value;
   // An ASIN typed (any case) also finds the rows whose products hold it: advertised in the ad group, or as their parent.
   const qa = staIsAsin(q) ? q : '';
+  const more = staMorePass(STA_MORE_ST);
   return r => {
     if (minSp && r.sp < minSp) return false;
+    if (more && !more(r)) return false;
     if (q && !r.hay.includes(q) && !(qa && staAsinIn(r, qa))) return false;
     if (r.type === 'word') return !fMt && !fCt && (!fTag || (fTag === 'brand' && r.protect === 'brand term')) && staVPass(r, fV);
     if (fMt && staMtGroup(r.mt) !== fMt) return false;
@@ -1639,6 +1668,39 @@ function staPass() {
     if (fTag && !(r.tagSet && r.tagSet.has(fTag))) return false;
     return staVPass(r, fV);
   };
+}
+// Stage 5's More filters, one test for Search Term Analysis and N-Gram Analysis: at least this many impressions; an ACoS
+// from–to (%; a row with spend and no sales has no ceiling, so it passes a "from" and fails a "to"; one with neither, no);
+// changed by Sellora in the last 14 days (a bid or a pause sent for the keyword or target: staLastChange, the review list).
+// ids: { mi, lo, hi, chg }. null when none is set.
+function staMorePass(ids) {
+  const num = id => { const v = String(($(id) || {}).value == null ? '' : $(id).value).trim(); return v === '' || !isFinite(Number(v)) ? null : Number(v); };
+  const minI = (ids.mi && num(ids.mi)) || 0, lo = ids.lo ? num(ids.lo) : null, hi = ids.hi ? num(ids.hi) : null;
+  const chg = ids.chg ? (($(ids.chg) || {}).value || '') : '';
+  if (!minI && lo == null && hi == null && !chg) return null;
+  const since = Date.now() - 14 * 86400000, seen = new Map();
+  const lastOf = k => (seen.has(k) ? seen.get(k) : seen.set(k, staLastChange(k)).get(k));
+  return r => {
+    if (minI && !((r.i || 0) >= minI)) return false;
+    if (lo != null || hi != null) {
+      const a = r.acos != null ? r.acos : r.sp > 0 ? Infinity : null;
+      if (a == null || (lo != null && a < lo) || (hi != null && a > hi)) return false;
+    }
+    return !chg || !!(r.pathKey && lastOf(r.pathKey) >= since);
+  };
+}
+const STA_MORE_ST = { mi: 'stFMinI', lo: 'stFAcosLo', hi: 'stFAcosHi', chg: 'stFChg' };
+// The More filters' lists and boxes (cleared together, counted on the button: the ACoS range counts once).
+const STA_MORE_IDS = ['stFMt', 'stFCt', 'stFV', 'stFTag', 'stFMinI', 'stFAcosLo', 'stFAcosHi', 'stFChg'];
+const staMoreN = () => ['stFMt', 'stFCt', 'stFV', 'stFTag', 'stFMinI', 'stFChg'].filter(id => ($(id) || {}).value).length
+  + (($('stFAcosLo') || {}).value || ($('stFAcosHi') || {}).value ? 1 : 0);
+// The chips and the download's filter lines for them: [key, label, value].
+function staMoreTxt(ids) {
+  const v = id => String(($(id) || {}).value || '').trim(), out = [];
+  if (Number(v(ids.mi)) > 0) out.push(['sel:' + ids.mi, 'Min impressions', staInt(Number(v(ids.mi)))]);
+  if (v(ids.lo) || v(ids.hi)) out.push(['acos', 'ACoS', v(ids.lo) && v(ids.hi) ? `${v(ids.lo)}–${v(ids.hi)}%` : v(ids.lo) ? `from ${v(ids.lo)}%` : `to ${v(ids.hi)}%`]);
+  if (ids.chg && v(ids.chg)) out.push(['sel:' + ids.chg, 'Changed', 'by Sellora, last 14 days']);
+  return out;
 }
 // The verdict filter.
 function staVPass(r, v) {
@@ -1724,8 +1786,18 @@ function staWinPick(k, on) {
   if (!(on || staWinOn)(k) || k === STA_WIN) return;
   STA_WIN = k;
   try { localStorage.setItem(STA_WIN_KEY, k); } catch (e) { /* kept for this visit */ }
+  adsKit(() => pkRangeSet(k));
   staPg0(true);
   staRedrawAds();
+}
+// Opening Search Term Analysis, N-Gram or Placement (Stage 5): the date range picked last on any Ads page this visit, when it
+// is one of these pages' windows (7 / 14 / 30 / 60 days). Yesterday, Last full week and 13 weeks are not, so the window stays.
+function staRangeAdopt() {
+  return adsKit(() => pkRangeAdopt(STA_WIN, k => STA_WINS.some(w => w.k === k), k => {
+    STA_WIN = k;
+    try { localStorage.setItem(STA_WIN_KEY, k); } catch (e) { /* kept for this visit */ }
+    staPg0(true);
+  }));
 }
 // The window switch: 7 / 14 / 30 / 60 days; one not there yet is greyed, "coming soon". One switch for the three pages (the
 // window picked is shared and remembered); o (Placement): { on: k → can it be picked, cur: the window in use, need: k → the
@@ -1747,8 +1819,13 @@ function staWinBar(id, o) {
     const tip = w.k === '7' ? (can ? o.seven || 'The last 7 days. Sales are still coming in, so nothing is negated or paused from it: watch only, a lower bid at most.' : 'The last 7 days: not read yet.')
       : w.k === '30' ? 'Days 8–37 ago, whose sales are final: what Sellora judges on. The default.'
         : can ? `The last ${w.t} report.` : `${w.t}: coming soon (needs the backend${o.need ? ': ' + o.need(w.k) : ''}). It switches on by itself once the ${w.t} report is written.`;
-    return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}" aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
+    return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}"${can ? ` data-pkr="${w.k}"` : ''} aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
   }).join('');
+  // The Ads pages' other ranges (Stage 5), there with their days but off: these pages read Amazon's 7-, 14-, 30- and 60-day
+  // reports, none for one day, a Sunday week or 13 weeks.
+  const why = o.offWhy || "not on this page: it reads Amazon's 7-, 14-, 30- and 60-day reports";
+  const off = k => adsKit(() => pkRangeOff(k, why)) || '';
+  el.innerHTML = off('y') + el.innerHTML + off('lw') + off('13w');
 }
 // The note under the bar while the window's sales are still coming in (7 days): what that means, and the way back.
 function staWinNote(id, M, pg) {
@@ -2022,8 +2099,11 @@ function renderSt() {
   const noTgtWhat = 'only search terms with no sales, over 100% ACoS and brand terms are judged: nothing is called above break-even, a Winner or worth scaling, and Campaign × Product says "no target"';
   staTgtWarn('stTgtWarn', brandsNow, noTgtWhat);
   $('stCpTarget').textContent = `Target ACoS: ${ST.costs ? 'unit costs, else ' : ''}${brandsNow.map(b => { const f = staFb(b); return `${staBrandName(b)} ${f ? Math.round(f.tgt) + '%' : 'no target'}`; }).join(' · ')} →`;
-  const nF = ['stFMt', 'stFCt', 'stFV', 'stFTag'].filter(id => $(id).value).length;
+  const nF = staMoreN();
   $('stMoreN').textContent = nF;
+  // Stage 5: the filters in the address, and the saved views.
+  adsKit(() => pkHashSet('st', pkNotDef(staStGet(), STA_ST_DEF)));
+  if ($('stViews')) $('stViews').innerHTML = adsKit(() => pkViewsHtml('st')) || '';
   $('stMoreN').classList.toggle('hide', !nF);
   // Nothing read yet: loading (with its try), or the error and "Try again" — never "No search terms yet" for a failed read.
   if (!staHave() && !isCp) {
@@ -2090,6 +2170,7 @@ function staStBar(L) {
   const min = Number($('stMinSpend').value) || 0;
   if (min) ex.push({ k: 'min', t: 'Min spend', v: staMoney0(min) });
   [['stFMt', 'Match type'], ['stFCt', 'Campaign type'], ['stFV', 'Verdict'], ['stFTag', 'Tag']].forEach(([id, t]) => { if ($(id).value) ex.push({ k: 'sel:' + id, t, v: staOptText(id) }); });
+  staMoreTxt(STA_MORE_ST).forEach(([k, t, v]) => ex.push({ k, t, v }));
   staFChips('stChips', L.all.length, M.rows.length, ex);
   $('stSumSub').textContent = (staFOn() ? 'the products, campaigns and stock picked' : 'every keyword and target of the brands in view') + ' · ' + staWindowTxt(M);
 }
@@ -4438,7 +4519,7 @@ async function staPlanMake(force) {
 }
 // What a plan is made from: the window, the filters of the bar, the search, minimum spend and Filters — the same rows the
 // boxes and chips count, so a change to any of them makes a new plan.
-const staPlanView = () => [staWin(), staFSig(), ...['stFilter', 'stMinSpend', 'stFMt', 'stFCt', 'stFV', 'stFTag'].map(id => ($(id) || {}).value || '')].join('|');
+const staPlanView = () => [staWin(), staFSig(), ...['stFilter', 'stMinSpend'].concat(STA_MORE_IDS).map(id => ($(id) || {}).value || '')].join('|');
 // The plan's first line: Burning money as the box and the chips count it (staBurnSum, the same rows), and how much of it the
 // moves cover (staMoveMoney, each term row once). moves: the plan's moves (left out: none). { html, sp, n, cover, money }.
 function staPlanHead(L, moves) {
@@ -4610,8 +4691,13 @@ $('stCpTarget').addEventListener('click', () => staSetOpen($('stBrand').value, '
   ST_PG = 0;
   ST_FT = setTimeout(renderSt, 250);
 }));
-['stFMt', 'stFCt', 'stFV', 'stFTag'].forEach(id => $(id).addEventListener('change', () => { ST_PG = 0; renderSt(); }));
-$('stFClear').addEventListener('click', () => { ['stFMt', 'stFCt', 'stFV', 'stFTag'].forEach(id => { $(id).value = ''; }); ST_PG = 0; renderSt(); });
+['stFMt', 'stFCt', 'stFV', 'stFTag', 'stFChg'].forEach(id => $(id).addEventListener('change', () => { ST_PG = 0; renderSt(); }));
+['stFMinI', 'stFAcosLo', 'stFAcosHi'].forEach(id => $(id).addEventListener('input', () => {
+  clearTimeout(ST_FT);
+  ST_PG = 0;
+  ST_FT = setTimeout(renderSt, 250);
+}));
+$('stFClear').addEventListener('click', () => { STA_MORE_IDS.forEach(id => { $(id).value = ''; }); ST_PG = 0; renderSt(); });
 $('stMoreBtn').addEventListener('click', () => {
   const on = $('stMore').classList.toggle('hide');
   $('stMoreBtn').setAttribute('aria-expanded', on ? 'false' : 'true');
@@ -4622,9 +4708,10 @@ staBarWire({ pg: 'st', win: 'stWin', pf: 'stPf', chips: 'stChips', note: 'stWinN
   if (k === 'all') {
     $('stFilter').value = '';
     $('stMinSpend').value = '';
-    ['stFMt', 'stFCt', 'stFV', 'stFTag'].forEach(id => { $(id).value = ''; });
+    STA_MORE_IDS.forEach(id => { $(id).value = ''; });
   } else if (k === 'q') $('stFilter').value = '';
   else if (k === 'min') $('stMinSpend').value = '';
+  else if (k === 'acos') { $('stFAcosLo').value = ''; $('stFAcosHi').value = ''; }
   else if (k.startsWith('sel:')) $(k.slice(4)).value = '';
   else return false;
   return true;
@@ -5510,6 +5597,7 @@ function staXlSpec() {
   if (isCp) { if ($('stCpShow').value) filters.push(['Show', staOptText('stCpShow')]); }
   else {
     [['stFMt', 'Match type'], ['stFCt', 'Campaign type'], ['stFV', 'Verdict'], ['stFTag', 'Tag']].forEach(([id, t]) => { if ($(id).value) filters.push([t, staOptText(id)]); });
+    staMoreTxt(STA_MORE_ST).forEach(([, t, v]) => filters.push([t, v]));
     if (ST_ACT) filters.push(['Next step', (STA_ACTS.find(a => a[0] === ST_ACT) || [ST_ACT, ST_ACT])[1]]);
   }
   filters.push(...staXlPf());

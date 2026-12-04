@@ -1730,7 +1730,8 @@ function pxBrandCounts(span) {
 /* DISCONTINUED IN ONE UNIT (30 Nov audit: the brand card said 6, the table 2 — the card counted ASINs, the table its rows,
  * which at parent level are families). Both now say the ASINs AND the families they make up, the same way. */
 const pxDiscTxt = (asins, fams) => `${asins.toLocaleString('en-US')} ASIN${asins === 1 ? '' : 's'} in ${fams.toLocaleString('en-US')} famil${fams === 1 ? 'y' : 'ies'}`;
-// The row of brand cards; clicking one picks that brand. The dates' label says what "sold" covers.
+// The row of brand cards: what each brand holds, the one on view marked "showing". (Stage 5: the brand is picked in one place,
+// the toolbar's Brand switch; the cards only show.) The dates' label says what "sold" covers.
 function pxBrandCards(span, dates) {
   const allowed = adBrands(), c = pxBrandCounts(span);
   const keys = (allowed.length > 1 ? ['ALL'] : []).concat(allowed);
@@ -1739,8 +1740,8 @@ function pxBrandCards(span, dates) {
     const x = c[b], name = b === 'ALL' ? 'Both brands' : BRAND_NAME[b] || b;
     const on = PX.brand === b || (allowed.length === 1);
     const meter = (n, d, l) => `<span class="px-bc-m" title="${n.toLocaleString('en-US')} of ${d.toLocaleString('en-US')} ${l} sold in ${pxEsc(dates)}"><i style="width:${pc(n, d)}%"></i></span>`;
-    return `<button class="px-bcard px-b${b === 'ALL' ? 'all' : i}" data-pxbrand="${b}" aria-pressed="${on}">`
-      + `<span class="px-bc-h"><b>${pxEsc(name)}</b><small>${on ? 'showing' : 'click to show'}</small></span>`
+    return `<div class="px-bcard px-bc-ro px-b${b === 'ALL' ? 'all' : i}" role="group" aria-label="${pxEsc(name)}" aria-current="${on}">`
+      + `<span class="px-bc-h"><b>${pxEsc(name)}</b><small>${on ? 'showing' : 'not on view'}</small></span>`
       + '<span class="px-bc-body"><span class="px-bc-nums">'
       + `<span><b>${x.par.toLocaleString('en-US')}</b><small>parents</small></span>`
       + `<span><b>${x.kid.toLocaleString('en-US')}</b><small>child ASINs</small></span></span><span class="px-bc-side">`
@@ -1753,7 +1754,7 @@ function pxBrandCards(span, dates) {
       + (x.disc ? `<span class="px-bc-l px-bc-old" title="Products the team has discontinued (PX_DISC in ads/ppc-new.js): shown last in the table, never counted as parents; their sales stay in the totals."><small>Discontinued</small><b>${pxDiscTxt(x.disc, x.discFam)}</b></span>` : '')
       + (x.old ? `<span class="px-bc-l px-bc-old" title="ASINs with stored figures that are in no family: stand-alone listings with no sales or ads in 30 days and not in Listing Health, or ASINs Amazon no longer knows. Their sales are in every total; they are not counted as parents or children.">`
         + `<small>Inactive or deleted listings</small><b>${x.old.toLocaleString('en-US')} ASINs · ${x.oldSold.toLocaleString('en-US')} sold</b></span>` : '')
-      + '</span></span></button>';
+      + '</span></span></div>';
   }).join('') + '</div>';
 }
 

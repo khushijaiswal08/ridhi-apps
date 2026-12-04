@@ -1030,7 +1030,8 @@
         </select>
         <input id="wFilter" style="flex:1 1 150px;min-width:0" placeholder="Filter ASIN / product">
         <select id="wParentF" style="flex:0 0 190px" title="Only one parent ASIN and its children"><option value="">All parent ASINs</option></select>
-        <select id="wScope" style="flex:0 0 200px" title="How far back this Refresh should fetch. Sales always come back for the whole window in one pass — this controls the slow parts, ad spend and sessions.">
+        <!-- Stage 5: off the screen; Refresh still reads it (2 weeks, its default). -->
+        <select id="wScope" class="hide" style="flex:0 0 200px" title="How far back this Refresh should fetch. Sales always come back for the whole window in one pass — this controls the slow parts, ad spend and sessions.">
           <option value="2">Fetch: last 2 weeks</option>
           <option value="4">Fetch: last 4 weeks</option>
           <option value="13">Fetch: last 13 weeks</option>
@@ -1112,13 +1113,18 @@
         <label class="sta-fld"><span class="sta-lab">Min spend</span>
           <input id="stMinSpend" class="sta-minsp" type="number" min="0" step="1" placeholder="$ 0" aria-label="Minimum spend"></label>
         <div class="sta-fld"><span class="sta-lab">More filters</span>
-          <button id="stMoreBtn" class="ghost" type="button" aria-expanded="false" title="Match type, campaign type, verdict and tag">Match type, campaign type, verdict, tag<span id="stMoreN" class="sta-n hide">0</span></button></div>
+          <button id="stMoreBtn" class="ghost" type="button" aria-expanded="false" title="Match type, campaign type, verdict, tag, impressions, ACoS and recent changes">Match type, verdict, tag, impressions, ACoS…<span id="stMoreN" class="sta-n hide">0</span></button></div>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too, so a link opens the same view.">Views</span>
+          <span id="stViews"></span></div>
       </div>
       <div id="stMore" class="toolbar sta-more-f hide">
         <select id="stFMt" aria-label="Match type"><option value="">Every match type</option><option value="exact">Exact</option><option value="phrase">Phrase</option><option value="broad">Broad</option><option value="auto">Auto targets</option><option value="pt">Product / category targets</option></select>
         <select id="stFCt" aria-label="Campaign type"><option value="">Every campaign type</option><option value="auto">Auto campaigns</option><option value="kw">Manual keyword</option><option value="pt">Manual product targeting</option></select>
         <select id="stFV" aria-label="Verdict"><option value="">Every verdict</option><option value="act">To act on</option><option value="burn">Burning money</option><option value="scale">Worth scaling</option><option value="watch">Watch</option><option value="hold">On hold</option><option value="ok">Selling / winner</option><option value="check">Data check</option></select>
         <select id="stFTag" aria-label="Tag"><option value="">Every tag</option><option value="brand">Brand term</option><option value="leak">Brand leak (outside brand campaigns)</option><option value="product">Product word</option><option value="main">Main keyword</option><option value="season">Seasonal</option><option value="own">Own product ASIN</option><option value="sister">Sister-brand ASIN</option><option value="comp">Competitor ASIN</option><option value="new">New or launch</option><option value="halo">Mostly other products' sales</option></select>
+        <label class="sta-rng">Min impressions <input id="stFMinI" type="number" min="0" step="1" placeholder="0" aria-label="Minimum impressions"></label>
+        <span class="sta-rng" title="A term with spend and no sales has no ACoS ceiling: it passes a &quot;from&quot; and not a &quot;to&quot;.">ACoS <input id="stFAcosLo" type="number" min="0" step="1" placeholder="from %" aria-label="ACoS from (%)"> – <input id="stFAcosHi" type="number" min="0" step="1" placeholder="to %" aria-label="ACoS to (%)"></span>
+        <select id="stFChg" aria-label="Changed lately" title="A bid or a pause Sellora sent for the keyword or target (the review list)"><option value="">Changed or not</option><option value="14">Changed by Sellora in the last 14 days</option></select>
         <button id="stFClear" class="ghost" type="button">Clear filters</button>
       </div>
       <div id="stChips" class="sta-fchips hide" role="group" aria-label="Active filters"></div>
@@ -1255,10 +1261,17 @@
           <select id="ngMin" class="sta-ngmin" aria-label="Minimum clicks" title="Patterns with fewer clicks are Needs data">
             <option value="5">5+ clicks</option><option value="10" selected>10+ clicks</option><option value="20">20+ clicks</option><option value="50">50+ clicks</option>
           </select></label>
-        <label class="sta-fld"><span class="sta-lab">Classification</span>
+        <label class="sta-fld"><span class="sta-lab" title="Patterns whose search terms were shown at least this often">Min impressions</span>
+          <input id="ngMinI" class="sta-minsp" type="number" min="0" step="1" placeholder="0" aria-label="Minimum impressions"></label>
+        <div class="sta-fld"><span class="sta-lab" title="A pattern with spend and no sales has no ACoS ceiling: it passes a &quot;from&quot; and not a &quot;to&quot;.">ACoS</span>
+          <span class="sta-rng"><input id="ngAcosLo" type="number" min="0" step="1" placeholder="from %" aria-label="ACoS from (%)"> – <input id="ngAcosHi" type="number" min="0" step="1" placeholder="to %" aria-label="ACoS to (%)"></span></div>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="ngViews"></span></div>
+        <!-- Stage 5: the classification is picked with the boxes (one place); this list stays for the code, off the screen. -->
+        <div class="hide"><label class="sta-fld"><span class="sta-lab">Classification</span>
           <select id="ngClass" class="sta-ngcls" aria-label="Classification">
             <option value="">Every classification</option><option value="waste">Waste</option><option value="waste-ns">Waste · no sales</option><option value="waste-be">Waste · over break-even</option><option value="winner">Winner</option><option value="mixed">Mixed</option><option value="need">Needs data</option>
-          </select></label>
+          </select></label></div>
         <button id="ngLegendBtn" class="ghost sta-row2btn" type="button" aria-haspopup="dialog">How Sellora decides</button>
       </div>
       <div id="ngChips" class="sta-fchips hide" role="group" aria-label="Active filters"></div>
@@ -1313,6 +1326,12 @@
           <select id="plxPlace" aria-label="Placement">
             <option value="">Every placement</option><option value="tos">Top of Search</option><option value="ros">Rest of Search</option><option value="pp">Product Page</option><option value="off">Off Amazon</option>
           </select></label>
+        <label class="sta-fld"><span class="sta-lab" title="Enabled campaigns' on-Amazon placements by default: a paused campaign and Off Amazon have no adjustment to change. The figures above count every row.">State</span>
+          <select id="plxState" aria-label="State">
+            <option value="enabled" selected>Enabled · on Amazon</option><option value="paused">Paused campaigns</option><option value="off">Off Amazon</option><option value="">Every state</option>
+          </select></label>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="plcViews"></span></div>
       </div>
       <div id="plcChips" class="sta-fchips hide" role="group" aria-label="Active filters"></div>
       <div id="plcWinNote" class="sta-winnote hide" role="note"></div>
@@ -1375,11 +1394,13 @@
     <div class="card sta-barcard">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
-          <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+          <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
         <div class="sta-fld"><span class="sta-lab" title="The last 7, 14 or 30 days of the uploaded hourly data, ending on its last day">Period</span>
           <div class="seg" id="dpPeriod" role="group" aria-label="Period"></div></div>
         <div class="sta-fld"><span class="sta-lab" title="Observe: look only. Review: save, send to review, apply. Auto: Sellora's hourly job (locked)">Mode</span>
           <div class="seg" id="dpModeSeg" role="group" aria-label="Mode"></div><small id="dpModeNote" class="sta-dash dp-modenote"></small></div>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="dpViews"></span></div>
         <div class="sta-acts">
           <button id="dpDemoBtn" class="ghost" type="button" aria-pressed="false" title="The whole page on made-up figures, to see it without an upload. Nothing is saved or sent while it is on.">Demo data</button>
           <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
@@ -1429,9 +1450,11 @@
     <div class="card sta-barcard">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
-          <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+          <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="igQ" type="search" placeholder="SKU, ASIN, title or campaign" aria-label="Search the products" autocomplete="off"></label>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="igViews"></span></div>
         <div class="sta-acts">
           <button id="igDemoBtn" class="ghost" type="button" aria-pressed="false" title="The page on made-up figures. Nothing is saved, sent or applied while it is on.">Demo data</button>
           <button id="igBulkBtn" class="ghost" type="button" title="Amazon's bulk file for the ticked rows: works today, with no switch">Download bulk file</button>
@@ -1601,17 +1624,24 @@
           <div class="sta-chips rbq-chips" id="rbqSt" role="group" aria-label="Status"></div></div>
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="rbqQ" type="search" placeholder="Shipment, SKU, ASIN, FNSKU or title" aria-label="Search the claims" autocomplete="off"></label>
+        <!-- Stage 5: one filter bar — the parent ASIN and the box picked (rbqFocus) moved here from the table's head. -->
+        <div class="sta-tools rbq-focus" id="rbqFocus"></div>
+        <div class="sta-fld"><span class="sta-lab">More filters</span>
+          <button id="rbqMoreBtn" class="ghost" type="button" aria-expanded="false" aria-controls="rbqMore" title="Case status, reason code, days left, value and products with no unit cost">Case, reason, days left, value…<span id="rbqMoreN" class="sta-n hide">0</span></button></div>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="rbqViews"></span></div>
       </div>
+      <div id="rbqMore" class="toolbar sta-more-f rbq-more hide"></div>
       <div id="rbqSampleNote" class="rb-banner rb-banner-rev hide" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
         <div><b>Sample data</b> — Amazon's reimbursement reports aren't connected yet. The numbers are made up to show the page.</div></div>
       <div id="rbqMsg" class="sta-msg"></div>
     </div>
     <div id="rbqBoxes" class="rb-boxes rbq-boxes"></div>
     <p id="rbqLater" class="rb-later"></p>
+    <div id="rbqSoonPrev" class="card rbq-soonprev hide" aria-live="polite"></div>
     <div class="card sta-tcard" id="rbqCard">
       <div class="sta-thead">
         <div class="tt"><b><span id="rbqTitle">To claim</span> <span class="rb-count" id="rbqN"></span></b><small id="rbqSub"></small></div>
-        <div class="sta-tools" id="rbqFocus"></div>
       </div>
       <div id="rbqBody"><div class="sta-wrap"><table id="rbqTable" class="xl"></table></div></div>
       <div id="rbqFoot" class="sta-more"></div>
@@ -1649,6 +1679,8 @@
           <div class="sta-chips rbq-chips" id="rbshSt" role="group" aria-label="Shipment status"></div></div>
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="rbshQ" type="search" placeholder="Shipment ID, name, SKU, ASIN or FNSKU" aria-label="Search the shipments" autocomplete="off"></label>
+        <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
+          <span id="rbshViews"></span></div>
       </div>
       <div id="rbshAsOf" class="rbsh-asof"></div>
       <div id="rbshSampleNote" class="rb-banner rb-banner-rev hide" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
@@ -1757,6 +1789,9 @@
         <button id="tRefresh" class="ghost" title="Pull daily sales from the Orders workbooks and daily ad figures from the Amazon Ads API, for both brands.">Refresh</button>
         <button id="tExport" class="ghost">Export</button><button id="tXl" class="ghost pk-xl" type="button" data-pkxl="trends" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
+      <!-- Stage 5: the Ads pages' seven date ranges, each set as this page's period and "Last N" (placement.js, tRangeBar). -->
+      <div class="toolbar t-rangerow"><span class="sta-lab" title="The same seven ranges on every Ads page; the one picked follows you to the next page this visit">Date range</span>
+        <div class="seg pk-dchips" id="tRangeSeg" role="group" aria-label="Date range"></div></div>
       <div id="tMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
     </div>
 

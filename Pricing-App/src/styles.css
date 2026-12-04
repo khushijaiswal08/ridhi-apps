@@ -3134,7 +3134,7 @@
     background:linear-gradient(90deg,var(--k),color-mix(in srgb,var(--k) 45%,transparent))}
   #panePpcn .px-pcard:hover,#panePpcn .px-bcard:hover{transform:translateY(-3px);background:linear-gradient(160deg,color-mix(in srgb,var(--k) 14%,var(--card)) 0%,var(--card) 70%);
     border-color:color-mix(in srgb,var(--k) 45%,var(--line));box-shadow:0 2px 4px rgba(15,23,42,.06),0 14px 28px -10px color-mix(in srgb,var(--k) 45%,transparent)}
-  #panePpcn .px-pcard[aria-pressed="true"],#panePpcn .px-bcard[aria-pressed="true"]{border-color:var(--k);
+  #panePpcn .px-pcard[aria-pressed="true"],#panePpcn .px-bcard[aria-pressed="true"],#panePpcn .px-bcard[aria-current="true"]{border-color:var(--k);
     background:linear-gradient(160deg,color-mix(in srgb,var(--k) 16%,var(--card)) 0%,color-mix(in srgb,var(--k) 5%,var(--card)) 100%);
     box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 20%,transparent),0 10px 24px -12px color-mix(in srgb,var(--k) 50%,transparent)}
   #panePpcn .px-pc-h b{font-size:14.5px;color:color-mix(in srgb,var(--k) 70%,var(--ink))}
@@ -3148,7 +3148,9 @@
   .px-bc-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   .px-bc-h b{font-size:14.5px;color:color-mix(in srgb,var(--k) 70%,var(--ink))}
   .px-bc-h small{font-size:11px;color:var(--muted);font-weight:600}
-  #panePpcn .px-bcard[aria-pressed="true"] .px-bc-h small{color:color-mix(in srgb,var(--k) 75%,var(--ink))}
+  #panePpcn .px-bcard[aria-pressed="true"] .px-bc-h small,#panePpcn .px-bcard[aria-current="true"] .px-bc-h small{color:color-mix(in srgb,var(--k) 75%,var(--ink))}
+  #panePpcn .px-bcard.px-bc-ro{cursor:default}
+  #panePpcn .px-bcard.px-bc-ro:hover{transform:none}
   .px-bc-body{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 28px;align-items:center}
   .px-bc-side{display:grid;gap:8px}
   .px-bc-nums{display:flex;gap:22px;align-items:baseline}
@@ -6462,6 +6464,9 @@
      rows, sortable headings, pages, hold reasons, brand chips, the lists dialog, the legend, the bulk-file preview. */
   .sta-more-f{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
   .sta-more-f select{flex:0 0 190px}
+  /* Stage 5: a number or a from–to pair in a filter row (min impressions, ACoS). */
+  .sta-scope .sta-rng{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .sta-scope .sta-rng input{flex:0 0 84px;width:84px;height:var(--ctl);padding-top:0;padding-bottom:0}
   .sta-sum{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1px;margin:12px 0 0;border-radius:var(--r-row);overflow:hidden;
     background:var(--line);border:1px solid var(--line)}
   .sta-sum>div{background:var(--card);padding:9px 12px}
@@ -7093,6 +7098,11 @@
   #paneInvguard .ig-filters{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   #paneInvguard .ig-frow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}
   #paneInvguard .ig-frow>.sta-lab{align-self:center;margin:0}
+  #paneInvguard .ig-cover{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  #paneInvguard .ig-bsec{margin-top:18px}
+  #paneInvguard .ig-bh{margin:0 0 10px;font-size:15px;font-weight:700;padding-bottom:6px;border-bottom:2px solid var(--line)}
+  #paneInvguard .ig-crange{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  #paneInvguard .ig-crange input{width:64px;height:var(--ctl)}
   #paneInvguard .ig-show{flex-wrap:wrap}
   #paneInvguard label.ig-tog{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);margin:0;font-size:12.5px;font-weight:600;color:var(--ink);text-transform:none;letter-spacing:0;cursor:pointer}
   #paneInvguard .ig-frow select{height:var(--ctl)}
@@ -7198,6 +7208,14 @@
   .rb-scope .rb-sk2{width:40%;height:24px}
   .rb-scope .rb-sk3{width:78%;height:11px}
   .rb-scope .rb-later{margin:8px 2px 0;font-size:12px;color:var(--faint)}
+  /* Stage 5: To Claim's More filters row, and the coming types' demo preview. */
+  #paneRbclaim .rbq-more{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}
+  #paneRbclaim .rbq-more select{height:var(--ctl);flex:0 0 auto;width:190px}
+  #paneRbclaim .rbq-range{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  #paneRbclaim .rbq-range input,#paneRbclaim .rbq-more input[type=number]{width:72px;height:var(--ctl)}
+  #paneRbclaim label.rbq-nocost{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);margin:0;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer}
+  #paneRbclaim .rbq-soonprev{margin-top:10px;border-style:dashed}
+  #paneRbclaim .rbq-soonprev .sta-thead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
   @media (max-width:1500px){.rb-scope .rb-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:760px){.rb-scope .rb-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
   /* The cards. */
@@ -8026,6 +8044,8 @@
   .seg.pk-dchips .segbtn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
   .pk-chipd{display:block;font-size:9.5px;font-weight:600;color:var(--muted);letter-spacing:.01em;white-space:nowrap}
   .segbtn.on .pk-chipd{color:inherit;opacity:.85}
+  /* Stage 5: a range not on this page (pkRangeOff) — its days under the name, like every other chip's. */
+  .segbtn.pk-roff small{display:block;font-size:9.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap}
   /* inside a tile that is a button, the scope wraps with its label */
   .adx-l .pk-scope{font-size:11px}
   .adx-l>span:has(>.pk-scope){white-space:normal;line-height:1.3}

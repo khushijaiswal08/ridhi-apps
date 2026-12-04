@@ -112,7 +112,8 @@ const NAMES = ['ST', 'STS', 'STA', 'STA_SET_DEF', 'STA_F', 'staModel', 'renderSt
   'staXlSpec', 'ngXlSpec', 'plxXlSpec', 'renderCp', 'NGS', 'renderNg', 'renderPlx', 'renderPlc', 'plxAsinHit',
   'setView: (v, s) => { ST_VIEW = v; ST_SUB = s || ST_SUB; ST_PG = 0; }', 'getLast: () => ST_LAST', 'getAllG: () => STA_ALLG', 'getCpLast: () => CP_LAST',
   'getNGLAST: () => NG_LAST', 'getPlx: () => PLX_LAST', 'setPlc: v => { PLC = v; }', 'setPlxAct: v => { PLX_ACT = v; }',
-  'adsBurnWhyHtml', 'ngWasteFig', 'plxSpendDiff', 'PK_WHY', 'staBurnSum'];
+  'adsBurnWhyHtml', 'ngWasteFig', 'plxSpendDiff', 'PK_WHY', 'staBurnSum',
+  'staStGet', 'staStSet', 'staFromHash', 'staRangeAdopt', 'getWin: () => STA_WIN', 'setWin: v => { STA_WIN = v; }', 'getAct: () => ST_ACT', 'pkViewSave', 'pkViewPick', 'pkRangeGet', 'pkRangeSet'];
 const TITLES = { B0RUNNER01: 'Plastic table runner, 14 x 72 in', B0NAPKIN01: 'Linen napkins, set of 6' };
 
 // Ridhi (SP): a runner campaign (c1, ad group a1) and an auto napkins campaign (c2, a2, the ad group paused); a third
@@ -175,10 +176,11 @@ const NIGHTLY = { at: '03 Dec, 06:10', loaded: true, d: { SP: {
   byDate: { '2026-11-01': { 'Top of Search on-Amazon': [1000, 300, 46, 2, 100] } },
   worst: [{ cn: 'SP - Napkins - Auto', cid: 'c2', p: 'Other on-Amazon', c: 4000, sp: 700 }, { cn: 'SP - Runner - Broad', p: 'Top of Search on-Amazon', c: 400, sp: 120 }] } } };
 
-function page() {
+// extra: more of a browser for a test (Stage 5: storage, the address).
+function page(extra) {
   const dl = { files: [], revoked: [], timers: [] };
   const S = setup({ ngram: true, plc: true, names: NAMES,
-    ctx: Object.assign(dlCtx(dl), { wTitle: a => TITLES[a] || '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, pfCostOf: () => null, BRAND_NAME: { SP: 'Ridhi' } }) });
+    ctx: Object.assign(dlCtx(dl), { wTitle: a => TITLES[a] || '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, pfCostOf: () => null, BRAND_NAME: { SP: 'Ridhi' } }, extra || {}) });
   account(S.C);
   S.$('stBrand').value = 'SP';
   S.$('paneSt').classList.remove('hide');
@@ -493,5 +495,140 @@ console.log('== Stage 4: window and scope on the money tiles, dated chips, small
   ok('…the 30 days chip: "settled 14 Oct–12 Nov"', c30 === '30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>', c30);
 }
 
+console.log('== Stage 5: Search Term Analysis\'s More filters, the address, saved views, one date range across the Ads pages ==');
+// A browser's storage and address for the page.
+const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+// The real choices of the lists the tests set (the stub page gives every element the brand's).
+const lists = $ => { $('stFChg').tagName = 'SELECT'; $('stFChg').options = [{ value: '' }, { value: '14' }]; $('stBrand').tagName = 'SELECT'; };
+function browser(hash, ss) {
+  const loc = { hash: hash || '#st', pathname: '/', search: '' };
+  return { location: loc, history: { state: null, replaceState: (st, t, u) => { loc.hash = u.slice(u.indexOf('#')); } }, sessionStorage: ss || mem(), localStorage: mem(), TAB_NOW: 'st', window: { prompt: () => 'Runner check', addEventListener() {} } };
+}
+{
+  const B = browser(), S = page(B), { C, $ } = S;
+  lists($);
+  C.setView('all');
+  C.renderSt();
+  const rows = () => C.staLists().all;
+  const all = rows().length;
+  $('stFMinI').value = '2000';
+  C.renderSt();
+  ok(`Min impressions 2,000: only the term rows with 2,000 or more (${rows().length} of ${all}); a chip "Min impressions: 2,000"; the button counts 1`,
+    rows().length === 5 && all === 12 && rows().every(r => r.i >= 2000) && /Min impressions: 2,000/.test(strip($('stChips').innerHTML)) && $('stMoreN').textContent === 1, rows().map(r => r.i).join());
+  $('stFMinI').value = '';
+  $('stFAcosLo').value = '15'; $('stFAcosHi').value = '25';
+  C.renderSt();
+  ok('ACoS 15–25%: the rows whose ACoS is in it (20.0%, 16.7%); a chip "ACoS 15–25%"', rows().map(r => r.acos.toFixed(1)).sort().join() === '16.7,20.0' && /ACoS: 15–25%/.test(strip($('stChips').innerHTML)), rows().map(r => r.acos).join());
+  $('stFAcosLo').value = '80'; $('stFAcosHi').value = '';
+  C.renderSt();
+  ok('ACoS from 80%: 81.8%, and the 8 rows with spend and no sales (no ceiling)', rows().length === 9 && rows().every(r => r.acos == null ? r.sp > 0 : r.acos >= 80), rows().map(r => r.acos).join());
+  $('stFAcosLo').value = ''; $('stFAcosHi').value = '50';
+  C.renderSt();
+  ok('ACoS to 50%: never a row with no sales', rows().length === 3 && rows().every(r => r.acos != null && r.acos <= 50), rows().map(r => r.acos).join());
+  $('stFAcosHi').value = '';
+  // Changed by Sellora in the last 14 days: a bid sent 3 days ago on table runner's broad keyword, one 20 days ago on the auto target.
+  C.ST_RL.items.push({ kind: 'bid', pathKey: 'p:SP|a1|table runner|broad', status: 'done', doneAt: Date.now() - 3 * 86400000 },
+    { kind: 'bid', pathKey: 'p:SP|a2|close-match|targeting_expression_predefined', status: 'done', doneAt: Date.now() - 20 * 86400000 });
+  $('stFChg').value = '14';
+  C.renderSt();
+  ok('Changed by Sellora in the last 14 days: the rows of the keyword changed 3 days ago, not the target changed 20 days ago', rows().length === 3 && rows().every(r => r.pathKey === 'p:SP|a1|table runner|broad')
+    && /Changed: by Sellora, last 14 days/.test(strip($('stChips').innerHTML)), rows().map(r => r.pathKey).join());
+  // The address: the filters after "#st?", defaults left out.
+  ok('the filters go into the address: "#st?brand=SP&chg=14"', B.location.hash === '#st?brand=SP&chg=14', B.location.hash);
+  C.staStSet({ chg: '' }, false);
+  $('stFilter').value = 'runner';
+  C.setWin('7');
+  C.renderSt();
+  ok('…the search and the window too ("#st?brand=SP&q=runner&win=7")', B.location.hash === '#st?brand=SP&q=runner&win=7', B.location.hash);
+  // A saved view, then other filters, then the view back.
+  ok('Save view keeps them under a name (asked)', C.pkViewSave('st', 'Runner check') === true);
+  C.staStSet({ brand: 'ALL', q: '', mini: '500', view: 'burn' }, true);
+  C.renderSt();
+  ok('…other filters set (a view replaced: every filter not named back to its default)', $('stFilter').value === '' && $('stFMinI').value === '500' && C.getWin() === '30' && $('stBrand').value === 'ALL'
+    && B.location.hash === '#st?mini=500&view=burn', B.location.hash);
+  C.pkViewPick('st', 'v:Runner check');
+  ok('…picking the view puts its filters back (brand, search, window, view)', $('stBrand').value === 'SP' && $('stFilter').value === 'runner' && $('stFMinI').value === '' && C.getWin() === '7'
+    && B.location.hash === '#st?brand=SP&q=runner&win=7', B.location.hash);
+  ok('…the Views menu lists it', /<option value="v:Runner check">Runner check<\/option>/.test($('stViews').innerHTML), $('stViews').innerHTML.slice(0, 200));
+}
+{
+  // A link with filters opens the page with them.
+  const B = browser('#st?brand=SP&q=vinyl&mini=2000&win=30&act=neg'), S = page(B), { C, $ } = S;
+  lists($);
+  $('stBrand').value = 'ALL';
+  C.staFromHash();
+  ok('a link "#st?brand=SP&q=vinyl&mini=2000&act=neg" opens with those filters, More filters open', $('stBrand').value === 'SP' && $('stFilter').value === 'vinyl' && $('stFMinI').value === '2000' && C.getAct() === 'neg'
+    && !$('stMore').classList.contains('hide'));
+  ok('…an unknown value in the link is ignored (brand=XX keeps the brand)', (C.staStSet({ brand: 'XX' }, false), $('stBrand').value === 'SP'));
+}
+{
+  // One date range across the Ads pages: a pick here is kept for the visit; another Ads page's pick is adopted here when it is one of these windows.
+  const ss = mem(), B = browser('#st', ss), S = page(B), { C, $ } = S;
+  C.ST.wx = Object.assign(C.ST.wx || {}, {});
+  C.renderSt();
+  const chips = $('stWin').innerHTML;
+  ok('the window bar: the seven ranges in order; Yesterday, Last full week and 13 weeks greyed with their days, saying why',
+    (chips.match(/<button/g) || []).length === 7 && /^<button[^>]*pk-roff[^>]*title="Yesterday \([^)]+\): not on this page: it reads Amazon&#39;s 7-, 14-, 30- and 60-day reports">Yesterday<small>/.test(chips)
+    && /Last full week<small>[^<]+<\/small><\/button><button[^>]*pk-roff[^>]*>13 weeks<small>/.test(chips) && /data-win="30" data-pkr="30"/.test(chips), chips.slice(0, 300));
+  C.renderSt();
+  ok('…a chip that can be picked carries data-pkr (the kit keeps the pick); a coming one does not', /data-win="7" data-pkr="7"/.test($('stWin').innerHTML) && !/data-win="14" data-pkr/.test($('stWin').innerHTML));
+  ss.setItem('sellora.adsRange', '7');
+  C.setWin('30');
+  ok('opening with "7 days" picked on another Ads page: adopted', C.staRangeAdopt() === true && C.getWin() === '7');
+  ss.setItem('sellora.adsRange', 'lw');
+  ok('…"Last full week" (not a window here): the window stays', C.staRangeAdopt() === false && C.getWin() === '7');
+}
+
+{
+  // N-Gram: min impressions and the ACoS range over the patterns (their search terms' impressions summed); the classes only
+  // in the boxes; its filters in the address.
+  const B = browser('#ngram'); B.TAB_NOW = 'ngram';
+  const S = page(B), { C, $ } = S;
+  $('paneNgram').classList.remove('hide');
+  $('ngBrand').value = 'SP';
+  C.NGS.size = 1; C.NGS.min = 1;
+  C.renderNg();
+  const grams = () => C.getNGLAST().map(g => g.gram).join();
+  ok('N-Gram: a pattern\'s impressions are its search terms\' ("runner" 14,400)', C.getNGLAST().find(g => g.gram === 'runner').i === 14400);
+  $('ngMinI').value = '5000';
+  C.renderNg();
+  ok('…Min impressions 5,000: runner, table, plastic, vinyl; a chip "Min impressions: 5,000"; the boxes count the same patterns', grams() === 'runner,table,plastic,vinyl'
+    && /Min impressions: 5,000/.test(strip($('ngChips').innerHTML)) && [...$('ngBoxes').innerHTML.matchAll(/<div class="sta-big"><b>(\d+)<\/b>/g)].reduce((t, m) => t + Number(m[1]), 0) === 4, grams());
+  $('ngMinI').value = ''; $('ngAcosLo').value = '40'; $('ngAcosHi').value = '50';
+  C.renderNg();
+  ok('…ACoS 40–50%: runner (48.2%) and napkins (41.7%), no pattern without sales', grams() === 'runner,napkins' && /ACoS: 40–50%/.test(strip($('ngChips').innerHTML)), grams());
+  ok('…the filters in the address: "#ngram?brand=SP&size=1&min=1&alo=40&ahi=50"', B.location.hash === '#ngram?brand=SP&alo=40&ahi=50&min=1', B.location.hash);
+  ok('the classes are picked in one place, the boxes: no Classification list and no class chips on screen', !/data-a=/.test($('ngActBar').innerHTML)
+    && /<div class="hide"><label class="sta-fld"><span class="sta-lab">Classification<\/span>/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'index.html'), 'utf8')));
+  $('ngAcosLo').value = ''; $('ngAcosHi').value = '';
+  ok('…a saved view keeps the box picked', (() => { C.NGS.cls = 'winner'; C.renderNg(); const r = C.pkViewSave('ngram', 'Winners'); C.NGS.cls = ''; C.pkViewPick('ngram', 'v:Winners'); return r === true && C.NGS.cls === 'winner'; })());
+}
+{
+  // Placement: the State filter — enabled campaigns' on-Amazon placements by default; paused campaigns and Off Amazon on request.
+  const B = browser('#plc'); B.TAB_NOW = 'plc';
+  const S = page(B), { C, $ } = S;
+  C.setPlc(JSON.parse(JSON.stringify(NIGHTLY)));
+  $('plcBrand').value = 'SP';
+  $('panePlc').classList.remove('hide');
+  C.ST.plc.d.SP.rows.push({ cid: 'c3', cn: 'SP - Runner - Phrase', p: 'Top of Search on-Amazon', i: 900, c: 30, sp: 12, o: 1, s: 30 }, { cid: 'c1', cn: 'SP - Runner - Broad', p: 'Off Amazon', i: 700, c: 10, sp: 5, o: 0, s: 0 });
+  C.STS.stamp++;
+  $('plxState').tagName = 'SELECT';
+  $('plxState').options = ['enabled', 'paused', 'off', ''].map(value => ({ value, textContent: '' }));
+  $('plxState').value = 'enabled';
+  C.renderPlc(); C.renderPlx();
+  const P = C.getPlx(), shown = () => C.getPlx().shown.flatMap(c => c.rowsShown.map(r => r.cid + ':' + r.pk)).sort().join();
+  ok('Placement, State "Enabled · on Amazon" (the default): the paused campaign\'s row and the Off Amazon row are not in the table', shown() === 'c1:pp,c1:ros,c1:tos,c2:ros,c2:tos', shown());
+  ok('…the cards still count every row (7), the decision chips leave out Paused and Off Amazon', P.rowsAll.length === 7 && !/data-a="paused"|data-a="off"/.test($('plxActBar').innerHTML)
+    && /data-a=""[^>]*>All<span>5<\/span>/.test($('plxActBar').innerHTML), $('plxActBar').innerHTML.slice(0, 300));
+  ok('…the State list says how many each holds', $('plxState').options.map(o => o.textContent).join(' | ') === 'Enabled · on Amazon (5) | Paused campaigns (1) | Off Amazon (1) | Every state (7)', $('plxState').options.map(o => o.textContent).join(' | '));
+  $('plxState').value = 'paused'; C.renderPlx();
+  ok('…"Paused campaigns": only c3', shown() === 'c3:tos' && B.location.hash === '#plc?brand=SP&state=paused', shown() + ' ' + B.location.hash);
+  $('plxState').value = 'off'; C.renderPlx();
+  ok('…"Off Amazon": only that row', shown() === 'c1:off');
+  $('plxState').value = ''; C.renderPlx();
+  ok('…"Every state": all 7, as before Stage 5', shown().split(',').length === 7 && B.location.hash === '#plc?brand=SP', B.location.hash);
+  const spec = C.plxXlSpec();
+  ok('…Download Excel names the State in its filters', JSON.stringify(spec.filters).includes('["State","Every state"]'), JSON.stringify(spec.filters));
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

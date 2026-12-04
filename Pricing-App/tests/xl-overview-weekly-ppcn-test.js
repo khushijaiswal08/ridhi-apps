@@ -475,6 +475,34 @@ function yoySandbox(now) {
     ok('…the figures under them unchanged', Y.run(`$('yoyToday').textContent`) === money0(30 * 13 * 14 / 2) && Y.run(`$('yoyAdSpend').textContent`) === '$240', Y.run(`$('yoyToday').textContent`));
     ok('…the period and trend cards\' tag: the calendar days and the brand on view', Y.run(`YOY_BRAND = 'CPC'; yoyScope('2026-11-27', '2026-12-01')`) === '<span class="pk-scope"> · calendar 27 Nov–1 Dec · CPC</span>'
       && Y.run(`YOY_BRAND = 'ALL'; yoyLbl('This week sales', yoyScope('2026-11-29', '2026-11-30'))`) === '<span>This week sales<span class="pk-scope"> · calendar 29 Nov–30 Nov · both brands</span></span>');
+  }  console.log('== Stage 5: Overview — one date range (the Ads pages\' seven, with their days), one period control; Product Performance: brand in one place; PPC & Organic: Fetch off the screen ==');
+  {
+    const O = ads();
+    O.run('ST.set = null');
+    stAccount(O.run('ST'), O.run('STS'), O.run('STA_SET_DEF'));
+    trendStore(O, '2026-11-29', '2026-11-28');
+    O.run(`globalThis.__ss = new Map(); globalThis.sessionStorage = { getItem: k => (__ss.has(k) ? __ss.get(k) : null), setItem: (k, v) => __ss.set(k, String(v)) };`);
+    O.run('STM = null; renderTrends(); ADSH.draw()');
+    for (let i = 0; i < 20; i++) await tick();
+    const seg = O.els.tRangeSeg.innerHTML;
+    ok('the range row: the seven ranges in order, each a chip with its own days (or off, saying why)', (seg.match(/<button/g) || []).length === 7
+      && ['Yesterday', '7 days', '14 days', '30 days', '60 days', 'Last full week', '13 weeks'].every((t, i, a) => i === 0 || seg.indexOf('>' + t) > seg.indexOf('>' + a[i - 1])) && /data-trange="7"[^>]*>7 days<small class="pk-chipd">calendar /.test(seg), seg.slice(0, 300));
+    O.run(`tRangePick('13w')`);
+    ok('…"13 weeks" picked: the period is Week, the stretch 13, and it is the visit\'s range for the other Ads pages', O.run('T_GRAN') === 'week' && String(O.els.tSpan.value) === '13' && O.run('pkRangeGet()') === '13w' && O.run('tRangeKey()') === '13w');
+    O.run(`tRangePick('7')`);
+    ok('…"7 days": Day, 7', O.run('T_GRAN') === 'day' && String(O.els.tSpan.value) === '7' && O.run('pkRangeGet()') === '7');
+    O.run(`sessionStorage.setItem('sellora.adsRange', '30'); pkRangeAdopt(tRangeKey(), k => k in T_RANGE, tRangeApply);`);
+    ok('…opening on "30 days" picked on another Ads page: the Overview follows', O.run('T_GRAN') === 'day' && String(O.els.tSpan.value) === '30');
+    ok('one Day / Week / Month / Quarter control: the charts\' own period buttons are off (T_CH_OWN false)', /const T_CH_OWN = false;/.test(fs.readFileSync(path.join(APP, 'ads', 'ads-charts.js'), 'utf8')) && /\$\{T_CH_OWN \? ctlHtml\(id\) : ''\}/.test(fs.readFileSync(path.join(APP, 'ads', 'ads-charts.js'), 'utf8')));
+    const page = fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8');
+    ok('PPC & Organic: the Fetch dropdown off the screen (kept, hidden: wScope)', /<select id="wScope" class="hide"/.test(page) && /id="tRangeSeg"/.test(page));
+  }
+  {
+    const X = ads({ vals: { wBrand: 'ALL', wView: 'asin', wMetric: 'sales', wWeeks: '13', wFilter: '' } });
+    catalog(X);
+    X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; pxRender()`);
+    const h = X.els.panePpcn.innerHTML, cards = (/<div class="px-bcards"[\s\S]*?<\/div><\/div><\/div>/.exec(h) || [''])[0];
+    ok('Product Performance: the brand cards only show (no buttons): the brand is picked in the bar alone', /class="px-bcard px-bc-ro/.test(h) && !/<button[^>]*px-bcard/.test(h) && /aria-current="true"/.test(h), cards.slice(0, 300));
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

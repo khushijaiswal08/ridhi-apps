@@ -355,6 +355,48 @@ function wellFormed(xml) {
       && /\.pk-whypop\{[^}]*background:var\(--card\)/.test(css4) && /\.pk-scope\{/.test(css4) && /\.pk-chipd\{/.test(css4) && !/!important/.test(css4.slice(css4.indexOf('.pk-scope{'), css4.indexOf('.pk-chipd{') + 200)));
     ok('one capture listener still catches the "coming" clicks and the i (two click listeners in all)', K.listeners.click.length === 2 && K.listeners.keydown.length === 2);
   }
+  console.log('== Stage 5: one date range across the Ads pages, filters in the address, saved views ==');
+  {
+    const K = app();
+    K.URLSearchParams = URLSearchParams; K.decodeURIComponent = decodeURIComponent;
+    // A browser's storage and address, for this sandbox.
+    K.run(`(() => { const mk = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+      globalThis.sessionStorage = mk(); globalThis.localStorage = mk();
+      globalThis.location = { hash: '#st', pathname: '/', search: '' };
+      globalThis.history = { state: null, replaceState: (s, t, u) => { location.hash = u.slice(u.indexOf('#')); } };
+      globalThis.TAB_NOW = 'st'; globalThis.window = globalThis.window || {}; })()`);
+    ok('the seven ranges, in order', K.run(`PK_RANGES.map(r => r[1]).join(' · ')`) === 'Yesterday · 7 days · 14 days · 30 days · 60 days · Last full week · 13 weeks');
+    ok('a pick is kept for the visit; nothing or an unknown key reads as none', K.run(`[pkRangeGet(), (pkRangeSet('14'), pkRangeGet()), (pkRangeSet('9d'), pkRangeGet())].join('|')`) === '|14|14');
+    const chips = K.run(`pkRangeChips({ cur: '30', of: k => k === '30' ? { attr: 'data-win="30"', from: '2026-10-14', to: '2026-11-12', kind: 'settled' } : k === '7' ? { attr: 'data-win="7"', from: '2026-11-26', to: '2026-12-02' } : k === '14' ? { off: 'needs the backend', soon: 'coming soon' } : null })`);
+    ok('the chips: every key drawn; one on the page keeps its own attribute and shows its days; the rest disabled, saying why',
+      (chips.match(/<button/g) || []).length === 7 && /data-win="30" data-pkr="30" aria-pressed="true">30 days<small class="pk-chipd">settled 14 Oct–12 Nov<\/small>/.test(chips)
+      && /data-win="7" data-pkr="7" aria-pressed="false">7 days<small class="pk-chipd">calendar 26 Nov–2 Dec<\/small>/.test(chips)
+      && /disabled aria-disabled="true" title="14 days \(19 Nov–2 Dec\): needs the backend">14 days<small>coming soon<\/small>/.test(chips)
+      && /title="Yesterday \(2 Dec\): not on this page">Yesterday<small>2 Dec<\/small>/.test(chips), chips);
+    ok('each range\'s calendar days to yesterday (today 3 Dec 2026, a Thursday): Yesterday · 7 · 60 days · the last full Sunday–Saturday week · 13 full weeks',
+      K.run(`['y', '7', '60', 'lw', '13w'].map(k => pkRangeDays(k, '2026-12-03')).map(d => d.from + '..' + d.to).join(' ')`) === '2026-12-02..2026-12-02 2026-11-26..2026-12-02 2026-10-04..2026-12-02 2026-11-22..2026-11-28 2026-08-30..2026-11-28');
+    ok('a page opening adopts the shared range when it has it, and only then', K.run(`(() => { pkRangeSet('7'); let got = ''; const a = pkRangeAdopt('30', k => k !== '60', k => { got = k; }); const b = pkRangeAdopt('7', () => true, () => { got = 'again'; }); pkRangeSet('60'); const c = pkRangeAdopt('30', k => k !== '60', () => { got = 'no'; }); return [a, b, c, got].join('|'); })()`) === 'true|false|false|7');
+    // The address.
+    K.run(`pkHashSet('st', { brand: 'SP', win: '7', q: 'table runner', min: '', on: false })`);
+    ok('filters go into the address after the screen ("#st?brand=SP&win=7&q=table+runner"), empty ones left out', K.run('location.hash') === '#st?brand=SP&win=7&q=table+runner', K.run('location.hash'));
+    ok('…and come back from it for that screen only', JSON.stringify(K.run(`pkHashGet('st')`)) === JSON.stringify({ brand: 'SP', win: '7', q: 'table runner' }) && JSON.stringify(K.run(`pkHashGet('ngram')`)) === '{}');
+    K.run(`TAB_NOW = 'plc'; pkHashSet('st', { brand: 'CPC' })`);
+    ok('…never written while another screen is open', K.run('location.hash') === '#st?brand=SP&win=7&q=table+runner');
+    K.run(`TAB_NOW = 'st'; pkHashSet('st', {})`);
+    ok('…no filters: the screen alone', K.run('location.hash') === '#st');
+    // Saved views.
+    K.run(`globalThis.VIEW = { brand: 'ALL' }; pkViewPage('st', { get: () => Object.assign({}, VIEW), set: o => { VIEW = Object.assign({}, o); } });`);
+    K.run(`VIEW = { brand: 'SP', win: '7' }; window.prompt = () => 'Ridhi, last week'; pkViewSaveAsk('st'); VIEW = { brand: 'CPC' }; window.prompt = () => ''; pkViewSaveAsk('st');`);
+    ok('Save view: the filters on screen under the name typed; nothing typed → "View 2"', K.run(`pkViewsOf('st').map(v => v.name + '=' + JSON.stringify(v.s)).join(' ; ')`) === 'View 2={"brand":"CPC"} ; Ridhi, last week={"brand":"SP","win":"7"}', K.run(`JSON.stringify(pkViewsOf('st'))`));
+    ok('…a saved view picked from the menu applies its filters', K.run(`(pkViewPick('st', 'v:Ridhi, last week'), JSON.stringify(VIEW))`) === '{"brand":"SP","win":"7"}');
+    const menu = K.run(`pkViewsHtml('st')`);
+    ok('…the menu lists them, with a Delete for each; Save view beside it', /<option value="">Saved views \(2\)<\/option><option value="v:View 2">View 2<\/option><option value="v:Ridhi, last week">Ridhi, last week<\/option><optgroup label="Delete">/.test(menu) && /data-pkviewsave="st"/.test(menu), menu);
+    K.run(`pkViewPick('st', 'd:View 2')`);
+    ok('…deleting one leaves the others', K.run(`pkViewsOf('st').map(v => v.name).join()`) === 'Ridhi, last week');
+    K.run(`for (let i = 0; i < 12; i++) { VIEW = { n: i }; pkViewSave('st', 'v' + i); }`);
+    ok('ten at most per page: the eleventh is refused ("full"), the button disabled', K.run(`pkViewsOf('st').length`) === 10 && K.run(`pkViewSave('st', 'one more')`) === 'full' && /disabled title="Ten views saved: delete one first"/.test(K.run(`pkViewsHtml('st')`)));
+    ok('no storage (private mode): nothing saved, nothing breaks', K.run(`(() => { const s = localStorage; localStorage = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } }; const r = [pkViewsOf('st').length, pkViewSave('st', 'x')]; localStorage = s; return r.join('|'); })()`) === '0|false');
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

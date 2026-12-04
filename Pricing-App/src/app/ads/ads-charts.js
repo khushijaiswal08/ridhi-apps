@@ -674,6 +674,9 @@ const ADSX = (() => {
     });
   }
   const GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Qtr']];
+  // Stage 5: one Day / Week / Month / Quarter control on the Overview, the page's; the charts follow it. A chart's own period
+  // and stretch (ctlHtml) stay in the code, off the screen (T_CH_OWN false).
+  const T_CH_OWN = false;
   // Run fn with the page's period swapped for g, so every helper that reads T_GRAN (period keys, labels, "finished") reads
   // g instead. Synchronous, and always put back.
   function withGran(g, fn) {
@@ -717,7 +720,7 @@ const ADSX = (() => {
   }
   // A chart card's head: title and its own line under it, its controls; then anything extra, then the legend.
   const chartHead = (id, title, legend, extra) => `<div class="adx-ch-head"><div class="adx-ch-tt"><h3 class="ui-card-title">${title}</h3>`
-    + `<div class="ui-note adx-ch-sub" data-sub="${id}"></div></div>${ctlHtml(id)}</div>${extra || ''}${legend ? `<div class="adx-legend">${legend}</div>` : ''}`;
+    + `<div class="ui-note adx-ch-sub" data-sub="${id}"></div></div>${T_CH_OWN ? ctlHtml(id) : ''}</div>${extra || ''}${legend ? `<div class="adx-legend">${legend}</div>` : ''}`;
   const legendKey = (c, t, sq) => `<span><i${sq ? ' class="adx-sq"' : ''} style="--c:var(--adx-${c})"></i>${t}</span>`;
   // A legend key that switches its line on and off in chart id.
   const legendBtn = (id, c, t) => {

@@ -29,7 +29,33 @@
  * Main functions: ensureRbclaim, renderRbclaim, rbqRows, rbqGo, rbqTick, rbqCsv, rbqXlSpec. */
 
 // par: the Parent ASIN filter ('' = all; drawn in the table's head, beside the box filter).
-const RBQ = { brand: 'ALL', type: 'inbound', st: 'claim', expired: false, arch: false, q: '', focus: '', shown: 50, sel: [], open: new Set(), why: '', par: '' };
+const RBQ = { brand: 'ALL', type: 'inbound', st: 'claim', expired: false, arch: false, q: '', focus: '', shown: 50, sel: [], open: new Set(), why: '', par: '',
+  mf: { cs: '', rc: '', dlo: '', dhi: '', minv: '', nocost: '' } };
+// Stage 5's More filters: the case record's status ('draft' = proof saved, no case yet), the ledger's reason code (lost and
+// damaged), days left from–to, a minimum value, and only the rows with units that have no unit cost.
+const RBQ_MF_DEF = { cs: '', rc: '', dlo: '', dhi: '', minv: '', nocost: '' };
+const RBQ_CS = [['none', 'No case yet'], ['draft', 'Proof saved, no case'], ['in_case', 'In a case'], ['paid', 'Paid']];
+const rbqCaseSt = i => (!i.rec || !i.rec.status ? 'none' : i.rec.status);
+const rbqNum = v => (v === '' || v == null || !isFinite(Number(v)) ? null : Number(v));
+function rbqMfPass(M) {
+  M = M || {};
+  const lo = rbqNum(M.dlo), hi = rbqNum(M.dhi), mv = rbqNum(M.minv);
+  if (!M.cs && !M.rc && lo == null && hi == null && mv == null && !M.nocost) return null;
+  return i => (!M.cs || rbqCaseSt(i) === M.cs) && (!M.rc || String(i.code || '') === M.rc)
+    && (lo == null || (i.daysLeft != null && i.daysLeft >= lo)) && (hi == null || (i.daysLeft != null && i.daysLeft <= hi))
+    && (mv == null || (i.value != null && i.value >= mv)) && (!M.nocost || i.noCostUnits > 0);
+}
+// The More filters as words: [label, value] (the chips' count, Download Excel's filters).
+function rbqMfTxt(M) {
+  M = M || {};
+  const out = [], lo = rbqNum(M.dlo), hi = rbqNum(M.dhi), mv = rbqNum(M.minv);
+  if (M.cs) out.push(['Case', (RBQ_CS.find(c => c[0] === M.cs) || [M.cs, M.cs])[1]]);
+  if (M.rc) out.push(['Reason code', M.rc]);
+  if (lo != null || hi != null) out.push(['Days left', lo != null && hi != null ? `${lo}–${hi}` : lo != null ? `${lo} or more` : `${hi} or fewer`]);
+  if (mv != null) out.push(['Value at least', rbFmt(mv)]);
+  if (M.nocost) out.push(['No unit cost', 'only']);
+  return out;
+}
 const RBQ_PREFS = 'rbClaimPrefs';
 const RBQ_STEP = 50;          // rows before "Show more", and how many more each time
 let RBQ_ITEMS = [];           // the items of the last draw (ticks are checked against them)
@@ -55,6 +81,7 @@ function rbqPrefsSave() {
 
 /* ---------- loading: the same data and case records as Overview ---------- */
 async function ensureRbclaim() {
+  if (typeof RBQ_F !== 'undefined' && RBQ_F) RBQ_F.read();
   if (!RBD) {
     renderRbclaim();
     try { await rbLoadAll(); } catch (e) { RB_ERR = String((e && e.message) || e); }
@@ -76,7 +103,7 @@ const rbqAsins = i => (i.type === 'inbound' ? (i.allSkus || i.skus || []).map(x 
 // value), Wait (the soonest to open), Expired, Archived. The search also finds a row by its parent ASIN (any case); par: the
 // Parent ASIN filter.
 function rbqRows(items, o) {
-  o = Object.assign({ brand: RBQ.brand, type: RBQ.type, st: RBQ.st, expired: RBQ.expired, arch: RBQ.arch, focus: RBQ.focus, q: RBQ.q, par: RBQ.par }, o || {});
+  o = Object.assign({ brand: RBQ.brand, type: RBQ.type, st: RBQ.st, expired: RBQ.expired, arch: RBQ.arch, focus: RBQ.focus, q: RBQ.q, par: RBQ.par, mf: RBQ.mf }, o || {});
   const rank = { claim: 0, wait: 1, expired: 2, archived: 3 };
   const q = String(o.q || '').trim().toLowerCase();
   let list = items.filter(i => i.type === o.type && (o.brand === 'ALL' || !o.brand || i.brand === o.brand)
@@ -85,6 +112,8 @@ function rbqRows(items, o) {
   if (o.focus === 'proof') list = list.filter(i => i.needsProof);
   if (q) list = list.filter(i => rbqHay(i).includes(q) || rbAsinHit(i, q, rbqAsins));
   if (o.par) list = list.filter(i => rbAsinHit(i, o.par));
+  const mf = rbqMfPass(o.mf);
+  if (mf) list = list.filter(mf);
   const val = i => (i.value == null ? -1 : i.value);
   return list.sort((a, z) => (rank[a.status] - rank[z.status])
     || (a.status === 'claim' ? a.daysLeft - z.daysLeft : 0)
@@ -108,6 +137,7 @@ function renderRbclaim() {
   if (!RBD) {
     $('rbqTypes').innerHTML = '';
     $('rbqSt').innerHTML = '';
+    rbqDrawSoon();
     if (RB_ERR) {
       $('rbqMsg').innerHTML = `<span class="sta-bad">✗ The reimbursement data could not be read: ${rbEsc(RB_ERR)}</span> <button type="button" class="sta-btn sm" data-rbqretry="1">Try again</button>`;
       $('rbqBoxes').innerHTML = '';
@@ -128,7 +158,29 @@ function renderRbclaim() {
   rbCard('rbqLater', () => rbqDrawLater(items));
   rbCard('rbqTypes', () => rbqDrawChips(items));
   rbCard('rbqBody', () => rbqDrawTable(items));
+  rbCard('rbqMore', () => rbqDrawMore(items));
   rbCard('rbqSel', () => rbqDrawSel());
+  if (RBQ_F) { RBQ_F.write(); }
+}
+// The More filters row (Stage 5): case status, the reason codes of this type's rows, days left from–to, minimum value, no unit
+// cost. A reason code picked stays listed while no row has it, so it can be cleared.
+function rbqDrawMore(items) {
+  const M = RBQ.mf, codes = new Set(rbqMine(items).filter(i => i.type === RBQ.type && i.code).map(i => String(i.code)));
+  if (M.rc) codes.add(M.rc);
+  const sel = (attr, label, list, cur, all) => `<label class="sta-fld"><span class="sta-lab">${label}</span><select data-rbqmf="${attr}" aria-label="${rbEsc(label)}"><option value="">${all}</option>`
+    + list.map(([k, t]) => `<option value="${rbEsc(k)}"${k === cur ? ' selected' : ''}>${rbEsc(t)}</option>`).join('') + '</select></label>';
+  const num = (attr, ph, label) => `<input type="number" min="0" step="1" data-rbqmf="${attr}" value="${rbEsc(M[attr])}" placeholder="${ph}" aria-label="${rbEsc(label)}">`;
+  const noCodes = RBQ.type !== 'lost' && RBQ.type !== 'damaged';
+  $('rbqMore').innerHTML = sel('cs', 'Case', RBQ_CS, M.cs, 'Any case status')
+    + (noCodes ? '<label class="sta-fld" title="Reason codes are the Inventory Ledger\'s: lost and damaged rows"><span class="sta-lab">Reason code</span><select disabled aria-label="Reason code"><option>Lost and damaged only</option></select></label>'
+      : sel('rc', 'Reason code', [...codes].sort().map(c => [c, c]), M.rc, 'Any reason code'))
+    + `<div class="sta-fld"><span class="sta-lab">Days left</span><span class="rbq-range">${num('dlo', 'from', 'Days left from')} – ${num('dhi', 'to', 'Days left to')}</span></div>`
+    + `<label class="sta-fld"><span class="sta-lab">Value at least ($)</span>${num('minv', '$ 0', 'Minimum value')}</label>`
+    + `<label class="ig-tog rbq-nocost"><input type="checkbox" class="sta-cb" data-rbqmf="nocost"${M.nocost ? ' checked' : ''}> <span>No unit cost only</span></label>`
+    + '<button type="button" class="sta-linkbtn" data-rbqmfclear="1">Clear these</button>';
+  const n = rbqMfTxt(M).length;
+  $('rbqMoreN').textContent = n;
+  $('rbqMoreN').classList.toggle('hide', !n);
 }
 function rbqDrawBar() {
   $('rbqBrand').value = RBQ.brand;
@@ -196,8 +248,13 @@ function rbqDrawChips(items) {
   const cnt = t => rbqRows(items, { type: t, focus: RBQ.focus === 'proof' && t !== 'inbound' ? '' : RBQ.focus }).length;
   $('rbqTypes').innerHTML = RB.CLAIM_TYPES.map(t => chip(`data-qtype="${t}" style="--d:var(${RB.TYPES[t].c})"`, RBQ.type === t, rbEsc(RBQ_CHIP[t]), cnt(t), 'rb-tc')).join('')
     + '<span class="rb-sep" aria-hidden="true"></span>'
-    + RB.COMING.map(t => chip(`data-qsoon="${t}" style="--d:var(${RB.TYPES[t].c})"`, false, `${rbEsc(RBQ_CHIP[t])}<small>coming soon</small>`, null, 'rb-tc rbq-soon',
-      ` disabled aria-disabled="true" title="${rbEsc(`Coming soon: needs Amazon's ${RBQ_SOON[t]}`)}"`)).join('');
+    + RB.COMING.map(t => (RBD && RBD.sample
+      // Stage 5: with Demo data on, a coming type opens a preview of its list (made-up rows, counted nowhere).
+      ? chip(`data-qsoon="${t}" style="--d:var(${RB.TYPES[t].c})"`, RBQ_SOONP === t, `${rbEsc(RBQ_CHIP[t])}<small>demo preview</small>`, null, 'rb-tc rbq-soon',
+        ` title="${rbEsc(`Coming soon: needs Amazon's ${RBQ_SOON[t]}. Demo data: see how the list will look`)}"`)
+      : chip(`data-qsoon="${t}" style="--d:var(${RB.TYPES[t].c})"`, false, `${rbEsc(RBQ_CHIP[t])}<small>coming soon</small>`, null, 'rb-tc rbq-soon',
+        ` disabled aria-disabled="true" title="${rbEsc(`Coming soon: needs Amazon's ${RBQ_SOON[t]}`)}"`))).join('');
+  rbqDrawSoon();
   const base = { focus: '', st: 'claim', expired: false, arch: false };
   const n = o => rbqRows(items, Object.assign({}, base, o)).length;
   $('rbqSt').innerHTML = chip('data-qst="claim"', RBQ.st === 'claim', 'Claim now', n({}), 'rbq-st')
@@ -205,6 +262,31 @@ function rbqDrawChips(items) {
     + '<span class="rb-sep" aria-hidden="true"></span>'
     + chip('data-qexp="1"', RBQ.expired, 'Show expired', rbqRows(items, { st: '', expired: true, arch: false, focus: '' }).length, 'rb-tc rb-tc-exp')
     + chip('data-qarch="1"', RBQ.arch, 'Show archived', rbqRows(items, { st: '', expired: false, arch: true, focus: '' }).length, 'rbq-st');
+}
+
+// The coming types' preview (Demo data only): what the list will hold once Amazon's reports are read. Made-up rows, fixed
+// (no randomness), counted in no box, total or download. Real data, or the chip clicked again: gone.
+let RBQ_SOONP = '';
+const RBQ_SOON_DEMO = {
+  removal: { h: ['Removal order', 'SKU', 'Units asked back', 'Units returned', 'Missing', 'Value', 'Days left'],
+    rows: [['DEMO-RMV-101', 'DEMO-TC-01', 12, 9, 3, 41.85, 44], ['DEMO-RMV-102', 'DEMO-NP-04', 30, 30, 0, 0, 51], ['DEMO-RMV-103', 'DEMO-RN-03', 8, 5, 3, 26.4, 9]] },
+  disposal: { h: ['Disposal order', 'SKU', 'Units disposed', 'Units we asked for', 'Disposed without asking', 'Value', 'Days left'],
+    rows: [['DEMO-DSP-201', 'DEMO-PC-05', 6, 0, 6, 52.2, 38], ['DEMO-DSP-202', 'DEMO-TC-07', 4, 4, 0, 0, 60]] },
+  returns: { h: ['Order', 'SKU', 'Refunded', 'Returned to stock', 'Not returned (45 days)', 'Value', 'Days left'],
+    rows: [['DEMO-111-0001', 'DEMO-TC-02', 1, 0, 1, 18.6, 12], ['DEMO-111-0002', 'DEMO-RN-08', 2, 2, 0, 0, 33], ['DEMO-111-0003', 'DEMO-PC-06', 1, 0, 1, 14.9, 27]] },
+};
+function rbqDrawSoon() {
+  const el = $('rbqSoonPrev');
+  if (!el) return;
+  if (!(RBD && RBD.sample) || !RBQ_SOON_DEMO[RBQ_SOONP]) { RBQ_SOONP = ''; el.classList.add('hide'); el.innerHTML = ''; return; }
+  const D = RBQ_SOON_DEMO[RBQ_SOONP], num = i => i >= 2;
+  const cell = (v, i) => `<td${num(i) ? ' class="num"' : ''}>${i === 5 ? (v ? rbEsc(rbFmt(v)) : '—') : rbEsc(String(v))}</td>`;
+  el.classList.remove('hide');
+  el.innerHTML = `<div class="sta-thead"><div class="tt"><b>${rbEsc(RBQ_CHIP[RBQ_SOONP])} · demo preview</b>`
+    + `<small>Amazon's ${rbEsc(RBQ_SOON[RBQ_SOONP])} are not read yet. This is how the list will look once they are: made-up rows, counted in no box, total or download.</small></div>`
+    + '<button type="button" class="sta-linkbtn" data-qsoonx="1">Close</button></div>'
+    + `<div class="sta-wrap"><table class="xl rbq-soont"><thead><tr>${D.h.map((h, i) => `<th${num(i) ? ' class="num"' : ''}>${rbEsc(h)}</th>`).join('')}</tr></thead>`
+    + `<tbody>${D.rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- the table, by type ---------- */
@@ -362,14 +444,17 @@ function rbqCaseMade(keys) {
 }
 
 /* ---------- from Overview: its boxes and "See all in To Claim" ---------- */
-// o: { brand, focus ('' | 'exp') }. Opens To Claim on Claim now with that filter, on a type that has rows for it.
+// o: { brand, focus ('' | 'exp'), type, par }. Opens To Claim on Claim now with that filter, on a type that has rows for it.
+// Stage 5: Overview's "Do this week" hands over its type and parent ASIN, so the list goes on where the filters live.
 function rbqGo(o) {
   o = o || {};
   if (o.brand in RB_BRANDS) RBQ.brand = o.brand;
+  if (RB.CLAIM_TYPES.includes(o.type)) RBQ.type = o.type;
   RBQ.focus = o.focus || '';
   RBQ.st = 'claim';
   RBQ.q = '';
-  RBQ.par = '';
+  RBQ.par = String(o.par || '');
+  RBQ.mf = Object.assign({}, RBQ_MF_DEF);
   RBQ.shown = RBQ_STEP;
   RBQ.sel = [];
   RBQ.why = '';
@@ -424,7 +509,7 @@ function rbqXlSpec() {
     page: 'Reimbursement · To Claim', brand: rbXlBrand(RBQ.brand), to: rbIso(today), demo: !!RBD.sample,
     winNote: 'as of today: every claim still open, and its deadline counted from this day', sources: rbXlSources(RBQ.brand),
     filters: [['Type', RBQ_TITLE[RBQ.type]], ['Status', RBQ.st === 'wait' ? 'Wait' : 'Claim now'], ['Expired', RBQ.expired ? 'shown' : ''], ['Archived', RBQ.arch ? 'shown' : ''],
-      ['Box', RBQ.focus ? RBQ_FOCUS[RBQ.focus] : ''], ['Search', String(RBQ.q || '').trim()], ['Parent ASIN', RBQ.par]],
+      ['Box', RBQ.focus ? RBQ_FOCUS[RBQ.focus] : ''], ['Search', String(RBQ.q || '').trim()], ['Parent ASIN', RBQ.par]].concat(rbqMfTxt(RBQ.mf)),
     totals: [['Can claim now $', sumV(claim), 'money'], ['Can claim now · items', claim.length, 'int'], ['Can claim now · units', sumU(claim), 'int'],
       [`Expiring in ${RB.EXPIRING} days $`, sumV(exp), 'money'], [`Expiring in ${RB.EXPIRING} days · items`, exp.length, 'int'],
       ['Waiting on Amazon $', sumV(wait), 'money'], ['Waiting on Amazon · items', wait.length, 'int'],
@@ -439,10 +524,45 @@ function rbqXlSpec() {
 
 /* ---------- wiring ---------- */
 const rbqRedraw = () => renderRbclaim();
+// Stage 5: the More filters (shown or not; a change redraws from the first 50 rows), the address ("#rbclaim?type=lost&rc=E")
+// and the saved views.
+$('rbqMoreBtn').addEventListener('click', () => { const open = $('rbqMore').classList.toggle('hide'); $('rbqMoreBtn').setAttribute('aria-expanded', String(!open)); });
+$('rbqMore').addEventListener('change', e => {
+  const t = e.target.closest('[data-rbqmf]');
+  if (!t) return;
+  const k = t.dataset.rbqmf;
+  RBQ.mf = Object.assign({}, RBQ.mf, { [k]: k === 'nocost' ? (t.checked ? '1' : '') : String(t.value == null ? '' : t.value).trim() });
+  rbqReset();
+  rbqRedraw();
+});
+$('rbqMore').addEventListener('click', e => { if (e.target.closest('[data-rbqmfclear]')) { RBQ.mf = Object.assign({}, RBQ_MF_DEF); rbqReset(); rbqRedraw(); } });
+const RBQ_F = (typeof pkFilters === 'function') ? pkFilters('rbclaim', {
+  get: () => Object.assign({ brand: RBQ.brand, type: RBQ.type, st: RBQ.st, expired: RBQ.expired ? '1' : '', arch: RBQ.arch ? '1' : '', q: RBQ.q, focus: RBQ.focus, par: RBQ.par }, RBQ.mf),
+  set: (o, reset) => {
+    const has = k => k in o || reset;
+    if (has('brand')) RBQ.brand = o.brand in RB_BRANDS ? o.brand : 'ALL';
+    if (RB.CLAIM_TYPES.includes(o.type)) RBQ.type = o.type;
+    if (o.st === 'claim' || o.st === 'wait') RBQ.st = o.st; else if (reset) RBQ.st = 'claim';
+    if (has('expired')) RBQ.expired = o.expired === '1';
+    if (has('arch')) RBQ.arch = o.arch === '1';
+    if (has('q')) RBQ.q = String(o.q || '');
+    if (has('focus')) RBQ.focus = o.focus in RBQ_FOCUS ? o.focus : '';
+    if (has('par')) RBQ.par = String(o.par || '').toUpperCase();
+    const mf = Object.assign({}, reset ? RBQ_MF_DEF : RBQ.mf);
+    Object.keys(RBQ_MF_DEF).forEach(k => { if (k in o) mf[k] = String(o[k] == null ? '' : o[k]); });
+    RBQ.mf = mf;
+    if (rbqMfTxt(mf).length) { $('rbqMore').classList.remove('hide'); $('rbqMoreBtn').setAttribute('aria-expanded', 'true'); }
+    rbqReset();
+  },
+  def: { brand: 'ALL', type: 'inbound', st: 'claim' },
+  views: 'rbqViews', redraw: rbqRedraw,
+}) : null;
 // A new view: back to the first 50 rows, no ticks carried over (a case is one brand, one type).
 const rbqReset = () => { RBQ.shown = RBQ_STEP; RBQ.sel = []; RBQ.why = ''; RBQ.open = new Set(); };
 $('rbqBrand').addEventListener('change', () => { RBQ.brand = $('rbqBrand').value in RB_BRANDS ? $('rbqBrand').value : 'ALL'; rbqReset(); rbqPrefsSave(); rbqRedraw(); });
 $('rbqTypes').addEventListener('click', e => {
+  const p = e.target.closest('[data-qsoon]');
+  if (p && !p.disabled) { RBQ_SOONP = RBQ_SOONP === p.dataset.qsoon ? '' : p.dataset.qsoon; rbCard('rbqTypes', () => rbqDrawChips(RBQ_ITEMS)); return; }
   const b = e.target.closest('[data-qtype]');
   if (!b || b.dataset.qtype === RBQ.type) return;
   RBQ.type = b.dataset.qtype;
@@ -505,6 +625,7 @@ $('rbqSel').addEventListener('click', e => {
   if (e.target.closest('[data-rbqclear]')) { RBQ.sel = []; RBQ.why = ''; rbqRedraw(); return; }
   if (e.target.closest('[data-rbqmake]')) { const why = rbOpen(RBQ.sel); RBQ.why = why ? `Not one case: ${why}.` : ''; rbqDrawSel(); }
 });
+$('rbqSoonPrev').addEventListener('click', e => { if (e.target.closest('[data-qsoonx]')) { RBQ_SOONP = ''; rbCard('rbqTypes', () => rbqDrawChips(RBQ_ITEMS)); } });
 $('rbqMsg').addEventListener('click', e => { if (e.target.closest('[data-rbqretry]')) { RB_ERR = ''; ensureRbclaim(); } });
 $('rbqUpBtn').addEventListener('click', () => rbUpOpen(RBQ.brand));
 $('rbqLegendBtn').addEventListener('click', () => { $('rbLegendBody').innerHTML = rbLegendHtml(); $('rbLegend').classList.remove('hide'); });

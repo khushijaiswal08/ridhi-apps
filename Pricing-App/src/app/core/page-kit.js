@@ -171,6 +171,189 @@ function pkWhyKeys(e) {
   if (e.key === 'Escape' && pkWhyClose()) { e.preventDefault(); e.stopPropagation(); }
 }
 
+/* ---------- Stage 5: one date range across the Ads pages, filters in the address, saved views ----------
+ * THE SHARED RANGE: the window the person last picked on an Ads page — Yesterday · 7 · 14 · 30 · 60 days · Last full week ·
+ * 13 weeks — kept for this visit (sessionStorage), so the next Ads page opens on it when it has those days. Every page shows
+ * the same seven chips with its own real days (pkRangeChips); one it cannot show is there, disabled, saying why. A chip
+ * keeps the page's own attribute, so the page's click handler is the one that switches; the kit only records the pick. */
+const PK_RANGES = [['y', 'Yesterday'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['60', '60 days'], ['lw', 'Last full week'], ['13w', '13 weeks']];
+const PK_RANGE_KEY = 'sellora.adsRange';
+const pkRangeOk = k => PK_RANGES.some(r => r[0] === k);
+function pkRangeGet() { try { const v = sessionStorage.getItem(PK_RANGE_KEY); return pkRangeOk(v) ? v : ''; } catch (e) { return ''; } }
+function pkRangeSet(k) { try { if (pkRangeOk(k)) sessionStorage.setItem(PK_RANGE_KEY, k); } catch (e) { /* private mode: this page only */ } }
+const pkRangeName = k => (PK_RANGES.find(r => r[0] === k) || [k, k])[1];
+/* A key's calendar days, to yesterday (today is still coming in): Yesterday; the last 7…60 days; the last full Sunday–Saturday
+ * week; the 13 full weeks before this one. today: YYYY-MM-DD (US Pacific, sdToday) — the browser's date when there is none. */
+function pkRangeDays(k, today) {
+  const t = String(today || (typeof sdToday === 'function' ? sdToday() : new Date().toISOString().slice(0, 10))).slice(0, 10);
+  const add = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const sun = add(t, -new Date(Date.parse(t + 'T00:00:00Z')).getUTCDay());
+  if (k === 'y') return { from: add(t, -1), to: add(t, -1) };
+  if (k === 'lw') return { from: add(sun, -7), to: add(sun, -1) };
+  if (k === '13w') return { from: add(sun, -91), to: add(sun, -1) };
+  const n = Number(k);
+  return n > 0 ? { from: add(t, -n), to: add(t, -1) } : null;
+}
+/* A chip the page cannot show: disabled, its days under it (or soon: "coming soon"), and why in its tip. */
+function pkRangeOff(k, why, soon) {
+  const t = pkRangeName(k), D = pkRangeDays(k), dt = D ? pkWinTxt('calendar', D.from, D.to).replace(/^calendar /, '') : '';
+  return `<button type="button" class="segbtn pk-roff" disabled aria-disabled="true" title="${pkEsc(`${t}${dt ? ' (' + dt + ')' : ''}: ${why || 'not on this page'}`)}">${pkEsc(t)}<small>${pkEsc(soon || dt || 'not on this page')}</small></button>`;
+}
+/* o = { cur: the key on, of: k => { attr: 'data-win="30"', from, to, kind, title } | { off: 'why', soon } }. A chip is
+ * drawn for every key: on the page (its attribute, its days), coming (soon: its small text), or not on this page. */
+function pkRangeChips(o) {
+  return PK_RANGES.map(([k, t]) => {
+    const d = o.of(k) || { off: 'not on this page' };
+    if (d.off) return pkRangeOff(k, d.off, d.soon);
+    const on = o.cur === k;
+    return `<button type="button" class="segbtn${on ? ' on' : ''}${d.cls ? ' ' + d.cls : ''}" ${d.attr} data-pkr="${k}" aria-pressed="${on}"${d.title ? ` title="${pkEsc(d.title)}"` : ''}>${pkEsc(t)}`
+      + `${d.from || d.to ? pkChipDates(d.kind || 'calendar', d.from, d.to) : d.small ? `<small>${pkEsc(d.small)}</small>` : ''}</button>`;
+  }).join('');
+}
+/* A page opening: the shared key, when it differs from the page's own and the page has it (has(k)), is applied (set(k)).
+ * Returns whether it switched. */
+function pkRangeAdopt(cur, has, set) {
+  const k = pkRangeGet();
+  if (!k || k === cur || !has(k)) return false;
+  set(k);
+  return true;
+}
+
+/* FILTERS IN THE ADDRESS: "#st?brand=SP&win=7&q=runner" — the screen is the part before "?" (core/nav.js reads only that),
+ * the page's filters after it, so a link opens the same view. Written with replaceState (no Back step per keystroke), only
+ * while that screen is open; read once when the screen opens. */
+function pkHashGet(tab) {
+  try {
+    const h = String(location.hash || '').slice(1), i = h.indexOf('?');
+    if (i < 0 || decodeURIComponent(h.slice(0, i)) !== tab) return {};
+    return Object.fromEntries(new URLSearchParams(h.slice(i + 1)));
+  } catch (e) { return {}; }
+}
+function pkHashSet(tab, o) {
+  try {
+    if (typeof TAB_NOW !== 'undefined' && TAB_NOW && TAB_NOW !== tab) return;
+    const q = new URLSearchParams(Object.entries(o || {}).filter(([, v]) => v != null && v !== '' && v !== false).map(([k, v]) => [k, String(v)])).toString();
+    const want = '#' + tab + (q ? '?' + q : '');
+    if (location.hash !== want) history.replaceState(history.state, '', location.pathname + location.search + want);
+  } catch (e) { /* no address to write */ }
+}
+
+/* A page's filters held in its own inputs and lists, map = { key: element id }: read as { key: value }, and set back — only
+ * the keys given (an address link), or every key with a blank for the missing ones (reset: a saved view). A list's value
+ * that is not one of its choices is left alone. */
+function pkFormGet(map) {
+  const o = {};
+  Object.entries(map).forEach(([k, id]) => { const el = $(id); if (el) o[k] = String(el.value == null ? '' : el.value); });
+  return o;
+}
+function pkFormSet(map, o, reset) {
+  Object.entries(map).forEach(([k, id]) => {
+    const el = $(id);
+    if (!el || !(k in (o || {}) || reset)) return;
+    const v = String((o || {})[k] == null ? '' : o[k]);
+    if (String(el.tagName || '').toUpperCase() === 'SELECT' && el.options && ![...el.options].some(x => x.value === v)) return;
+    el.value = v;
+  });
+}
+// The keys whose value is not the page's default (the address keeps only those).
+const pkNotDef = (o, def) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== '' && v != null && v !== (def || {})[k]));
+
+/* One page's filters, wired once: o = { form: { key: element id }, get: () → its other keys (state not in an input), set: (o,
+ * reset) → applies those, def: the defaults (left out of the address), views: the id the Views control is drawn in, redraw }.
+ * Returns { get, set, read: the address as the page opens (true when it held filters), write: the address and the Views
+ * control, after each draw }. The page registers as a saved-views page too. */
+function pkFilters(page, o) {
+  const F = {
+    get: () => Object.assign(pkFormGet(o.form || {}), o.get ? o.get() : {}),
+    set: (s, reset) => { s = s || {}; pkFormSet(o.form || {}, s, reset); if (o.set) o.set(s, !!reset); },
+    read: () => { const h = pkHashGet(page); if (!Object.keys(h).length) return false; F.set(h, false); return true; },
+    write: () => {
+      pkHashSet(page, pkNotDef(F.get(), o.def));
+      const el = o.views ? $(o.views) : null;
+      if (el) el.innerHTML = pkViewsHtml(page);
+    },
+  };
+  pkViewPage(page, { get: F.get, set: s => { F.set(s, true); if (o.redraw) o.redraw(); } });
+  return F;
+}
+
+/* Both brands' Download Excel files as one (Stage 5): the sheets of the same name put together, a Brand column first (unless
+ * the sheet has one); counts and money in the totals added up, any other figure kept only when both brands agree; each
+ * brand's sources and notes. */
+function pkSpecMerge(specs) {
+  specs = (specs || []).filter(Boolean);
+  if (specs.length < 2) return specs[0] || null;
+  const S0 = specs[0], names = [...new Set(specs.flatMap(s => (s.sheets || []).map(sh => sh.name)))];
+  const sheets = names.map(n => {
+    const parts = specs.map(s => [s, (s.sheets || []).find(sh => sh.name === n)]).filter(x => x[1]), first = parts[0][1];
+    if (!first.cols) return Object.assign({}, first, { rows: parts.flatMap(([, sh]) => sh.rows || []) });
+    const has = first.cols.some(c => c.h === 'Brand');
+    return Object.assign({}, first, { cols: has ? first.cols : [{ h: 'Brand', t: 'text' }].concat(first.cols),
+      rows: parts.flatMap(([s, sh]) => (has ? sh.rows : sh.rows.map(r => [s.brand].concat(r)))) });
+  });
+  const totals = (S0.totals || []).map(([l, v, t]) => {
+    const all = specs.map(s => ((s.totals || []).find(x => x[0] === l) || [])[1]);
+    return [l, t === 'int' || t === 'money' ? all.reduce((a, x) => a + (Number(x) || 0), 0) : all.every(x => x === v) ? v : null, t];
+  });
+  return Object.assign({}, S0, { brand: specs.map(s => s.brand).join(' + '), sheets, totals,
+    sources: specs.flatMap(s => (s.sources || []).map(([k, v]) => [`${s.brand} · ${k}`, v])), note: specs.map(s => s.note).filter(Boolean).join(' · ') });
+}
+
+/* SAVED VIEWS: up to 10 per page in this browser (localStorage), each a name and the page's filters (the same object as the
+ * address). A page registers pkViewPage(page, { get, set }): get() → its filters, set(o) → applies them and redraws. */
+const PK_VIEWS_MAX = 10;
+const PK_VIEW_PAGES = {};
+const pkViewPage = (page, fns) => { PK_VIEW_PAGES[page] = fns; };
+function pkViewsOf(page) {
+  try { const v = JSON.parse(localStorage.getItem('sellora.views.' + page) || '[]'); return Array.isArray(v) ? v.filter(x => x && x.name && x.s && typeof x.s === 'object') : []; } catch (e) { return []; }
+}
+function pkViewsPut(page, list) { try { localStorage.setItem('sellora.views.' + page, JSON.stringify(list.slice(0, PK_VIEWS_MAX))); return true; } catch (e) { return false; } }
+// Save the page's filters now under a name (the same name replaces); 'full' when ten are saved already.
+function pkViewSave(page, name) {
+  const P = PK_VIEW_PAGES[page];
+  name = String(name || '').trim().slice(0, 40);
+  if (!P || !name) return false;
+  const list = pkViewsOf(page).filter(v => v.name !== name);
+  if (list.length >= PK_VIEWS_MAX) return 'full';
+  list.unshift({ name, s: P.get() });
+  return pkViewsPut(page, list);
+}
+function pkViewApply(page, name) {
+  const P = PK_VIEW_PAGES[page], v = pkViewsOf(page).find(x => x.name === name);
+  if (!P || !v) return false;
+  P.set(v.s);
+  return true;
+}
+const pkViewDel = (page, name) => pkViewsPut(page, pkViewsOf(page).filter(v => v.name !== name));
+// The control: a "Saved views" menu (apply one, or delete one) and "Save view".
+function pkViewsHtml(page) {
+  const list = pkViewsOf(page);
+  return `<span class="pk-views"><select class="pk-viewsel" data-pkview="${pkEsc(page)}" aria-label="Saved views"><option value="">Saved views${list.length ? ` (${list.length})` : ''}</option>`
+    + list.map(v => `<option value="v:${pkEsc(v.name)}">${pkEsc(v.name)}</option>`).join('')
+    + (list.length ? `<optgroup label="Delete">${list.map(v => `<option value="d:${pkEsc(v.name)}">Delete “${pkEsc(v.name)}”</option>`).join('')}</optgroup>` : '')
+    + `</select><button type="button" class="ghost pk-viewsave" data-pkviewsave="${pkEsc(page)}"${list.length >= PK_VIEWS_MAX ? ' disabled title="Ten views saved: delete one first"' : ' title="Keep these filters under a name, in this browser"'}>Save view</button></span>`;
+}
+// The control drawn again in place (after a save or a delete).
+function pkViewsRedraw(page) {
+  try {
+    document.querySelectorAll('.pk-views').forEach(el => { const s = el.querySelector('[data-pkview]'); if (s && s.dataset.pkview === page) el.outerHTML = pkViewsHtml(page); });
+  } catch (e) { /* no page to draw on */ }
+}
+// "Save view": a name (asked; "View 3" when nothing is typed), then the filters on screen kept under it.
+function pkViewSaveAsk(page) {
+  let name = `View ${pkViewsOf(page).length + 1}`;
+  try { const v = window.prompt('Name this view. It keeps the filters on screen, in this browser.', name); if (v === null) return false; name = String(v).trim() || name; } catch (e) { /* no prompt: the default name */ }
+  const r = pkViewSave(page, name);
+  pkMsg(r === 'full' ? 'Ten views are saved on this page: delete one first.' : r ? `Saved the view “${name}”.` : 'Could not save: this browser keeps nothing here.', r !== true);
+  pkViewsRedraw(page);
+  return r;
+}
+// The menu: "v:<name>" applies a view, "d:<name>" deletes it.
+function pkViewPick(page, v) {
+  if (!v) return false;
+  if (v.startsWith('d:')) { pkViewDel(page, v.slice(2)); pkViewsRedraw(page); pkMsg(`Deleted the view “${v.slice(2)}”.`); return true; }
+  return v.startsWith('v:') ? pkViewApply(page, v.slice(2)) : false;
+}
 /* ---------- empty · loading · error ---------- */
 const pkEmpty =(text, fix) => `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`;
 const pkLoading = text => `<div class="pk-state pk-loading" role="status" aria-busy="true"><span class="pk-spin" aria-hidden="true"></span>${pkEsc(text || 'Loading…')}</div>`;
@@ -1008,6 +1191,10 @@ function pkExportRun(page) {
 function pkClick(e) {
   const t = e.target && e.target.closest ? e.target : null;
   if (!t) return;
+  const rg = t.closest('[data-pkr]');
+  if (rg && !rg.disabled) pkRangeSet(rg.dataset.pkr);   // the page's own handler switches; the kit keeps the pick for the next page
+  const vs = t.closest('[data-pkviewsave]');
+  if (vs) { pkViewSaveAsk(vs.dataset.pkviewsave); return; }
   const cp = t.closest('[data-pkcopy]');
   if (cp) {
     e.preventDefault();
@@ -1032,6 +1219,7 @@ function pkClick(e) {
 function pkChange(e) {
   const t = e.target;
   if (!t || !t.dataset) return;
+  if (t.dataset.pkview) { pkViewPick(t.dataset.pkview, t.value); t.value = ''; return; }
   const id = t.dataset.pkid, rows = id ? PK.where[id] || [] : null;
   if (!id) return;
   if (t.dataset.pkown != null) { const R = PK_REC[id], c = R && R.own[Number(t.dataset.pkown)]; if (c) c.on = !!t.checked; document.querySelectorAll(`[data-pkown="${t.dataset.pkown}"][data-pkid="${id}"]`).forEach(x => { x.checked = !!t.checked; }); }
