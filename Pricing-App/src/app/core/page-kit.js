@@ -1358,10 +1358,14 @@ function pkPager(total, page, what) {
   return `<nav class="pk-pager" aria-label="Pages"><span class="pk-pgtxt">Rows ${pkInt(P.from + 1)}–${pkInt(P.to)} of ${pkInt(total)}${what ? ' ' + pkEsc(what) : ''} · ${pkInt(PK_PAGE_ROWS)} a page</span>`
     + b(P.page - 1, '‹ Previous', P.page === 0) + mid + b(P.page + 1, 'Next ›', P.page >= P.pages - 1) + '</nav>';
 }
-/* pkTableKit(id, o): the table drawn by the page (element id) gets its frame — sticky header, first column and, when o.act,
- * the last (action) column; and the column picker in o.picker (an element id): every column but the first and the action
- * column can be hidden, kept per page in this browser (localStorage sellora.cols.<page>), by header name. */
-const PK_COLS = {};
+/* pkTableKit(id, o): the table drawn by the page (element id) gets its frame — sticky header, first column and the action
+ * column(s): o.act true = the last column; o.act ['Next step', …] = the columns of those names, wherever they are (the last one
+ * sticks on the right; one in the middle sticks on the left, just after the first column, once it is scrolled to). And the
+ * column picker in o.picker (an element id): every column but the first and the action columns can be hidden, kept per page in
+ * this browser (localStorage sellora.cols.<page>), by header name. Each cell is marked by the columns it really covers (a
+ * cell spanning several columns, a heading over two rows), so a row with a wide cell hides and pins the right ones. Called
+ * again after each redraw of the table. */
+const PK_COLS = {}, PK_TBL = {};
 function pkColsOf(page) {
   if (PK_COLS[page]) return PK_COLS[page];
   let v = [];
@@ -1373,52 +1377,98 @@ function pkColsSet(page, list) {
   PK_COLS[page] = list.slice();
   try { localStorage.setItem('sellora.cols.' + page, JSON.stringify(PK_COLS[page])); } catch (e) { /* kept for this visit */ }
 }
-// The header cells' names, in order (a cell's own text, its title when it has no text).
-function pkHeads(table) {
-  const row = table && table.querySelector ? table.querySelector('thead tr:last-child') || table.querySelector('thead tr') : null;
-  if (!row || !row.children) return [];
-  return [...row.children].map(c => String(c.getAttribute && c.getAttribute('data-pkcol') || c.textContent || '').replace(/\s+/g, ' ').trim());
+// The heading cell over each column: walking the head's rows by the columns each cell covers (a cell spanning columns, a
+// heading taking two rows); the lowest one-column cell names its column.
+function pkHeadCols(table) {
+  const head = table && table.querySelector ? table.querySelector('thead') : null;
+  const rows = head ? (head.rows ? [...head.rows] : head.children ? [...head.children] : []) : [];
+  const cells = [];
+  let carry = [];
+  rows.forEach(tr => {
+    const next = carry.map(n => Math.max(0, n - 1));
+    let col = 0;
+    [...(tr.children || [])].forEach(c => {
+      while (carry[col] > 0) col++;
+      const span = Number((c.dataset || {}).pkspan) || c.colSpan || 1, rs = c.rowSpan || 1;
+      for (let i = col; i < col + span; i++) { if (span === 1 || !cells[i]) cells[i] = c; if (rs > 1) next[i] = rs - 1; }
+      col += span;
+    });
+    carry = next;
+  });
+  return cells;
 }
-// The CSS that hides the columns picked off (nth-child, so the body cells follow).
-function pkColsCss(id, heads, hidden, act) {
-  return heads.map((h, i) => (i > 0 && !(act && i === heads.length - 1) && hidden.includes(h) ? `#${id} tr>:nth-child(${i + 1})` : '')).filter(Boolean).join(',')
-    + (hidden.length ? '{display:none}' : '');
+// The columns' names, in order (a cell's data-pkcol, else its text without the sort arrow).
+function pkHeads(table) {
+  return pkHeadCols(table).map(c => String(c && (c.getAttribute && c.getAttribute('data-pkcol') || c.textContent) || '').replace(/\s+/g, ' ').replace(/\s*[▲▼↑↓]\s*$/, '').trim());
+}
+// The places of the action columns (never the first).
+function pkActIx(heads, act) {
+  if (!act || heads.length < 2) return [];
+  if (act === true) return [heads.length - 1];
+  const names = [].concat(act);
+  return heads.map((h, i) => (i > 0 && names.includes(h) ? i : -1)).filter(i => i >= 0);
+}
+// Every cell of every row, marked by the columns it covers: pk-colx (all of them hidden: not shown), a narrower span (some
+// hidden), pk-pin (an action column in the middle: sticky at the first column's width, w). The heading row's columns are the
+// table's; a cell taking rows below it (rowspan) is counted in them.
+function pkColsMark(t, hide, pin, w) {
+  const rows = t.rows ? [...t.rows] : t.querySelectorAll ? [...t.querySelectorAll('tr')] : [];
+  let carry = [];
+  rows.forEach(tr => {
+    const next = carry.map(n => Math.max(0, n - 1));
+    let col = 0;
+    [...(tr.children || [])].forEach(td => {
+      while (carry[col] > 0) col++;
+      const ds = td.dataset || {};
+      const span = Number(ds.pkspan) || td.colSpan || 1, rs = td.rowSpan || 1;
+      if (span > 1 && !ds.pkspan) ds.pkspan = String(span);
+      let nh = 0;
+      for (let i = col; i < col + span; i++) { if (hide.includes(i)) nh++; if (rs > 1) next[i] = rs - 1; }
+      if (td.classList) td.classList.toggle('pk-colx', nh === span);
+      if (span > 1 && nh < span) td.colSpan = span - nh;
+      const on = span === 1 && w > 0 && pin.includes(col);
+      if (td.classList) td.classList.toggle('pk-pin', on);
+      if (td.style) td.style.left = on ? w + 'px' : '';
+      col += span;
+    });
+    carry = next;
+  });
 }
 function pkTableKit(id, o) {
   o = o || {};
   const t = typeof $ === 'function' ? $(id) : null;
   if (!t || !t.classList) return null;
+  PK_TBL[id] = o;
   t.classList.add('pk-tbl');
-  t.classList.toggle('pk-tbl-act', !!o.act);
-  const page = o.page || id, heads = pkHeads(t), last = heads.length - 1;
-  // only what can be hidden: never the first column, never the action column
-  const hidden = pkColsOf(page).filter(h => heads.includes(h) && heads.indexOf(h) > 0 && !(o.act && heads.indexOf(h) === last));
-  const css = heads.length ? pkColsCss(id, heads, hidden, o.act) : '';
-  const st = typeof document !== 'undefined' && document.getElementById ? document.getElementById('pkCols-' + id) : null;
-  if (st) st.textContent = css;
-  else if (css && typeof document !== 'undefined' && document.createElement && document.head) {
-    const s = document.createElement('style'); s.id = 'pkCols-' + id; s.textContent = css; document.head.appendChild(s);
-  }
+  const page = o.page || id, heads = pkHeads(t), last = heads.length - 1, ax = pkActIx(heads, o.act);
+  t.classList.toggle('pk-tbl-act', ax.includes(last));
+  // only what can be hidden: never the first column, never an action column
+  const hidden = pkColsOf(page).filter(h => heads.includes(h) && heads.indexOf(h) > 0 && !ax.includes(heads.indexOf(h)));
+  const hide = heads.map((h, i) => (i > 0 && !ax.includes(i) && hidden.includes(h) ? i : -1)).filter(i => i >= 0);
+  const pin = ax.filter(i => i < last);
+  const c0 = pkHeadCols(t)[0];
+  const w = pin.length && c0 && c0.getBoundingClientRect ? Math.round(c0.getBoundingClientRect().width) : 0;
+  if (heads.length) pkColsMark(t, hide, pin, w);
   const host = o.picker && typeof $ === 'function' ? $(o.picker) : null;
-  if (host && heads.length > 2) host.innerHTML = pkColsPicker(page, id, heads, hidden, o.act);
-  return { heads, hidden, css };
+  if (host && heads.length > 2) host.innerHTML = pkColsPicker(page, id, heads, hidden, ax);
+  return { heads, hidden, hide, pin, w };
 }
-// The picker: a "Columns" menu with a tick per column; the first and the action column are not in it.
-function pkColsPicker(page, id, heads, hidden, act) {
-  const can = heads.map((h, i) => [h, i]).filter(([h, i]) => h && i > 0 && !(act && i === heads.length - 1));
+// The picker: a "Columns" menu with a tick per column; the first and the action columns are not in it.
+function pkColsPicker(page, id, heads, hidden, ax) {
+  const can = heads.map((h, i) => [h, i]).filter(([h, i]) => h && i > 0 && !ax.includes(i));
   return `<details class="pk-colpick"><summary class="ghost" title="Show or hide columns (kept in this browser)">Columns${hidden.length ? ` <span class="sta-n">${hidden.length} hidden</span>` : ''}</summary>`
-    + `<div class="pk-colmenu" role="group" aria-label="Columns">${can.map(([h]) => `<label><input type="checkbox" data-pkcol="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}" data-pkcolh="${pkEsc(h)}"${hidden.includes(h) ? '' : ' checked'}${act ? ' data-pkcolact="1"' : ''}> ${pkEsc(h)}</label>`).join('')}`
-    + `<button type="button" class="sta-linkbtn" data-pkcolall="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}"${act ? ' data-pkcolact="1"' : ''}>Show every column</button></div></details>`;
+    + `<div class="pk-colmenu" role="group" aria-label="Columns">${can.map(([h]) => `<label><input type="checkbox" data-pkcol="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}" data-pkcolh="${pkEsc(h)}"${hidden.includes(h) ? '' : ' checked'}> ${pkEsc(h)}</label>`).join('')}`
+    + `<button type="button" class="sta-linkbtn" data-pkcolall="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}">Show every column</button></div></details>`;
 }
-// A tick in the picker: the column shown or hidden, at once, and remembered.
+// A tick in the picker: the column shown or hidden, at once, and remembered; the table keeps the options it was framed with.
 function pkColPick(el) {
-  const page = el.dataset.pkcol || el.dataset.pkcolall, id = el.dataset.pkcoltbl, act = el.dataset.pkcolact === '1';
+  const page = el.dataset.pkcol || el.dataset.pkcolall, id = el.dataset.pkcoltbl;
   let list = pkColsOf(page).slice();
   if (el.dataset.pkcolall) list = [];
   else { const h = el.dataset.pkcolh; list = el.checked ? list.filter(x => x !== h) : list.concat(h); }
   pkColsSet(page, [...new Set(list)]);
   const host = el.closest ? el.closest('.pk-colpick') : null, wasOpen = !!(host && host.open);
-  const r = pkTableKit(id, { page, act, picker: host && host.parentElement ? host.parentElement.id : '' });
+  const r = pkTableKit(id, Object.assign({}, PK_TBL[id] || {}, { page }));
   if (wasOpen && host && host.parentElement) { const d = host.parentElement.querySelector('.pk-colpick'); if (d) d.open = true; }
   return r;
 }

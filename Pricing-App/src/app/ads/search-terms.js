@@ -1767,7 +1767,7 @@ function staPager(total, what, note, o) {
   const pg = o ? o.pg : ST_PG, size = o ? o.size : ST_SIZE;
   const pages = Math.max(1, Math.ceil(total / size));
   const a = total ? pg * size + 1 : 0, z = Math.min(total, (pg + 1) * size);
-  (o ? o.foot : stFoot)(`<span>${staInt(a)}–${staInt(z)} of ${staInt(total)} ${what}${note ? ' · ' + note : ''}</span>`
+  (o ? o.foot : stFoot)(`<span>Showing ${staInt(a)}–${staInt(z)} of ${staInt(total)} ${what}${note ? ' · ' + note : ''}</span>`
     + (pages > 1 ? `<span class="sta-pages"><button type="button" class="ghost" data-pg="prev"${pg ? '' : ' disabled'}>‹ Previous</button>`
       + `<span>Page ${pg + 1} of ${pages}</span><button type="button" class="ghost" data-pg="next"${pg < pages - 1 ? '' : ' disabled'}>Next ›</button></span>` : ''));
 }
@@ -2156,6 +2156,9 @@ function renderSt() {
   else if (ST_VIEW === 'paths') staDrawPaths(L);
   else staDrawAll(L);
   staHeadTips('stTable');
+  // Stage 6: the table's frame — sticky header, first column and the action column (Next step / What to do: never hidden),
+  // the Columns picker beside the title.
+  if (typeof pkTableKit === 'function') pkTableKit('stTable', { page: 'st', act: ['Next step', 'What to do'], picker: 'stCols' });
   staSelBar();
 }
 // The bar's parts that need the model: the filter lists, the chips (every active filter, Search Term Analysis's own

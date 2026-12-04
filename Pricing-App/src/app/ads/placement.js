@@ -213,6 +213,8 @@ function renderPlc() {
         + `<td>${staBadge(staBrandName(w.brand), 'brand-' + w.brand)}</td>`
         + `<td class="num">${nf(w.c)}</td>`
         + `<td class="num" style="color:var(--bad-ink);font-weight:600">${money(w.sp)}</td></tr>`).join('')
+      // Stage 6: past 200, how many are not listed (the most spent first)
+      + (A.worst.length > 200 ? `<tr class="pk-more"><td colspan="5" class="muted">${typeof pkShowing === 'function' ? pkShowing(200, A.worst.length) : '200 of ' + A.worst.length} · the most spent first</td></tr>` : '')
       + '</tbody>'
     : '<tbody><tr><td class="muted" style="padding:12px">Nothing — every campaign and placement that '
       + 'took a click also produced at least one order.</td></tr></tbody>';

@@ -8132,6 +8132,16 @@
   table.pk-tbl.pk-tbl-act tr>:last-child{position:sticky;right:0;z-index:2;background:var(--card);box-shadow:inset 1px 0 0 var(--line)}
   table.pk-tbl.pk-tbl-act thead tr>:last-child{z-index:6;background:var(--soft)}
   table.pk-tbl tr>[colspan]:first-child{position:static}
+  /* The kit marks each cell by the columns it covers (pkColsMark): a column taken off in the picker, an action column pinned
+     on the left just after the first one (its left set to the first column's width). */
+  table.pk-tbl :is(td,th).pk-colx{display:none}
+  table.pk-tbl :is(td,th).pk-pin{position:sticky;z-index:2;background:var(--card);box-shadow:inset -1px 0 0 var(--line)}
+  table.pk-tbl thead :is(td,th).pk-pin{z-index:6;background:var(--soft)}
+  /* The Ads pages' own sticky first heading (z-index 3) sat under the other headings (5) once scrolled sideways. */
+  .sta-scope table.xl.pk-tbl thead th.sta-stick{z-index:6}
+  table.pk-tbl tr.sel>.pk-pin{background:color-mix(in srgb,var(--brand) 5%,var(--card))}
+  .pk-colhost{margin-left:auto}
+  .pk-colhost:empty{display:none}
   .pk-colpick{position:relative;display:inline-block}
   .pk-colpick>summary{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);padding:0 14px;border:1px solid var(--card-line);border-radius:var(--r-ctl);
     font-weight:600;font-size:13px;cursor:pointer;list-style:none;background:var(--card)}
@@ -9255,11 +9265,13 @@
 
   <!-- ============ Search Term Analysis: what shoppers typed, what it cost, and what to do about it ============ -->
   <div id="paneSt" class="hide sta-scope">
-    <!-- The no-target warning (24 Nov): per brand, at the top, never inside the notes (staTgtWarn, shared with N-Gram and Placement). -->
-    <div id="stTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="st"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
     <div id="stAsOf" class="ads-asofs"></div>
-    <div class="card sta-barcard">
+    <!-- The no-target warning (24 Nov): per brand, above the bar, never inside the notes (staTgtWarn, shared with N-Gram and Placement). -->
+    <div id="stTgtWarn" class="sta-tgtwarns hide"></div>
+    <div class="card sta-barcard pk-controls">
       <!-- The bar, 23 Nov 2026: brand, date window, filters, then the actions; the search and the rest of the filters below. -->
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
@@ -9308,6 +9320,7 @@
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="stTitle">Every search term</b><small id="stSub"></small></div>
+        <span id="stCols" class="pk-colhost"></span>
         <button id="stLegendBtn" class="ghost sta-legend-btn" type="button" aria-haspopup="dialog">How Sellora decides</button>
       </div>
       <div class="sta-vbar">
@@ -9337,6 +9350,8 @@
       <div class="sta-wrap"><table id="stTable" class="xl"></table></div>
       <div id="stFoot" class="sta-more"></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="st"></div>
     <div id="stSelBar" class="sta-selbar hide"><span id="stSelTxt"></span><button id="stSelAdd" type="button">Add to the review list</button><button id="stSelClear" class="ghost" type="button">Clear</button></div>
 
   </div><!-- /paneSt -->
@@ -9399,11 +9414,13 @@
 
   <!-- ============ N-Gram Analysis: word patterns across the search terms, and the action each supports (ads/ngram.js) ============ -->
   <div id="paneNgram" class="hide sta-scope">
-    <!-- The no-target warning (24 Nov): per brand, at the top (staTgtWarn, the same piece as Search Term Analysis's). -->
-    <div id="ngTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="ngram"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
     <div id="ngAsOf" class="ads-asofs"></div>
-    <div class="card sta-barcard">
+    <!-- The no-target warning (24 Nov): per brand, above the bar (staTgtWarn, the same piece as Search Term Analysis's). -->
+    <div id="ngTgtWarn" class="sta-tgtwarns hide"></div>
+    <div class="card sta-barcard pk-controls">
       <!-- Search Term Analysis's bar, 23 Nov 2026: brand, date window, filters, then the actions; the pattern choices below. -->
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
@@ -9453,11 +9470,14 @@
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="ngTitle">Word patterns</b><small id="ngSub"></small></div>
+        <span id="ngCols" class="pk-colhost"></span>
       </div>
       <div class="sta-actbar" id="ngActBar" role="group" aria-label="Show rows by classification"></div>
       <div class="sta-wrap"><table id="ngTable" class="xl"></table></div>
       <div id="ngFoot" class="sta-more"></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="ngram"></div>
     <div id="ngSelBar" class="sta-selbar hide"><span id="ngSelTxt"></span><button id="ngSelAdd" type="button">Add to the review list</button><button id="ngSelClear" class="ghost" type="button">Clear</button></div>
 
     <div id="ngLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides word patterns"><div class="modalbox">
@@ -9468,11 +9488,13 @@
 
   <!-- ============ Placement: where the ad was shown, and what each spot bought ============ -->
   <div id="panePlc" class="hide sta-scope plx">
-    <!-- The no-target warning (24 Nov): per brand, at the top (staTgtWarn, the same piece as Search Term Analysis's and N-Gram's). -->
-    <div id="plcTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="plc"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
     <div id="plcAsOf" class="ads-asofs"></div>
-    <div class="card sta-barcard">
+    <!-- The no-target warning (24 Nov): per brand, above the bar (staTgtWarn, the same piece as Search Term Analysis's and N-Gram's). -->
+    <div id="plcTgtWarn" class="sta-tgtwarns hide"></div>
+    <div class="card sta-barcard pk-controls">
       <!-- The bar, 24 Nov 2026: Search Term Analysis's and N-Gram's — brand, date window, filters, then the actions; search and
            the placement on the second row; the chips of every active filter with "Showing X of Y campaigns". -->
       <div class="toolbar sta-top">
@@ -9511,6 +9533,7 @@
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b>Placement decisions by campaign <span id="plxWin" class="plx-win"></span></b><small id="plxSub"></small></div>
+        <span id="plxCols" class="pk-colhost"></span>
         <button id="plxLegendBtn" class="ghost sta-legend-btn" type="button" aria-haspopup="dialog">How Sellora decides</button>
       </div>
       <div class="sta-actbar" id="plxActBar" role="group" aria-label="Show rows by decision"></div>
@@ -9542,6 +9565,8 @@
       <div class="sta-thead"><div class="tt"><b>Where the spend with no orders is <span class="plx-win">Last 30 days · 30-day sales</span></b><small>Each campaign and placement that took clicks and returned no order at all across the 30 days. Counted over the window, not per day: a click needs weeks to convert.</small></div></div>
       <div class="sta-wrap" style="max-height:44vh"><table id="plcWorst" class="xl"></table></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="plc"></div>
 
     <div id="plxLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides placements"><div class="modalbox">
       <div class="sta-mh"><div><b>How Sellora decides placements</b><small>Every rule on this page, with its numbers. Nothing here changes anything at Amazon by itself.</small></div><button id="plxLegendX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
@@ -9556,12 +9581,14 @@
        increases as schedule bid rules through Search Term Analysis's Apply path; decreases approved for the hourly job; the
        steps to set them by hand). Everything else is drawn into dpMain by renderDaypart. Hours are US Pacific (Amazon's). -->
   <div id="paneDaypart" class="hide sta-scope">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="daypart"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js): one look on every Ads page; the hourly data's own last day under it. -->
     <div id="dpAsOf" class="ads-asofs"></div>
     <div id="dpDataLine" class="ads-asof dp-dataline" role="status"></div>
     <!-- Demo data (ads/daypart-demo.js): the banner while it is on; nothing is saved or sent then. -->
     <div id="dpDemoNote" class="dp-demo hide" role="note"></div>
-    <div class="card sta-barcard">
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
@@ -9582,6 +9609,8 @@
     <div id="dpMain"></div>
     <!-- Sales calendar · Amazon (ads/daypart-cal.js): the last section, daily Amazon sales by weekday; needs no hourly upload. -->
     <div id="dpCal" class="dsc-sec"></div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="daypart"></div>
 
     <!-- Upload hourly report: the brand first, then the file read in this browser, summed up, and saved on "Save". -->
     <div id="dpUpDlg" class="modal sta-modal hide" role="dialog" aria-modal="true" aria-labelledby="dpUpTitle"><div class="modalbox">
@@ -16281,10 +16310,14 @@ function pkPager(total, page, what) {
   return `<nav class="pk-pager" aria-label="Pages"><span class="pk-pgtxt">Rows ${pkInt(P.from + 1)}–${pkInt(P.to)} of ${pkInt(total)}${what ? ' ' + pkEsc(what) : ''} · ${pkInt(PK_PAGE_ROWS)} a page</span>`
     + b(P.page - 1, '‹ Previous', P.page === 0) + mid + b(P.page + 1, 'Next ›', P.page >= P.pages - 1) + '</nav>';
 }
-/* pkTableKit(id, o): the table drawn by the page (element id) gets its frame — sticky header, first column and, when o.act,
- * the last (action) column; and the column picker in o.picker (an element id): every column but the first and the action
- * column can be hidden, kept per page in this browser (localStorage sellora.cols.<page>), by header name. */
-const PK_COLS = {};
+/* pkTableKit(id, o): the table drawn by the page (element id) gets its frame — sticky header, first column and the action
+ * column(s): o.act true = the last column; o.act ['Next step', …] = the columns of those names, wherever they are (the last one
+ * sticks on the right; one in the middle sticks on the left, just after the first column, once it is scrolled to). And the
+ * column picker in o.picker (an element id): every column but the first and the action columns can be hidden, kept per page in
+ * this browser (localStorage sellora.cols.<page>), by header name. Each cell is marked by the columns it really covers (a
+ * cell spanning several columns, a heading over two rows), so a row with a wide cell hides and pins the right ones. Called
+ * again after each redraw of the table. */
+const PK_COLS = {}, PK_TBL = {};
 function pkColsOf(page) {
   if (PK_COLS[page]) return PK_COLS[page];
   let v = [];
@@ -16296,52 +16329,98 @@ function pkColsSet(page, list) {
   PK_COLS[page] = list.slice();
   try { localStorage.setItem('sellora.cols.' + page, JSON.stringify(PK_COLS[page])); } catch (e) { /* kept for this visit */ }
 }
-// The header cells' names, in order (a cell's own text, its title when it has no text).
-function pkHeads(table) {
-  const row = table && table.querySelector ? table.querySelector('thead tr:last-child') || table.querySelector('thead tr') : null;
-  if (!row || !row.children) return [];
-  return [...row.children].map(c => String(c.getAttribute && c.getAttribute('data-pkcol') || c.textContent || '').replace(/\s+/g, ' ').trim());
+// The heading cell over each column: walking the head's rows by the columns each cell covers (a cell spanning columns, a
+// heading taking two rows); the lowest one-column cell names its column.
+function pkHeadCols(table) {
+  const head = table && table.querySelector ? table.querySelector('thead') : null;
+  const rows = head ? (head.rows ? [...head.rows] : head.children ? [...head.children] : []) : [];
+  const cells = [];
+  let carry = [];
+  rows.forEach(tr => {
+    const next = carry.map(n => Math.max(0, n - 1));
+    let col = 0;
+    [...(tr.children || [])].forEach(c => {
+      while (carry[col] > 0) col++;
+      const span = Number((c.dataset || {}).pkspan) || c.colSpan || 1, rs = c.rowSpan || 1;
+      for (let i = col; i < col + span; i++) { if (span === 1 || !cells[i]) cells[i] = c; if (rs > 1) next[i] = rs - 1; }
+      col += span;
+    });
+    carry = next;
+  });
+  return cells;
 }
-// The CSS that hides the columns picked off (nth-child, so the body cells follow).
-function pkColsCss(id, heads, hidden, act) {
-  return heads.map((h, i) => (i > 0 && !(act && i === heads.length - 1) && hidden.includes(h) ? `#${id} tr>:nth-child(${i + 1})` : '')).filter(Boolean).join(',')
-    + (hidden.length ? '{display:none}' : '');
+// The columns' names, in order (a cell's data-pkcol, else its text without the sort arrow).
+function pkHeads(table) {
+  return pkHeadCols(table).map(c => String(c && (c.getAttribute && c.getAttribute('data-pkcol') || c.textContent) || '').replace(/\s+/g, ' ').replace(/\s*[▲▼↑↓]\s*$/, '').trim());
+}
+// The places of the action columns (never the first).
+function pkActIx(heads, act) {
+  if (!act || heads.length < 2) return [];
+  if (act === true) return [heads.length - 1];
+  const names = [].concat(act);
+  return heads.map((h, i) => (i > 0 && names.includes(h) ? i : -1)).filter(i => i >= 0);
+}
+// Every cell of every row, marked by the columns it covers: pk-colx (all of them hidden: not shown), a narrower span (some
+// hidden), pk-pin (an action column in the middle: sticky at the first column's width, w). The heading row's columns are the
+// table's; a cell taking rows below it (rowspan) is counted in them.
+function pkColsMark(t, hide, pin, w) {
+  const rows = t.rows ? [...t.rows] : t.querySelectorAll ? [...t.querySelectorAll('tr')] : [];
+  let carry = [];
+  rows.forEach(tr => {
+    const next = carry.map(n => Math.max(0, n - 1));
+    let col = 0;
+    [...(tr.children || [])].forEach(td => {
+      while (carry[col] > 0) col++;
+      const ds = td.dataset || {};
+      const span = Number(ds.pkspan) || td.colSpan || 1, rs = td.rowSpan || 1;
+      if (span > 1 && !ds.pkspan) ds.pkspan = String(span);
+      let nh = 0;
+      for (let i = col; i < col + span; i++) { if (hide.includes(i)) nh++; if (rs > 1) next[i] = rs - 1; }
+      if (td.classList) td.classList.toggle('pk-colx', nh === span);
+      if (span > 1 && nh < span) td.colSpan = span - nh;
+      const on = span === 1 && w > 0 && pin.includes(col);
+      if (td.classList) td.classList.toggle('pk-pin', on);
+      if (td.style) td.style.left = on ? w + 'px' : '';
+      col += span;
+    });
+    carry = next;
+  });
 }
 function pkTableKit(id, o) {
   o = o || {};
   const t = typeof $ === 'function' ? $(id) : null;
   if (!t || !t.classList) return null;
+  PK_TBL[id] = o;
   t.classList.add('pk-tbl');
-  t.classList.toggle('pk-tbl-act', !!o.act);
-  const page = o.page || id, heads = pkHeads(t), last = heads.length - 1;
-  // only what can be hidden: never the first column, never the action column
-  const hidden = pkColsOf(page).filter(h => heads.includes(h) && heads.indexOf(h) > 0 && !(o.act && heads.indexOf(h) === last));
-  const css = heads.length ? pkColsCss(id, heads, hidden, o.act) : '';
-  const st = typeof document !== 'undefined' && document.getElementById ? document.getElementById('pkCols-' + id) : null;
-  if (st) st.textContent = css;
-  else if (css && typeof document !== 'undefined' && document.createElement && document.head) {
-    const s = document.createElement('style'); s.id = 'pkCols-' + id; s.textContent = css; document.head.appendChild(s);
-  }
+  const page = o.page || id, heads = pkHeads(t), last = heads.length - 1, ax = pkActIx(heads, o.act);
+  t.classList.toggle('pk-tbl-act', ax.includes(last));
+  // only what can be hidden: never the first column, never an action column
+  const hidden = pkColsOf(page).filter(h => heads.includes(h) && heads.indexOf(h) > 0 && !ax.includes(heads.indexOf(h)));
+  const hide = heads.map((h, i) => (i > 0 && !ax.includes(i) && hidden.includes(h) ? i : -1)).filter(i => i >= 0);
+  const pin = ax.filter(i => i < last);
+  const c0 = pkHeadCols(t)[0];
+  const w = pin.length && c0 && c0.getBoundingClientRect ? Math.round(c0.getBoundingClientRect().width) : 0;
+  if (heads.length) pkColsMark(t, hide, pin, w);
   const host = o.picker && typeof $ === 'function' ? $(o.picker) : null;
-  if (host && heads.length > 2) host.innerHTML = pkColsPicker(page, id, heads, hidden, o.act);
-  return { heads, hidden, css };
+  if (host && heads.length > 2) host.innerHTML = pkColsPicker(page, id, heads, hidden, ax);
+  return { heads, hidden, hide, pin, w };
 }
-// The picker: a "Columns" menu with a tick per column; the first and the action column are not in it.
-function pkColsPicker(page, id, heads, hidden, act) {
-  const can = heads.map((h, i) => [h, i]).filter(([h, i]) => h && i > 0 && !(act && i === heads.length - 1));
+// The picker: a "Columns" menu with a tick per column; the first and the action columns are not in it.
+function pkColsPicker(page, id, heads, hidden, ax) {
+  const can = heads.map((h, i) => [h, i]).filter(([h, i]) => h && i > 0 && !ax.includes(i));
   return `<details class="pk-colpick"><summary class="ghost" title="Show or hide columns (kept in this browser)">Columns${hidden.length ? ` <span class="sta-n">${hidden.length} hidden</span>` : ''}</summary>`
-    + `<div class="pk-colmenu" role="group" aria-label="Columns">${can.map(([h]) => `<label><input type="checkbox" data-pkcol="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}" data-pkcolh="${pkEsc(h)}"${hidden.includes(h) ? '' : ' checked'}${act ? ' data-pkcolact="1"' : ''}> ${pkEsc(h)}</label>`).join('')}`
-    + `<button type="button" class="sta-linkbtn" data-pkcolall="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}"${act ? ' data-pkcolact="1"' : ''}>Show every column</button></div></details>`;
+    + `<div class="pk-colmenu" role="group" aria-label="Columns">${can.map(([h]) => `<label><input type="checkbox" data-pkcol="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}" data-pkcolh="${pkEsc(h)}"${hidden.includes(h) ? '' : ' checked'}> ${pkEsc(h)}</label>`).join('')}`
+    + `<button type="button" class="sta-linkbtn" data-pkcolall="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}">Show every column</button></div></details>`;
 }
-// A tick in the picker: the column shown or hidden, at once, and remembered.
+// A tick in the picker: the column shown or hidden, at once, and remembered; the table keeps the options it was framed with.
 function pkColPick(el) {
-  const page = el.dataset.pkcol || el.dataset.pkcolall, id = el.dataset.pkcoltbl, act = el.dataset.pkcolact === '1';
+  const page = el.dataset.pkcol || el.dataset.pkcolall, id = el.dataset.pkcoltbl;
   let list = pkColsOf(page).slice();
   if (el.dataset.pkcolall) list = [];
   else { const h = el.dataset.pkcolh; list = el.checked ? list.filter(x => x !== h) : list.concat(h); }
   pkColsSet(page, [...new Set(list)]);
   const host = el.closest ? el.closest('.pk-colpick') : null, wasOpen = !!(host && host.open);
-  const r = pkTableKit(id, { page, act, picker: host && host.parentElement ? host.parentElement.id : '' });
+  const r = pkTableKit(id, Object.assign({}, PK_TBL[id] || {}, { page }));
   if (wasOpen && host && host.parentElement) { const d = host.parentElement.querySelector('.pk-colpick'); if (d) d.open = true; }
   return r;
 }
@@ -59628,7 +59707,7 @@ function staPager(total, what, note, o) {
   const pg = o ? o.pg : ST_PG, size = o ? o.size : ST_SIZE;
   const pages = Math.max(1, Math.ceil(total / size));
   const a = total ? pg * size + 1 : 0, z = Math.min(total, (pg + 1) * size);
-  (o ? o.foot : stFoot)(`<span>${staInt(a)}–${staInt(z)} of ${staInt(total)} ${what}${note ? ' · ' + note : ''}</span>`
+  (o ? o.foot : stFoot)(`<span>Showing ${staInt(a)}–${staInt(z)} of ${staInt(total)} ${what}${note ? ' · ' + note : ''}</span>`
     + (pages > 1 ? `<span class="sta-pages"><button type="button" class="ghost" data-pg="prev"${pg ? '' : ' disabled'}>‹ Previous</button>`
       + `<span>Page ${pg + 1} of ${pages}</span><button type="button" class="ghost" data-pg="next"${pg < pages - 1 ? '' : ' disabled'}>Next ›</button></span>` : ''));
 }
@@ -60017,6 +60096,9 @@ function renderSt() {
   else if (ST_VIEW === 'paths') staDrawPaths(L);
   else staDrawAll(L);
   staHeadTips('stTable');
+  // Stage 6: the table's frame — sticky header, first column and the action column (Next step / What to do: never hidden),
+  // the Columns picker beside the title.
+  if (typeof pkTableKit === 'function') pkTableKit('stTable', { page: 'st', act: ['Next step', 'What to do'], picker: 'stCols' });
   staSelBar();
 }
 // The bar's parts that need the model: the filter lists, the chips (every active filter, Search Term Analysis's own
@@ -64186,6 +64268,7 @@ function ngDraw(rows, f, M, solo) {
     + '</tbody>';
   staPager(rows.length, 'patterns', 'a term counts once for every pattern it holds, so the rows do not add up to the account', { pg: NGS.pg, size: NGS.pgSize, foot: ngFoot });
   staHeadTips('ngTable');
+  if (typeof pkTableKit === 'function') pkTableKit('ngTable', { page: 'ngram', act: ['Next step'], picker: 'ngCols' });   // Stage 6: the table's frame
   ngSelBar();
 }
 // The footer, with the last "Added …" note for 30 seconds.
@@ -64929,6 +65012,8 @@ function renderPlc() {
         + `<td>${staBadge(staBrandName(w.brand), 'brand-' + w.brand)}</td>`
         + `<td class="num">${nf(w.c)}</td>`
         + `<td class="num" style="color:var(--bad-ink);font-weight:600">${money(w.sp)}</td></tr>`).join('')
+      // Stage 6: past 200, how many are not listed (the most spent first)
+      + (A.worst.length > 200 ? `<tr class="pk-more"><td colspan="5" class="muted">${typeof pkShowing === 'function' ? pkShowing(200, A.worst.length) : '200 of ' + A.worst.length} · the most spent first</td></tr>` : '')
       + '</tbody>'
     : '<tbody><tr><td class="muted" style="padding:12px">Nothing — every campaign and placement that '
       + 'took a click also produced at least one order.</td></tr></tbody>';
@@ -66480,6 +66565,7 @@ function plxTable(P) {
        <span class="sta-pages"><button type="button" class="ghost" data-pg="-1"${PLX_PG ? '' : ' disabled'}>← Previous</button><button type="button" class="ghost" data-pg="1"${PLX_PG < pages - 1 ? '' : ' disabled'}>Next →</button></span>`
     : camps.length ? `<span>${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'}${PLX_ACT ? ' with a matching placement' : ''}</span>` : '';
   staHeadTips('plxTable');
+  if (typeof pkTableKit === 'function') pkTableKit('plxTable', { page: 'plc', act: ['Action'], picker: 'plxCols' });   // Stage 6: the table's frame
 }
 
 /* ---------- actions ---------- */
@@ -67447,6 +67533,7 @@ function renderDaypart() {
   DPX.prop = P;
   $('dpMain').innerHTML = dpBoxesHtml(A, L, P) + dpHeatHtml(A, L, P, sp) + dpStripHtml(A, L, sp)
     + dpEditorHtml(b) + dpPropHtml(b, P) + dpAmazonHtml(b);
+  if (typeof pkTableKit === 'function') pkTableKit('dpPropTable', { page: 'daypart', act: ['Change'] });   // Stage 6: the proposals' frame
 }
 function dpEmptyHtml(b) {
   return `<div class="card dp-empty"><h3>Connect hourly data</h3><p>Dayparting reads Amazon's hourly campaign report for ${dpEsc(staBrandName(b))}. Nothing is shown until one is uploaded — Sellora makes up no hours.</p>`
@@ -67546,7 +67633,7 @@ function dpPropHtml(b, P) {
   return `<div class="card sta-tcard dp-propcard"><div class="sta-thead"><div class="tt"><b>Hourly proposal</b><small>last 30 days of the upload (${staShortDay(P.span.from)} – ${staShortDay(P.span.to)}) · the campaigns in the saved schedule · only hours Normal there</small></div>`
     + `<div class="dp-knobs"><label>Min spend a slot $<input id="dpMin" type="number" min="0.5" step="0.5" value="${DPX.minSpend}"></label><label>Strong: CVR above the weekday by <input id="dpLift" type="number" min="5" max="300" step="5" value="${DPX.lift}">%</label></div></div>`
     + (P.why ? `<div class="sta-tgtwarn dp-why" role="note"><div>${dpEsc(P.why)}</div></div>` : '')
-    + `<div class="sta-wrap"><table class="xl dp-prop"><thead><tr><th>Weekday</th><th class="num">Hour</th><th>Change</th><th>Finding</th><th class="num">Spend</th><th class="num">Sales</th><th class="num">ACoS</th><th class="num">CVR</th><th class="num">Weekday CVR</th></tr></thead>`
+    + `<div class="sta-wrap"><table id="dpPropTable" class="xl dp-prop"><thead><tr><th>Weekday</th><th class="num">Hour</th><th>Change</th><th>Finding</th><th class="num">Spend</th><th class="num">Sales</th><th class="num">ACoS</th><th class="num">CVR</th><th class="num">Weekday CVR</th></tr></thead>`
     + `<tbody>${rows || '<tr><td colspan="9" class="muted" style="padding:14px">No hour stands out: nothing to change.</td></tr>'}</tbody></table></div>`
     + `<div class="sta-more"><button type="button" class="sta-btn" data-dpprop="apply"${P.list.length && !lock ? '' : ' disabled'}>Apply to schedule</button>`
     + `<button type="button" class="ghost" data-dpprop="review"${P.list.length && !lock ? '' : ' disabled'}>Send to review</button><span class="sta-dash" id="dpPropNote">${dpEsc(DPX.msg || '')}</span></div></div>`;

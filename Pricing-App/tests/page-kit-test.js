@@ -445,20 +445,41 @@ function wellFormed(xml) {
     ok('past 500: pages of 500 (page 3 of 5 = rows 1,001–1,500)', pg.on && pg.pages === 5 && pg.from === 1000 && pg.to === 1500 && /Rows 1,001–1,500 of 2,414 search terms · 500 a page/.test(pgr)
       && /data-pkpg="1"[^>]*>‹ Previous/.test(pgr) && /data-pkpg="2" aria-current="page">3<\/button>/.test(pgr) && /data-pkpg="3"[^>]*>Next ›/.test(pgr), pgr);
     ok('…a page past the end is the last; the last page\'s Next is off', K.run(`pkPage(2414, 99).page`) === 4 && /data-pkpg="5" disabled>Next ›/.test(K.run(`pkPager(2414, 4)`)));
-    // The table kit: a table drawn by the page; the picker; the CSS that hides a column.
-    K.run(`(() => { const heads = ['Product', 'Spend', 'Sales', 'ACoS', 'Action'].map(t => ({ textContent: t, getAttribute: () => null }));
-      const row = { children: heads }; const t = $('xTable'); t.querySelector = s => (/thead/.test(s) ? row : null);
-      globalThis.__css = {}; document.getElementById = id => (__css[id] ? { set textContent(v) { __css[id] = v; } } : null); document.head = { appendChild(s) { __css[s.id] = s.textContent; } }; document.createElement = () => ({}); })()`);
+    // The table kit: a table drawn by the page (a heading row, a row, a row with a cell over three columns); the picker; each
+    // cell marked by the columns it really covers.
+    K.run(`(() => {
+      const cl = () => { const s = new Set(); return { add: (...k) => k.forEach(x => s.add(x)), remove: (...k) => k.forEach(x => s.delete(x)), contains: k => s.has(k), toggle: (k, on) => { if (on === undefined ? !s.has(k) : on) s.add(k); else s.delete(k); }, get value() { return [...s].join(' '); } }; };
+      const cell = (t, span) => ({ textContent: t, getAttribute: () => null, colSpan: span || 1, rowSpan: 1, dataset: {}, style: {}, classList: cl(), getBoundingClientRect: () => ({ width: 240 }) });
+      globalThis.__mk = names => {
+        const hr = { children: names.map(n => cell(n)) };
+        const r1 = { children: names.map(n => cell('v-' + n)) };
+        const r2 = { children: [cell('Total'), cell('wide', 3), ...names.slice(4).map(n => cell('t-' + n))] };
+        const t = $('xTable'); t.classList = cl(); t.rows = [hr, r1, r2]; t.querySelector = s => (/^thead$/.test(s) ? { rows: [hr] } : null);
+        return t;
+      };
+      __mk(['Product', 'Spend', 'Sales ▼', 'ACoS', 'Action']);
+    })()`);
+    const X = () => K.els.xTable, cls = (r, i) => X().rows[r].children[i].classList.value;
     let r = K.run(`pkTableKit('xTable', { page: 'xp', act: true, picker: 'xCols' })`);
-    ok('the frame: sticky header and first column (pk-tbl), the action column too (pk-tbl-act)', K.els.xTable.classList.contains('pk-tbl') && K.els.xTable.classList.contains('pk-tbl-act') && r.heads.length === 5);
+    ok('the frame: sticky header and first column (pk-tbl), the action column too (pk-tbl-act); a name without its sort arrow', X().classList.contains('pk-tbl') && X().classList.contains('pk-tbl-act')
+      && r.heads.join() === 'Product,Spend,Sales,ACoS,Action');
     const pick = K.els.xCols.innerHTML;
     ok('the column picker: every column but the first and the action column, ticked', /data-pkcolh="Spend" checked/.test(pick) && /data-pkcolh="ACoS" checked/.test(pick) && !/data-pkcolh="Product"/.test(pick) && !/data-pkcolh="Action"/.test(pick), pick);
     K.run(`pkColsSet('xp', ['Sales', 'Action', 'Product'])`);
     r = K.run(`pkTableKit('xTable', { page: 'xp', act: true, picker: 'xCols' })`);
-    ok('…a column taken off: hidden by its place, kept in this browser; the action and first column never hidden', r.css === '#xTable tr>:nth-child(3){display:none}' && K.run(`JSON.parse(localStorage.getItem('sellora.cols.xp')).join()`) === 'Sales,Action,Product'
-      && /1 hidden/.test(K.els.xCols.innerHTML), r.css);
+    ok('…a column taken off: its cells hidden (pk-colx), kept in this browser; the action and first column never hidden', r.hide.join() === '2' && /pk-colx/.test(cls(0, 2)) && /pk-colx/.test(cls(1, 2))
+      && !/pk-colx/.test(cls(0, 0)) && !/pk-colx/.test(cls(0, 4)) && K.run(`JSON.parse(localStorage.getItem('sellora.cols.xp')).join()`) === 'Sales,Action,Product' && /1 hidden/.test(K.els.xCols.innerHTML), r);
+    ok('…a cell over three columns, one of them hidden: two columns wide, still shown; the cell after it is the right one', X().rows[2].children[1].colSpan === 2 && !/pk-colx/.test(cls(2, 1)) && !/pk-colx/.test(cls(2, 2)));
     K.run(`pkColsSet('xp', [])`);
-    ok('…all shown again: no CSS', K.run(`pkTableKit('xTable', { page: 'xp', act: true }).css`) === '');
+    r = K.run(`pkTableKit('xTable', { page: 'xp', act: true })`);
+    ok('…all shown again: nothing hidden, the wide cell three columns again', r.hide.length === 0 && !/pk-colx/.test(cls(0, 2)) && X().rows[2].children[1].colSpan === 3);
+    // An action column in the middle (Search Term Analysis's Next step): never hidden, pinned just after the first column.
+    K.run(`__mk(['Search term', 'Verdict', 'Next step', 'Spend', 'ACoS'])`);
+    K.run(`pkColsSet('xs', ['Next step', 'Spend'])`);
+    r = K.run(`pkTableKit('xTable', { page: 'xs', act: ['Next step'], picker: 'xCols' })`);
+    ok('an action column by name, in the middle: never hidden, not in the picker, pinned at the first column\'s width (pk-pin)', r.pin.join() === '2' && r.hide.join() === '3' && /pk-pin/.test(cls(0, 2)) && X().rows[0].children[2].style.left === '240px'
+      && /pk-pin/.test(cls(1, 2)) && !/data-pkcolh="Next step"/.test(K.els.xCols.innerHTML) && !X().classList.contains('pk-tbl-act'), r);
+    ok('…a row whose wide cell covers it: not pinned (the cell spans it), the cells after it in their own columns', !/pk-pin/.test(cls(2, 1)) && X().rows[2].children[1].colSpan === 2 && /pk-colx/.test(cls(2, 2)) === false);
     ok('no table on screen (a page not drawn yet): nothing done, no error', K.run(`pkTableKit('nope', { page: 'xp' })`) === null || K.run(`pkTableKit('nope', { page: 'xp' }).heads.length`) === 0);
     const src = fs.readFileSync(path.join(APP, 'core', 'page-kit.js'), 'utf8');
     ok('the kit wires How Sellora decides and the column ticks once (pkClick / pkChange)', /closest\('\[data-pkhow\]'\)/.test(src) && /closest\('\[data-pkcol\]'\)/.test(src) && /closest\('\[data-pkcolall\]'\)/.test(src));

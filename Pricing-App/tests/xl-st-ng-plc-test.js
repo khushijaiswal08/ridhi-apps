@@ -630,5 +630,74 @@ function browser(hash, ss) {
   const spec = C.plxXlSpec();
   ok('…Download Excel names the State in its filters', JSON.stringify(spec.filters).includes('["State","Every state"]'), JSON.stringify(spec.filters));
 }
+console.log('== Stage 6: one page layout — Search Term Analysis, N-Gram, Placement, Dayparting ==');
+{
+  // The order of each pane's blocks in index.html: Header · Data line (the no-target warning under it) · Controls · … · Footer.
+  const fs = require('fs'), path = require('path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const kids = pane => {
+    const at = html.indexOf(`id="${pane}"`), re = /<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>/g;
+    re.lastIndex = html.lastIndexOf('<', at);
+    const out = []; let depth = 0, m;
+    while ((m = re.exec(html))) {
+      const t = m[2].toLowerCase();
+      if (['input', 'br', 'img', 'hr'].includes(t) || m[4]) continue;
+      if (m[1]) { depth--; if (depth === 0) break; continue; }
+      if (depth === 1) out.push(((/\bid="([^"]+)"/.exec(m[3]) || [])[1] ? '#' + /\bid="([^"]+)"/.exec(m[3])[1] : '') + ((/\bclass="([^"]+)"/.exec(m[3]) || [])[1] ? '.' + /\bclass="([^"]+)"/.exec(m[3])[1].split(/\s+/).join('.') : '')
+        + ((/data-pk(head|foot)="([^"]+)"/.exec(m[3]) || [])[0] ? '[' + /data-pk(head|foot)="([^"]+)"/.exec(m[3])[0] + ']' : ''));
+      depth++;
+    }
+    return out;
+  };
+  const St = kids('paneSt'), Ng = kids('paneNgram'), Pl = kids('panePlc'), Dp = kids('paneDaypart');
+  const fits = (K, key, asOf, warn) => /data-pkhead="/.test(K[0]) && K[0].includes(`"${key}"`) && K[1] === asOf && (!warn || K[2] === warn) && /pk-controls/.test(K[warn ? 3 : 2]) && K.some(x => x.includes(`data-pkfoot="${key}"`));
+  ok('Search Term Analysis: Header · Data line · the no-target warning · Controls (sticky) · At a glance · Where to act · the table · Footer', fits(St, 'st', '#stAsOf.ads-asofs', '#stTgtWarn.sta-tgtwarns.hide')
+    && St.indexOf('#stSum.sta-sum') < St.indexOf('#stBoxes.sta-boxes') && St.indexOf('#stBoxes.sta-boxes') < St.indexOf('.card.sta-tcard') && St.findIndex(x => /pkfoot/.test(x)) > St.indexOf('.card.sta-tcard'), St.join(' '));
+  ok('N-Gram: Header · Data line · the no-target warning · Controls · the boxes · the table · Footer', fits(Ng, 'ngram', '#ngAsOf.ads-asofs', '#ngTgtWarn.sta-tgtwarns.hide') && Ng.findIndex(x => /pkfoot/.test(x)) > Ng.indexOf('.card.sta-tcard'), Ng.join(' '));
+  ok('Placement: Header · Data line · the no-target warning · Controls · tiles · the decisions · the chart · the tables · Footer', fits(Pl, 'plc', '#plcAsOf.ads-asofs', '#plcTgtWarn.sta-tgtwarns.hide')
+    && Pl.indexOf('#plxKpis.plx-kpis') < Pl.indexOf('.card.plx-chcard') && Pl.findIndex(x => /pkfoot/.test(x)) > Pl.lastIndexOf('.card.sta-tcard'), Pl.join(' '));
+  ok('Dayparting: Header · Data line (the Ads bar, the hourly data\'s own line) · the demo note · Controls · the page · Sales calendar · Footer', Dp[0] === '.pk-head[data-pkhead="daypart"]' && Dp[1] === '#dpAsOf.ads-asofs' && Dp[2] === '#dpDataLine.ads-asof.dp-dataline'
+    && Dp[3] === '#dpDemoNote.dp-demo.hide' && /pk-controls/.test(Dp[4]) && Dp.findIndex(x => /pkfoot/.test(x)) === Dp.indexOf('#dpCal.dsc-sec') + 1, Dp.join(' '));
+  ok('…the warning still above the bar (24 Nov), every id once', html.indexOf('id="stTgtWarn"') < html.indexOf('id="stWin"') && html.indexOf('id="ngTgtWarn"') < html.indexOf('id="ngWin"')
+    && ['stTgtWarn', 'stAsOf', 'stCols', 'ngTgtWarn', 'ngAsOf', 'ngCols', 'plcTgtWarn', 'plcAsOf', 'plxCols', 'dpAsOf', 'dpDataLine', 'dpDemoNote', 'dpCal'].every(id => (html.match(new RegExp(`id="${id}"`, 'g')) || []).length === 1));
+  ok('…a Columns picker beside each main table\'s title (before How Sellora decides)', /<span id="stCols" class="pk-colhost"><\/span>\s*<button id="stLegendBtn"/.test(html) && /<span id="plxCols" class="pk-colhost"><\/span>\s*<button id="plxLegendBtn"/.test(html)
+    && /<b id="ngTitle">Word patterns<\/b><small id="ngSub"><\/small><\/div>\s*<span id="ngCols" class="pk-colhost"><\/span>/.test(html));
+}
+{
+  // The table's frame after each draw: the action column by name (never hidden), the picker beside the title. PK_TBL: the
+  // options each table was last framed with (the stub page's code is local to it).
+  NAMES.push('PK_TBL');
+  const S = page(), { C, $ } = S;
+  C.setView('all');
+  C.renderSt();
+  const st = C.PK_TBL.stTable && ['stTable', C.PK_TBL.stTable];
+  ok('Search Term Analysis: the table framed after each draw (pk-tbl); Next step / What to do never hidden; the picker in #stCols', !!st && st[1].page === 'st' && st[1].act.join() === 'Next step,What to do' && st[1].picker === 'stCols' && $('stTable').classList.contains('pk-tbl'), JSON.stringify(st));
+  ok('…its footer: "Showing 1–N of N …"', /<span>Showing 1–\d+ of \d+ /.test($('stFoot').innerHTML), $('stFoot').innerHTML.slice(0, 120));
+  $('paneNgram').classList.remove('hide');
+  $('ngBrand').value = 'SP';
+  C.NGS.size = 1; C.NGS.min = 1;
+  C.renderNg();
+  const ng = C.PK_TBL.ngTable && ['ngTable', C.PK_TBL.ngTable];
+  ok('N-Gram: framed, Next step (its last column) never hidden, the picker in #ngCols; "Showing …" in its footer', !!ng && ng[1].page === 'ngram' && ng[1].act.join() === 'Next step' && ng[1].picker === 'ngCols' && /Showing 1–/.test($('ngFoot').innerHTML), JSON.stringify(ng));
+}
+{
+  const S = page(), { C, $ } = S;
+  const N = JSON.parse(JSON.stringify(NIGHTLY));
+  for (let i = 0; i < 230; i++) N.d.SP.worst.push({ cn: 'SP - Extra ' + i, p: 'Rest of Search on-Amazon', c: 10, sp: 1 + i / 100 });
+  C.setPlc(N);
+  $('plcBrand').value = 'SP';
+  $('panePlc').classList.remove('hide');
+  C.renderPlc();
+  C.renderPlx();
+  const px = C.PK_TBL.plxTable && ['plxTable', C.PK_TBL.plxTable];
+  ok('Placement: the decisions framed, Action never hidden, the picker in #plxCols', !!px && px[1].page === 'plc' && px[1].act.join() === 'Action' && px[1].picker === 'plxCols', JSON.stringify(px));
+  const w = $('plcWorst').innerHTML;
+  ok('…the spend with no orders past 200 rows: "Showing 200 of 232 · the most spent first" (the list itself as before: 200 rows)', /<tr class="pk-more"><td colspan="5" class="muted">Showing 200 of 232 · the most spent first<\/td><\/tr><\/tbody>$/.test(w)
+    && (w.match(/<tr><td><div class="sta-pl">/g) || []).length === 200, w.slice(-200));
+}
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'ads', 'daypart.js'), 'utf8');
+  ok('Dayparting: the proposals table has an id and the frame after each draw (Change never hidden)', /<table id="dpPropTable" class="xl dp-prop">/.test(src) && /pkTableKit\('dpPropTable', \{ page: 'daypart', act: \['Change'\] \}\)/.test(src));
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

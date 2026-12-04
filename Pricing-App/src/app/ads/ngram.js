@@ -678,6 +678,7 @@ function ngDraw(rows, f, M, solo) {
     + '</tbody>';
   staPager(rows.length, 'patterns', 'a term counts once for every pattern it holds, so the rows do not add up to the account', { pg: NGS.pg, size: NGS.pgSize, foot: ngFoot });
   staHeadTips('ngTable');
+  if (typeof pkTableKit === 'function') pkTableKit('ngTable', { page: 'ngram', act: ['Next step'], picker: 'ngCols' });   // Stage 6: the table's frame
   ngSelBar();
 }
 // The footer, with the last "Added …" note for 30 seconds.

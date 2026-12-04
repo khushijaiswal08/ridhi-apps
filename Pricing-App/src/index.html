@@ -1088,11 +1088,13 @@
 
   <!-- ============ Search Term Analysis: what shoppers typed, what it cost, and what to do about it ============ -->
   <div id="paneSt" class="hide sta-scope">
-    <!-- The no-target warning (24 Nov): per brand, at the top, never inside the notes (staTgtWarn, shared with N-Gram and Placement). -->
-    <div id="stTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="st"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
     <div id="stAsOf" class="ads-asofs"></div>
-    <div class="card sta-barcard">
+    <!-- The no-target warning (24 Nov): per brand, above the bar, never inside the notes (staTgtWarn, shared with N-Gram and Placement). -->
+    <div id="stTgtWarn" class="sta-tgtwarns hide"></div>
+    <div class="card sta-barcard pk-controls">
       <!-- The bar, 23 Nov 2026: brand, date window, filters, then the actions; the search and the rest of the filters below. -->
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
@@ -1141,6 +1143,7 @@
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="stTitle">Every search term</b><small id="stSub"></small></div>
+        <span id="stCols" class="pk-colhost"></span>
         <button id="stLegendBtn" class="ghost sta-legend-btn" type="button" aria-haspopup="dialog">How Sellora decides</button>
       </div>
       <div class="sta-vbar">
@@ -1170,6 +1173,8 @@
       <div class="sta-wrap"><table id="stTable" class="xl"></table></div>
       <div id="stFoot" class="sta-more"></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="st"></div>
     <div id="stSelBar" class="sta-selbar hide"><span id="stSelTxt"></span><button id="stSelAdd" type="button">Add to the review list</button><button id="stSelClear" class="ghost" type="button">Clear</button></div>
 
   </div><!-- /paneSt -->
@@ -1232,11 +1237,13 @@
 
   <!-- ============ N-Gram Analysis: word patterns across the search terms, and the action each supports (ads/ngram.js) ============ -->
   <div id="paneNgram" class="hide sta-scope">
-    <!-- The no-target warning (24 Nov): per brand, at the top (staTgtWarn, the same piece as Search Term Analysis's). -->
-    <div id="ngTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="ngram"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
     <div id="ngAsOf" class="ads-asofs"></div>
-    <div class="card sta-barcard">
+    <!-- The no-target warning (24 Nov): per brand, above the bar (staTgtWarn, the same piece as Search Term Analysis's). -->
+    <div id="ngTgtWarn" class="sta-tgtwarns hide"></div>
+    <div class="card sta-barcard pk-controls">
       <!-- Search Term Analysis's bar, 23 Nov 2026: brand, date window, filters, then the actions; the pattern choices below. -->
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
@@ -1286,11 +1293,14 @@
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="ngTitle">Word patterns</b><small id="ngSub"></small></div>
+        <span id="ngCols" class="pk-colhost"></span>
       </div>
       <div class="sta-actbar" id="ngActBar" role="group" aria-label="Show rows by classification"></div>
       <div class="sta-wrap"><table id="ngTable" class="xl"></table></div>
       <div id="ngFoot" class="sta-more"></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="ngram"></div>
     <div id="ngSelBar" class="sta-selbar hide"><span id="ngSelTxt"></span><button id="ngSelAdd" type="button">Add to the review list</button><button id="ngSelClear" class="ghost" type="button">Clear</button></div>
 
     <div id="ngLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides word patterns"><div class="modalbox">
@@ -1301,11 +1311,13 @@
 
   <!-- ============ Placement: where the ad was shown, and what each spot bought ============ -->
   <div id="panePlc" class="hide sta-scope plx">
-    <!-- The no-target warning (24 Nov): per brand, at the top (staTgtWarn, the same piece as Search Term Analysis's and N-Gram's). -->
-    <div id="plcTgtWarn" class="sta-tgtwarns hide"></div>
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="plc"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
     <div id="plcAsOf" class="ads-asofs"></div>
-    <div class="card sta-barcard">
+    <!-- The no-target warning (24 Nov): per brand, above the bar (staTgtWarn, the same piece as Search Term Analysis's and N-Gram's). -->
+    <div id="plcTgtWarn" class="sta-tgtwarns hide"></div>
+    <div class="card sta-barcard pk-controls">
       <!-- The bar, 24 Nov 2026: Search Term Analysis's and N-Gram's — brand, date window, filters, then the actions; search and
            the placement on the second row; the chips of every active filter with "Showing X of Y campaigns". -->
       <div class="toolbar sta-top">
@@ -1344,6 +1356,7 @@
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b>Placement decisions by campaign <span id="plxWin" class="plx-win"></span></b><small id="plxSub"></small></div>
+        <span id="plxCols" class="pk-colhost"></span>
         <button id="plxLegendBtn" class="ghost sta-legend-btn" type="button" aria-haspopup="dialog">How Sellora decides</button>
       </div>
       <div class="sta-actbar" id="plxActBar" role="group" aria-label="Show rows by decision"></div>
@@ -1375,6 +1388,8 @@
       <div class="sta-thead"><div class="tt"><b>Where the spend with no orders is <span class="plx-win">Last 30 days · 30-day sales</span></b><small>Each campaign and placement that took clicks and returned no order at all across the 30 days. Counted over the window, not per day: a click needs weeks to convert.</small></div></div>
       <div class="sta-wrap" style="max-height:44vh"><table id="plcWorst" class="xl"></table></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="plc"></div>
 
     <div id="plxLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides placements"><div class="modalbox">
       <div class="sta-mh"><div><b>How Sellora decides placements</b><small>Every rule on this page, with its numbers. Nothing here changes anything at Amazon by itself.</small></div><button id="plxLegendX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
@@ -1389,12 +1404,14 @@
        increases as schedule bid rules through Search Term Analysis's Apply path; decreases approved for the hourly job; the
        steps to set them by hand). Everything else is drawn into dpMain by renderDaypart. Hours are US Pacific (Amazon's). -->
   <div id="paneDaypart" class="hide sta-scope">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="daypart"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js): one look on every Ads page; the hourly data's own last day under it. -->
     <div id="dpAsOf" class="ads-asofs"></div>
     <div id="dpDataLine" class="ads-asof dp-dataline" role="status"></div>
     <!-- Demo data (ads/daypart-demo.js): the banner while it is on; nothing is saved or sent then. -->
     <div id="dpDemoNote" class="dp-demo hide" role="note"></div>
-    <div class="card sta-barcard">
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
@@ -1415,6 +1432,8 @@
     <div id="dpMain"></div>
     <!-- Sales calendar · Amazon (ads/daypart-cal.js): the last section, daily Amazon sales by weekday; needs no hourly upload. -->
     <div id="dpCal" class="dsc-sec"></div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="daypart"></div>
 
     <!-- Upload hourly report: the brand first, then the file read in this browser, summed up, and saved on "Save". -->
     <div id="dpUpDlg" class="modal sta-modal hide" role="dialog" aria-modal="true" aria-labelledby="dpUpTitle"><div class="modalbox">
