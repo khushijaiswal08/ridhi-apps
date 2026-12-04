@@ -1565,7 +1565,11 @@
        Real data only (reimb/reimb-data.js, rbLoad): the backend caches, else uploaded reports, else "Connect Amazon's data".
        The sample only with ?sample=1. Changes nothing at Amazon. -->
   <div id="paneReimb" class="hide sta-scope rb-scope">
-    <div class="card sta-barcard">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="reimb"></div>
+    <!-- The data line: each report, its last day, when it was read (rbDataLine, reimb-overview.js). -->
+    <div id="rbDataLine"></div>
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="rbBrand" class="sta-brandsel" aria-label="Brand">
@@ -1600,6 +1604,7 @@
     <div class="card sta-tcard" id="rbWeekCard">
       <div class="sta-thead">
         <div class="tt"><b>Do this week <span class="rb-count" id="rbWeekN"></span></b><small id="rbWeekSub"></small></div>
+        <span id="rbCols" class="pk-colhost"></span>
         <div class="sta-tools"><label class="rb-switch"><input type="checkbox" id="rbArch" class="sta-cb"> <span>Show archived</span></label></div>
       </div>
       <div class="sta-actbar" id="rbChips" role="group" aria-label="Show rows by type"></div>
@@ -1625,6 +1630,8 @@
     </div>
     </div><!-- /rbMain -->
 
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="reimb"></div>
   </div><!-- /paneReimb -->
 
   <!-- ============ Reimbursement · To Claim: every claim we can still make, its proof, and the case text (reimb/reimb-claim.js) ============
@@ -1633,7 +1640,10 @@
        Inbound, Lost, Damaged and Reversals; Removals, Disposals and Returns greyed "coming soon". Real data only (rbLoad);
        the sample only with ?sample=1. Changes nothing at Amazon. -->
   <div id="paneRbclaim" class="hide sta-scope rb-scope">
-    <div class="card sta-barcard">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="rbclaim"></div>
+    <div id="rbqDataLine"></div>
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="rbqBrand" class="sta-brandsel" aria-label="Brand">
@@ -1673,10 +1683,13 @@
     <div class="card sta-tcard" id="rbqCard">
       <div class="sta-thead">
         <div class="tt"><b><span id="rbqTitle">To claim</span> <span class="rb-count" id="rbqN"></span></b><small id="rbqSub"></small></div>
+        <span id="rbqCols" class="pk-colhost"></span>
       </div>
       <div id="rbqBody"><div class="sta-wrap"><table id="rbqTable" class="xl"></table></div></div>
       <div id="rbqFoot" class="sta-more"></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="rbclaim"></div>
     <div id="rbqSel" class="sta-selbar rbq-selbar hide" role="region" aria-label="Ticked items" aria-live="polite"></div>
   </div><!-- /paneRbclaim -->
 
@@ -1686,7 +1699,10 @@
        (rbLoad: the backend's reimbInbound, else the uploaded shipment contents) and the same case records (reimbCases) as
        Overview and To Claim. The sample only with ?sample=1. Nothing here is sent to Amazon. -->
   <div id="paneReimbShip" class="hide sta-scope rb-scope">
-    <div class="card sta-barcard">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="reimbShip"></div>
+    <div id="rbshAsOf" class="rbsh-asof"></div>
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="rbshBrand" class="sta-brandsel" aria-label="Brand">
@@ -1713,7 +1729,6 @@
         <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
           <span id="rbshViews"></span></div>
       </div>
-      <div id="rbshAsOf" class="rbsh-asof"></div>
       <div id="rbshSampleNote" class="rb-banner rb-banner-rev hide" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
         <div><b>Sample data</b> — Amazon's shipment data isn't connected yet. The numbers are made up to show the page.</div></div>
       <div id="rbshMsg" class="sta-msg"></div>
@@ -1726,12 +1741,15 @@
       <div class="card sta-tcard" id="rbshCard">
         <div class="sta-thead">
           <div class="tt"><b><span id="rbshTitle">Shipments</span> <span class="rb-count" id="rbshN"></span></b><small id="rbshSub"></small></div>
+          <span id="rbshCols" class="pk-colhost"></span>
         </div>
         <div id="rbshBody"><div class="sta-wrap"><table id="rbshTable" class="xl"></table></div></div>
         <div id="rbshFoot" class="sta-more"></div>
       </div>
     </div>
     <!-- The case drawer: one shipment (one of its cases when split), filled by rbshDrDraw. -->
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="reimbShip"></div>
     <div id="rbshDrawer" class="rbsh-drawer hide" role="dialog" aria-modal="true" aria-labelledby="rbshDrTitle">
       <div class="rbsh-shade" data-rbshshade="1"></div>
       <aside class="rbsh-panel">

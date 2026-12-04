@@ -448,17 +448,17 @@ function rbshDrawBar() {
 // its last day and where it came from; red when the shipment contents were uploaded, or the ledger ends, over RBSH_OLD days ago.
 function rbshAsOfHtml() {
   if (!RBD) return '';
-  if (RBD.sample) return `<div class="ads-asof" role="status"><span class="ads-asof-h">Data as of</span><span class="ads-asof-i"><b>Sample data</b> ${adsEsc(tDayTxt(rbIso(rbDay(RBD.asOf))))}</span></div>`;
+  if (RBD.sample) return `<div class="ads-asof" role="status"><span class="ads-asof-h">Data as of</span><span class="ads-asof-i"><i class="pk-dot" aria-hidden="true"></i><b>Sample data</b> ${adsEsc(tDayTxt(rbIso(rbDay(RBD.asOf))))}</span></div>`;
   const t0 = rbToday(), inB = x => RBSH.brand === 'ALL' || x.brand === RBSH.brand;
   const newest = l => l.filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || '';
   const up = k => Object.values(RBX.uploads).filter(u => u.report === k && inB(u)).map(u => u.uploadedAt).filter(Boolean).sort().pop();
   const from = k => (/^backend/.test(RBD.from[k] || '') ? 'backend' : RBD.from[k] ? 'uploaded' : '');
   const late = [];
   const part = (lab, k, day, at, lateIf) => {
-    if (!RBD.have[k]) return `<span class="ads-asof-i"><b>${lab}</b> <em class="sta-dash">not connected</em></span>`;
+    if (!RBD.have[k]) return `<span class="ads-asof-i is-none"><i class="pk-dot" aria-hidden="true"></i><b>${lab}</b> <em class="sta-dash">not connected</em></span>`;
     const old = lateIf && ((at && (t0 - rbDay(at)) / RB_DAY > RBSH_OLD) || (!at && day && (t0 - rbDay(day)) / RB_DAY > RBSH_OLD));
     if (old) late.push(lab);
-    return `<span class="ads-asof-i${old ? ' is-late' : ''}"><b>${lab}</b> to <em${old ? ' class="ads-asof-old"' : ''}>${day ? adsEsc(tDayTxt(day)) : '—'}</em>`
+    return `<span class="ads-asof-i${old ? ' is-late' : ''}"><i class="pk-dot" aria-hidden="true"></i><b>${lab}</b> to <em${old ? ' class="ads-asof-old"' : ''}>${day ? adsEsc(tDayTxt(day)) : '—'}</em>`
       + `${from(k) ? ` · ${from(k)}${at ? ' ' + adsEsc(tDayTxt(rbIso(rbDay(at)))) : ''}` : ''}</span>`;
   };
   const ships = (RBD.inbound || []).filter(inB);
@@ -625,7 +625,8 @@ function rbshDrawTable(M) {
     $('rbshTitle').textContent = 'Missing units to claim';
     $('rbshN').textContent = staInt(list.length);
     $('rbshSub').textContent = 'Received < shipped, Amazon done counting, the window open, not reimbursed, in no case. The soonest deadline first, then the biggest.';
-    const shown = list.slice(0, RBSH.shown);
+    const cap = rbPgCap(), PG = rbPg(RBSH, JSON.stringify(['find', list.length]), list.length, RBSH.shown >= cap);
+    const shown = PG.on ? list.slice(PG.from, PG.to) : list.slice(0, Math.min(RBSH.shown, cap));
     $('rbshTable').innerHTML = '<thead><tr><th>Shipment</th><th>SKU</th><th>ASIN · FNSKU</th><th class="num">Shipped</th><th class="num">Received</th><th class="num">Found later</th>'
       + '<th class="num">Already reimbursed</th><th class="num">Claimable</th><th class="num">Value</th><th>Deadline</th><th><span class="rbq-sr">Action</span></th></tr></thead><tbody>'
       + (shown.map(({ sh, x }) => `<tr class="rb-row rbsh-row" data-rbshrow="${rbEsc(sh.key)}"><td class="rb-item"><div class="sta-term">${rbEsc(sh.id)}${RBSH.brand === 'ALL' ? ' ' + staBadge(RB_BRANDS[sh.brand], 'brand-' + sh.brand) : ''}</div><small class="sta-s">${rbEsc(sh.name)}</small></td>`
@@ -635,18 +636,24 @@ function rbshDrawTable(M) {
         + `<td class="num">${rbValHtml(x.value, x.approx, x.per == null ? x.claimable : 0, x.basis === 'amazon')}</td><td>${rbshDeadlineHtml(sh)}</td>`
         + `<td class="rb-actcell"><button type="button" class="sta-btn sm" data-rbshcase="${rbEsc(sh.key)}">Case</button></td></tr>`).join('')
         || '<tr><td colspan="11" class="rb-empty">Nothing to claim with these choices.</td></tr>') + '</tbody>';
-    $('rbshFoot').innerHTML = list.length > shown.length ? `<span>${staInt(shown.length)} of ${staInt(list.length)} rows</span><button type="button" class="ghost" data-rbshmore="1">Show more</button>` : '';
+    $('rbshFoot').innerHTML = PG.on ? pkPager(list.length, PG.page, 'rows')
+      : list.length > shown.length ? `<span>Showing ${staInt(shown.length)} of ${staInt(list.length)} rows</span><button type="button" class="ghost" data-rbshmore="1">Show more</button>` : '';
+    if (typeof pkTableKit === 'function') pkTableKit('rbshTable', { page: 'rbship-find', act: ['Action'], picker: 'rbshCols' });   // Stage 6: the frame
     return;
   }
-  const list = rbshSort(rows, RBSH.sort), shown = list.slice(0, RBSH.shown);
+  const list = rbshSort(rows, RBSH.sort), cap = rbPgCap();
+  const PG = rbPg(RBSH, JSON.stringify([RBSH.sort, list.length]), list.length, RBSH.shown >= cap);
+  const shown = PG.on ? list.slice(PG.from, PG.to) : list.slice(0, Math.min(RBSH.shown, cap));
   $('rbshTitle').textContent = 'Shipments';
   $('rbshN').textContent = staInt(list.length);
   $('rbshSub').textContent = 'One row per shipment; ▸ shows its SKUs, a click opens its case. Sort by any column (empty values last).';
   $('rbshTable').innerHTML = `<thead><tr>${rbshHeadHtml()}</tr></thead><tbody>`
     + (shown.map(rbshRowHtml).join('') || `<tr><td colspan="13" class="rb-empty">${RBSH.q || RBSH.st.length || RBSH.par ? 'Nothing here with these choices.' : `No shipments created in the last ${RBSH.period} months.`}</td></tr>`) + '</tbody>';
-  $('rbshFoot').innerHTML = list.length > shown.length
-    ? `<span>${staInt(shown.length)} of ${staInt(list.length)} shipments</span><button type="button" class="ghost" data-rbshmore="1">Show more (${staInt(Math.min(RBSH_STEP, list.length - shown.length))})</button>`
+  $('rbshFoot').innerHTML = PG.on ? pkPager(list.length, PG.page, 'shipments') : list.length > shown.length
+    ? `<span>Showing ${staInt(shown.length)} of ${staInt(list.length)} shipments</span><button type="button" class="ghost" data-rbshmore="1">Show more (${staInt(Math.min(RBSH_STEP, Math.min(list.length, cap) - shown.length))})</button>`
     : list.length ? `<span>${rbshPl(list.length, 'shipment')}</span>` : '';
+  // the frame: Open (▸) first, Shipment pinned after it, Action on the right
+  if (typeof pkTableKit === 'function') pkTableKit('rbshTable', { page: 'rbship', act: ['Shipment', 'Action'], picker: 'rbshCols' });
 }
 
 /* ---------- the case drawer ---------- */
@@ -1129,7 +1136,7 @@ $('rbshTable').addEventListener('click', e => {
   const r = e.target.closest('[data-rbshrow]');
   if (r && !e.target.closest('button, a, input, select, label, .rbq-sub')) rbshDrOpen(r.dataset.rbshrow);
 });
-$('rbshFoot').addEventListener('click', e => { if (e.target.closest('[data-rbshmore]')) { RBSH.shown += RBSH_STEP; rbCard('rbshBody', () => rbshDrawTable(RBSH_M)); } });
+$('rbshFoot').addEventListener('click', e => { if (rbPgClick(e, RBSH, () => rbCard('rbshBody', () => rbshDrawTable(RBSH_M)))) return; if (e.target.closest('[data-rbshmore]')) { RBSH.shown += RBSH_STEP; rbCard('rbshBody', () => rbshDrawTable(RBSH_M)); } });
 $('rbshMsg').addEventListener('click', e => { if (e.target.closest('[data-rbshretry]')) { RB_ERR = ''; ensureReimbShip(); } });
 $('rbshConnect').addEventListener('click', e => { if (e.target.closest('[data-rbshup]')) rbUpOpen(RBSH.brand, ['inbound', 'ledger', 'payouts']); });
 $('rbshUpBtn').addEventListener('click', () => rbUpOpen(RBSH.brand, ['inbound', 'ledger', 'payouts']));

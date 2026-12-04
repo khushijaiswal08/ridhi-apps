@@ -190,6 +190,7 @@ function rbqDrawBar() {
     : RBD.source === 'none' ? 'No Amazon data yet'
       : `Amazon data as of ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbqSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
+  if (typeof rbDataLine === 'function') rbDataLine('rbqDataLine', RBQ.brand);   // Stage 6: the data line
   $('rbqUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
   rbDemoBtn('rbqDemoBtn');
 }
@@ -395,7 +396,9 @@ function rbqEmptyHtml(items) {
 }
 function rbqDrawTable(items) {
   const rows = rbqRows(items);
-  const shown = rows.slice(0, RBQ.shown);
+  // Stage 6: past 500 rows "Show more" gives way to pages of 500 (the page kit's); a new choice starts again at 50.
+  const cap = rbPgCap(), PG = rbPg(RBQ, JSON.stringify([RBQ.type, rows.length]), rows.length, RBQ.shown >= cap);
+  const shown = PG.on ? rows.slice(PG.from, PG.to) : rows.slice(0, Math.min(RBQ.shown, cap));
   const cols = { inbound: 11, lost: 11, damaged: 11, reversal: 8 }[RBQ.type];
   $('rbqTitle').textContent = RBQ_TITLE[RBQ.type];
   $('rbqN').textContent = staInt(rows.length);
@@ -405,9 +408,11 @@ function rbqDrawTable(items) {
     + rbParSel('data-rbqpar="1"', rbParSet(rbqMine(items)), RBQ.par);
   $('rbqTable').innerHTML = `<thead><tr>${rbqHead(RBQ.type)}</tr></thead><tbody>`
     + (shown.map(rbqRow).join('') || `<tr><td colspan="${cols}" class="rb-empty">${rbqEmptyHtml(items)}</td></tr>`) + '</tbody>';
-  $('rbqFoot').innerHTML = rows.length > shown.length
-    ? `<span>${staInt(shown.length)} of ${staInt(rows.length)} rows</span><button type="button" class="ghost" data-rbqmore="1">Show more (${staInt(Math.min(RBQ_STEP, rows.length - shown.length))})</button>`
+  $('rbqFoot').innerHTML = PG.on ? pkPager(rows.length, PG.page, 'rows') : rows.length > shown.length
+    ? `<span>Showing ${staInt(shown.length)} of ${staInt(rows.length)} rows</span><button type="button" class="ghost" data-rbqmore="1">Show more (${staInt(Math.min(RBQ_STEP, Math.min(rows.length, cap) - shown.length))})</button>`
     : rows.length ? `<span>${staInt(rows.length)} row${rows.length === 1 ? '' : 's'}</span>` : '';
+  // the frame: the tick first, the shipment or the product pinned after it, Action on the right; columns kept per type
+  if (typeof pkTableKit === 'function') pkTableKit('rbqTable', { page: 'rbclaim-' + RBQ.type, act: ['Shipment', 'Product', 'Action'], picker: 'rbqCols' });
 }
 
 /* ---------- ticking items into one case ---------- */
@@ -620,7 +625,7 @@ $('rbqTable').addEventListener('change', e => { const b = e.target.closest('[dat
 $('rbqTable').addEventListener('toggle', e => {
   if (e.target.tagName === 'DETAILS' && e.target.open) $('rbqTable').querySelectorAll('details.rb-more[open]').forEach(d => { if (d !== e.target) d.open = false; });
 }, true);
-$('rbqFoot').addEventListener('click', e => { if (e.target.closest('[data-rbqmore]')) { RBQ.shown += RBQ_STEP; rbCard('rbqBody', () => rbqDrawTable(RBQ_ITEMS)); } });
+$('rbqFoot').addEventListener('click', e => { if (rbPgClick(e, RBQ, () => rbCard('rbqBody', () => rbqDrawTable(RBQ_ITEMS)))) return; if (e.target.closest('[data-rbqmore]')) { RBQ.shown += RBQ_STEP; rbCard('rbqBody', () => rbqDrawTable(RBQ_ITEMS)); } });
 $('rbqSel').addEventListener('click', e => {
   if (e.target.closest('[data-rbqclear]')) { RBQ.sel = []; RBQ.why = ''; rbqRedraw(); return; }
   if (e.target.closest('[data-rbqmake]')) { const why = rbOpen(RBQ.sel); RBQ.why = why ? `Not one case: ${why}.` : ''; rbqDrawSel(); }

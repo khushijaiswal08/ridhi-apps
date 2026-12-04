@@ -481,6 +481,117 @@ function realApp() {
     ok('…read back: an old "working" link opens on In progress; the brand from the address', JSON.stringify(H.run('RBSH.st')) === '["progress"]' && H.run('RBSH.brand') === 'SP' && H.run('RBSH.period') === '12');
     H.run(`pkViewPick('reimbShip', 'v:Year, done')`);
     ok('…the saved view picked: its filters back, the brand to the default', JSON.stringify(H.run('RBSH.st')) === '["progress","closed"]' && H.run('RBSH.q') === 'fba' && H.run('RBSH.brand') === 'ALL');
+  }  console.log('== Stage 6: one page layout — Reimbursement Overview, To Claim, Shipments ==');
+  {
+    // The order of each pane's blocks in index.html: Header · Data line · Controls · … · Footer.
+    const html = fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const kids = pane => {
+      const at = html.indexOf(`id="${pane}"`), re = /<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>/g;
+      re.lastIndex = html.lastIndexOf('<', at);
+      const out = []; let depth = 0, m;
+      while ((m = re.exec(html))) {
+        const t = m[2].toLowerCase();
+        if (['input', 'br', 'img', 'hr'].includes(t) || m[4]) continue;
+        if (m[1]) { depth--; if (depth === 0) break; continue; }
+        if (depth === 1) out.push(((/\bid="([^"]+)"/.exec(m[3]) || [])[1] ? '#' + /\bid="([^"]+)"/.exec(m[3])[1] : '') + ((/\bclass="([^"]+)"/.exec(m[3]) || [])[1] ? '.' + /\bclass="([^"]+)"/.exec(m[3])[1].split(/\s+/).join('.') : '')
+          + ((/data-pk(head|foot)="([^"]+)"/.exec(m[3]) || [])[0] ? '[' + /data-pk(head|foot)="([^"]+)"/.exec(m[3])[0] + ']' : ''));
+        depth++;
+      }
+      return out;
+    };
+    const O = kids('paneReimb'), Q = kids('paneRbclaim'), H = kids('paneReimbShip');
+    ok('Overview: Header · Data line · Controls (sticky) · the page · Footer', O[0] === '.pk-head[data-pkhead="reimb"]' && O[1] === '#rbDataLine' && O[2] === '.card.sta-barcard.pk-controls'
+      && O[O.length - 1] === '.pk-foot[data-pkfoot="reimb"]', O.join(' '));
+    ok('To Claim: Header · Data line · Controls (sticky) · the boxes · the table · Footer (the selection bar after it)', Q[0] === '.pk-head[data-pkhead="rbclaim"]' && Q[1] === '#rbqDataLine'
+      && Q[2] === '.card.sta-barcard.pk-controls' && Q[3] === '#rbqBoxes.rb-boxes.rbq-boxes' && Q[Q.length - 2] === '.pk-foot[data-pkfoot="rbclaim"]' && Q[Q.length - 1] === '#rbqSel.sta-selbar.rbq-selbar.hide', Q.join(' '));
+    ok('Shipments: Header · its "Data as of" bar (the data line, out of the bar card) · Controls (sticky) · the page · Footer', H[0] === '.pk-head[data-pkhead="reimbShip"]' && H[1] === '#rbshAsOf.rbsh-asof'
+      && H[2] === '.card.sta-barcard.pk-controls' && H.indexOf('.pk-foot[data-pkfoot="reimbShip"]') === H.indexOf('#rbshDrawer.rbsh-drawer.hide') - 1, H.join(' '));
+    ok('…every id once (the new ones too)', ['rbDataLine', 'rbCols', 'rbTable', 'rbFoot', 'rbqDataLine', 'rbqCols', 'rbqTable', 'rbqFoot', 'rbshAsOf', 'rbshCols', 'rbshTable', 'rbshFoot', 'rbAsOf', 'rbqAsOf']
+      .every(id => (html.match(new RegExp(`id="${id}"`, 'g')) || []).length === 1));
+  }
+  {
+    // Overview, the demo: the data line says so; the tables framed; "Showing 10 of N rows"; Show all past 500: pages of 500.
+    const C = sampleApp();
+    C.run(`$('paneReimb').classList.remove('hide'); renderReimb();`);
+    const dl = C.els.rbDataLine.innerHTML;
+    ok('Overview · the data line: one source, the demo data and its day', /pk-dline/.test(dl) && /Demo data <b>as of \d+ \w{3} 2026<\/b>/.test(dl) && (dl.match(/pk-dsrc/g) || []).length === 1, dl);
+    ok('…Do this week framed: Item pinned after Type, Action on the right, the picker in #rbCols; Most-lost framed (no picker)', C.run(`JSON.stringify(PK_TBL.rbTable)`) === JSON.stringify({ page: 'reimb', act: ['Item', 'Action'], picker: 'rbCols' })
+      && C.run(`JSON.stringify(PK_TBL.rbLost)`) === JSON.stringify({ page: 'reimb-lost' }));
+    const n = C.run(`rbWeekRows(rbItems(RBD, RBC.recs, rbToday())).length`);
+    ok('…its foot: "Showing 10 of N rows", Show all', n > 10 && new RegExp(`<span>Showing 10 of ${n} rows</span><button type="button" class="ghost" data-rball="1">Show all \\(${n}\\)`).test(C.els.rbFoot.innerHTML), [n, C.els.rbFoot.innerHTML]);
+    C.run(`(() => { const one = rbWeekRows; rbWeekRows = items => { const r = one(items); return !r.length ? r : Array.from({ length: 1203 }, (_, i) => Object.assign({}, r[i % r.length], { itemKey: 'IT' + String(i).padStart(5, '0'), key: 'k' + i })); }; })()`);
+    const rows = () => (C.els.rbTable.innerHTML.match(/<tr class="rb-row /g) || []).length;
+    C.run(`RBS.all = true; renderReimb();`);
+    ok('…1,203 rows, Show all: 500 on the page, the pager ("Rows 1–500 of 1,203 rows"), Show the first 10 still there', rows() === 500 && /Rows 1–500 of 1,203 rows · 500 a page/.test(C.els.rbFoot.innerHTML)
+      && /data-rball="1">Show the first 10/.test(C.els.rbFoot.innerHTML) && C.els.rbWeekN.textContent === '1,203', [rows(), C.els.rbFoot.innerHTML.slice(0, 200)]);
+    C.run(`RBS.pgs.pg = 2; renderReimb();`);
+    ok('…page 3: the 203 left', rows() === 203 && /Rows 1,001–1,203 of 1,203 rows/.test(C.els.rbFoot.innerHTML) && /IT01000/.test(C.els.rbTable.innerHTML) && !/IT00999/.test(C.els.rbTable.innerHTML));
+    C.run(`RBS.period = '90'; renderReimb();`);
+    ok('…a choice changed: back to the first page', /Rows 1–500 of/.test(C.els.rbFoot.innerHTML) && C.run('RBS.pgs.pg') === 0);
+    C.run(`RBS.all = false; renderReimb();`);
+    ok('…Show the first 10: 10 rows, no pager', rows() === 10 && !/data-pkpg/.test(C.els.rbFoot.innerHTML) && C.run('RBS.pgs') === null);
+    const src = fs.readFileSync(path.join(APP, 'reimb', 'reimb-overview.js'), 'utf8');
+    ok('…the page buttons are wired in each foot (rbPgClick)', /\$\('rbFoot'\)\.addEventListener\('click', e => \{ if \(rbPgClick\(e, RBS, rbRedraw\)\) return;/.test(src)
+      && /\$\('rbqFoot'\)\.addEventListener\('click', e => \{ if \(rbPgClick\(e, RBQ,/.test(fs.readFileSync(path.join(APP, 'reimb', 'reimb-claim.js'), 'utf8'))
+      && /\$\('rbshFoot'\)\.addEventListener\('click', e => \{ if \(rbPgClick\(e, RBSH,/.test(fs.readFileSync(path.join(APP, 'reimb', 'reimb-ship.js'), 'utf8')));
+  }
+  {
+    // The data line on real data: uploaded reports (the shipment contents and the ledger red past 7 days; the payouts not
+    // flagged), one read by the backend (red past 24 h), one not connected (grey).
+    const R = realApp();
+    R.run(`$('paneReimb').classList.remove('hide'); renderReimb();`);
+    let dl = R.els.rbDataLine.innerHTML;
+    ok('Overview · real data, uploaded: the shipment contents to 2 Nov and the ledger to 4 Nov, over 7 days old (red, "2 out of date"); the payouts to 19 Nov, not flagged',
+      /<span class="pk-dsrc is-old" title="Shipment contents: over 7 days old"><i class="pk-dot" aria-hidden="true"><\/i>Shipment contents <b>to 2 Nov 2026 · uploaded<\/b>/.test(dl)
+      && /<span class="pk-dsrc is-old" title="Inventory Ledger: over 7 days old">[\s\S]*?Inventory Ledger <b>to 4 Nov 2026 · uploaded<\/b>/.test(dl)
+      && /<span class="pk-dsrc" title="Reimbursements report: up to date">[\s\S]*?Reimbursements report <b>to 19 Nov 2026 · uploaded<\/b>/.test(dl) && /2 out of date/.test(dl), dl);
+    R.run(`RBD.from.payouts = 'backend 2026-11-22T12:00:00Z'; RBD.have.inbound = false; renderReimb();`);
+    dl = R.els.rbDataLine.innerHTML;
+    ok('…the payouts read by the backend 2 days ago: red (over 24 h); the shipment contents not connected: grey', /<span class="pk-dsrc is-old" title="Reimbursements report: over 24 h old">[\s\S]*?Reimbursements report <b>to 19 Nov 2026 · read 22 Nov, /.test(dl)
+      && /<span class="pk-dsrc is-none" title="Shipment contents: not connected">[\s\S]*?Shipment contents <b>not connected<\/b>/.test(dl), dl);
+    R.run(`RBD.from.payouts = 'backend 2026-11-24T10:00:00Z'; renderReimb();`);
+    ok('…read by the backend today: green', /<span class="pk-dsrc" title="Reimbursements report: up to date">/.test(R.els.rbDataLine.innerHTML));
+    R.run(`$('paneRbclaim').classList.remove('hide'); renderRbclaim();`);
+    ok('To Claim: the same data line in #rbqDataLine', /pk-dline/.test(R.els.rbqDataLine.innerHTML) && /Inventory Ledger <b>to 4 Nov 2026 · uploaded<\/b>/.test(R.els.rbqDataLine.innerHTML));
+  }
+  {
+    // To Claim: framed per type; "Show more" up to 500, then pages of 500; a new choice starts again at 50.
+    const C = sampleApp();
+    C.run(`$('paneRbclaim').classList.remove('hide'); renderRbclaim();`);
+    ok('To Claim: the table framed — the tick first, Shipment / Product pinned after it, Action on the right; columns kept per type', C.run(`JSON.stringify(PK_TBL.rbqTable)`) === JSON.stringify({ page: 'rbclaim-' + C.run('RBQ.type'), act: ['Shipment', 'Product', 'Action'], picker: 'rbqCols' }));
+    C.run(`(() => { const one = rbqRows; rbqRows = (items, o) => { const r = one(items, o); return o || !r.length ? r : Array.from({ length: 1203 }, (_, i) => Object.assign({}, r[i % r.length], { itemKey: 'Q' + String(i).padStart(5, '0'), key: 'q' + i })); }; })()`);
+    const rows = () => (C.els.rbqTable.innerHTML.match(/<tr class="rb-row /g) || []).length;
+    C.run(`RBQ.st = 'claim'; RBQ.shown = 450; renderRbclaim();`);
+    ok('…450 shown of 1,203: "Showing 450 of 1,203 rows", Show more (50)', rows() === 450 && /<span>Showing 450 of 1,203 rows<\/span><button type="button" class="ghost" data-rbqmore="1">Show more \(50\)/.test(C.els.rbqFoot.innerHTML), [rows(), C.els.rbqFoot.innerHTML]);
+    C.run(`RBQ.shown += RBQ_STEP; rbqDrawTable(RBQ_ITEMS);`);
+    ok('…Show more to 500: pages of 500 from here ("Rows 1–500 of 1,203 rows")', rows() === 500 && /Rows 1–500 of 1,203 rows · 500 a page/.test(C.els.rbqFoot.innerHTML) && !/data-rbqmore/.test(C.els.rbqFoot.innerHTML));
+    C.run(`RBQ.pgs.pg = 2; rbqDrawTable(RBQ_ITEMS);`);
+    ok('…page 3: the 203 left', rows() === 203 && /Rows 1,001–1,203 of 1,203 rows/.test(C.els.rbqFoot.innerHTML));
+    C.run(`RBQ.shown = RBQ_STEP; rbqDrawTable(RBQ_ITEMS);`);
+    ok('…a new choice (back to 50): 50 rows, "Showing 50 of 1,203 rows", no pager', rows() === 50 && /Showing 50 of 1,203 rows/.test(C.els.rbqFoot.innerHTML) && C.run('RBQ.pgs') === null);
+  }
+  {
+    // Shipments: the bar's dots; framed (Open first, Shipment pinned, Action right); Find missing framed; pages of 500.
+    const H = sampleApp();
+    H.run(`RBSH.period = '12'; $('paneReimbShip').classList.remove('hide'); renderReimbShip();`);
+    ok('Shipments: the "Data as of" bar with a dot, as the data line', /<span class="ads-asof-i"><i class="pk-dot" aria-hidden="true"><\/i><b>Sample data<\/b>/.test(H.els.rbshAsOf.innerHTML), H.els.rbshAsOf.innerHTML);
+    ok('…the table framed: Shipment pinned after Open, Action on the right, the picker in #rbshCols', H.run(`JSON.stringify(PK_TBL.rbshTable)`) === JSON.stringify({ page: 'rbship', act: ['Shipment', 'Action'], picker: 'rbshCols' }));
+    const R = realApp();
+    R.run(`RBD.have.payouts = false; $('paneReimbShip').classList.remove('hide'); renderReimbShip();`);
+    ok('…real data: each report its dot, red when late, grey when not connected', /<span class="ads-asof-i is-late"><i class="pk-dot" aria-hidden="true"><\/i><b>Shipments<\/b> to/.test(R.els.rbshAsOf.innerHTML)
+      && /<span class="ads-asof-i is-none"><i class="pk-dot" aria-hidden="true"><\/i><b>Reimbursements<\/b> <em class="sta-dash">not connected<\/em>/.test(R.els.rbshAsOf.innerHTML), R.els.rbshAsOf.innerHTML);
+    H.run(`(() => { const one = rbshSort; rbshSort = (rows, s) => { const r = one(rows, s); return !r.length ? r : Array.from({ length: 1203 }, (_, i) => Object.assign({}, r[i % r.length], { id: 'FBAX' + String(i).padStart(5, '0'), key: 'x' + i })); }; })()`);
+    const rows = () => (H.els.rbshTable.innerHTML.match(/<tr class="rb-row /g) || []).length;
+    H.run(`RBSH.shown = 500; rbshDrawTable(RBSH_M);`);
+    ok('…1,203 shipments, shown to 500: pages of 500 ("Rows 1–500 of 1,203 shipments")', rows() === 500 && /Rows 1–500 of 1,203 shipments · 500 a page/.test(H.els.rbshFoot.innerHTML), [rows(), H.els.rbshFoot.innerHTML.slice(0, 200)]);
+    H.run(`RBSH.pgs.pg = 2; rbshDrawTable(RBSH_M);`);
+    ok('…page 3: the 203 left', rows() === 203 && /Rows 1,001–1,203 of 1,203 shipments/.test(H.els.rbshFoot.innerHTML));
+    H.run(`RBSH.sort = { k: 'id', dir: 1 }; rbshDrawTable(RBSH_M);`);
+    ok('…another sort: back to the first page', /Rows 1–500 of 1,203 shipments/.test(H.els.rbshFoot.innerHTML) && H.run('RBSH.pgs.pg') === 0);
+    H.run(`RBSH.shown = RBSH_STEP; rbshDrawTable(RBSH_M);`);
+    ok('…back to 50: "Showing 50 of 1,203 shipments", Show more (50)', rows() === 50 && /<span>Showing 50 of 1,203 shipments<\/span><button type="button" class="ghost" data-rbshmore="1">Show more \(50\)/.test(H.els.rbshFoot.innerHTML), H.els.rbshFoot.innerHTML);
+    H.run(`RBSH.find = true; rbshDrawTable(RBSH_M);`);
+    ok('…Find missing framed on its own (Action on the right)', H.run(`JSON.stringify(PK_TBL.rbshTable)`) === JSON.stringify({ page: 'rbship-find', act: ['Action'], picker: 'rbshCols' }));
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

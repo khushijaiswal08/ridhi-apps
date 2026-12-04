@@ -7403,6 +7403,9 @@
   .rb-scope .rbsh-findbtn.on{background:var(--card);color:var(--brand-ink);box-shadow:inset 0 0 0 1.5px var(--brand)}
   .rb-scope .rbsh-asof{margin-top:10px}
   .rb-scope .rbsh-asof:empty{display:none}
+  /* Stage 6: Shipments' "Data as of" bar is the page's data line, above the bar card; a report not connected: a grey dot. */
+  #paneReimbShip>.rbsh-asof{margin:0 0 12px}
+  .ads-asof-i.is-none .pk-dot{background:var(--faint)}
   .rb-scope #rbshFind.hide{display:none}
   .rb-scope .rbsh-findbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:12px;padding:10px 14px;
     border-radius:var(--r-row);background:var(--brand-bg);color:var(--brand-ink);font-size:13px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,var(--card))}
@@ -8102,6 +8105,8 @@
   table.pk-tbl.pk-tbl-act tr>:last-child{position:sticky;right:0;z-index:2;background:var(--card);box-shadow:inset 1px 0 0 var(--line)}
   table.pk-tbl.pk-tbl-act thead tr>:last-child{z-index:6;background:var(--soft)}
   table.pk-tbl tr>[colspan]:first-child{position:static}
+  /* a row's wide last cell (a shipment's SKUs under it, "nothing here") is not the action column: it does not stick */
+  table.pk-tbl tbody tr>[colspan]:last-child{position:static;box-shadow:none}
   /* The kit marks each cell by the columns it covers (pkColsMark): a column taken off in the picker, an action column pinned
      on the left just after the first one (its left set to the first column's width). */
   table.pk-tbl :is(td,th).pk-colx{display:none}

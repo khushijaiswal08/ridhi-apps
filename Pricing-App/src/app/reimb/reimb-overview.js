@@ -298,6 +298,7 @@ function rbDrawBar() {
     : RBD.source === 'none' ? 'No Amazon data yet'
       : `Amazon data up to ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
+  rbDataLine('rbDataLine', RBS.brand);   // Stage 6: the data line
   $('rbUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
   rbDemoBtn('rbDemoBtn');
 }
@@ -453,7 +454,9 @@ function rbDrawWeek(items) {
   $('rbWeekSub').textContent = 'Claim now first, the fewest days left first, then the biggest. Wait rows open once Amazon has finished counting.'
     + (RBS.arch ? ' Archived rows are shown at the end.' : '');
   // --- the table ---
-  const shown = RBS.all ? rows : rows.slice(0, RB_SHOWN);
+  // Stage 6: Show all past 500 rows: pages of 500 (the page kit's), back to the first when a choice changes.
+  const PG = rbPg(RBS, JSON.stringify([RBS.brand, RBS.period, RBS.from, RBS.to, RBS.type, RBS.focus, RBS.expired, RBS.arch, RBS.par, rows.length]), rows.length, RBS.all);
+  const shown = PG.on ? rows.slice(PG.from, PG.to) : RBS.all ? rows : rows.slice(0, RB_SHOWN);
   const action = it => {
     const more = it.status === 'archived' ? '' : `<details class="rb-more"><summary title="More" aria-label="More for ${rbEsc(it.itemKey)}">⋯</summary><div class="rb-menu" role="menu"><button type="button" role="menuitem" class="ghost" data-rbarch="${rbEsc(it.key)}">Archive…</button></div></details>`;
     if (it.status === 'archived') return `<div class="rb-why is-bad">${rbEsc(it.block)}</div><button type="button" class="sta-btn dim" data-rbrestore="${rbEsc(it.key)}">Restore</button>`;
@@ -487,8 +490,9 @@ function rbDrawWeek(items) {
     + `<th title="Days to the deadline (not confirmed yet: check it in Seller Central). Red 7 or fewer, orange 8–14, yellow 15–30">Days left</th><th title="Claim now, Wait (Amazon still counting), Expired or Archived">Status</th><th>Action</th></tr></thead>`
     + `<tbody>${body}${empty}</tbody>`;
   $('rbFoot').innerHTML = rows.length > RB_SHOWN
-    ? `<span>${RBS.all ? `All ${staInt(rows.length)} rows` : `${RB_SHOWN} of ${staInt(rows.length)} rows`}</span><button type="button" class="ghost" data-rball="1">${RBS.all ? 'Show the first ' + RB_SHOWN : `Show all (${staInt(rows.length)})`}</button>`
+    ? `${PG.on ? pkPager(rows.length, PG.page, 'rows') : `<span>${RBS.all ? `All ${staInt(rows.length)} rows` : `Showing ${RB_SHOWN} of ${staInt(rows.length)} rows`}</span>`}<button type="button" class="ghost" data-rball="1">${RBS.all ? 'Show the first ' + RB_SHOWN : `Show all (${staInt(rows.length)})`}</button>`
     : rows.length ? `<span>${staInt(rows.length)} row${rows.length === 1 ? '' : 's'}</span>` : '';
+  if (typeof pkTableKit === 'function') pkTableKit('rbTable', { page: 'reimb', act: ['Item', 'Action'], picker: 'rbCols' });   // Stage 6: the table's frame
 }
 
 /* ---------- the chart: payouts by month ---------- */
@@ -587,6 +591,7 @@ function rbDrawLost(today) {
     + '</tbody>';
   $('rbLostSub').textContent = 'The last 12 months, from the inventory ledger and the payouts · the top 10 by value'
     + (RBD.costNote ? ` · ${RBD.costNote}: units only` : RBD.sample ? '' : ' · values at Profit & Margin\'s landed cost (≈)');
+  if (typeof pkTableKit === 'function') pkTableKit('rbLost', { page: 'reimb-lost' });   // Stage 6: the frame (a top 10: no picker)
 }
 
 /* ---------- "Connect Amazon's data": nothing read yet ---------- */
@@ -958,6 +963,58 @@ function rbCsv() {
   URL.revokeObjectURL(a.href);
 }
 
+/* ---------- Stage 6 (one page layout): the data line and pages of 500, shared by the three Reimbursement pages ---------- */
+// The data line (the page kit's): each Amazon report, the last day it covers and how it came — read by the backend (red past
+// 24 h from that read), uploaded (the shipment contents and the ledger red past RBSH_OLD days, as Shipments' bar; the payouts
+// not flagged) or not connected (grey). Demo data: one source. The brand picked.
+function rbDataLine(id, brand) {
+  const el = typeof $ === 'function' ? $(id) : null;
+  if (!el || typeof pkDataLine !== 'function') return;
+  if (!RBD) { el.innerHTML = ''; return; }
+  if (RBD.sample) {
+    el.innerHTML = pkDataLine([{ name: 'Demo data', txt: 'as of ' + rbDate(rbDay(RBD.asOf)), note: 'made-up shipments, ledger and payouts to try the pages: no real Amazon data' }]);
+    return;
+  }
+  const inB = x => !brand || brand === 'ALL' || x.brand === brand, H = RBD.have || {}, F = RBD.from || {};
+  const newest = l => l.filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || '';
+  const up = k => Object.values((typeof RBX !== 'undefined' && RBX.uploads) || {}).filter(u => u.report === k && inB(u)).map(u => u.uploadedAt).filter(Boolean).sort().pop() || '';
+  const days = typeof RBSH_OLD !== 'undefined' ? RBSH_OLD : 7;
+  const src = (name, k, list, flag) => {
+    if (!H[k]) return { name, none: true, txt: 'not connected', note: 'not read by the backend and not uploaded: "Upload Amazon reports"' };
+    const last = newest(list), to = last ? 'to ' + rbDate(rbDay(last)) : 'no rows';
+    if (/^backend/.test(F[k] || '')) {
+      const at = String(F[k]).slice(7).trim();
+      return { name, at, txt: `${to} · read ${pkWhen(at) || '—'}`, note: 'read by the backend' };
+    }
+    const at = up(k);
+    const txt = `${to} · uploaded${at ? ' ' + rbDate(rbDay(at)) : ''}`;
+    return flag ? { name, at: at || last, oldH: 24 * days, txt, note: `uploaded by hand: red when over ${days} days old` }
+      : { name, txt, note: 'uploaded by hand: its age is not flagged' };
+  };
+  el.innerHTML = pkDataLine([
+    src('Shipment contents', 'inbound', (RBD.inbound || []).filter(inB).map(s => s.lastRecvAt || s.closedAt || s.createdAt), true),
+    src('Inventory Ledger', 'ledger', (RBD.ledger || []).filter(inB).map(l => l.date), true),
+    src('Reimbursements report', 'payouts', (RBD.payouts || []).filter(inB).map(p => p.date), false),
+  ]);
+}
+// Pages of 500 (the page kit's) for a list past 500 rows when on (Show all, or "Show more" up to 500): st.pgs = { key, pg },
+// back to the first page when the key (the choices, the sort, the count) changes. Without the kit (a test) nothing is paged.
+const rbPgCap = () => (typeof pkPage === 'function' && typeof PK_PAGE_ROWS !== 'undefined' ? PK_PAGE_ROWS : Infinity);
+function rbPg(st, key, n, on) {
+  if (!on || !(n > rbPgCap())) { st.pgs = null; return { on: false }; }
+  if (!st.pgs || st.pgs.key !== key) st.pgs = { key, pg: 0 };
+  const P = pkPage(n, st.pgs.pg);
+  st.pgs.pg = P.page;
+  return P;
+}
+// A page button in a list's foot: that page, redrawn.
+function rbPgClick(e, st, redraw) {
+  const b = e.target && e.target.closest ? e.target.closest('[data-pkpg]') : null;
+  if (!b) return false;
+  if (!b.disabled && st.pgs) { st.pgs.pg = +b.dataset.pkpg; redraw(); }
+  return true;
+}
+
 /* ---------- Download Excel (3 Dec 2026): the page kit's workbook (pkExport), shared by the three Reimbursement pages ---------- */
 // Exports only read: every figure is the page's own (rbItems, rbOverview, rbChart, rbMostLost), money rounded to the cent.
 const rbXlC = v => (v == null || v === '' || !isFinite(v) ? null : Math.round(Number(v) * 100) / 100);
@@ -1132,7 +1189,7 @@ $('rbChips').addEventListener('change', e => { const s = e.target.closest('[data
 $('rbArch').addEventListener('change', () => { RBS.arch = $('rbArch').checked; rbRedraw(); });
 // "Download Excel" (index.html: data-pkxl="reimb", beside Export): the page kit runs rbXlSpec when it is clicked.
 if (typeof pkExportReg === 'function') pkExportReg('reimb', rbXlSpec);
-$('rbFoot').addEventListener('click', e => { if (e.target.closest('[data-rball]')) { RBS.all = !RBS.all; rbRedraw(); } });
+$('rbFoot').addEventListener('click', e => { if (rbPgClick(e, RBS, rbRedraw)) return; if (e.target.closest('[data-rball]')) { RBS.all = !RBS.all; rbRedraw(); } });
 $('rbWeekGo').addEventListener('click', e => { if (e.target.closest('[data-rbgo]') && typeof rbqGo === 'function') rbqGo({ brand: RBS.brand, focus: '', type: RBS.type, par: RBS.par }); });
 $('rbTable').addEventListener('click', e => {
   const o = e.target.closest('[data-rbopen]'), a = e.target.closest('[data-rbarch]'), r = e.target.closest('[data-rbrestore]');

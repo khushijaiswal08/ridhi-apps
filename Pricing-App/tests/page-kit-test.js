@@ -427,6 +427,13 @@ function wellFormed(xml) {
     ok('…a source not read yet: grey, "not read yet"', /<span class="pk-dsrc is-none" title="Ledger: not read yet"><i class="pk-dot" aria-hidden="true"><\/i>Ledger <b>not read yet<\/b>/.test(dl));
     ok('…exactly 24 h: not old yet; a source that failed: red', !/is-old/.test(K.run(`pkDataLine([{ name: 'A', at: ${now - 24 * 3600e3}, txt: 'x' }], { now: ${now} })`))
       && /pk-dsrc is-old/.test(K.run(`pkDataLine([{ name: 'A', bad: true }], { now: ${now} })`)));
+    // Stage 6: a source's own age limit (a report uploaded weekly) and "not connected".
+    const wk = K.run(`pkDataLine([{ name: 'Ledger', at: ${now - 3 * 864e5}, txt: 'to 1 Dec', oldH: 168 }, { name: 'Shipments', at: ${now - 8 * 864e5}, txt: 'to 26 Nov', oldH: 168 }, { name: 'Payouts', none: true, txt: 'not connected' }], { now: ${now} })`);
+    ok('…its own age limit (oldH 168): 3 days green, 8 days red "over 7 days old", counted "1 out of date"', /<span class="pk-dsrc" title="Ledger: up to date">/.test(wk)
+      && /<span class="pk-dsrc is-old" title="Shipments: over 7 days old">/.test(wk) && /<span class="pk-dl-old">1 out of date<\/span>/.test(wk), wk);
+    ok('…not connected: grey, its own words, never counted old', /<span class="pk-dsrc is-none" title="Payouts: not connected"><i class="pk-dot" aria-hidden="true"><\/i>Payouts <b>not connected<\/b>/.test(wk)
+      && !/is-old" title="Payouts/.test(K.run(`pkDataLine([{ name: 'Payouts', none: true, at: ${now - 9 * 864e5}, txt: 'not connected' }], { now: ${now} })`)));
+    ok('…a 24 h source late beside it: still "over 24 h old" when only 24 h limits are late', /1 over 24 h old/.test(K.run(`pkDataLine([{ name: 'A', at: ${now - 30 * 3600e3}, txt: 'x' }, { name: 'B', at: ${now - 3 * 864e5}, txt: 'y', oldH: 168 }], { now: ${now} })`)));
     // Tiles and cards.
     const tl = K.run(`pkTiles([1, 2, 3, 4, 5, 6, 7].map(i => ({ label: 'T' + i, value: '$' + i, attr: 'data-box="b' + i + '"', tone: i === 1 ? 'loss' : 'info', on: i === 2 })))`);
     ok('tiles: six at most, each a button with the page\'s own filter attribute; the one on pressed', (tl.match(/<button/g) || []).length === 6 && /pk-tiles pk-tiles-6/.test(tl)

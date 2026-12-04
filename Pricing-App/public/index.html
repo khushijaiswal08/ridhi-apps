@@ -7433,6 +7433,9 @@
   .rb-scope .rbsh-findbtn.on{background:var(--card);color:var(--brand-ink);box-shadow:inset 0 0 0 1.5px var(--brand)}
   .rb-scope .rbsh-asof{margin-top:10px}
   .rb-scope .rbsh-asof:empty{display:none}
+  /* Stage 6: Shipments' "Data as of" bar is the page's data line, above the bar card; a report not connected: a grey dot. */
+  #paneReimbShip>.rbsh-asof{margin:0 0 12px}
+  .ads-asof-i.is-none .pk-dot{background:var(--faint)}
   .rb-scope #rbshFind.hide{display:none}
   .rb-scope .rbsh-findbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:12px;padding:10px 14px;
     border-radius:var(--r-row);background:var(--brand-bg);color:var(--brand-ink);font-size:13px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,var(--card))}
@@ -8132,6 +8135,8 @@
   table.pk-tbl.pk-tbl-act tr>:last-child{position:sticky;right:0;z-index:2;background:var(--card);box-shadow:inset 1px 0 0 var(--line)}
   table.pk-tbl.pk-tbl-act thead tr>:last-child{z-index:6;background:var(--soft)}
   table.pk-tbl tr>[colspan]:first-child{position:static}
+  /* a row's wide last cell (a shipment's SKUs under it, "nothing here") is not the action column: it does not stick */
+  table.pk-tbl tbody tr>[colspan]:last-child{position:static;box-shadow:none}
   /* The kit marks each cell by the columns it covers (pkColsMark): a column taken off in the picker, an action column pinned
      on the left just after the first one (its left set to the first column's width). */
   table.pk-tbl :is(td,th).pk-colx{display:none}
@@ -9744,7 +9749,11 @@
        Real data only (reimb/reimb-data.js, rbLoad): the backend caches, else uploaded reports, else "Connect Amazon's data".
        The sample only with ?sample=1. Changes nothing at Amazon. -->
   <div id="paneReimb" class="hide sta-scope rb-scope">
-    <div class="card sta-barcard">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="reimb"></div>
+    <!-- The data line: each report, its last day, when it was read (rbDataLine, reimb-overview.js). -->
+    <div id="rbDataLine"></div>
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="rbBrand" class="sta-brandsel" aria-label="Brand">
@@ -9779,6 +9788,7 @@
     <div class="card sta-tcard" id="rbWeekCard">
       <div class="sta-thead">
         <div class="tt"><b>Do this week <span class="rb-count" id="rbWeekN"></span></b><small id="rbWeekSub"></small></div>
+        <span id="rbCols" class="pk-colhost"></span>
         <div class="sta-tools"><label class="rb-switch"><input type="checkbox" id="rbArch" class="sta-cb"> <span>Show archived</span></label></div>
       </div>
       <div class="sta-actbar" id="rbChips" role="group" aria-label="Show rows by type"></div>
@@ -9804,6 +9814,8 @@
     </div>
     </div><!-- /rbMain -->
 
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="reimb"></div>
   </div><!-- /paneReimb -->
 
   <!-- ============ Reimbursement · To Claim: every claim we can still make, its proof, and the case text (reimb/reimb-claim.js) ============
@@ -9812,7 +9824,10 @@
        Inbound, Lost, Damaged and Reversals; Removals, Disposals and Returns greyed "coming soon". Real data only (rbLoad);
        the sample only with ?sample=1. Changes nothing at Amazon. -->
   <div id="paneRbclaim" class="hide sta-scope rb-scope">
-    <div class="card sta-barcard">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="rbclaim"></div>
+    <div id="rbqDataLine"></div>
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="rbqBrand" class="sta-brandsel" aria-label="Brand">
@@ -9852,10 +9867,13 @@
     <div class="card sta-tcard" id="rbqCard">
       <div class="sta-thead">
         <div class="tt"><b><span id="rbqTitle">To claim</span> <span class="rb-count" id="rbqN"></span></b><small id="rbqSub"></small></div>
+        <span id="rbqCols" class="pk-colhost"></span>
       </div>
       <div id="rbqBody"><div class="sta-wrap"><table id="rbqTable" class="xl"></table></div></div>
       <div id="rbqFoot" class="sta-more"></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="rbclaim"></div>
     <div id="rbqSel" class="sta-selbar rbq-selbar hide" role="region" aria-label="Ticked items" aria-live="polite"></div>
   </div><!-- /paneRbclaim -->
 
@@ -9865,7 +9883,10 @@
        (rbLoad: the backend's reimbInbound, else the uploaded shipment contents) and the same case records (reimbCases) as
        Overview and To Claim. The sample only with ?sample=1. Nothing here is sent to Amazon. -->
   <div id="paneReimbShip" class="hide sta-scope rb-scope">
-    <div class="card sta-barcard">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="reimbShip"></div>
+    <div id="rbshAsOf" class="rbsh-asof"></div>
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="rbshBrand" class="sta-brandsel" aria-label="Brand">
@@ -9892,7 +9913,6 @@
         <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
           <span id="rbshViews"></span></div>
       </div>
-      <div id="rbshAsOf" class="rbsh-asof"></div>
       <div id="rbshSampleNote" class="rb-banner rb-banner-rev hide" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
         <div><b>Sample data</b> — Amazon's shipment data isn't connected yet. The numbers are made up to show the page.</div></div>
       <div id="rbshMsg" class="sta-msg"></div>
@@ -9905,12 +9925,15 @@
       <div class="card sta-tcard" id="rbshCard">
         <div class="sta-thead">
           <div class="tt"><b><span id="rbshTitle">Shipments</span> <span class="rb-count" id="rbshN"></span></b><small id="rbshSub"></small></div>
+          <span id="rbshCols" class="pk-colhost"></span>
         </div>
         <div id="rbshBody"><div class="sta-wrap"><table id="rbshTable" class="xl"></table></div></div>
         <div id="rbshFoot" class="sta-more"></div>
       </div>
     </div>
     <!-- The case drawer: one shipment (one of its cases when split), filled by rbshDrDraw. -->
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="reimbShip"></div>
     <div id="rbshDrawer" class="rbsh-drawer hide" role="dialog" aria-modal="true" aria-labelledby="rbshDrTitle">
       <div class="rbsh-shade" data-rbshshade="1"></div>
       <aside class="rbsh-panel">
@@ -16247,9 +16270,10 @@ function pkLayoutPaint(root) {
   return n;
 }
 
-/* The data line: srcs = [{ name, at (ms, ISO or ''), txt (the time as the page words it; else the kit's), note, bad }]. One
- * line: each source, its time and a dot — green, red when over 24 h old (or bad: could not be read), grey when not read —
- * and Details with every note. o: { label ('Data'), now (ms), more (HTML: the page's longer lines, under Details) }. */
+/* The data line: srcs = [{ name, at (ms, ISO or ''), txt (the time as the page words it; else the kit's), note, bad, oldH (its
+ * own age limit in hours: a report uploaded weekly; else 24), none (not connected: grey) }]. One line: each source, its time
+ * and a dot — green, red when over its age limit (or bad: could not be read), grey when not read or not connected — and
+ * Details with every note. o: { label ('Data'), now (ms), more (HTML: the page's longer lines, under Details) }. */
 const PK_OLD_H = 24;
 function pkAgeH(at, now) {
   const t = typeof at === 'number' ? at : Date.parse(at || '');
@@ -16263,9 +16287,11 @@ function pkWhen(at) {
 }
 function pkDataLine(srcs, o) {
   o = o || {};
+  const ageTxt = n => (n >= 48 && n % 24 === 0 ? `${n / 24} days` : `${n} h`);
   const list = (srcs || []).filter(Boolean).map(s => {
-    const h = pkAgeH(s.at, o.now), old = !!s.bad || (h != null && h > PK_OLD_H), none = !s.bad && h == null && !s.txt;
-    const st = s.bad ? 'could not be read' : old ? `over ${PK_OLD_H} h old` : none ? 'not read yet' : 'up to date';
+    const lim = s.oldH > 0 ? s.oldH : PK_OLD_H;
+    const h = pkAgeH(s.at, o.now), old = !!s.bad || (!s.none && h != null && h > lim), none = !s.bad && (!!s.none || (h == null && !s.txt));
+    const st = s.bad ? 'could not be read' : old ? `over ${ageTxt(lim)} old` : none ? (s.txt || 'not read yet') : 'up to date';
     return { s, old, none, st, when: s.txt || pkWhen(s.at) || (s.bad ? 'could not be read' : 'not read yet') };
   });
   const one = list.map(x => `<span class="pk-dsrc${x.old ? ' is-old' : x.none ? ' is-none' : ''}" title="${pkEsc(x.s.name + ': ' + x.st)}">`
@@ -16274,7 +16300,7 @@ function pkDataLine(srcs, o) {
   const more = (notes ? `<ul>${notes}</ul>` : '') + (o.more || '');
   const nOld = list.filter(x => x.old).length;
   return `<div class="pk-dline${nOld ? ' has-old' : ''}" role="status"><span class="pk-dl-h">${pkEsc(o.label || 'Data')}</span>${one || '<span class="pk-dsrc is-none">nothing read yet</span>'}`
-    + (nOld ? `<span class="pk-dl-old">${nOld} over ${PK_OLD_H} h old</span>` : '')
+    + (nOld ? `<span class="pk-dl-old">${list.some(x => x.old && x.s.oldH > 0 && x.s.oldH !== PK_OLD_H) ? `${nOld} out of date` : `${nOld} over ${PK_OLD_H} h old`}</span>` : '')
     + (more ? `<details class="pk-dl-more"><summary>Details</summary><div class="pk-dl-body">${more}</div></details>` : '') + '</div>';
 }
 
@@ -19005,6 +19031,7 @@ function rbDrawBar() {
     : RBD.source === 'none' ? 'No Amazon data yet'
       : `Amazon data up to ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
+  rbDataLine('rbDataLine', RBS.brand);   // Stage 6: the data line
   $('rbUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
   rbDemoBtn('rbDemoBtn');
 }
@@ -19160,7 +19187,9 @@ function rbDrawWeek(items) {
   $('rbWeekSub').textContent = 'Claim now first, the fewest days left first, then the biggest. Wait rows open once Amazon has finished counting.'
     + (RBS.arch ? ' Archived rows are shown at the end.' : '');
   // --- the table ---
-  const shown = RBS.all ? rows : rows.slice(0, RB_SHOWN);
+  // Stage 6: Show all past 500 rows: pages of 500 (the page kit's), back to the first when a choice changes.
+  const PG = rbPg(RBS, JSON.stringify([RBS.brand, RBS.period, RBS.from, RBS.to, RBS.type, RBS.focus, RBS.expired, RBS.arch, RBS.par, rows.length]), rows.length, RBS.all);
+  const shown = PG.on ? rows.slice(PG.from, PG.to) : RBS.all ? rows : rows.slice(0, RB_SHOWN);
   const action = it => {
     const more = it.status === 'archived' ? '' : `<details class="rb-more"><summary title="More" aria-label="More for ${rbEsc(it.itemKey)}">⋯</summary><div class="rb-menu" role="menu"><button type="button" role="menuitem" class="ghost" data-rbarch="${rbEsc(it.key)}">Archive…</button></div></details>`;
     if (it.status === 'archived') return `<div class="rb-why is-bad">${rbEsc(it.block)}</div><button type="button" class="sta-btn dim" data-rbrestore="${rbEsc(it.key)}">Restore</button>`;
@@ -19194,8 +19223,9 @@ function rbDrawWeek(items) {
     + `<th title="Days to the deadline (not confirmed yet: check it in Seller Central). Red 7 or fewer, orange 8–14, yellow 15–30">Days left</th><th title="Claim now, Wait (Amazon still counting), Expired or Archived">Status</th><th>Action</th></tr></thead>`
     + `<tbody>${body}${empty}</tbody>`;
   $('rbFoot').innerHTML = rows.length > RB_SHOWN
-    ? `<span>${RBS.all ? `All ${staInt(rows.length)} rows` : `${RB_SHOWN} of ${staInt(rows.length)} rows`}</span><button type="button" class="ghost" data-rball="1">${RBS.all ? 'Show the first ' + RB_SHOWN : `Show all (${staInt(rows.length)})`}</button>`
+    ? `${PG.on ? pkPager(rows.length, PG.page, 'rows') : `<span>${RBS.all ? `All ${staInt(rows.length)} rows` : `Showing ${RB_SHOWN} of ${staInt(rows.length)} rows`}</span>`}<button type="button" class="ghost" data-rball="1">${RBS.all ? 'Show the first ' + RB_SHOWN : `Show all (${staInt(rows.length)})`}</button>`
     : rows.length ? `<span>${staInt(rows.length)} row${rows.length === 1 ? '' : 's'}</span>` : '';
+  if (typeof pkTableKit === 'function') pkTableKit('rbTable', { page: 'reimb', act: ['Item', 'Action'], picker: 'rbCols' });   // Stage 6: the table's frame
 }
 
 /* ---------- the chart: payouts by month ---------- */
@@ -19294,6 +19324,7 @@ function rbDrawLost(today) {
     + '</tbody>';
   $('rbLostSub').textContent = 'The last 12 months, from the inventory ledger and the payouts · the top 10 by value'
     + (RBD.costNote ? ` · ${RBD.costNote}: units only` : RBD.sample ? '' : ' · values at Profit & Margin\'s landed cost (≈)');
+  if (typeof pkTableKit === 'function') pkTableKit('rbLost', { page: 'reimb-lost' });   // Stage 6: the frame (a top 10: no picker)
 }
 
 /* ---------- "Connect Amazon's data": nothing read yet ---------- */
@@ -19665,6 +19696,58 @@ function rbCsv() {
   URL.revokeObjectURL(a.href);
 }
 
+/* ---------- Stage 6 (one page layout): the data line and pages of 500, shared by the three Reimbursement pages ---------- */
+// The data line (the page kit's): each Amazon report, the last day it covers and how it came — read by the backend (red past
+// 24 h from that read), uploaded (the shipment contents and the ledger red past RBSH_OLD days, as Shipments' bar; the payouts
+// not flagged) or not connected (grey). Demo data: one source. The brand picked.
+function rbDataLine(id, brand) {
+  const el = typeof $ === 'function' ? $(id) : null;
+  if (!el || typeof pkDataLine !== 'function') return;
+  if (!RBD) { el.innerHTML = ''; return; }
+  if (RBD.sample) {
+    el.innerHTML = pkDataLine([{ name: 'Demo data', txt: 'as of ' + rbDate(rbDay(RBD.asOf)), note: 'made-up shipments, ledger and payouts to try the pages: no real Amazon data' }]);
+    return;
+  }
+  const inB = x => !brand || brand === 'ALL' || x.brand === brand, H = RBD.have || {}, F = RBD.from || {};
+  const newest = l => l.filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || '';
+  const up = k => Object.values((typeof RBX !== 'undefined' && RBX.uploads) || {}).filter(u => u.report === k && inB(u)).map(u => u.uploadedAt).filter(Boolean).sort().pop() || '';
+  const days = typeof RBSH_OLD !== 'undefined' ? RBSH_OLD : 7;
+  const src = (name, k, list, flag) => {
+    if (!H[k]) return { name, none: true, txt: 'not connected', note: 'not read by the backend and not uploaded: "Upload Amazon reports"' };
+    const last = newest(list), to = last ? 'to ' + rbDate(rbDay(last)) : 'no rows';
+    if (/^backend/.test(F[k] || '')) {
+      const at = String(F[k]).slice(7).trim();
+      return { name, at, txt: `${to} · read ${pkWhen(at) || '—'}`, note: 'read by the backend' };
+    }
+    const at = up(k);
+    const txt = `${to} · uploaded${at ? ' ' + rbDate(rbDay(at)) : ''}`;
+    return flag ? { name, at: at || last, oldH: 24 * days, txt, note: `uploaded by hand: red when over ${days} days old` }
+      : { name, txt, note: 'uploaded by hand: its age is not flagged' };
+  };
+  el.innerHTML = pkDataLine([
+    src('Shipment contents', 'inbound', (RBD.inbound || []).filter(inB).map(s => s.lastRecvAt || s.closedAt || s.createdAt), true),
+    src('Inventory Ledger', 'ledger', (RBD.ledger || []).filter(inB).map(l => l.date), true),
+    src('Reimbursements report', 'payouts', (RBD.payouts || []).filter(inB).map(p => p.date), false),
+  ]);
+}
+// Pages of 500 (the page kit's) for a list past 500 rows when on (Show all, or "Show more" up to 500): st.pgs = { key, pg },
+// back to the first page when the key (the choices, the sort, the count) changes. Without the kit (a test) nothing is paged.
+const rbPgCap = () => (typeof pkPage === 'function' && typeof PK_PAGE_ROWS !== 'undefined' ? PK_PAGE_ROWS : Infinity);
+function rbPg(st, key, n, on) {
+  if (!on || !(n > rbPgCap())) { st.pgs = null; return { on: false }; }
+  if (!st.pgs || st.pgs.key !== key) st.pgs = { key, pg: 0 };
+  const P = pkPage(n, st.pgs.pg);
+  st.pgs.pg = P.page;
+  return P;
+}
+// A page button in a list's foot: that page, redrawn.
+function rbPgClick(e, st, redraw) {
+  const b = e.target && e.target.closest ? e.target.closest('[data-pkpg]') : null;
+  if (!b) return false;
+  if (!b.disabled && st.pgs) { st.pgs.pg = +b.dataset.pkpg; redraw(); }
+  return true;
+}
+
 /* ---------- Download Excel (3 Dec 2026): the page kit's workbook (pkExport), shared by the three Reimbursement pages ---------- */
 // Exports only read: every figure is the page's own (rbItems, rbOverview, rbChart, rbMostLost), money rounded to the cent.
 const rbXlC = v => (v == null || v === '' || !isFinite(v) ? null : Math.round(Number(v) * 100) / 100);
@@ -19839,7 +19922,7 @@ $('rbChips').addEventListener('change', e => { const s = e.target.closest('[data
 $('rbArch').addEventListener('change', () => { RBS.arch = $('rbArch').checked; rbRedraw(); });
 // "Download Excel" (index.html: data-pkxl="reimb", beside Export): the page kit runs rbXlSpec when it is clicked.
 if (typeof pkExportReg === 'function') pkExportReg('reimb', rbXlSpec);
-$('rbFoot').addEventListener('click', e => { if (e.target.closest('[data-rball]')) { RBS.all = !RBS.all; rbRedraw(); } });
+$('rbFoot').addEventListener('click', e => { if (rbPgClick(e, RBS, rbRedraw)) return; if (e.target.closest('[data-rball]')) { RBS.all = !RBS.all; rbRedraw(); } });
 $('rbWeekGo').addEventListener('click', e => { if (e.target.closest('[data-rbgo]') && typeof rbqGo === 'function') rbqGo({ brand: RBS.brand, focus: '', type: RBS.type, par: RBS.par }); });
 $('rbTable').addEventListener('click', e => {
   const o = e.target.closest('[data-rbopen]'), a = e.target.closest('[data-rbarch]'), r = e.target.closest('[data-rbrestore]');
@@ -20117,6 +20200,7 @@ function rbqDrawBar() {
     : RBD.source === 'none' ? 'No Amazon data yet'
       : `Amazon data as of ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbqSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
+  if (typeof rbDataLine === 'function') rbDataLine('rbqDataLine', RBQ.brand);   // Stage 6: the data line
   $('rbqUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
   rbDemoBtn('rbqDemoBtn');
 }
@@ -20322,7 +20406,9 @@ function rbqEmptyHtml(items) {
 }
 function rbqDrawTable(items) {
   const rows = rbqRows(items);
-  const shown = rows.slice(0, RBQ.shown);
+  // Stage 6: past 500 rows "Show more" gives way to pages of 500 (the page kit's); a new choice starts again at 50.
+  const cap = rbPgCap(), PG = rbPg(RBQ, JSON.stringify([RBQ.type, rows.length]), rows.length, RBQ.shown >= cap);
+  const shown = PG.on ? rows.slice(PG.from, PG.to) : rows.slice(0, Math.min(RBQ.shown, cap));
   const cols = { inbound: 11, lost: 11, damaged: 11, reversal: 8 }[RBQ.type];
   $('rbqTitle').textContent = RBQ_TITLE[RBQ.type];
   $('rbqN').textContent = staInt(rows.length);
@@ -20332,9 +20418,11 @@ function rbqDrawTable(items) {
     + rbParSel('data-rbqpar="1"', rbParSet(rbqMine(items)), RBQ.par);
   $('rbqTable').innerHTML = `<thead><tr>${rbqHead(RBQ.type)}</tr></thead><tbody>`
     + (shown.map(rbqRow).join('') || `<tr><td colspan="${cols}" class="rb-empty">${rbqEmptyHtml(items)}</td></tr>`) + '</tbody>';
-  $('rbqFoot').innerHTML = rows.length > shown.length
-    ? `<span>${staInt(shown.length)} of ${staInt(rows.length)} rows</span><button type="button" class="ghost" data-rbqmore="1">Show more (${staInt(Math.min(RBQ_STEP, rows.length - shown.length))})</button>`
+  $('rbqFoot').innerHTML = PG.on ? pkPager(rows.length, PG.page, 'rows') : rows.length > shown.length
+    ? `<span>Showing ${staInt(shown.length)} of ${staInt(rows.length)} rows</span><button type="button" class="ghost" data-rbqmore="1">Show more (${staInt(Math.min(RBQ_STEP, Math.min(rows.length, cap) - shown.length))})</button>`
     : rows.length ? `<span>${staInt(rows.length)} row${rows.length === 1 ? '' : 's'}</span>` : '';
+  // the frame: the tick first, the shipment or the product pinned after it, Action on the right; columns kept per type
+  if (typeof pkTableKit === 'function') pkTableKit('rbqTable', { page: 'rbclaim-' + RBQ.type, act: ['Shipment', 'Product', 'Action'], picker: 'rbqCols' });
 }
 
 /* ---------- ticking items into one case ---------- */
@@ -20547,7 +20635,7 @@ $('rbqTable').addEventListener('change', e => { const b = e.target.closest('[dat
 $('rbqTable').addEventListener('toggle', e => {
   if (e.target.tagName === 'DETAILS' && e.target.open) $('rbqTable').querySelectorAll('details.rb-more[open]').forEach(d => { if (d !== e.target) d.open = false; });
 }, true);
-$('rbqFoot').addEventListener('click', e => { if (e.target.closest('[data-rbqmore]')) { RBQ.shown += RBQ_STEP; rbCard('rbqBody', () => rbqDrawTable(RBQ_ITEMS)); } });
+$('rbqFoot').addEventListener('click', e => { if (rbPgClick(e, RBQ, () => rbCard('rbqBody', () => rbqDrawTable(RBQ_ITEMS)))) return; if (e.target.closest('[data-rbqmore]')) { RBQ.shown += RBQ_STEP; rbCard('rbqBody', () => rbqDrawTable(RBQ_ITEMS)); } });
 $('rbqSel').addEventListener('click', e => {
   if (e.target.closest('[data-rbqclear]')) { RBQ.sel = []; RBQ.why = ''; rbqRedraw(); return; }
   if (e.target.closest('[data-rbqmake]')) { const why = rbOpen(RBQ.sel); RBQ.why = why ? `Not one case: ${why}.` : ''; rbqDrawSel(); }
@@ -21011,17 +21099,17 @@ function rbshDrawBar() {
 // its last day and where it came from; red when the shipment contents were uploaded, or the ledger ends, over RBSH_OLD days ago.
 function rbshAsOfHtml() {
   if (!RBD) return '';
-  if (RBD.sample) return `<div class="ads-asof" role="status"><span class="ads-asof-h">Data as of</span><span class="ads-asof-i"><b>Sample data</b> ${adsEsc(tDayTxt(rbIso(rbDay(RBD.asOf))))}</span></div>`;
+  if (RBD.sample) return `<div class="ads-asof" role="status"><span class="ads-asof-h">Data as of</span><span class="ads-asof-i"><i class="pk-dot" aria-hidden="true"></i><b>Sample data</b> ${adsEsc(tDayTxt(rbIso(rbDay(RBD.asOf))))}</span></div>`;
   const t0 = rbToday(), inB = x => RBSH.brand === 'ALL' || x.brand === RBSH.brand;
   const newest = l => l.filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || '';
   const up = k => Object.values(RBX.uploads).filter(u => u.report === k && inB(u)).map(u => u.uploadedAt).filter(Boolean).sort().pop();
   const from = k => (/^backend/.test(RBD.from[k] || '') ? 'backend' : RBD.from[k] ? 'uploaded' : '');
   const late = [];
   const part = (lab, k, day, at, lateIf) => {
-    if (!RBD.have[k]) return `<span class="ads-asof-i"><b>${lab}</b> <em class="sta-dash">not connected</em></span>`;
+    if (!RBD.have[k]) return `<span class="ads-asof-i is-none"><i class="pk-dot" aria-hidden="true"></i><b>${lab}</b> <em class="sta-dash">not connected</em></span>`;
     const old = lateIf && ((at && (t0 - rbDay(at)) / RB_DAY > RBSH_OLD) || (!at && day && (t0 - rbDay(day)) / RB_DAY > RBSH_OLD));
     if (old) late.push(lab);
-    return `<span class="ads-asof-i${old ? ' is-late' : ''}"><b>${lab}</b> to <em${old ? ' class="ads-asof-old"' : ''}>${day ? adsEsc(tDayTxt(day)) : '—'}</em>`
+    return `<span class="ads-asof-i${old ? ' is-late' : ''}"><i class="pk-dot" aria-hidden="true"></i><b>${lab}</b> to <em${old ? ' class="ads-asof-old"' : ''}>${day ? adsEsc(tDayTxt(day)) : '—'}</em>`
       + `${from(k) ? ` · ${from(k)}${at ? ' ' + adsEsc(tDayTxt(rbIso(rbDay(at)))) : ''}` : ''}</span>`;
   };
   const ships = (RBD.inbound || []).filter(inB);
@@ -21188,7 +21276,8 @@ function rbshDrawTable(M) {
     $('rbshTitle').textContent = 'Missing units to claim';
     $('rbshN').textContent = staInt(list.length);
     $('rbshSub').textContent = 'Received < shipped, Amazon done counting, the window open, not reimbursed, in no case. The soonest deadline first, then the biggest.';
-    const shown = list.slice(0, RBSH.shown);
+    const cap = rbPgCap(), PG = rbPg(RBSH, JSON.stringify(['find', list.length]), list.length, RBSH.shown >= cap);
+    const shown = PG.on ? list.slice(PG.from, PG.to) : list.slice(0, Math.min(RBSH.shown, cap));
     $('rbshTable').innerHTML = '<thead><tr><th>Shipment</th><th>SKU</th><th>ASIN · FNSKU</th><th class="num">Shipped</th><th class="num">Received</th><th class="num">Found later</th>'
       + '<th class="num">Already reimbursed</th><th class="num">Claimable</th><th class="num">Value</th><th>Deadline</th><th><span class="rbq-sr">Action</span></th></tr></thead><tbody>'
       + (shown.map(({ sh, x }) => `<tr class="rb-row rbsh-row" data-rbshrow="${rbEsc(sh.key)}"><td class="rb-item"><div class="sta-term">${rbEsc(sh.id)}${RBSH.brand === 'ALL' ? ' ' + staBadge(RB_BRANDS[sh.brand], 'brand-' + sh.brand) : ''}</div><small class="sta-s">${rbEsc(sh.name)}</small></td>`
@@ -21198,18 +21287,24 @@ function rbshDrawTable(M) {
         + `<td class="num">${rbValHtml(x.value, x.approx, x.per == null ? x.claimable : 0, x.basis === 'amazon')}</td><td>${rbshDeadlineHtml(sh)}</td>`
         + `<td class="rb-actcell"><button type="button" class="sta-btn sm" data-rbshcase="${rbEsc(sh.key)}">Case</button></td></tr>`).join('')
         || '<tr><td colspan="11" class="rb-empty">Nothing to claim with these choices.</td></tr>') + '</tbody>';
-    $('rbshFoot').innerHTML = list.length > shown.length ? `<span>${staInt(shown.length)} of ${staInt(list.length)} rows</span><button type="button" class="ghost" data-rbshmore="1">Show more</button>` : '';
+    $('rbshFoot').innerHTML = PG.on ? pkPager(list.length, PG.page, 'rows')
+      : list.length > shown.length ? `<span>Showing ${staInt(shown.length)} of ${staInt(list.length)} rows</span><button type="button" class="ghost" data-rbshmore="1">Show more</button>` : '';
+    if (typeof pkTableKit === 'function') pkTableKit('rbshTable', { page: 'rbship-find', act: ['Action'], picker: 'rbshCols' });   // Stage 6: the frame
     return;
   }
-  const list = rbshSort(rows, RBSH.sort), shown = list.slice(0, RBSH.shown);
+  const list = rbshSort(rows, RBSH.sort), cap = rbPgCap();
+  const PG = rbPg(RBSH, JSON.stringify([RBSH.sort, list.length]), list.length, RBSH.shown >= cap);
+  const shown = PG.on ? list.slice(PG.from, PG.to) : list.slice(0, Math.min(RBSH.shown, cap));
   $('rbshTitle').textContent = 'Shipments';
   $('rbshN').textContent = staInt(list.length);
   $('rbshSub').textContent = 'One row per shipment; ▸ shows its SKUs, a click opens its case. Sort by any column (empty values last).';
   $('rbshTable').innerHTML = `<thead><tr>${rbshHeadHtml()}</tr></thead><tbody>`
     + (shown.map(rbshRowHtml).join('') || `<tr><td colspan="13" class="rb-empty">${RBSH.q || RBSH.st.length || RBSH.par ? 'Nothing here with these choices.' : `No shipments created in the last ${RBSH.period} months.`}</td></tr>`) + '</tbody>';
-  $('rbshFoot').innerHTML = list.length > shown.length
-    ? `<span>${staInt(shown.length)} of ${staInt(list.length)} shipments</span><button type="button" class="ghost" data-rbshmore="1">Show more (${staInt(Math.min(RBSH_STEP, list.length - shown.length))})</button>`
+  $('rbshFoot').innerHTML = PG.on ? pkPager(list.length, PG.page, 'shipments') : list.length > shown.length
+    ? `<span>Showing ${staInt(shown.length)} of ${staInt(list.length)} shipments</span><button type="button" class="ghost" data-rbshmore="1">Show more (${staInt(Math.min(RBSH_STEP, Math.min(list.length, cap) - shown.length))})</button>`
     : list.length ? `<span>${rbshPl(list.length, 'shipment')}</span>` : '';
+  // the frame: Open (▸) first, Shipment pinned after it, Action on the right
+  if (typeof pkTableKit === 'function') pkTableKit('rbshTable', { page: 'rbship', act: ['Shipment', 'Action'], picker: 'rbshCols' });
 }
 
 /* ---------- the case drawer ---------- */
@@ -21692,7 +21787,7 @@ $('rbshTable').addEventListener('click', e => {
   const r = e.target.closest('[data-rbshrow]');
   if (r && !e.target.closest('button, a, input, select, label, .rbq-sub')) rbshDrOpen(r.dataset.rbshrow);
 });
-$('rbshFoot').addEventListener('click', e => { if (e.target.closest('[data-rbshmore]')) { RBSH.shown += RBSH_STEP; rbCard('rbshBody', () => rbshDrawTable(RBSH_M)); } });
+$('rbshFoot').addEventListener('click', e => { if (rbPgClick(e, RBSH, () => rbCard('rbshBody', () => rbshDrawTable(RBSH_M)))) return; if (e.target.closest('[data-rbshmore]')) { RBSH.shown += RBSH_STEP; rbCard('rbshBody', () => rbshDrawTable(RBSH_M)); } });
 $('rbshMsg').addEventListener('click', e => { if (e.target.closest('[data-rbshretry]')) { RB_ERR = ''; ensureReimbShip(); } });
 $('rbshConnect').addEventListener('click', e => { if (e.target.closest('[data-rbshup]')) rbUpOpen(RBSH.brand, ['inbound', 'ledger', 'payouts']); });
 $('rbshUpBtn').addEventListener('click', () => rbUpOpen(RBSH.brand, ['inbound', 'ledger', 'payouts']));

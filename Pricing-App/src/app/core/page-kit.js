@@ -1276,9 +1276,10 @@ function pkLayoutPaint(root) {
   return n;
 }
 
-/* The data line: srcs = [{ name, at (ms, ISO or ''), txt (the time as the page words it; else the kit's), note, bad }]. One
- * line: each source, its time and a dot — green, red when over 24 h old (or bad: could not be read), grey when not read —
- * and Details with every note. o: { label ('Data'), now (ms), more (HTML: the page's longer lines, under Details) }. */
+/* The data line: srcs = [{ name, at (ms, ISO or ''), txt (the time as the page words it; else the kit's), note, bad, oldH (its
+ * own age limit in hours: a report uploaded weekly; else 24), none (not connected: grey) }]. One line: each source, its time
+ * and a dot — green, red when over its age limit (or bad: could not be read), grey when not read or not connected — and
+ * Details with every note. o: { label ('Data'), now (ms), more (HTML: the page's longer lines, under Details) }. */
 const PK_OLD_H = 24;
 function pkAgeH(at, now) {
   const t = typeof at === 'number' ? at : Date.parse(at || '');
@@ -1292,9 +1293,11 @@ function pkWhen(at) {
 }
 function pkDataLine(srcs, o) {
   o = o || {};
+  const ageTxt = n => (n >= 48 && n % 24 === 0 ? `${n / 24} days` : `${n} h`);
   const list = (srcs || []).filter(Boolean).map(s => {
-    const h = pkAgeH(s.at, o.now), old = !!s.bad || (h != null && h > PK_OLD_H), none = !s.bad && h == null && !s.txt;
-    const st = s.bad ? 'could not be read' : old ? `over ${PK_OLD_H} h old` : none ? 'not read yet' : 'up to date';
+    const lim = s.oldH > 0 ? s.oldH : PK_OLD_H;
+    const h = pkAgeH(s.at, o.now), old = !!s.bad || (!s.none && h != null && h > lim), none = !s.bad && (!!s.none || (h == null && !s.txt));
+    const st = s.bad ? 'could not be read' : old ? `over ${ageTxt(lim)} old` : none ? (s.txt || 'not read yet') : 'up to date';
     return { s, old, none, st, when: s.txt || pkWhen(s.at) || (s.bad ? 'could not be read' : 'not read yet') };
   });
   const one = list.map(x => `<span class="pk-dsrc${x.old ? ' is-old' : x.none ? ' is-none' : ''}" title="${pkEsc(x.s.name + ': ' + x.st)}">`
@@ -1303,7 +1306,7 @@ function pkDataLine(srcs, o) {
   const more = (notes ? `<ul>${notes}</ul>` : '') + (o.more || '');
   const nOld = list.filter(x => x.old).length;
   return `<div class="pk-dline${nOld ? ' has-old' : ''}" role="status"><span class="pk-dl-h">${pkEsc(o.label || 'Data')}</span>${one || '<span class="pk-dsrc is-none">nothing read yet</span>'}`
-    + (nOld ? `<span class="pk-dl-old">${nOld} over ${PK_OLD_H} h old</span>` : '')
+    + (nOld ? `<span class="pk-dl-old">${list.some(x => x.old && x.s.oldH > 0 && x.s.oldH !== PK_OLD_H) ? `${nOld} out of date` : `${nOld} over ${PK_OLD_H} h old`}</span>` : '')
     + (more ? `<details class="pk-dl-more"><summary>Details</summary><div class="pk-dl-body">${more}</div></details>` : '') + '</div>';
 }
 
