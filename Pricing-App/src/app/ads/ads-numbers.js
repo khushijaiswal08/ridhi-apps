@@ -326,7 +326,8 @@ function adsAsOfHtml(brands, pick) {
     if (sl) late.push({ b, k: 'Sales', d: x.sales });
     if (al) late.push({ b, k: 'Ad', d: x.ads });
     const day = (d, l) => `<em${l ? ' class="ads-asof-old"' : ''}>${d ? adsEsc(tDayTxt(d)) : 'none'}</em>`;
-    return `<span class="ads-asof-i${sl || al ? ' is-late' : ''}"><b>${adsEsc(adsBrandName(b))}</b> sales to ${day(x.sales, sl)} · ads to ${day(x.ads, al)}</span>`;
+    // Stage 6: a dot per source, red when its data is late (core/page-kit.js's data line look).
+    return `<span class="ads-asof-i${sl || al ? ' is-late' : ''}"><i class="pk-dot" aria-hidden="true"></i><b>${adsEsc(adsBrandName(b))}</b> sales to ${day(x.sales, sl)} · ads to ${day(x.ads, al)}</span>`;
   }).join('');
   // "Sales data ends 23 Nov — the nightly job may be stuck": one line, the brand named only when the brands differ.
   const say = k => {

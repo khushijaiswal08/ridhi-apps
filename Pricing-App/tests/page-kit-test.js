@@ -397,6 +397,72 @@ function wellFormed(xml) {
     ok('ten at most per page: the eleventh is refused ("full"), the button disabled', K.run(`pkViewsOf('st').length`) === 10 && K.run(`pkViewSave('st', 'one more')`) === 'full' && /disabled title="Ten views saved: delete one first"/.test(K.run(`pkViewsHtml('st')`)));
     ok('no storage (private mode): nothing saved, nothing breaks', K.run(`(() => { const s = localStorage; localStorage = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } }; const r = [pkViewsOf('st').length, pkViewSave('st', 'x')]; localStorage = s; return r.join('|'); })()`) === '0|false');
   }
+  console.log('== Stage 6: one page layout — header, data line, tiles, cards, the table frame, footer ==');
+  {
+    const K = app();
+    K.run(`(() => { const m = new Map(); globalThis.localStorage = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })()`);
+    const pages = ['trends', 'ppcn', 'yoy', 'weekly', 'st', 'ngram', 'plc', 'daypart', 'invguard', 'deals', 'ppch', 'reimb', 'rbclaim', 'reimbShip'];
+    ok('fourteen pages, each with its title and the question it answers', JSON.stringify(K.run('Object.keys(PK_PAGES)')) === JSON.stringify(pages)
+      && K.run(`PK_PAGES.trends.q`) === 'Where is ad money being lost this week?' && K.run(`PK_PAGES.rbclaim.q`) === 'What can be claimed today, and what expires soon?'
+      && K.run(`PK_PAGES.weekly.q`) === 'How do ads and organic split by product?' && pages.every(p => K.run(`!!(PK_PAGES['${p}'].t && PK_PAGES['${p}'].q && PK_PAGES['${p}'].how)`)));
+    const h = K.run(`pkHeader('st')`);
+    ok('the header: the title, the question, How Sellora decides', /<h2 class="pk-title">Search Term Analysis<\/h2><p class="pk-q">Which search terms to negate, lower, pause, add or raise\?<\/p>/.test(h)
+      && /data-pkhow="st"[^>]*>How Sellora decides<\/button>/.test(h), h);
+    ok('…no header for a page the kit does not know', K.run(`pkHeader('nope')`) === '');
+    const f = K.run(`pkFooter('rbclaim')`), f0 = K.run(`pkFooter('ppch')`);
+    ok('the footer: what is coming (and what it waits for), How Sellora decides again', /<b>Coming<\/b><ul><li>Removals, Disposals and Returns: need Amazon&#39;s removal order, disposal and customer returns reports/.test(f)
+      && /data-pkhow="rbclaim"/.test(f) && /nothing on the way for this page/.test(f0), f);
+    // How Sellora decides: the page's own explainer when it has one; the kit's text in the pop-over when not.
+    let clicked = 0;
+    K.els.stLegendBtn = Object.assign(K.$('stLegendBtn'), { click() { clicked++; } });
+    ok('How Sellora decides on a page with its own explainer: that one opens', K.run(`pkHowOpen('st')`) === true && clicked === 1);
+    K.run(`pkHowOpen('ppch')`);
+    ok('…on a page with none: the kit\'s text, titled with the page', /What did we change|Every change made from Sellora/.test(K.els.pkWhyPop.innerHTML) && K.els.pkWhyT && /How Sellora decides · PPC History/.test(K.els.pkWhyT.textContent || ''), K.els.pkWhyPop.innerHTML.slice(0, 200));
+    // The data line.
+    const now = Date.parse('2026-12-04T12:00:00Z');
+    const dl = K.run(`pkDataLine([{ name: 'Stock', at: ${now - 3 * 3600e3}, txt: '4 Dec, 09:00' }, { name: 'Ad reports', at: ${now - 30 * 3600e3}, txt: '3 Dec, 06:00', note: 'the nightly job may be stuck' }, { name: 'Ledger', at: '' }], { now: ${now} })`);
+    ok('the data line: one line, each source with its time and a dot', /<span class="pk-dl-h">Data<\/span><span class="pk-dsrc" title="Stock: up to date"><i class="pk-dot" aria-hidden="true"><\/i>Stock <b>4 Dec, 09:00<\/b><\/span>/.test(dl), dl);
+    ok('…a source over 24 h old: red (is-old), counted ("1 over 24 h old"), its note under Details', /<span class="pk-dsrc is-old" title="Ad reports: over 24 h old">/.test(dl) && /1 over 24 h old/.test(dl)
+      && /<details class="pk-dl-more"><summary>Details<\/summary>[\s\S]*<b>Ad reports<\/b> 3 Dec, 06:00 — the nightly job may be stuck/.test(dl) && /pk-dline has-old/.test(dl));
+    ok('…a source not read yet: grey, "not read yet"', /<span class="pk-dsrc is-none" title="Ledger: not read yet"><i class="pk-dot" aria-hidden="true"><\/i>Ledger <b>not read yet<\/b>/.test(dl));
+    ok('…exactly 24 h: not old yet; a source that failed: red', !/is-old/.test(K.run(`pkDataLine([{ name: 'A', at: ${now - 24 * 3600e3}, txt: 'x' }], { now: ${now} })`))
+      && /pk-dsrc is-old/.test(K.run(`pkDataLine([{ name: 'A', bad: true }], { now: ${now} })`)));
+    // Tiles and cards.
+    const tl = K.run(`pkTiles([1, 2, 3, 4, 5, 6, 7].map(i => ({ label: 'T' + i, value: '$' + i, attr: 'data-box="b' + i + '"', tone: i === 1 ? 'loss' : 'info', on: i === 2 })))`);
+    ok('tiles: six at most, each a button with the page\'s own filter attribute; the one on pressed', (tl.match(/<button/g) || []).length === 6 && /pk-tiles pk-tiles-6/.test(tl)
+      && /class="pk-tile pk-loss" data-box="b1" aria-pressed="false"><span class="pk-tile-l">T1<\/span><b class="pk-tile-v">\$1<\/b>/.test(tl) && /pk-tile pk-info on" data-box="b2" aria-pressed="true"/.test(tl) && !/T7/.test(tl), tl.slice(0, 300));
+    ok('…no value: "—", never 0', /<b class="pk-tile-v">—<\/b>/.test(K.run(`pkTiles([{ label: 'X', value: null }])`)));
+    const cd = K.run(`pkCards([{ title: 'Pause 3 ads', sub: 'Ridhi', body: '<p>b</p>', acts: '<button>Do</button>', tone: 'loss' }])`);
+    ok('cards: head, body, actions; none: the empty state', /<article class="pk-card pk-loss"><header class="pk-card-h"><b>Pause 3 ads<\/b><small>Ridhi<\/small><\/header><div class="pk-card-b"><p>b<\/p><\/div><footer class="pk-card-a"><button>Do<\/button><\/footer><\/article>/.test(cd)
+      && /pk-state pk-empty/.test(K.run(`pkCards([], { empty: 'No cards' })`)));
+    // The table's frame.
+    const srt = K.run(`[5, null, 2, '', NaN, 9, '—'].sort((a, b) => pkSortCmp(a, b, 1)).map(String).join()`), srd = K.run(`[5, null, 2, '', NaN, 9].sort((a, b) => pkSortCmp(a, b, -1)).map(String).join()`);
+    ok('sort: empty values last going up and going down', /^2,5,9,/.test(srt) && /^9,5,2,/.test(srd) && srt.split(',').slice(3).every(v => ['null', '', 'NaN', '—'].includes(v)), srt + ' | ' + srd);
+    ok('…text sorts as people read it ("Item 2" before "Item 10")', K.run(`['Item 10', 'Item 2'].sort((a, b) => pkSortCmp(a, b, 1)).join()`) === 'Item 2,Item 10');
+    ok('"Showing 50 of 2,414"; all of them: "Showing all 38"', K.run(`pkShowing(50, 2414)`) === 'Showing 50 of 2,414' && K.run(`pkShowing(38, 38, 'rows')`) === 'Showing all 38 rows');
+    ok('500 rows or fewer: no pages (the page\'s own Show more)', K.run(`pkPage(500, 0).on`) === false && K.run(`pkPager(500, 0)`) === '');
+    const pg = K.run(`pkPage(2414, 2)`), pgr = K.run(`pkPager(2414, 2, 'search terms')`);
+    ok('past 500: pages of 500 (page 3 of 5 = rows 1,001–1,500)', pg.on && pg.pages === 5 && pg.from === 1000 && pg.to === 1500 && /Rows 1,001–1,500 of 2,414 search terms · 500 a page/.test(pgr)
+      && /data-pkpg="1"[^>]*>‹ Previous/.test(pgr) && /data-pkpg="2" aria-current="page">3<\/button>/.test(pgr) && /data-pkpg="3"[^>]*>Next ›/.test(pgr), pgr);
+    ok('…a page past the end is the last; the last page\'s Next is off', K.run(`pkPage(2414, 99).page`) === 4 && /data-pkpg="5" disabled>Next ›/.test(K.run(`pkPager(2414, 4)`)));
+    // The table kit: a table drawn by the page; the picker; the CSS that hides a column.
+    K.run(`(() => { const heads = ['Product', 'Spend', 'Sales', 'ACoS', 'Action'].map(t => ({ textContent: t, getAttribute: () => null }));
+      const row = { children: heads }; const t = $('xTable'); t.querySelector = s => (/thead/.test(s) ? row : null);
+      globalThis.__css = {}; document.getElementById = id => (__css[id] ? { set textContent(v) { __css[id] = v; } } : null); document.head = { appendChild(s) { __css[s.id] = s.textContent; } }; document.createElement = () => ({}); })()`);
+    let r = K.run(`pkTableKit('xTable', { page: 'xp', act: true, picker: 'xCols' })`);
+    ok('the frame: sticky header and first column (pk-tbl), the action column too (pk-tbl-act)', K.els.xTable.classList.contains('pk-tbl') && K.els.xTable.classList.contains('pk-tbl-act') && r.heads.length === 5);
+    const pick = K.els.xCols.innerHTML;
+    ok('the column picker: every column but the first and the action column, ticked', /data-pkcolh="Spend" checked/.test(pick) && /data-pkcolh="ACoS" checked/.test(pick) && !/data-pkcolh="Product"/.test(pick) && !/data-pkcolh="Action"/.test(pick), pick);
+    K.run(`pkColsSet('xp', ['Sales', 'Action', 'Product'])`);
+    r = K.run(`pkTableKit('xTable', { page: 'xp', act: true, picker: 'xCols' })`);
+    ok('…a column taken off: hidden by its place, kept in this browser; the action and first column never hidden', r.css === '#xTable tr>:nth-child(3){display:none}' && K.run(`JSON.parse(localStorage.getItem('sellora.cols.xp')).join()`) === 'Sales,Action,Product'
+      && /1 hidden/.test(K.els.xCols.innerHTML), r.css);
+    K.run(`pkColsSet('xp', [])`);
+    ok('…all shown again: no CSS', K.run(`pkTableKit('xTable', { page: 'xp', act: true }).css`) === '');
+    ok('no table on screen (a page not drawn yet): nothing done, no error', K.run(`pkTableKit('nope', { page: 'xp' })`) === null || K.run(`pkTableKit('nope', { page: 'xp' }).heads.length`) === 0);
+    const src = fs.readFileSync(path.join(APP, 'core', 'page-kit.js'), 'utf8');
+    ok('the kit wires How Sellora decides and the column ticks once (pkClick / pkChange)', /closest\('\[data-pkhow\]'\)/.test(src) && /closest\('\[data-pkcol\]'\)/.test(src) && /closest\('\[data-pkcolall\]'\)/.test(src));
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

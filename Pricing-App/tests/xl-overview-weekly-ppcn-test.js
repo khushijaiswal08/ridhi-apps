@@ -503,6 +503,59 @@ function yoySandbox(now) {
     X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; pxRender()`);
     const h = X.els.panePpcn.innerHTML, cards = (/<div class="px-bcards"[\s\S]*?<\/div><\/div><\/div>/.exec(h) || [''])[0];
     ok('Product Performance: the brand cards only show (no buttons): the brand is picked in the bar alone', /class="px-bcard px-bc-ro/.test(h) && !/<button[^>]*px-bcard/.test(h) && /aria-current="true"/.test(h), cards.slice(0, 300));
+  }  console.log('== Stage 6: one page layout — Overview, Product Performance, Live vs Last Year, PPC & Organic ==');
+  {
+    // The order of each pane's blocks in index.html: Header · Data line · Controls · … · Footer.
+    const page = fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const kids = pane => {
+      const at = page.indexOf(`id="${pane}"`), re = /<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>/g;
+      re.lastIndex = page.lastIndexOf('<', at);
+      const out = []; let depth = 0, m;
+      while ((m = re.exec(page))) {
+        const t = m[2].toLowerCase();
+        if (['input', 'br', 'img', 'hr'].includes(t) || m[4]) continue;
+        if (m[1]) { depth--; if (depth === 0) break; continue; }
+        if (depth === 1) out.push(((/\bid="([^"]+)"/.exec(m[3]) || [])[1] ? '#' + /\bid="([^"]+)"/.exec(m[3])[1] : '') + ((/\bclass="([^"]+)"/.exec(m[3]) || [])[1] ? '.' + /\bclass="([^"]+)"/.exec(m[3])[1].split(/\s+/).join('.') : '')
+          + ((/data-pk(head|foot)="([^"]+)"/.exec(m[3]) || [])[0] ? '[' + /data-pk(head|foot)="([^"]+)"/.exec(m[3])[0] + ']' : ''));
+        depth++;
+      }
+      return out;
+    };
+    const T = kids('paneTrends'), Y = kids('paneYoy'), W = kids('paneWeekly');
+    ok('Overview: Header · Data line · Controls (sticky) · tiles · suggestions · charts · the table · Footer', /data-pkhead="trends"/.test(T[0]) && T[1] === '#tAsOf.ads-asofs' && /pk-controls/.test(T[2])
+      && T.indexOf('#tKpis.kpis') < T.indexOf('#tHealth.card.adh.hide') && T.indexOf('#tHealth.card.adh.hide') < T.indexOf('#tCharts.adx-charts.hide') && T.indexOf('#tCharts.adx-charts.hide') < T.indexOf('#tPerf.card.adx-fold')
+      && /data-pkfoot="trends"/.test(T[T.length - 1]), T.join(' '));
+    ok('Live vs Last Year: Header · Data line · Controls (the bar, sticky) · the sections · Footer', /data-pkhead="yoy"/.test(Y[0]) && Y[1] === '#yoyDataLine' && /pk-controls/.test(Y[2]) && Y.some(x => /data-pkfoot="yoy"/.test(x)), Y.join(' '));
+    ok('PPC & Organic: Header · Data line · Controls (the mode row joined the bar) · tiles · warnings and alerts · the tables · the log · Footer', /data-pkhead="weekly"/.test(W[0]) && W[1] === '#wAsOf.ads-asofs' && /pk-controls/.test(W[2]) && W[3] === '#wKpis.kpis'
+      && W.indexOf('#wCheckBanner.card.hide') > 3 && W.indexOf('#wUnassigned.card.hide') < W.indexOf('#wGridCard.card.xlwrap') && /data-pkfoot="weekly"/.test(W[W.length - 1])
+      && /id="wModeGrid"/.test(page.slice(page.indexOf('class="card pk-controls"', page.indexOf('id="paneWeekly"')), page.indexOf('id="wKpis"'))), W.join(' '));
+    const al = page.indexOf('id="wAlerts"'), gc = page.indexOf('id="wGridCard"');
+    ok('…the Alerts (what moved against you) above the week table: Do this first', al > 0 && al < gc);
+    ok('…every id kept (wScope, wMsg, wModeGrid, wModeRange, wFrom, wTo, wRangeNote, wCheckBanner, wUnassigned, wAlerts, wLog)', ['wScope', 'wMsg', 'wModeGrid', 'wModeRange', 'wFrom', 'wTo', 'wRangeNote', 'wCheckBanner', 'wUnassigned', 'wAlerts', 'wLog'].every(id => (page.match(new RegExp(`id="${id}"`, 'g')) || []).length === 1));
+  }
+  {
+    const X = ads({ vals: { wBrand: 'ALL', wView: 'asin', wMetric: 'sales', wWeeks: '13', wFilter: '' } });
+    catalog(X);
+    X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; pxRender()`);
+    const h = X.els.panePpcn.innerHTML;
+    ok('Product Performance: the header first (title, its question, How Sellora decides)', /^<div class="px-main"><div class="pk-head"><div class="pk-hdr">[\s\S]*Product Performance<\/h2><p class="pk-q">Which products are weak or growing\?<\/p>[\s\S]*data-pkhow="ppcn"/.test(h), h.slice(0, 300));
+    const ia = h.indexOf('id="pxAsOf"'), it = h.indexOf('px-toolbar'), ie = h.indexOf('<section class="px-end"'), itb = h.lastIndexOf('<div class="px-card px-flush">'), ift = h.indexOf('<div class="pk-foot">');
+    ok('…then the data line, the controls, …, Trends & what moved (analysis) above the table, the footer last', ia > 0 && ia < it && (ie < 0 || ie < itb) && itb > it && ift > itb, [ia, it, ie, itb, ift].join());
+    const W = ads({ vals: { wBrand: 'SP', wView: 'asin', wMetric: 'sales', wWeeks: '13', wFilter: '' } });
+    catalog(W);
+    W.run('renderWeekly()');
+    ok('PPC & Organic: its data line is the Ads pages\' "Data as of" bar, for the brand picked', /class="ads-asof/.test(W.els.wAsOf.innerHTML) && (W.run(`ADS_ASOF.bars.get('wAsOf').brands`) || []).join() === 'SP');
+    ok('the shared bar: a dot per source (red when late)', /<span class="ads-asof-i[^"]*"><i class="pk-dot" aria-hidden="true"><\/i><b>/.test(fs.readFileSync(path.join(APP, 'ads', 'ads-numbers.js'), 'utf8').replace(/\$\{[^}]*\}/g, '')) || /ads-asof-i\$\{sl \|\| al \? ' is-late' : ''\}"><i class="pk-dot" aria-hidden="true"><\/i>/.test(fs.readFileSync(path.join(APP, 'ads', 'ads-numbers.js'), 'utf8')));
+  }
+  {
+    const Y = yoySandbox('2026-11-30T20:30:00Z');
+    const hrs = (n, k) => [...Array(n).keys()].map(h => ({ sales: k * (h + 1), orders: h + 1, units: h + 2 }));
+    const adz = { at: '2026-11-30T19:45:00Z', days: { '2026-11-30': { impressions: 5000, clicks: 200, spend: 120, orders: 9, sales: 300 } } };
+    const yo = k => ({ day: '2026-11-30', ly: '2025-12-01', lw: '2026-11-23', asOf: '2026-11-30T20:30:00Z', now: hrs(13, 10 * k), last: hrs(24, 8 * k), lastWeek: hrs(24, 9 * k), ads: adz });
+    Y.run(`YOY = { SP: ${JSON.stringify(yo(1))}, CPC: ${JSON.stringify(yo(2))} }; YOY_BRAND = 'ALL'; $('yoyMode').value = 'weekday'; $('paneYoy').dataset.view = 'both'; yoyBars = () => {}; yoyLines = () => {};`);
+    try { Y.run('yoyRender()'); } catch (e) { /* stops after the cards in this sandbox */ }
+    const d = Y.run(`$('yoyDataLine').innerHTML`);
+    ok('Live vs Last Year: the data line — Amazon orders to 12:30 PM PT, the ad report asked 11:45 AM PT, each with its dot', /pk-dline/.test(d) && /<i class="pk-dot" aria-hidden="true"><\/i>Amazon orders <b>to 12:30 PM PT<\/b>/.test(d) && /Ad report <b>asked 11:45 AM PT<\/b>/.test(d) && !/is-old/.test(d), d);
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

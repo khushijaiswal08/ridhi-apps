@@ -936,6 +936,8 @@ function wRows() {
 // the alerts and the change log.
 function renderWeekly() {
   wRenderCheck();
+  // Stage 6: the data line, the same "Data as of" bar as every Ads page (ads/ads-numbers.js).
+  if (typeof adsAsOfPaint === 'function') { const wb = $('wBrand').value; adsAsOfPaint('wAsOf', wb === 'SP' || wb === 'CPC' ? [wb] : ['SP', 'CPC'], wb === 'SP' || wb === 'CPC' ? wb : 'ALL'); }
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   // --- the weeks, the metric and the rows ---

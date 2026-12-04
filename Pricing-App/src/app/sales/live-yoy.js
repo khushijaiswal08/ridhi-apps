@@ -221,10 +221,22 @@ function yoyView() {
 }
 
 /* ---------- painting ---------- */
+// Stage 6: the data line (core/page-kit.js): Amazon's orders to when, and the ad report asked when — a red dot when a live day's
+// figures are over 24 h old. A past day is whole: no age.
+function yoyDataLine(V, live) {
+  const el = $('yoyDataLine');
+  if (!el || typeof pkDataLine !== 'function') return;
+  const adAt = V.keys.map(k => YOY[k] && YOY[k].ads && YOY[k].ads.at).filter(Boolean).sort()[0] || '';
+  el.innerHTML = pkDataLine([
+    { name: 'Amazon orders', at: live ? V.asOf : '', txt: live ? 'to ' + yoyTime(V.asOf) + ' PT' : yoyDate(V.day, false) + ' (whole day)' },
+    { name: 'Ad report', at: live ? adAt : '', txt: adAt ? 'asked ' + yoyTime(adAt) + ' PT' : '' },
+  ], { label: 'Data' });
+}
 function yoyRender() {
   const V = yoyView();
   if (!V) return;
   const live = V.day === sdToday();
+  yoyDataLine(V, live);
   const n = V.now.length;                                     // hours read so far (the last one is a part hour when live)
   const pt = sdPT(Date.parse(V.asOf));
   const frac = live ? Math.max(0.02, (pt.getMinutes() + pt.getSeconds() / 60) / 60) : 1;

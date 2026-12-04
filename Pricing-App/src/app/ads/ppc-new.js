@@ -2565,14 +2565,18 @@ function pxRender(focusSel) {
   const hint = PX.chip === 'fall' && !empty ? `<div class="px-hint">${PW_IC.spark}<span><b>${filtered.length} product${filtered.length === 1 ? '' : 's'} fell 30%+.</b> Click a name or <b>Why?</b> to split the fall into traffic, conversion, price, ad spend, stock and Buy Box.</span></div>` : '';
 
   // --- draw ---
-  pane.innerHTML = `<div class="px-main">
+  // Stage 6, one page layout: Header · Data line · Controls · Tiles · Do this first (the recommendations) · Analysis (trends &
+  // what moved) · Table · Footer.
+  const pkHead = typeof pkHeader === 'function' ? `<div class="pk-head">${pkHeader('ppcn')}</div>` : '';
+  const pkFoot = typeof pkFooter === 'function' ? `<div class="pk-foot">${pkFooter('ppcn')}</div>` : '';
+  pane.innerHTML = `<div class="px-main">${pkHead}
     <div id="pxAsOf" class="ads-asofs"></div>
     <div class="px-ph"><div class="px-tb">${fresh}</div><span class="px-note">Click a product’s name for <b>Why did it move?</b> · press <kbd>/</kbd> to search · <button class="px-link" data-px="old" title="The retired PPC &amp; Organic screen, kept for the change-over">old view</button></span></div>
     <div class="px-card px-toolbar"><div class="px-tb">${viewSeg}<span class="px-vsep"></span>${brandSeg}${lvl}${search}${empty ? '' : pxParSel(ctx)}${showBtn}<button class="px-btn" data-px="csv">Download</button>${typeof pkExportBtn === 'function' ? pkExportBtn('ppcn', pxXlSpec, 'pxXl') : ''}</div>
       <div class="px-row2">${chips}</div>${PX.pop === 'show' ? pxShowPop() : ''}</div>
     ${bcards}${empty ? '' : pcap}${pxCards(allAsins)}${strip}${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
-    <div class="px-card px-flush">${hbar}${warn}${hint}${table}</div>
-    ${endSec}</div>`;
+    ${endSec}
+    <div class="px-card px-flush">${hbar}${warn}${hint}${table}</div>${pkFoot}</div>`;
   adsAsOfPaint('pxAsOf', PX.brand === 'ALL' ? adBrands() : [PX.brand], PX.brand);   // the "Data as of" bar (ads/ads-numbers.js)
 
   // --- restore the search text, the scroll position and the focus ---

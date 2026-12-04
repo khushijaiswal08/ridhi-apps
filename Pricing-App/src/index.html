@@ -996,13 +996,11 @@
 
   <!-- ============ PPC & Organic (old view, off the menu since 12 Nov): one row per ASIN, one column per week ============ -->
   <div id="paneWeekly" class="hide">
-    <!-- Sales that failed the nightly cross-check. Held back rather than shown, and said so here. -->
-    <div id="wCheckBanner" class="card hide"
-         style="padding:10px 14px;margin-bottom:12px;border-left:4px solid var(--bad);font-size:13px"></div>
-    <!-- Rows with no brand (22 Nov 2026, wRenderUnassigned): listed, never dropped from "All"; no number changes. -->
-    <div id="wUnassigned" class="card hide"
-         style="padding:10px 14px;margin-bottom:12px;border-left:4px solid var(--act);font-size:13px"></div>
-    <div class="card" style="padding:12px 14px">
+    <!-- Stage 6, one page layout: Header · Data line · Controls · Tiles · Do this first (the warnings, the alerts) · Table ·
+         the change log · Footer. -->
+    <div class="pk-head" data-pkhead="weekly"></div>
+    <div id="wAsOf" class="ads-asofs"></div>
+    <div class="card pk-controls" style="padding:12px 14px">
       <div class="toolbar">
         <select id="wBrand" style="flex:0 0 140px">
           <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">CPC</option>
@@ -1040,13 +1038,7 @@
         <button id="wRefresh" class="ghost" title="Pull weekly sales, ad spend and sessions for the chosen span. Weeks already stored are never fetched again.">Refresh</button>
         <button id="wExport" class="ghost">Export</button><button id="wXl" class="ghost pk-xl" type="button" data-pkxl="weekly" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
-      <div id="wMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
-    </div>
-
-    <div id="wKpis" class="kpis" style="margin-top:12px"></div>
-
-    <div class="card" style="margin-top:12px;padding:12px 14px">
-      <div class="toolbar">
+      <div class="toolbar w-moderow" style="margin-top:8px">
         <div class="seg">
           <button id="wModeGrid" class="segbtn on">Week columns</button>
           <button id="wModeRange" class="segbtn">Range report</button>
@@ -1057,6 +1049,21 @@
         <input id="wTo" type="date" class="rangeOnly hide" style="flex:0 0 160px">
         <span id="wRangeNote" class="rangeOnly hide muted" style="font-size:12px"></span>
       </div>
+      <div id="wMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
+    </div>
+
+    <div id="wKpis" class="kpis" style="margin-top:12px"></div>
+
+    <!-- Do this first: sales that failed the nightly cross-check (held back rather than shown, and said so here); rows with no
+         brand (22 Nov 2026, wRenderUnassigned: listed, never dropped from "All"; no number changes); the alerts. -->
+    <div id="wCheckBanner" class="card hide"
+         style="padding:10px 14px;margin:12px 0;border-left:4px solid var(--bad);font-size:13px"></div>
+    <div id="wUnassigned" class="card hide"
+         style="padding:10px 14px;margin:12px 0;border-left:4px solid var(--act);font-size:13px"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="sec" style="margin-top:0">Alerts — what moved against you last week</div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px">Each row compares a week with the one before it, at whichever level the grid above is set to. “Likely cause” is worked out from spend, sessions and conversion — hover it for the reasoning. Only falls worth looking at are listed.</div>
+      <div class="xlwrap" style="max-height:44vh"><table id="wAlerts" class="xl"></table></div>
     </div>
 
     <div id="wGridCard" class="card xlwrap" style="margin-top:12px">
@@ -1067,11 +1074,6 @@
       <table id="wRangeTable" class="xl"></table>
     </div>
 
-    <div class="card" style="margin-top:12px">
-      <div class="sec" style="margin-top:0">Alerts — what moved against you last week</div>
-      <div class="muted" style="font-size:12px;margin-bottom:8px">Each row compares a week with the one before it, at whichever level the grid above is set to. “Likely cause” is worked out from spend, sessions and conversion — hover it for the reasoning. Only falls worth looking at are listed.</div>
-      <div class="xlwrap" style="max-height:44vh"><table id="wAlerts" class="xl"></table></div>
-    </div>
 
     <div class="card" style="margin-top:12px">
       <div class="toolbar" style="margin-bottom:8px">
@@ -1081,6 +1083,7 @@
       <div class="muted" style="font-size:12px;margin-bottom:8px">The before/after figures are filled in from the weekly data, so an entry only needs the date, the ASIN and what you did.</div>
       <div class="xlwrap" style="max-height:44vh"><table id="wLog" class="xl"></table></div>
     </div>
+    <div class="pk-foot" data-pkfoot="weekly"></div>
   </div><!-- /paneWeekly -->
 
   <!-- ============ Search Term Analysis: what shoppers typed, what it cost, and what to do about it ============ -->
@@ -1760,9 +1763,11 @@
 
   <!-- ============ Ad Console: whole-account KPIs, chart, and metrics × periods ============ -->
   <div id="paneTrends" class="hide">
+    <!-- Stage 6, one page layout: Header · Data line · Controls · Tiles · Do this first · Analysis · Table · Footer (core/page-kit.js). -->
+    <div class="pk-head" data-pkhead="trends"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
     <div id="tAsOf" class="ads-asofs"></div>
-    <div class="card" style="padding:12px 14px">
+    <div class="card pk-controls" style="padding:12px 14px">
       <div class="toolbar">
         <select id="tBrand" style="flex:0 0 160px">
           <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">CPC</option>
@@ -1828,13 +1833,17 @@
         <table id="tTable" class="xl"></table>
       </div>
     </details>
+    <div class="pk-foot" data-pkfoot="trends"></div>
   </div><!-- /paneTrends -->
 
   <!-- ============ Live vs Last Year (sales/live-yoy.js) ============
        The Prime Day tracker made general: any day, by the hour, against the matching day last year — live from
        Amazon's Sales API through the backend (Pricing-API/SalesLive.gs). In the Advertising menu; comes with PPC & Organic or Sales Dashboard (TAB_INHERIT). -->
   <div id="paneYoy" class="hide">
-    <div class="toolbar sa-gap-12 sa-sd-head">
+    <!-- Stage 6: Header · Data line · Controls (the bar, sticky) · the three channel sections (tiles, then charts and tables) · Footer. -->
+    <div class="pk-head" data-pkhead="yoy"></div>
+    <div id="yoyDataLine"></div>
+    <div class="toolbar sa-gap-12 sa-sd-head pk-controls">
       <span id="yoyMsg" class="muted"></span>
       <div class="yoy-ctl">
         <input id="yoyDay" type="date" class="sa-date-sm" title="The day to look at (Pacific time, Amazon.com's day)">
@@ -2022,6 +2031,7 @@
       <span id="yoyOrganic"></span><span id="yoyOrganicSub"></span><span id="yoyClicks"></span><span id="yoyClicksSub"></span>
       <span id="yoyShPace"></span><span id="yoyShPaceSub"></span>
     </div>
+    <div class="pk-foot" data-pkfoot="yoy"></div>
   </div>
 
   <!-- ============ Sales Dashboard ============ -->

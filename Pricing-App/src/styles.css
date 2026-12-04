@@ -8046,6 +8046,84 @@
   .segbtn.on .pk-chipd{color:inherit;opacity:.85}
   /* Stage 5: a range not on this page (pkRangeOff) — its days under the name, like every other chip's. */
   .segbtn.pk-roff small{display:block;font-size:9.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap}
+  /* ---------- ONE PAGE LAYOUT (Stage 6): the kit's header, data line, sticky controls, tiles, cards, table frame, footer ---------- */
+  .pk-head{margin:0 0 12px}
+  .pk-hdr{display:flex;align-items:flex-end;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+  .pk-hdr-t{min-width:0}
+  .pk-title{margin:0;font-size:20px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+  .pk-q{margin:3px 0 0;font-size:13.5px;color:var(--muted)}
+  .pk-how{flex:none}
+  .pk-dline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 12px;padding:8px 14px;font-size:12.5px;color:var(--muted);
+    background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card)}
+  .pk-dline.has-old{border-color:color-mix(in srgb,var(--bad) 40%,var(--card-line))}
+  .pk-dl-h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin-right:2px}
+  .pk-dsrc{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .pk-dsrc b{color:var(--ink);font-weight:600}
+  .pk-dsep{color:var(--faint)}
+  .pk-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+  .pk-dsrc.is-old .pk-dot,.ads-asof-i.is-late .pk-dot{background:var(--bad)}
+  .pk-dsrc.is-old b{color:var(--bad-ink)}
+  .pk-dsrc.is-none .pk-dot{background:var(--faint)}
+  .pk-dl-old{font-weight:600;color:var(--bad-ink)}
+  .pk-dl-more{margin-left:auto}
+  .pk-dl-more>summary{cursor:pointer;font-weight:600;color:var(--brand-ink,var(--ink));list-style:none}
+  .pk-dl-more>summary::-webkit-details-marker{display:none}
+  .pk-dl-more[open]{flex:1 1 100%;margin-left:0}
+  .pk-dl-body{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+  .pk-dl-body ul{margin:0;padding-left:18px}
+  .ads-asof-i .pk-dot{margin-right:6px;vertical-align:1px}
+  .pk-controls{position:sticky;top:var(--pk-top,0px);z-index:20}
+  .pk-controls:not(.card){background:var(--bg);padding-block:6px}
+  .pk-tiles{display:grid;grid-template-columns:repeat(var(--pk-tn,4),minmax(0,1fr));gap:12px;margin:0 0 14px}
+  .pk-tiles-5{--pk-tn:5}
+  .pk-tiles-6{--pk-tn:6}
+  .pk-tiles-3{--pk-tn:3}
+  @media (max-width:1100px){.pk-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (max-width:700px){.pk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .pk-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;margin:0;padding:14px 16px;text-align:left;font:inherit;color:var(--ink);
+    background:var(--card);border:1px solid var(--card-line);border-left:4px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-1);cursor:pointer}
+  .pk-tile:hover{box-shadow:var(--sh-2)}
+  .pk-tile.on{outline:2px solid var(--brand);outline-offset:-2px}
+  .pk-tile.pk-loss{border-left-color:var(--bad)}
+  .pk-tile.pk-watch{border-left-color:var(--act)}
+  .pk-tile.pk-good{border-left-color:var(--accent)}
+  .pk-tile.pk-info{border-left-color:var(--brand)}
+  .pk-tile-l{font-size:12.5px;font-weight:600;color:var(--muted)}
+  .pk-tile-v{font-size:22px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+  .pk-tile-s{font-size:12px;color:var(--muted)}
+  .pk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+  .pk-card{display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--sh-1)}
+  .pk-card-h{display:flex;flex-direction:column;gap:2px}
+  .pk-card-h small{font-size:12px;color:var(--muted)}
+  .pk-card-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+  table.pk-tbl thead th{position:sticky;top:0;z-index:5}
+  table.pk-tbl tr>:first-child{position:sticky;left:0;z-index:2;background:var(--card)}
+  table.pk-tbl thead tr>:first-child{z-index:6;background:var(--soft)}
+  table.pk-tbl.pk-tbl-act tr>:last-child{position:sticky;right:0;z-index:2;background:var(--card);box-shadow:inset 1px 0 0 var(--line)}
+  table.pk-tbl.pk-tbl-act thead tr>:last-child{z-index:6;background:var(--soft)}
+  table.pk-tbl tr>[colspan]:first-child{position:static}
+  .pk-colpick{position:relative;display:inline-block}
+  .pk-colpick>summary{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);padding:0 14px;border:1px solid var(--card-line);border-radius:var(--r-ctl);
+    font-weight:600;font-size:13px;cursor:pointer;list-style:none;background:var(--card)}
+  .pk-colpick>summary::-webkit-details-marker{display:none}
+  .pk-colmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;gap:6px;min-width:220px;max-height:360px;overflow:auto;
+    padding:10px 12px;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-row);box-shadow:var(--sh-2)}
+  .pk-colmenu label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:500;color:var(--ink);text-transform:none;letter-spacing:0;cursor:pointer}
+  .pk-colmenu input{width:auto}
+  .pk-showing{font-size:12.5px;color:var(--muted)}
+  .pk-pager{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px}
+  .pk-pgtxt{margin-right:auto;font-size:12.5px;color:var(--muted)}
+  .pk-pgb{height:32px;padding:0 10px}
+  .pk-pgb.on{background:var(--brand-bg,var(--hover));border-color:var(--brand);color:var(--brand-ink,var(--ink))}
+  .pk-pgdots{color:var(--faint)}
+  .pk-foot{margin:22px 0 6px}
+  .pk-foot-in{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 18px;padding:12px 16px;
+    border:1px dashed var(--line);border-radius:var(--r-card);font-size:12.5px;color:var(--muted)}
+  .pk-foot-soon b{display:block;margin-bottom:4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+  .pk-foot-soon ul{margin:0;padding-left:18px}
+  /* Product Performance undoes every button (all:unset): the kit's How Sellora decides there wears the page's own button. */
+  #panePpcn .pk-how{font-size:13px;font-weight:600;padding:8px 14px;border-radius:var(--r-ctl);background:var(--card);color:var(--ink);border:1px solid var(--line);white-space:nowrap;display:inline-flex;align-items:center}
+  #panePpcn .pk-how:hover{background:var(--hover)}
   /* inside a tile that is a button, the scope wraps with its label */
   .adx-l .pk-scope{font-size:11px}
   .adx-l>span:has(>.pk-scope){white-space:normal;line-height:1.3}

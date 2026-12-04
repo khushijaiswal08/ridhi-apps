@@ -879,6 +879,7 @@ function renderTrends() {
       }).join('')
       + '</tr>';
   }).join('');
+  if (typeof pkTableKit === 'function') setTimeout(() => pkTableKit('tTable', { page: 'trends' }), 0);   // Stage 6: the table's frame (sticky header and first column)
   $('tTable').innerHTML = head + '<tbody>' + (body
     || `<tr><td colspan="${keys.length + 2}" class="muted" style="padding:14px">Nothing stored yet — hit “Refresh”.</td></tr>`)
     + '</tbody>';

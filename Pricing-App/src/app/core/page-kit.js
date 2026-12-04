@@ -1187,6 +1187,251 @@ function pkExportRun(page) {
   } catch (e) { return pkMsg('Could not write the Excel file: ' + (e.message || e), true); }
 }
 
+/* ONE PAGE LAYOUT (Stage 6): the Ads and Reimbursement pages in one order — Header · Data line · Controls · Tiles · Do this
+ * first · Analysis · Table · Footer — drawn from these parts:
+ *   pkHeader(page)      the title, the question the page answers, How Sellora decides (the page's own explainer, or the
+ *                       kit's text for the pages that have none)
+ *   pkDataLine(srcs)    one line of sources, each with its time and a dot (red: over 24 h old), the rest under Details
+ *   pkControls          the page's own bar, made sticky (class pk-controls): brand, date range, filters and search on the
+ *                       left; Download Excel, the bulk file and page actions, Demo data on the right
+ *   pkTiles(list)       4–6 tiles; a click filters (each tile's own data attribute, so the page's handler does it)
+ *   pkCards(list)       cards: a head, a body, actions
+ *   pkTable…            the table's frame: sticky header, sticky first and action columns (pkTableKit), the column picker
+ *                       (the action column is never offered), empty values last whichever way it sorts (pkSortCmp),
+ *                       "Showing 50 of 2,414" (pkShowing) and pages of 500 rows past 500 (pkPager)
+ *   pkFooter(page)      what is coming to the page, and How Sellora decides again
+ * The header and footer go where index.html puts <div data-pkhead="page"> and <div data-pkfoot="page"> (pkLayoutPaint, once
+ * at load); Product Performance, drawn whole by its own code, puts them in itself. */
+const PK_PAGES = {
+  trends: { t: 'Overview', q: 'Where is ad money being lost this week?',
+    how: 'The Overview adds up the nightly ad reports and the orders for both brands, day by day, into the period picked (Day, Week, Month or Quarter). Money at stake is Search Term Analysis\'s figure for the same settled days (search terms that spent with no sale or above break-even), so the two pages always agree; the suggestions below it each name the page that acts on them.',
+    soon: [] },
+  ppcn: { t: 'Product Performance', q: 'Which products are weak or growing?',
+    how: 'Every product\'s sales, ad spend and ad sales over the dates picked, from the nightly per-day store (45 days) and the weekly store before it. A product is weak when its sales fell 30% or more against the period before, growing when they rose; "Why did it move?" splits the change into price, sessions, conversion, ads, stock and deals.',
+    soon: [] },
+  yoy: { t: 'Live vs Last Year', q: 'Are we ahead of last year today?',
+    how: 'Today\'s orders by the hour, against the same weekday last year (or the same date) and the same day last week. The pace projects the day from the share of last year\'s day that was sold by this hour. Ad spend and ad sales are the Ads console\'s for today, so they trail by up to three hours.',
+    soon: [] },
+  weekly: { t: 'PPC & Organic (old view)', q: 'How do ads and organic split by product?',
+    how: 'One row per product, one column per Sunday week: total sales, ad sales and ad spend from the weekly store, sessions from the traffic report. Organic sales = total sales − ad sales; TACoS = ad spend ÷ total sales. Product Performance is the newer view of the same store.',
+    soon: [] },
+  st: { t: 'Search Term Analysis', q: 'Which search terms to negate, lower, pause, add or raise?', how: 'stLegendBtn',
+    soon: ['14 and 60 days: switch on by themselves once the Ads backend writes those reports'] },
+  ngram: { t: 'N-Gram Analysis', q: 'Which words waste or win money?', how: 'ngLegendBtn',
+    soon: ['14 and 60 days: switch on by themselves once the Ads backend writes those reports', '"Changed in the last 14 days": a pattern has no keyword or target of its own to look up'] },
+  plc: { t: 'Placement', q: 'Where should placement modifiers go up or down?', how: 'plxLegendBtn',
+    soon: ['14 and 60 days: switch on by themselves once the Ads backend writes the placement reports'] },
+  daypart: { t: 'Dayparting', q: 'Which hours deserve more or less?', how: 'dpLegendBtn',
+    soon: ['Auto: Sellora\'s hourly job on the new server applies the schedule by itself (Demo data shows a preview)'] },
+  invguard: { t: 'Inventory Guard', q: 'Which ads run on products that can\'t ship, or should run more?', how: 'igLegendBtn',
+    soon: ['In FC transfer: needs the backend to store FC transfer with the stock (stock/{brand}.rsv); Demo data shows it'] },
+  deals: { t: 'Deal Calendar', q: 'What promotions are planned?',
+    how: 'The plan is what you type: one cell per parent and Monday-to-Sunday week (PED, coupon, deal, best deal, lightning deal or price discount, the discount and who owns it). Amazon\'s Deal Recommendations, imported from their CSV, are kept apart and never drawn as a running deal. Completed lists the deals whose last day has passed, with the sales of their days.',
+    soon: [] },
+  ppch: { t: 'PPC History', q: 'What did we change, and what happened?',
+    how: 'Every change made from Sellora\'s ads screens is one item of the review list, with a step for each move (added, downloaded, applied, undone) — who, from which device, and when. Changes made in the Amazon Ads console itself are not in this record.',
+    soon: [] },
+  reimb: { t: 'Reimbursement · Overview', q: 'What have we recovered, and what is owed now?', how: 'rbLegendBtn', soon: [] },
+  rbclaim: { t: 'Reimbursement · To Claim', q: 'What can be claimed today, and what expires soon?', how: 'rbqLegendBtn',
+    soon: ['Removals, Disposals and Returns: need Amazon\'s removal order, disposal and customer returns reports (Demo data shows a preview)'] },
+  reimbShip: { t: 'Reimbursement · Shipments', q: 'Which shipments arrived short?', how: 'rbshLegendBtn', soon: [] },
+};
+// The header: the page's name, its question, How Sellora decides (data-pkhow: the kit opens the page's own explainer).
+function pkHeader(page) {
+  const P = PK_PAGES[page];
+  if (!P) return '';
+  return `<div class="pk-hdr"><div class="pk-hdr-t"><h2 class="pk-title">${pkEsc(P.t)}</h2><p class="pk-q">${pkEsc(P.q)}</p></div>`
+    + `<button type="button" class="ghost pk-how" data-pkhow="${pkEsc(page)}" aria-haspopup="dialog">How Sellora decides</button></div>`;
+}
+// The footer: what is coming (each with what it waits for), and How Sellora decides again.
+function pkFooter(page) {
+  const P = PK_PAGES[page];
+  if (!P) return '';
+  const soon = (P.soon || []).map(s => `<li>${pkEsc(s)}</li>`).join('');
+  return `<div class="pk-foot-in">${soon ? `<div class="pk-foot-soon"><b>Coming</b><ul>${soon}</ul></div>` : '<div class="pk-foot-soon"><b>Coming</b> <span>nothing on the way for this page</span></div>'}`
+    + `<button type="button" class="ghost pk-how" data-pkhow="${pkEsc(page)}" aria-haspopup="dialog">How Sellora decides</button></div>`;
+}
+// How Sellora decides: the page's own explainer (its button, clicked), else the kit's text in the "why" pop-over.
+function pkHowOpen(page, at) {
+  const P = PK_PAGES[page];
+  if (!P) return false;
+  if (P.how && !/\s/.test(P.how)) {
+    const b = typeof $ === 'function' ? $(P.how) : null;
+    if (b && typeof b.click === 'function') { b.click(); return true; }
+    return false;
+  }
+  PK_WHY['pk-how-' + page] = () => `<p>${pkEsc(P.how)}</p>`;
+  pkWhyOpen('pk-how-' + page, at || null);
+  const t = typeof $ === 'function' ? $('pkWhyT') : null;
+  if (t) t.textContent = 'How Sellora decides · ' + P.t;
+  return true;
+}
+// Fill every header and footer place on the page (index.html: data-pkhead / data-pkfoot), once at load.
+function pkLayoutPaint(root) {
+  const R = root || (typeof document !== 'undefined' ? document : null);
+  if (!R || !R.querySelectorAll) return 0;
+  let n = 0;
+  R.querySelectorAll('[data-pkhead]').forEach(el => { el.innerHTML = pkHeader(el.dataset.pkhead); n++; });
+  R.querySelectorAll('[data-pkfoot]').forEach(el => { el.innerHTML = pkFooter(el.dataset.pkfoot); n++; });
+  return n;
+}
+
+/* The data line: srcs = [{ name, at (ms, ISO or ''), txt (the time as the page words it; else the kit's), note, bad }]. One
+ * line: each source, its time and a dot — green, red when over 24 h old (or bad: could not be read), grey when not read —
+ * and Details with every note. o: { label ('Data'), now (ms), more (HTML: the page's longer lines, under Details) }. */
+const PK_OLD_H = 24;
+function pkAgeH(at, now) {
+  const t = typeof at === 'number' ? at : Date.parse(at || '');
+  return isFinite(t) ? ((now == null ? Date.now() : now) - t) / 3600000 : null;
+}
+function pkWhen(at) {
+  const t = typeof at === 'number' ? at : Date.parse(at || '');
+  if (!isFinite(t)) return '';
+  const d = new Date(t);
+  return `${d.getDate()} ${PK_MON[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function pkDataLine(srcs, o) {
+  o = o || {};
+  const list = (srcs || []).filter(Boolean).map(s => {
+    const h = pkAgeH(s.at, o.now), old = !!s.bad || (h != null && h > PK_OLD_H), none = !s.bad && h == null && !s.txt;
+    const st = s.bad ? 'could not be read' : old ? `over ${PK_OLD_H} h old` : none ? 'not read yet' : 'up to date';
+    return { s, old, none, st, when: s.txt || pkWhen(s.at) || (s.bad ? 'could not be read' : 'not read yet') };
+  });
+  const one = list.map(x => `<span class="pk-dsrc${x.old ? ' is-old' : x.none ? ' is-none' : ''}" title="${pkEsc(x.s.name + ': ' + x.st)}">`
+    + `<i class="pk-dot" aria-hidden="true"></i>${pkEsc(x.s.name)} <b>${pkEsc(x.when)}</b></span>`).join('<span class="pk-dsep" aria-hidden="true">·</span>');
+  const notes = list.filter(x => x.s.note || x.old).map(x => `<li><b>${pkEsc(x.s.name)}</b> ${pkEsc(x.when)} — ${pkEsc(x.s.note || x.st)}</li>`).join('');
+  const more = (notes ? `<ul>${notes}</ul>` : '') + (o.more || '');
+  const nOld = list.filter(x => x.old).length;
+  return `<div class="pk-dline${nOld ? ' has-old' : ''}" role="status"><span class="pk-dl-h">${pkEsc(o.label || 'Data')}</span>${one || '<span class="pk-dsrc is-none">nothing read yet</span>'}`
+    + (nOld ? `<span class="pk-dl-old">${nOld} over ${PK_OLD_H} h old</span>` : '')
+    + (more ? `<details class="pk-dl-more"><summary>Details</summary><div class="pk-dl-body">${more}</div></details>` : '') + '</div>';
+}
+
+/* Tiles: 4–6 of them, list = [{ k, label, value, sub, tone ('loss' | 'watch' | 'good' | 'info' | 'na'), on, attr, tip }].
+ * A tile is a button carrying attr (the page's own filter attribute, e.g. data-box="burn"), so the page's handler filters;
+ * more than six: the first six. */
+const PK_TILES_MAX = 6;
+function pkTiles(list, o) {
+  o = o || {};
+  const tiles = (list || []).filter(Boolean).slice(0, PK_TILES_MAX);
+  return `<div class="pk-tiles pk-tiles-${tiles.length}" role="group" aria-label="${pkEsc(o.label || 'Tiles')}">` + tiles.map(t =>
+    `<button type="button" class="pk-tile pk-${PK_TONES.includes(t.tone) ? t.tone : 'na'}${t.on ? ' on' : ''}" ${t.attr || ''} aria-pressed="${!!t.on}"${t.tip ? ` title="${pkEsc(t.tip)}"` : ''}>`
+    + `<span class="pk-tile-l">${pkEsc(t.label)}</span><b class="pk-tile-v">${t.value == null ? PK_NA : t.value}</b>${t.sub ? `<small class="pk-tile-s">${t.sub}</small>` : ''}</button>`).join('') + '</div>';
+}
+// Cards: [{ title, sub, body (HTML), acts (HTML), tone, attr }].
+function pkCards(list, o) {
+  o = o || {};
+  const cards = (list || []).filter(Boolean);
+  if (!cards.length) return pkEmpty(o.empty || 'Nothing here.');
+  return '<div class="pk-cards">' + cards.map(c => `<article class="pk-card${c.tone ? ' pk-' + c.tone : ''}"${c.attr ? ' ' + c.attr : ''}>`
+    + `<header class="pk-card-h"><b>${pkEsc(c.title)}</b>${c.sub ? `<small>${pkEsc(c.sub)}</small>` : ''}</header>`
+    + (c.body ? `<div class="pk-card-b">${c.body}</div>` : '') + (c.acts ? `<footer class="pk-card-a">${c.acts}</footer>` : '') + '</article>').join('') + '</div>';
+}
+
+/* THE TABLE'S FRAME.
+ * pkSortCmp(a, b, dir): a comparison with empty values (null, '', NaN, '—') last whichever way it sorts. */
+const pkBlank = v => v == null || v === '' || v === PK_NA || (typeof v === 'number' && isNaN(v));
+function pkSortCmp(a, b, dir) {
+  const ea = pkBlank(a), eb = pkBlank(b);
+  if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
+  const d = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' });
+  return (dir < 0 ? -d : d) || 0;
+}
+// "Showing 50 of 2,414" (all of them: "Showing all 38").
+const pkShowing = (shown, total, what) => (shown >= total ? `Showing all ${pkInt(total)}${what ? ' ' + what : ''}` : `Showing ${pkInt(shown)} of ${pkInt(total)}${what ? ' ' + what : ''}`);
+/* Past 500 rows a table is paged, 500 to a page (the page's own "Show more" until then). pkPage(total, page) → { on, page,
+ * pages, from, to } (rows from–to, 0-based, end excluded); pkPager → its bar (data-pkpg="n" on each button; the page's handler
+ * moves). */
+const PK_PAGE_ROWS = 500;
+function pkPage(total, page) {
+  if (!(total > PK_PAGE_ROWS)) return { on: false, page: 0, pages: 1, from: 0, to: total };
+  const pages = Math.ceil(total / PK_PAGE_ROWS), p = Math.min(Math.max(0, Number(page) || 0), pages - 1);
+  return { on: true, page: p, pages, from: p * PK_PAGE_ROWS, to: Math.min(total, (p + 1) * PK_PAGE_ROWS) };
+}
+function pkPager(total, page, what) {
+  const P = pkPage(total, page);
+  if (!P.on) return '';
+  const b = (n, t, dis, cur) => `<button type="button" class="ghost pk-pgb${cur ? ' on' : ''}" data-pkpg="${n}"${dis ? ' disabled' : ''}${cur ? ' aria-current="page"' : ''}>${t}</button>`;
+  const nums = [...Array(P.pages).keys()].filter(i => i === 0 || i === P.pages - 1 || Math.abs(i - P.page) <= 1);
+  let last = -1;
+  const mid = nums.map(i => { const gap = i - last > 1 ? '<span class="pk-pgdots">…</span>' : ''; last = i; return gap + b(i, String(i + 1), false, i === P.page); }).join('');
+  return `<nav class="pk-pager" aria-label="Pages"><span class="pk-pgtxt">Rows ${pkInt(P.from + 1)}–${pkInt(P.to)} of ${pkInt(total)}${what ? ' ' + pkEsc(what) : ''} · ${pkInt(PK_PAGE_ROWS)} a page</span>`
+    + b(P.page - 1, '‹ Previous', P.page === 0) + mid + b(P.page + 1, 'Next ›', P.page >= P.pages - 1) + '</nav>';
+}
+/* pkTableKit(id, o): the table drawn by the page (element id) gets its frame — sticky header, first column and, when o.act,
+ * the last (action) column; and the column picker in o.picker (an element id): every column but the first and the action
+ * column can be hidden, kept per page in this browser (localStorage sellora.cols.<page>), by header name. */
+const PK_COLS = {};
+function pkColsOf(page) {
+  if (PK_COLS[page]) return PK_COLS[page];
+  let v = [];
+  try { v = JSON.parse(localStorage.getItem('sellora.cols.' + page) || '[]'); } catch (e) { v = []; }
+  PK_COLS[page] = Array.isArray(v) ? v.map(String) : [];
+  return PK_COLS[page];
+}
+function pkColsSet(page, list) {
+  PK_COLS[page] = list.slice();
+  try { localStorage.setItem('sellora.cols.' + page, JSON.stringify(PK_COLS[page])); } catch (e) { /* kept for this visit */ }
+}
+// The header cells' names, in order (a cell's own text, its title when it has no text).
+function pkHeads(table) {
+  const row = table && table.querySelector ? table.querySelector('thead tr:last-child') || table.querySelector('thead tr') : null;
+  if (!row || !row.children) return [];
+  return [...row.children].map(c => String(c.getAttribute && c.getAttribute('data-pkcol') || c.textContent || '').replace(/\s+/g, ' ').trim());
+}
+// The CSS that hides the columns picked off (nth-child, so the body cells follow).
+function pkColsCss(id, heads, hidden, act) {
+  return heads.map((h, i) => (i > 0 && !(act && i === heads.length - 1) && hidden.includes(h) ? `#${id} tr>:nth-child(${i + 1})` : '')).filter(Boolean).join(',')
+    + (hidden.length ? '{display:none}' : '');
+}
+function pkTableKit(id, o) {
+  o = o || {};
+  const t = typeof $ === 'function' ? $(id) : null;
+  if (!t || !t.classList) return null;
+  t.classList.add('pk-tbl');
+  t.classList.toggle('pk-tbl-act', !!o.act);
+  const page = o.page || id, heads = pkHeads(t), last = heads.length - 1;
+  // only what can be hidden: never the first column, never the action column
+  const hidden = pkColsOf(page).filter(h => heads.includes(h) && heads.indexOf(h) > 0 && !(o.act && heads.indexOf(h) === last));
+  const css = heads.length ? pkColsCss(id, heads, hidden, o.act) : '';
+  const st = typeof document !== 'undefined' && document.getElementById ? document.getElementById('pkCols-' + id) : null;
+  if (st) st.textContent = css;
+  else if (css && typeof document !== 'undefined' && document.createElement && document.head) {
+    const s = document.createElement('style'); s.id = 'pkCols-' + id; s.textContent = css; document.head.appendChild(s);
+  }
+  const host = o.picker && typeof $ === 'function' ? $(o.picker) : null;
+  if (host && heads.length > 2) host.innerHTML = pkColsPicker(page, id, heads, hidden, o.act);
+  return { heads, hidden, css };
+}
+// The picker: a "Columns" menu with a tick per column; the first and the action column are not in it.
+function pkColsPicker(page, id, heads, hidden, act) {
+  const can = heads.map((h, i) => [h, i]).filter(([h, i]) => h && i > 0 && !(act && i === heads.length - 1));
+  return `<details class="pk-colpick"><summary class="ghost" title="Show or hide columns (kept in this browser)">Columns${hidden.length ? ` <span class="sta-n">${hidden.length} hidden</span>` : ''}</summary>`
+    + `<div class="pk-colmenu" role="group" aria-label="Columns">${can.map(([h]) => `<label><input type="checkbox" data-pkcol="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}" data-pkcolh="${pkEsc(h)}"${hidden.includes(h) ? '' : ' checked'}${act ? ' data-pkcolact="1"' : ''}> ${pkEsc(h)}</label>`).join('')}`
+    + `<button type="button" class="sta-linkbtn" data-pkcolall="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}"${act ? ' data-pkcolact="1"' : ''}>Show every column</button></div></details>`;
+}
+// A tick in the picker: the column shown or hidden, at once, and remembered.
+function pkColPick(el) {
+  const page = el.dataset.pkcol || el.dataset.pkcolall, id = el.dataset.pkcoltbl, act = el.dataset.pkcolact === '1';
+  let list = pkColsOf(page).slice();
+  if (el.dataset.pkcolall) list = [];
+  else { const h = el.dataset.pkcolh; list = el.checked ? list.filter(x => x !== h) : list.concat(h); }
+  pkColsSet(page, [...new Set(list)]);
+  const host = el.closest ? el.closest('.pk-colpick') : null, wasOpen = !!(host && host.open);
+  const r = pkTableKit(id, { page, act, picker: host && host.parentElement ? host.parentElement.id : '' });
+  if (wasOpen && host && host.parentElement) { const d = host.parentElement.querySelector('.pk-colpick'); if (d) d.open = true; }
+  return r;
+}
+// The controls stick under Sellora's menu bar: its height, measured (it wraps on narrow screens; on a phone it is a drawer,
+// not sticky, so 0). --pk-top on the page root; at load, on resize and when a page opens.
+function pkStickTop() {
+  if (typeof document === 'undefined' || !document.querySelector || !document.documentElement || typeof getComputedStyle !== 'function') return 0;
+  const side = document.querySelector('.side');
+  const top = side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty('--pk-top', top + 'px');
+  return top;
+}
+
 /* ---------- wiring: once, for every page ---------- */
 function pkClick(e) {
   const t = e.target && e.target.closest ? e.target : null;
@@ -1195,6 +1440,10 @@ function pkClick(e) {
   if (rg && !rg.disabled) pkRangeSet(rg.dataset.pkr);   // the page's own handler switches; the kit keeps the pick for the next page
   const vs = t.closest('[data-pkviewsave]');
   if (vs) { pkViewSaveAsk(vs.dataset.pkviewsave); return; }
+  const hw = t.closest('[data-pkhow]');
+  if (hw) { pkHowOpen(hw.dataset.pkhow, hw); return; }
+  const ca = t.closest('[data-pkcolall]');
+  if (ca) { pkColPick(ca); return; }
   const cp = t.closest('[data-pkcopy]');
   if (cp) {
     e.preventDefault();
@@ -1220,6 +1469,7 @@ function pkChange(e) {
   const t = e.target;
   if (!t || !t.dataset) return;
   if (t.dataset.pkview) { pkViewPick(t.dataset.pkview, t.value); t.value = ''; return; }
+  if (t.closest && t.closest('[data-pkcol]') && t.dataset.pkcolh != null) { pkColPick(t); return; }
   const id = t.dataset.pkid, rows = id ? PK.where[id] || [] : null;
   if (!id) return;
   if (t.dataset.pkown != null) { const R = PK_REC[id], c = R && R.own[Number(t.dataset.pkown)]; if (c) c.on = !!t.checked; document.querySelectorAll(`[data-pkown="${t.dataset.pkown}"][data-pkid="${id}"]`).forEach(x => { x.checked = !!t.checked; }); }
@@ -1245,4 +1495,8 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', pkClick);
   document.addEventListener('change', pkChange);
   document.addEventListener('keydown', pkKeys);
+  // Stage 6: every page's header and footer, and the controls' sticky offset.
+  pkLayoutPaint();
+  pkStickTop();
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', pkStickTop);
 }
