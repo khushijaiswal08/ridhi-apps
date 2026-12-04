@@ -24,6 +24,8 @@
 !/Flowmerce-Sync/
 # R-one's own backend, replacing Apps Script one job at a time (Firebase Functions → Supabase schema backend), 24 Nov 2026
 !/Backend/
+# The new Sellora, side by side with Pricing-App / Pricing-API (Step 1: foundation), 4 Dec 2026 — its own .gitignore keeps .env out
+!/sellora/
 
 # Firebase's local deploy cache, and anything installed.
 .firebase/
