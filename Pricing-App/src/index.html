@@ -1107,7 +1107,7 @@
           <div class="sta-pf" id="stPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
           <button id="stPlanBtn" class="ghost sta-planbtn" type="button" title="The 5–7 moves worth making first, from Sellora's top suggestions; one click ticks each move's rows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Plan my moves</button>
-          <button id="stRlBtn" class="ghost sta-rl" type="button" title="Changes picked here, waiting to be approved and downloaded as an Amazon bulk file">Review list<span id="stRlN" class="sta-n hide">0</span></button>
+          <button id="stRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="stRlN" class="sta-n hide">0</span></button>
           <button id="stCsv" class="ghost" type="button" title="Every row of the view on screen, under the filters and the date window, as a CSV">Export</button><button id="stXl" class="ghost pk-xl" type="button" data-pkxl="st" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
           <button id="stSetBtn" class="ghost" type="button" title="Brand terms, product words, blocked words, competitor brands, break-even">Lists &amp; settings</button>
         </div>
@@ -1191,6 +1191,8 @@
     <!-- The review list: changes waiting, approved, downloaded; the bulk file is previewed before it downloads. -->
     <div id="stRl" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="Review list"><div class="modalbox">
       <div class="sta-mh"><div><b id="stRlTitle">Review list</b><small id="stRlSub"></small></div><button id="stRlX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
+      <!-- The views: All and one per page that sent changes (open items on each), and the search (search-terms.js staRlViewsDraw). -->
+      <div id="stRlBar" class="sta-rlbar"><div id="stRlViews" class="sta-rlviews" role="group" aria-label="Which page's changes"></div><input id="stRlQ" class="sta-rlq" type="search" placeholder="ASIN, SKU, term or campaign" aria-label="Search the review list" autocomplete="off"></div>
       <div class="seg sta-rlseg" id="stRlSeg">
         <button class="segbtn on" type="button" data-r="open">Open</button>
         <button class="segbtn" type="button" data-r="done">Downloaded and done</button>
@@ -1255,7 +1257,7 @@
         <div class="sta-fld sta-pff"><span class="sta-lab" title="A search term belongs to an ad group, so it shows under every product in that ad group.">Filter by product and campaign</span>
           <div class="sta-pf" id="ngPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
-          <button id="ngRlBtn" class="ghost sta-rl" type="button" title="Changes picked here and in Search Term Analysis, waiting to be approved and downloaded as an Amazon bulk file">Review list<span id="ngRlN" class="sta-n hide">0</span></button>
+          <button id="ngRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="ngRlN" class="sta-n hide">0</span></button>
           <button id="ngCsv" class="ghost" type="button" title="Every row after the filters and the date window, as a CSV">Export</button><button id="ngXl" class="ghost pk-xl" type="button" data-pkxl="ngram" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
           <button id="ngXlsx" class="ghost hide" type="button" title="The Waste patterns on screen and the campaigns each would be negated in, as an Excel file">Download Excel</button>
         </div>
@@ -1330,7 +1332,7 @@
         <div class="sta-fld sta-pff"><span class="sta-lab" title="Placement figures are per campaign, so they cover every product in it.">Filter by product and campaign</span>
           <div class="sta-pf" id="plcPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
-          <button id="plxRlBtn" class="ghost sta-rl" type="button" title="Changes picked here and in Search Term Analysis, waiting to be approved and downloaded as an Amazon bulk file">Review list<span id="plxRlN" class="sta-n hide">0</span></button>
+          <button id="plxRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="plxRlN" class="sta-n hide">0</span></button>
           <button id="plcCsv" class="ghost" type="button" title="The decisions table, the placement totals and the spend with no orders, as one CSV">Export</button><button id="plcXl" class="ghost pk-xl" type="button" data-pkxl="plc" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
@@ -1424,6 +1426,7 @@
         <div class="sta-acts">
           <button id="dpDemoBtn" class="ghost" type="button" aria-pressed="false" title="The whole page on made-up figures, to see it without an upload. Nothing is saved or sent while it is on.">Demo data</button>
           <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
+          <button id="dpRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="dpRlN" class="sta-n hide">0</span></button>
           <button id="dpLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
           <button id="dpCsv" class="ghost" type="button" title="Every hour of the week on screen, with the schedule and the proposal, as a CSV">Export</button><button id="dpXl" class="ghost pk-xl" type="button" data-pkxl="daypart" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
@@ -1482,6 +1485,7 @@
         <div class="sta-acts">
           <button id="igDemoBtn" class="ghost" type="button" aria-pressed="false" title="The page on made-up figures. Nothing is saved, sent or applied while it is on.">Demo data</button>
           <button id="igBulkBtn" class="ghost" type="button" title="Amazon's bulk file for the ticked rows: works today, with no switch">Download bulk file</button>
+          <button id="igRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="igRlN" class="sta-n hide">0</span></button>
           <button id="igLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
           <button id="igCsv" class="ghost" type="button" title="Every product on this page, as a CSV">Export</button><button id="igXl" class="ghost pk-xl" type="button" data-pkxl="invguard" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>

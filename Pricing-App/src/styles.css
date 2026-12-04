@@ -6424,6 +6424,31 @@
   .sta-scope table.xl tr.sta-clash td{background:color-mix(in srgb,var(--bad) 6%,var(--card))}
   .sta-clashtxt{color:var(--bad-ink)!important;font-weight:600;white-space:normal}
   .sta-mf button.sta-armed{background:var(--bad);color:#fff;box-shadow:none}
+  /* 4 Dec 2026: the review list's views (one per page, each with its open items) and search; each row's page tag, now → after
+     with the bid or % to edit while it waits, a clash's link to the other row (and that row marked), what a bulk file cannot
+     carry; the bulk preview's "Can't go in the file". */
+  .sta-rlbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 22px 0}
+  .sta-rlbar.hide{display:none}
+  .sta-rlviews{display:flex;flex-wrap:wrap;gap:6px}
+  button.sta-rlview{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:5px 11px;border:0;border-radius:var(--r-pill);background:var(--card);color:var(--ink);
+    box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+  button.sta-rlview:hover{background:var(--hover)}
+  button.sta-rlview.on{background:var(--brand-bg);color:var(--brand-ink);box-shadow:inset 0 0 0 1.5px var(--brand)}
+  .sta-rlvn{min-width:18px;padding:0 6px;border-radius:var(--r-pill);background:var(--soft);font-size:11px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  button.sta-rlview.on .sta-rlvn{background:var(--card)}
+  input.sta-rlq{margin-left:auto;width:260px;max-width:100%}
+  .sta-rlpg{display:inline-block;padding:0 6px;border-radius:var(--r-pill);background:var(--soft);color:var(--muted);font-size:10.5px;font-weight:700}
+  .sta-rlnow{color:var(--muted)}
+  .sta-rled{display:inline-flex;align-items:center;gap:2px;font-weight:700}
+  input.sta-rledit{width:80px;padding:3px 6px;font:inherit;font-weight:700;text-align:right}
+  .sta-rledited{color:var(--brand-ink);white-space:normal}
+  .sta-rlcant{color:var(--rev-ink);white-space:normal}
+  .sta-clashtxt a.sta-rlgo{color:inherit;text-decoration:underline}
+  button.sta-rldet{display:block;margin-top:5px;font-size:12px}
+  .sta-scope table.xl tr.sta-rlhit td{background:color-mix(in srgb,var(--brand) 12%,var(--card))}
+  .sta-scope table.xl tr.sta-batch.sta-cant td{background:var(--rev-bg);color:var(--rev-ink)}
+  .sta-scope table.xl tr.sta-batch.sta-cant b{color:inherit}
+  .modal.sta-wide .sta-term .pk-prod{min-width:200px}
   .sta-mf button svg.sta-lock{width:12px;height:12px;margin-right:6px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   /* "Newer data has arrived" (brand-analytics.js baNewerBar): a screen opened from this browser's copy */
   .ba-newer{position:fixed;right:20px;bottom:20px;z-index:60;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 8px 28px rgba(0,0,0,.18),inset 0 0 0 1px var(--line);font-size:13px}
@@ -6457,7 +6482,7 @@
   .modal.sta-wide table.xl td.sta-ev{min-width:220px;max-width:300px}
   .modal.sta-wide .sta-term{white-space:normal;min-width:130px}
   .modal.sta-wide .sta-rlcp{max-width:230px;min-width:160px}
-  .modal.sta-wide .sta-rlwhat{max-width:230px}
+  .modal.sta-wide .sta-rlwhat{min-width:190px;max-width:300px}
   .modal.sta-wide table.xl th:first-child,.modal.sta-wide table.xl td:first-child{padding-left:22px}
   .modal.sta-wide table.xl th:last-child,.modal.sta-wide table.xl td:last-child{padding-right:24px}
   /* Search Term Analysis, 17 Nov: the filters row, the summary strip, the fixed view bar, the frozen term column, grouped
@@ -7058,6 +7083,7 @@
   /* stale stock: when it was read, and the refresh right there (the data line, a card's banner, the drawer) */
   .ig-rsrow{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
   .ig-rsrow .ig-rsmsg{font-size:12px;font-weight:600}
+  .ig-rsrow .ig-rsmsg.ig-rsoff{flex-basis:100%;font-weight:500;color:var(--muted);line-height:1.4}
   .ads-asof-f.ig-rs{display:flex}
   #paneInvguard .rb-st{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--chip);color:var(--chip-ink)}
   #paneInvguard .ig-st-oos,#paneInvguard .ig-st-low{background:var(--bad-bg);color:var(--bad-ink)}
@@ -7114,9 +7140,11 @@
   #paneInvguard .ig-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 16px 0;padding:9px 12px;border-radius:var(--r-row);background:var(--act-bg);color:var(--act-ink);
     font-size:12.5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--act) 40%,var(--card))}
   #paneInvguard .ig-banner b{color:inherit}
-  #paneInvguard .ig-item{display:grid;grid-template-columns:minmax(0,1fr) auto;cursor:pointer;gap:4px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+  /* 4 Dec 2026: one column, full width like Search Term Analysis's cards; the item's action bar under it (it had a column of
+     its own, and the bar's lock line widened it until the product was a sliver). */
+  #paneInvguard .ig-item{display:grid;grid-template-columns:minmax(0,1fr);cursor:pointer;gap:8px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
   #paneInvguard .ig-body>.ig-item:first-child{border-top:0}
-  #paneInvguard .ig-item:not(:has(.ig-ipic)){grid-template-columns:minmax(0,1fr) auto}
+  #paneInvguard .ig-item:not(:has(.ig-ipic)){grid-template-columns:minmax(0,1fr)}
   #paneInvguard .ig-ipic .px-pic{width:44px;height:44px}
   #paneInvguard .ig-ititle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink)}
   #paneInvguard .ig-ititle b{font-weight:600}
@@ -7133,9 +7161,10 @@
   #paneInvguard details.ig-dd>summary{display:inline-block;cursor:pointer;font-size:12px;font-weight:600;color:var(--brand-ink);list-style:none}
   #paneInvguard details.ig-dd>summary::-webkit-details-marker{display:none}
   #paneInvguard details.ig-dd[open]>summary .sta-dash{display:none}
-  #paneInvguard .ig-iact{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:150px}
+  #paneInvguard .ig-iact{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+  #paneInvguard .ig-iact:empty{display:none}
   #paneInvguard button.ig-do{padding:7px 14px;font-size:12.5px;font-weight:650;border-radius:var(--r-sm)}
-  #paneInvguard .ig-dowhat{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.3}
+  #paneInvguard .ig-dowhat{font-size:11.5px;color:var(--muted);text-align:left;line-height:1.3}
   #paneInvguard .ig-iact button.sm{padding:5px 10px;font-size:12px}
   #paneInvguard .ig-more{padding:8px 0 4px;text-align:center}
   #paneInvguard details.ig-idle{margin:4px 0 8px;padding-top:8px;border-top:1px dashed var(--line)}

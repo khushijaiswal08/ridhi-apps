@@ -610,10 +610,9 @@ function ngChips(cnt, all, nProt) {
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
     + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
 }
+// N-Gram's own count: its open items (search-terms.js staRlBadge counts every page's).
 function ngRlBadge() {
-  const n = ST_RL.items.filter(x => x.status === 'review' || x.status === 'approved').length;
-  $('ngRlN').textContent = n;
-  $('ngRlN').classList.toggle('hide', !n);
+  staRlBadge();
 }
 // The class badge; Waste says which kind ("Waste · no sales", "Waste · over break-even").
 const ngClsBadge = (g, min) => { const k = ngCls(g, min), c = NG_CLS.find(x => x[0] === k); return staBadge(k === 'waste' && NG_WK[g.wk] ? NG_WK[g.wk] : c[1], c[2]); };
@@ -1163,7 +1162,7 @@ $('ngTable').addEventListener('change', e => {
 });
 $('ngFoot').addEventListener('click', e => {
   if (e.target.closest('[data-ngundo]')) { NG_NOTE = { t: 0, text: '' }; staUndoAdd(); return; }
-  if (e.target.closest('[data-ngrl]')) { staRlOpen(); return; }
+  if (e.target.closest('[data-ngrl]')) { staRlOpen('ngram'); return; }
   const b = e.target.closest('[data-pg]');
   if (!b) return;
   NGS.pg = Math.max(0, NGS.pg + (b.dataset.pg === 'next' ? 1 : -1));
@@ -1189,7 +1188,7 @@ $('ngSelAdd').addEventListener('click', async () => {
   renderNg();
 });
 $('ngSelClear').addEventListener('click', () => { NGS.sel.clear(); renderNg(); });
-$('ngRlBtn').addEventListener('click', () => { if (ST.loaded && ST_RL.where) staRlOpen(); });
+$('ngRlBtn').addEventListener('click', () => staRlOpen('ngram'));   // on N-Gram's view; reads the list first when needed
 $('ngCsv').addEventListener('click', ngCsv);
 $('ngXlsx').addEventListener('click', ngXlsxWaste);
 if (typeof pkExportReg === 'function') pkExportReg('ngram', ngXlSpec);   // Download Excel (the patterns on screen)

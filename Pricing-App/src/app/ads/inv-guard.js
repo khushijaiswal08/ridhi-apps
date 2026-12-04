@@ -493,6 +493,7 @@ function renderInvGuard() {
   PX_ADEND = null;
   $('igBrand').value = b;
   if (IG_F) IG_F.write();
+  if (typeof staRlBadge === 'function') staRlBadge();   // "Review list (N)": this page's open items
   $('igDemoBtn').textContent = IG.demo ? 'Back to real data' : 'Demo data';
   $('igDemoBtn').setAttribute('aria-pressed', String(IG.demo));
   $('igDemoNote').classList.toggle('hide', !IG.demo);
@@ -596,22 +597,25 @@ function igAsOfHtml(S, M) {
  * stock report, one browser at a time for the whole team, saved to stock/{brand} AND put into the copy this page reads (VI.data),
  * so the time above moves as soon as it is done. "Read saved stock again" reads stock/{brand} afresh (a refresh made in Listing
  * Health, Parent Listing Review or another browser). Live Sellora only for the pull (the test site has no backend calls). */
+// { off: why (the tooltip), btn: the button's own words, todo: what to do instead } | { busy, by } | {} (on).
 function igRsState() {
-  if (IG.demo) return { off: 'Off while the demo is on' };
-  if (typeof foRsGo !== 'function' || typeof foRsS !== 'function') return { off: 'The Forecast\'s stock refresh is not loaded' };
+  const READ = '"Read saved stock again" picks up a refresh made in Listing Health, Parent Listing Review or the Forecast.';
+  if (IG.demo) return { off: 'Off while the demo is on', btn: 'Refresh: off in the demo', todo: 'Turn Demo data off to refresh the real stock.' };
+  if (typeof foRsGo !== 'function' || typeof foRsS !== 'function') return { off: 'The Forecast\'s stock refresh is not loaded', btn: 'Refresh not loaded: reload the page', todo: 'Reload the page to load it. ' + READ };
   const F = foRsS();
   if (F.run || F.wait) return { busy: true, by: F.wait && F.lock && F.lock.by ? F.lock.by : '' };
-  if (foRsTest()) return { off: 'Test site: stock refreshes on live Sellora' };
-  if (!foRsMay()) return { off: 'Needs Listing Health or Inventory Age access (an admin adds it on the Access page)' };
+  if (foRsTest()) return { off: 'Test site: stock refreshes on live Sellora', btn: 'Refresh runs on live Sellora only', todo: 'This is the test site (no backend calls): refresh on live Sellora. ' + READ };
+  if (!foRsMay()) return { off: 'Needs Listing Health or Inventory Age access (an admin adds it on the Access page)', btn: 'Refresh needs Listing Health access',
+    todo: 'Refreshing saves the stock for the whole team, which needs Listing Health or Inventory Age access: ask an admin to add it on the Access page — or ask a colleague who has it to refresh. ' + READ };
   return {};
 }
 function igRsHtml(inDrawer) {
   const R = igRsState(), go1 = inDrawer ? 'data-pkgo' : 'data-iggo';   // (the drawer sits outside the page: the kit's own links there)
   const pull = `<button type="button" class="sta-btn sm" data-igrs="pull"${R.off || R.busy ? ' disabled' : ''} title="${staEsc(R.off || 'Amazon\'s FBA stock report, the Forecast\'s Refresh stock: 1–3 minutes, one browser at a time for the team')}">`
-    + `${R.busy ? `Getting today's stock…${R.by ? ' (started by ' + staEsc(R.by) + ')' : ''}` : 'Refresh stock now'}</button>`;
+    + `${R.busy ? `Getting today's stock…${R.by ? ' (started by ' + staEsc(R.by) + ')' : ''}` : staEsc(R.off ? R.btn || 'Refresh stock now' : 'Refresh stock now')}</button>`;
   const again = `<button type="button" class="sta-btn sm dim" data-igrs="read"${IG.demo || R.busy ? ' disabled' : ''} title="Read the saved stock again: picks up a refresh made in Listing Health, Parent Listing Review or another browser">Read saved stock again</button>`;
   const go = `<button type="button" class="sta-linkbtn" ${go1}="fcast">Forecast →</button><button type="button" class="sta-linkbtn" ${go1}="health">Listing Health →</button>`;
-  const say = IG.rsMsg ? `<small class="ig-rsmsg" role="status">${staEsc(IG.rsMsg)}</small>` : R.off ? `<small class="ig-rsmsg">${staEsc(R.off)}</small>` : '';
+  const say = (IG.rsMsg ? `<small class="ig-rsmsg" role="status">${staEsc(IG.rsMsg)}</small>` : '') + (R.off ? `<small class="ig-rsmsg ig-rsoff">${staEsc(R.todo || R.off)}</small>` : '');
   return `<span class="ig-rsrow">${pull}${again}${go}${say}</span>`;
 }
 // A product's forecast: the Forecast page on this brand, its drawer on the product (as Tasks opens it).
@@ -1070,6 +1074,7 @@ function igWire() {
   { let t = 0; $('igQ').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { IG.q = $('igQ').value; renderInvGuard(); }, 150); }); }
   $('igDemoBtn').addEventListener('click', () => igDemoSet(!IG.demo));
   $('igLegendBtn').addEventListener('click', () => { $('igLegendBody').innerHTML = igLegendHtml(); $('igLegend').classList.remove('hide'); });
+  if ($('igRlBtn')) $('igRlBtn').addEventListener('click', () => staRlOpen('invguard'));   // the review list on Inventory Guard's view
   $('igCsv').addEventListener('click', igCsv);
   $('igBulkBtn').addEventListener('click', async () => { IG.msg = await igBulk(igTicked()); renderInvGuard(); });
   pane.addEventListener('click', async e => {

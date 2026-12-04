@@ -378,10 +378,9 @@ function renderPlx() {
 function plxAfterChange() {
   if (!$('panePlc').classList.contains('hide')) renderPlx();
 }
+// Placement's own count: its open items (search-terms.js staRlBadge counts every page's).
 function plxRlBadge() {
-  const n = ST_RL.items.filter(x => x.status === 'review' || x.status === 'approved' || x.status === 'failed').length;
-  $('plxRlN').textContent = n;
-  $('plxRlN').classList.toggle('hide', !n);
+  staRlBadge();
 }
 
 // The bar (Search Term Analysis's and N-Gram's pieces, reused): the window switch, the filter lists, the chips with "Showing
@@ -901,10 +900,7 @@ const PLX_F = (typeof pkFilters === 'function') ? pkFilters('plc', {
   def: { brand: 'ALL', win: '30', state: 'enabled' },
   views: 'plcViews', redraw: () => { if (typeof renderPlc === 'function') renderPlc(); renderPlx(); },
 }) : null;
-$('plxRlBtn').onclick = () => {
-  if (ST.loaded && ST_RL.where) staRlOpen();
-  else $('plxFoot').insertAdjacentHTML('afterbegin', '<span class="plx-note">The review list opens once Search Term Analysis data has loaded (it loads with this page; a moment).</span>');
-};
+$('plxRlBtn').onclick = () => staRlOpen('plc');   // on Placement's view; reads the list first when needed
 $('plxLegendBtn').onclick = () => { plxLegend(); $('plxLegend').classList.remove('hide'); };
 $('plxLegendX').onclick = () => $('plxLegend').classList.add('hide');
 $('plxLegend').addEventListener('click', e => { if (e.target === $('plxLegend')) $('plxLegend').classList.add('hide'); });

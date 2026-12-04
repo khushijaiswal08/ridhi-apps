@@ -554,6 +554,7 @@ function renderDaypart() {
   if (!$('paneDaypart') || $('paneDaypart').classList.contains('hide')) return;
   const b = DPX.brand;
   $('dpBrand').value = b;
+  if (typeof staRlBadge === 'function') staRlBadge();   // "Review list (N)": this page's open items
   // Each period chip says its own calendar days, ending on the last uploaded day (Stage 4).
   $('dpPeriod').classList.add('pk-dchips');
   // Stage 5: the Ads pages' seven ranges; this page's are the upload's last 7, 14 and 30 days, the others there but off.
@@ -964,6 +965,7 @@ function dpWire() {
   }) : null;
   $('dpUpBtn').addEventListener('click', dpUpOpen);
   $('dpLegendBtn').addEventListener('click', dpLegendOpen);
+  if ($('dpRlBtn')) $('dpRlBtn').addEventListener('click', () => staRlOpen('daypart'));   // the review list on Dayparting's view
   $('dpCsv').addEventListener('click', dpCsv);
   $('dpDemoBtn').addEventListener('click', () => dpDemoSet(!DPX.demo));
   pane.addEventListener('click', e => {

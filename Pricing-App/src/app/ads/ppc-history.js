@@ -31,7 +31,7 @@ const PPCH_NONAME = 'not saved: on a shared login Sellora needs the name of the 
 const PPCH_GAP = 5000;
 // What each step did, as the page says it.
 const PPCH_VERB = {
-  added: 'Added to the review list', approved: 'Approved', unapproved: 'Un-approved', restored: 'Put back on the list',
+  added: 'Added to the review list', edited: 'Changed before approving', approved: 'Approved', unapproved: 'Un-approved', restored: 'Put back on the list',
   removed: 'Removed', 'taken-back': 'Taken back', 'cancelled-download': 'Download cancelled', downloaded: 'Downloaded in a bulk file',
   'downloaded-again': 'Downloaded again', 'seen-at-amazon': 'Seen at Amazon', 'apply-started': 'Apply started',
   'dry-run': 'Tried at Amazon (dry run)', applied: 'Applied at Amazon', 'apply-failed': 'Apply failed', undone: 'Undone',
