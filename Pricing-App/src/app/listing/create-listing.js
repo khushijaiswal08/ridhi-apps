@@ -674,7 +674,9 @@ async function clAiWrite(o) {
   clDraw();
   const c = clWithCat(() => clCtx());
   const words = clKeep(c).map(p => p.text);
-  const avoid = typeof aiAvoid === 'function' ? aiAvoid(c) : [];
+  let avoid = typeof aiAvoid === 'function' ? aiAvoid(c) : [];
+  // (4 Dec 2026, part B) never another product type's words (the type's learned list + the starter list) — said with the question
+  try { if (typeof cpyVocFor === 'function') avoid = avoid.concat([...cpyVocFor(CL.pt).never.values()].filter(v => v.sev === 'err').map(v => v.w).slice(0, 30)); } catch (e) { /* as before */ }
   const style = typeof aiStyleParam === 'function' ? aiStyleParam(CL.pt) : '';
   // the facts first (30 Nov 2026): the shape the new size says, the family's size format, our title order, the old values never to copy
   const F = clWithCat(() => clTitleFacts(c));

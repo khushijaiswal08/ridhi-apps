@@ -402,6 +402,8 @@ function cnAiFacts(fx) {
       Object.assign(d, { facts: { care: f.care, seats: f.seats, handBlock: f.block, madeInIndia: f.india, pattern: f.kind, brandName: f.brandFull },
         ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: x.heads || Object.values(CPY_HOUSE_HEADS) });   // (4 Dec 2026) the brand + category heading style
       // (4 Dec 2026, format) the format the answer must follow: the bullet count, the headings, the title's order, the source
+      // (4 Dec 2026, part B) the type's words: its own (from our listings of it), and the words of other types it must never use
+      if (x.voc) d.vocab = { productType: x.voc.pt, own: [...x.voc.own].filter(k => !k.includes(' ')).slice(0, 30), never: [...x.voc.never.values()].filter(v => v.sev === 'err').map(v => v.w).slice(0, 40) };
       if (x.fmt) { const w = x.fmt.write || {}; d.format = { from: x.fmt.from === 'ref' ? 'reference ' + x.fmt.label : x.fmt.from, productType: x.fmt.pt, bullets: x.fmt.count, heads: x.heads || [], noHeads: !!x.fmt.noHeads,
         bulletChars: w.bmax ? [w.bmin, w.bmax] : null, titleOrder: w.title ? w.title.order.map(k => CPY_TK_NAME[k]).join(' · ') : '', titleSeps: w.title ? w.title.seps : {}, shapeWord: !!x.fmt.shapeOk, descParas: w.paras || 0 }; }
     } catch (e) { /* asked without them */ }

@@ -1690,6 +1690,8 @@ function ffCheck() {
   if (!hasImp) { const nTyped = ffSkuLines(ffS().skus).filter(Boolean).length, nKids = rows.filter(r => !r.parent).length; if (nTyped > nKids) warns.push({ key: '', sku: '', col: 'SKU', msg: `${nTyped} child SKUs typed for ${nKids} row${nKids === 1 ? '' : 's'} — the last ${nTyped - nKids} ${nTyped - nKids === 1 ? 'is' : 'are'} not used (line N = row N)` }); }
   // Special Features our template does not allow (Hand Block Printed, Handmade): the closest allowed value, or left out — said
   if (tpl) ffMultiNotes(tpl).forEach(m => warns.push({ key: '', sku: '', col: 'Special Features', msg: m }));
+  // (4 Dec 2026, part B) a product type with no listing of ours yet: the format is our default — said, to be reviewed
+  try { if (typeof cpyFmtFor === 'function' && !hasImp) { const fm = cpyFmtFor({ pt: CL.pt }); if (fm.from === 'default') warns.push({ key: '', sku: '', col: 'Format', msg: `${fm.brand} has no ${fm.cat} listing of ours yet — the format is our default (${fm.count} bullets), please review the text` }); } } catch (e) { /* not said */ }
   rows.forEach(r => {
     // (2 Dec 2026, the team) SKUs are typed: the parent exactly as typed, each child its line of Child SKUs
     if (!r.sku) E(r, 'SKU', r.parent ? 'No parent SKU — type it under SKUs (exactly as it should be; nothing is added to it)' : r.noCode ? `${r.colour}: add the colour code (e.g. ${r.colour} = 305) — the SKU is made from it` : 'No SKU — type the Prefix, or type the SKU in the row');
@@ -1722,6 +1724,9 @@ function ffCheck() {
     if (!r.parent && c.hl && c.title && typeof cpyHlRepeats === 'function') { const rep = cpyHlRepeats(c.hl, c.title); if (rep.length) W(r, 'Item Highlights', `Item Highlights repeats title words: ${rep.join(', ')}`); }
     // (4 Dec 2026) the bullets' headings against the brand + category heading style (not when the row follows its family)
     if (!r.parent && typeof cpyHsRowMsgs === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r) && !sfWrite(r, 'bullets'))) cpyHsRowMsgs(c.bullets).forEach(m => W(r, 'Bullets', m));
+    // (4 Dec 2026, part B) another product type's words in a bullet, the description or Item Highlights: an error (a warning when too few
+    // listings of ours say it for sure) — the team can allow a word for the brand + type in step 2
+    if (!r.parent && typeof cpyVocProblems === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))) { try { cpyVocProblems(c, CL.pt).forEach(p => (p.sev === 'err' ? E : W)(r, p.col, p.msg)); } catch (e) { /* not judged */ } }
     (c.left || []).forEach(x => W(r, 'Text', x));
   });
   // house style (warnings): every child title by the same title rules as a single listing
