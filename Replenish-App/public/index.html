@@ -30799,9 +30799,11 @@ if ($('odClose')) $('odClose').onclick = () => ordCloseOpen();
  * same for those) can be completed by hand, in full or in part, from pieces already made and held in the India store (Finished Goods):
  *   - the store gives them up: an ISSUE row in pt_fgiLedger naming the order,
  *   - the line is credited: stockDone (+ stockLog) on its order-book row, so the pieces count as made AND pressed and the line stops asking
- *     the floor for them. The issue row goes first and is checked against other PCs (fg-issue-guard.js); the credit is then ADDED to the
- *     line's own count in the database, so two PCs completing pieces of one line both count. If the credit cannot be saved the issue row is
- *     taken away again, so the store never gives up pieces the line does not know about.
+ *     the floor for them.
+ * Switch lineHold OFF: both go in ONE write, so a closed tab never leaves an issue without its credit. ON: the issue row goes first and is
+ * checked against other PCs (fg-issue-guard.js); the credit is then ADDED to the line's own count in the database, so two PCs completing
+ * pieces of one line both count; if the credit cannot be saved the issue row is taken away again, so the store never gives up pieces the
+ * line does not know about.
  * Cut, issued, received, QC and press registers are never touched.
  * Finished Goods issues a Custom order through the same write (inventory/fg-custom-issue.js, Ravi 2 Dec). There an order whose pieces
  * were already made can be issued too: the issue row carries all the pieces, the line is credited only with what it still owed.
@@ -30833,14 +30835,36 @@ async function ordStockWrite(l, v) {
   const now = new Date().toISOString(), d = new Date(), p2 = x => String(x).padStart(2, '0');
   const issue = { _id: fgiNewId('ISS'), txnType: 'ISSUE', sku: obUC(l.sku), qty: pcs, date: p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(),
     issuedFor: 'Order ' + l.orderNo, reason: v.reason || 'Order Console — completed from ready stock', remarks: String(v.note || '').trim(), stockForOrder: l.orderNo, createdAt: now, createdBy: ME.email };
+  return lineHoldOn() ? ordStockGuardedSave(l, key, pcs, issue) : ordStockOneSave(l, row, key, pcs, issue);
+}
+/** Switch lineHold OFF: as it always was � the issue row and the line's credit go in ONE write, so a closed tab never leaves an
+ *  issue without its credit. */
+async function ordStockOneSave(l, row, key, pcs, issue) {
+  const credit = Math.min(pcs, ordStockOwed(l)), upd = { ['pt_fgiLedger/' + issue._id]: issue }, lineNow = {};
+  if (credit) {
+    lineNow.stockDone = (parseInt(row.stockDone, 10) || 0) + credit;
+    lineNow.stockLog = (Array.isArray(row.stockLog) ? row.stockLog.slice(-19) : []).concat([{ qty: credit, at: issue.createdAt, by: ME.email, fgi: issue._id, note: issue.remarks }]);
+    Object.keys(lineNow).forEach(f => { upd['pt_orderBook/' + key + '/' + f] = lineNow[f]; });
+  }
+  try { await ptPatch(upd); }
+  catch (x) { return 'Not saved: ' + (x.message || x); }
+  return ordStockShown(key, issue, lineNow);
+}
+/** Switch lineHold ON: the issue row is written and checked against other PCs, then the credit is ADDED in the database so two PCs
+ *  completing pieces of one line both count. */
+async function ordStockGuardedSave(l, key, pcs, issue) {
   try {
     const lost = await fgigIssue(issue, fgigRowSaves(issue, () => ptPatch({ ['pt_fgiLedger/' + issue._id]: issue })));
     if (lost) return lost;
   } catch (x) { return 'Not saved: ' + (x.message || x); }
   const credited = await ordStockCredit(key, Math.min(pcs, ordStockOwed(l)), issue);
   if (credited.err) return credited.err;
+  return ordStockShown(key, issue, credited.lineNow);
+}
+/** The screen's own copies now show the issue and the line's credit. */
+function ordStockShown(key, issue, lineNow) {
   FGI.rows = (FGI.rows || []).concat(issue);
-  PTG.ob = (PTG.ob || []).map(r => (r && (r.id || r._key) === key ? Object.assign({}, r, credited.lineNow) : r));
+  PTG.ob = (PTG.ob || []).map(r => (r && (r.id || r._key) === key ? Object.assign({}, r, lineNow) : r));
   if (typeof renderOrd === 'function') { try { renderOrd(); } catch (e) { /* the next draw shows it */ } }
   return '';
 }
@@ -66617,7 +66641,8 @@ function fgiOpeningQty(text) {
   return null;
 }
 
-/** One line per SKU: the SKU, then the pieces after a comma, tab or spaces, so a paste from anywhere works. */
+/** One line per SKU: the SKU, then the pieces after a comma, tab or spaces, so a paste from anywhere works. With more columns
+ *  between them (SKU, name, pieces) the first is the SKU and the last the pieces. */
 function fgiOpeningParse(text) {
   const out = [], bad = [];
   String(text || '').split(/\r?\n/).forEach((line, i) => {
@@ -66627,7 +66652,7 @@ function fgiOpeningParse(text) {
     const qty = fgiOpeningQty(m[2]);
     if (qty === null) { bad.push(`Line ${i + 1}: "${m[2]}" is not a whole number of pieces — write 1200 or 1,200.`); return; }
     if (qty === 0) { bad.push(`Line ${i + 1}: "${m[2]}" is not a quantity.`); return; }
-    out.push({ sku: obUC(m[1]), qty });
+    out.push({ sku: obUC(m[1].split(/\s*[,\t]\s*/)[0]), qty });   // a sheet with a name column between SKU and pieces: the first column is the SKU
   });
   return { out, bad };
 }
@@ -70883,6 +70908,7 @@ function fgiRecvXlPlan(list, fileName) {
   const seenDay = [];
   const today = (() => { const d = dToday().split('-'); return d[2] + '/' + d[1] + '/' + d[0]; })();
   const now = new Date().toISOString();
+  const loadKey = fgiNewId('XL');                            // this file load's own key: its rows' ids are never another load's
   const items = (list || []).map(v => {
     const it = { v, err: '', warn: '' };
     const date = v.date ? fgsDate(v.date) : today;
@@ -70905,7 +70931,7 @@ function fgiRecvXlPlan(list, fileName) {
     const otherWay = (FGI.rows || []).find(r => r && r.date === date && obUC(r.sku) === v.sku && FGI_KINDS[r.txnType] && FGI_KINDS[r.txnType].dir < 0);
     if (twin) it.warn = `already received from "${who}" on ${date} (${nf(fgiNum(twin.qty))} pcs)`;
     else if (otherWay) it.warn = `already sent out on ${date} (${nf(fgiNum(otherWay.qty))} pcs)`;
-    it.rec = { _id: fgiXlRowId('RCP', fileName, v, date), txnType: 'RECEIVE', sku: v.sku, qty, date, reason: String(v.reason || '').trim(),
+    it.rec = { _id: fgiXlRowId('RCP', loadKey, v), txnType: 'RECEIVE', sku: v.sku, qty, date, reason: String(v.reason || '').trim(),
       orderNo: o.orderNo, orderSource: o.orderSource,
       ...(o.orderSource === 'external' ? { extOrderFrom: o.extFrom, ...(o.extQty ? { extOrderQty: o.extQty } : {}) } : {}),
       ...(o.overQty ? { overQty: o.overQty, overReason: o.overReason, overOrdered: o.overOrdered, overStatus: 'open' } : {}),
@@ -70914,7 +70940,7 @@ function fgiRecvXlPlan(list, fileName) {
     seenDay.push(it.rec);
     return it;
   });
-  return { items, bad: items.filter(x => x.err), good: items.filter(x => x.rec) };
+  return { loadKey, items, bad: items.filter(x => x.err), good: items.filter(x => x.rec) };
 }
 
 /** Every issue row checked as the form checks an issue; the shelf goes down as the rows go. */
@@ -70925,6 +70951,7 @@ function fgiIssXlPlan(list, fileName) {
   const seenDay = [];
   const today = (() => { const d = dToday().split('-'); return d[2] + '/' + d[1] + '/' + d[0]; })();
   const now = new Date().toISOString();
+  const loadKey = fgiNewId('XL');                            // this file load's own key: its rows' ids are never another load's
   const items = (list || []).map(v => {
     const it = { v, err: '', warn: '' };
     const date = v.date ? fgsDate(v.date) : today;
@@ -70952,14 +70979,14 @@ function fgiIssXlPlan(list, fileName) {
     const otherWay = (FGI.rows || []).find(r => r && r.date === date && obUC(r.sku) === v.sku && FGI_KINDS[r.txnType] && FGI_KINDS[r.txnType].dir > 0);
     if (twin) it.warn = `already issued to "${who}" on ${date} (${nf(fgiNum(twin.qty))} pcs)`;
     else if (otherWay) it.warn = `already received on ${date} (${nf(fgiNum(otherWay.qty))} pcs)`;
-    it.rec = { _id: fgiXlRowId('ISS', fileName, v, date), txnType: 'ISSUE', sku: v.sku, qty, date, reason: String(v.reason || '').trim(),
+    it.rec = { _id: fgiXlRowId('ISS', loadKey, v), txnType: 'ISSUE', sku: v.sku, qty, date, reason: String(v.reason || '').trim(),
       ...oc.fields,
       issuedFor: who, remarks: String(v.remarks || '').trim(), source: 'excel: ' + (fileName || 'sheet'),
       createdAt: now, createdBy: ME.email };
     seenDay.push(it.rec);
     return it;
   });
-  return { kind: 'ISSUE', items, bad: items.filter(x => x.err), good: items.filter(x => x.rec) };
+  return { kind: 'ISSUE', loadKey, items, bad: items.filter(x => x.err), good: items.filter(x => x.rec) };
 }
 
 /** Excel keeps a date as days since 1899-12-30; a sheet saved as CSV may keep the text instead.
@@ -70989,10 +71016,12 @@ function fgsRealDay(day, month, year) {
 function fgiXlDateWhy(v, dmy) {
   return ptDateErr(ptIsoDate(dmy), `Row ${v.line} (${v.sku}) date`, 'fixed');
 }
-/** A sheet row's own ledger id: the same row of the same file always gets the same id, so a save pressed again after a
- *  failure writes those rows over themselves instead of receiving or issuing them twice. */
-function fgiXlRowId(prefix, fileName, v, dmy) {
-  return lstKey(`${prefix}-XL-${fileName || 'sheet'}-R${v.line}-${v.sku}-${dmy}-${v.qty}`);
+/** A sheet row's own ledger id: one key for each time a file is chosen, plus the sheet row. Save pressed again in the same dialog
+ *  keeps the key, so a retry after a failure writes those rows over themselves instead of receiving or issuing them twice. Choosing
+ *  a file again (even a reused template with the same name, rows and blank date) is a new delivery and gets a new key, so it can
+ *  never overwrite an earlier receipt. */
+function fgiXlRowId(prefix, loadKey, v) {
+  return lstKey(`${prefix}-${loadKey}-R${v.line}`);
 }
 
 let FGI_XL = null;
@@ -72182,7 +72211,7 @@ async function fbaHoldOne(id, at) {
     if (!last.row) return last;
     if (fbaHoldLive(seen)) return Object.assign(last, { busy: `being changed by ${String(seen.fbaHoldBy || 'somebody').split('@')[0]} just now` });
     const mine = Object.assign({}, seen, { fbaHoldBy: ME.email, fbaHoldAt: at });
-    if (!(await ptCas(FBA_LEDGER + id, seen, mine))) return Object.assign(last, { seen, mine });   // '' = it is held
+    if (!(await ptCas(FBA_LEDGER + id, seen, mine, { quiet: true }))) return Object.assign(last, { seen, mine });   // '' = it is held
   }
   return Object.assign(last, { busy: 'changed by somebody else just now — press Refresh' });
 }
@@ -72195,7 +72224,7 @@ function fbaLetGoUpdates(held) {
 /** Let the holds go when nothing is written: each record goes back to what was read, if it is still as held. Never throws. */
 async function fbaRelease(held) {
   await Promise.all(held.filter(h => h.mine).map(async h => {
-    try { await ptCas(FBA_LEDGER + h.id, h.mine, h.seen); }
+    try { await ptCas(FBA_LEDGER + h.id, h.mine, h.seen, { quiet: true }); }
     catch (e) { console.warn('FBA Dispatch: the hold on ' + h.id + ' was not let go; it frees itself after 2 minutes:', e.message || e); }
   }));
 }
@@ -72458,7 +72487,7 @@ function fbaShipPlan(held, ship) {
     if (!row.fbaAcceptedAt) { set.fbaAcceptedAt = now; set.fbaAcceptedBy = ME.email; }
     if (ship.note) set.fbaNote = ship.note;
     if (shipQty < s.open) {
-      const rec = fbaReturnRec(row, s.open - shipQty, ship.reason, 'not shipped in ' + ship.shipment);
+      const rec = fbaReturnRec(row, s.open - shipQty, { reason: ship.reason, remarks: 'not shipped in ' + ship.shipment, press: ship.press });
       rec.fbaShipBack = ship.shipment;   // the shipment that left these behind — undoing it takes this row back out
       updates[FBA_LEDGER + rec._id] = rec;
       set.fbaReturned = s.returned + rec.qty;
@@ -72470,13 +72499,13 @@ function fbaShipPlan(held, ship) {
   return { updates, done, skipped, again, backs };
 }
 
-/** The return row for pieces coming back. Its id is the dispatch's own id and how much of it had come back before, so the
- *  same return can never be written as two rows — only one press at a time gets that figure, and the next return of the same
- *  dispatch starts from a bigger one. */
-function fbaReturnRec(row, qty, reason, remarks) {
-  return { _id: 'FBR-' + lstKey(fgiRowId(row)) + '-' + fbaState(row).returned, txnType: 'FBA_RETURN', sku: obUC(row.sku), qty,
-    date: fgiDmy(dToday()), linkedFbaId: fgiRowId(row), receivedFrom: 'FBA team', reason: reason || '',
-    remarks: remarks || '', createdAt: new Date().toISOString(), createdBy: ME.email };
+/** The return row for pieces coming back. why: { reason, remarks, press }. Its id is the dispatch's own id and the key of the press
+ *  that made it, so a return can never take the id of an earlier one — the pieces returned so far go down when a return row is
+ *  deleted, so they cannot name a row. The same press seen again is stopped before this runs (fbaPress), so it never adds twice. */
+function fbaReturnRec(row, qty, why) {
+  return { _id: 'FBR-' + lstKey(fgiRowId(row)) + '-' + (why.press || fgiNewId('FBP')), txnType: 'FBA_RETURN', sku: obUC(row.sku), qty,
+    date: fgiDmy(dToday()), linkedFbaId: fgiRowId(row), receivedFrom: 'FBA team', reason: why.reason || '',
+    remarks: why.remarks || '', createdAt: new Date().toISOString(), createdBy: ME.email };
 }
 
 function fbaReturnOpen(ids) {
@@ -72544,7 +72573,7 @@ async function fbaReturnPlan(held, back) {
     if (!returnable) { skipped.push({ id, why: 'already ' + FBA_PILL[s.st][1] }); continue; }
     const q = back.qty || s.open;
     if (q > s.open) return { refuse: `Only ${nf(s.open)} piece(s) of this dispatch are open.` };
-    const rec = fbaReturnRec(row, q, back.reason, back.remarks);
+    const rec = fbaReturnRec(row, q, back);
     updates[FBA_LEDGER + rec._id] = rec;
     updates[FBA_LEDGER + id + '/fbaReturned'] = s.returned + q;
     updates[FBA_LEDGER + id + '/fbaReturnedAt'] = now;
@@ -73715,6 +73744,7 @@ async function fgiEditApply(id, input) {
   if (locked && input._reqBy && ['txnType', 'sku', 'qty'].some(f => has(f) && String(f === 'sku' ? obUC(input[f]) : input[f])
     !== String(f === 'qty' ? fgiNum(r.qty) : (f === 'sku' ? obUC(r.sku) : r[f])))) return locked;
   const next = {};
+  let orderUnjudged = false;
   /* A row imported without a date shows its creation day; leaving that alone is not a change. */
   const isoWas = ptIsoDate(r.date) || String(r.createdAt || '').slice(0, 10);
   if (has('date') && input.date && input.date !== isoWas) next.date = fgiDmy(input.date);
@@ -73743,7 +73773,12 @@ async function fgiEditApply(id, input) {
     const ord = obUC(has('orderNo') ? input.orderNo : (r.orderNo || ''));
     const sku = next.sku || obUC(r.sku);
     if (ord) {
-      if (fgiOrdersFor(sku).some(o => o.orderNo === ord)) { next.orderNo = ord; next.orderSource = 'console'; }
+      await fgiNeedMaster();   // the order book too: with the server list on it is not loaded yet, and every order would look external
+      if (!fgiOrderBookLoaded()) {
+        /* Not judged: the order, its source and its "more than ordered" flag stay exactly as the receipt has them. */
+        if (ord !== obUC(r.orderNo)) return `The Order Console could not be read, so ${ord} cannot be checked. Try again in a moment.`;
+        orderUnjudged = true;
+      } else if (fgiOrdersFor(sku).some(o => o.orderNo === ord)) { next.orderNo = ord; next.orderSource = 'console'; }
       else if (fgiOrderKnown(ord)) return `${ord} is in the Order Console but has no line for ${sku}.`;
       else { next.orderNo = ord; next.orderSource = 'external'; }
     /* Old receipts from the Ready Goods sheet never had one; an edit that leaves the box empty does not make them invalid. */
@@ -73752,7 +73787,7 @@ async function fgiEditApply(id, input) {
 
   /* The balance after, for every SKU the edit touches. */
   const after = Object.assign({}, r, next);
-  const over = fgiEditOverFlag(r, after);
+  const over = await fgiEditOverFlag(r, after);
   if (over.err) return over.err;
   Object.assign(next, over.fields); Object.assign(after, over.fields);
   const hit = new Map();
@@ -73802,26 +73837,31 @@ async function fgiEditApply(id, input) {
   renderFgi();
   $('fgMsg').className = 'muted';
   $('fgMsg').textContent = `Changed: ${Object.keys(was).join(', ')} on ${obUC(r.sku)}`
-    + ` · ${obUC(r.sku)} now reads ${nf(fgiOf(r.sku).current)}.`;
+    + ` · ${obUC(r.sku)} now reads ${nf(fgiOf(r.sku).current)}.`
+    + (orderUnjudged ? ' The Order Console could not be read, so the order and its "more than ordered" flag were left as they were.' : '');
   return '';
 }
+
+/** Is the Order Console's order book here? Without it no order can be judged: every one would look like an outside order. */
+const fgiOrderBookLoaded = () => { try { return ordLines().length > 0; } catch (e) { return false; } };
 
 /** A receipt's "more than ordered" flag after an edit, judged by the same check the receive form runs (fgiRecvOrderCheck) on the
  *  order as it stands without this receipt's old pieces. Receive 120 against an order of 100, edit it to 100: the "Extra 20"
  *  goes. Only when the edit touches the pieces, SKU, order or type, so a note change never re-judges other people's receipts.
- *  Returns { fields } to write, or { err } when the edit would newly take the order past what it asked for with no reason. */
-function fgiEditOverFlag(r, after) {
+ *  Returns { fields } to write, or { err } when the edit would newly take the order past what it asked for with no reason.
+ *  An order that cannot be judged (not in the order book we hold) leaves the receipt's flag alone: never cleared on a guess. */
+async function fgiEditOverFlag(r, after) {
   const had = fgiNum(r.overQty);
   const touched = fgiNum(after.qty) !== fgiNum(r.qty) || obUC(after.sku) !== obUC(r.sku)
     || obUC(after.orderNo) !== obUC(r.orderNo) || after.txnType !== r.txnType;
   if (!touched || r.txnType !== 'RECEIVE') return { fields: {} };
   if (after.txnType !== 'RECEIVE' || !obUC(after.orderNo)) return { fields: had ? { overQty: 0 } : {} };
   const ownPieces = (no, sku) => (no === obUC(r.orderNo) && sku === obUC(r.sku) ? -fgiNum(r.qty) : 0);
-  const check = fgiRecvOrderCheck({ sku: after.sku, qty: after.qty, orderNo: after.orderNo, extQty: after.extOrderQty || '',
-    over: r.overReason || '', flow: true }, ownPieces);
+  const check = fgiRecvOrderCheck({ sku: after.sku, qty: after.qty, orderNo: after.orderNo, extQty: after.extOrderQty || '', extFrom: after.extOrderFrom || '',
+    pick: after.orderSource === 'external' ? 'external' : 'console', over: r.overReason || '', flow: true }, ownPieces);
   if (check.needOver) return { err: `That would take ${obUC(after.orderNo)} past what it ordered, and a receipt above its order needs a reason. `
     + 'Add the extra as a new receipt with the reason, then change this one.' };
-  if (check.err) return { err: check.err };
+  if (check.err) return { fields: {} };   // the order cannot be judged (not in the order book we hold): the flag it has stays as it is
   const now = check.overQty || 0;
   if (now === had) return { fields: {} };
   return { fields: Object.assign({ overQty: now, overOrdered: check.overOrdered || fgiNum(r.overOrdered) }, now > had ? { overStatus: 'open' } : {}) };
@@ -74462,6 +74502,7 @@ async function fgiScanIssueMore(old, add) {
   Object.keys(add.next).forEach(f => { was[f] = old[f] === undefined ? null : old[f]; undo[`pt_fgiLedger/${id}/${f}`] = was[f]; });
   const rec = { _id: id, txnType: 'ISSUE', sku: add.sku, qty: add.n, orders: add.orders || [] };
   return fgigIssue(rec, { write: () => ptPatch(add.patch), undo: () => ptPatch(undo),
+    landed: row => fgiNum(row.qty) === add.next.qty,
     before: rows => rows.map(x => (fgiRowId(x) === id ? Object.assign({}, x, was) : x)) });
 }
 
@@ -75797,7 +75838,7 @@ async function fgigFirstLost(recs, saves, outside) {
 /** Did another PC take these pieces too? false when that cannot be told: the issue then stands, with a console line. */
 async function fgigLost(rec, saves, outside) {
   try {
-    const rows = await outside.readLedger();
+    const rows = await outside.readLedger(rec, saves);
     const without = saves.before ? saves.before(rows) : rows.filter(r => fgiRowId(r) !== rec._id);
     return outside.overTaken(rec, without);
   } catch (e) {
@@ -75828,8 +75869,44 @@ function fgigOverTaken(rec, ledgerWithout) {
   finally { FGI.rows = shown; }
 }
 
-/** The live copy of the ledger is read, not downloaded again: it follows the database as it changes. */
-const FGIG_LIVE = { on: () => lineHoldOn(), readLedger: async () => ptList(await ptGet('pt_fgiLedger')), overTaken: fgigOverTaken };
+const FGIG_ECHO_WAIT_MS = 5000, FGIG_ECHO_POLL_MS = 100;   // as long as core/live-copies.js distrusts a copy after a write
+
+/** The ledger as the database has it once our own issue is in it. The page's live copy of the ledger gets every change by itself,
+ *  so no download is needed: wait (at most FGIG_ECHO_WAIT_MS) until our row shows in the copy, then judge on the copy. The plain
+ *  read of core/live-copies.js is not used, as it downloads the whole ledger for 5 seconds after every write of this page, and the
+ *  ledger cannot be cut to one SKU (no index on its sku field; the rules belong to Sellora). Only when the row does not show in
+ *  time, or there is no live copy, is the whole ledger downloaded once, as before, and the console says why.
+ *  saves.landed(row), if given, tells that a row already there has taken in this issue's pieces. */
+async function fgigLedgerAfterWrite(rec, saves, copy) {
+  const deadline = copy.now() + FGIG_ECHO_WAIT_MS;
+  const landed = saves.landed || (() => true);
+  let why = '';
+  while (!why) {
+    const rows = copy.live();
+    if (!rows) why = 'there is no live copy of the ledger';
+    else if (rows.some(r => fgiRowId(r) === rec._id && landed(r))) return rows;
+    else if (copy.now() >= deadline) why = `its row did not show in the live copy within ${FGIG_ECHO_WAIT_MS / 1000} s`;
+    else await copy.pause(FGIG_ECHO_POLL_MS);
+  }
+  console.warn(`[issue guard] ${rec.sku}: reading the whole ledger, because ${why}.`);
+  return copy.plain();
+}
+
+/** The outside world of that wait: the page's live copy of the ledger (null when it is not open or not trusted), the plain
+ *  download, the clock and a pause. */
+const FGIG_COPY = {
+  live: () => {
+    const L = typeof PT_LIVE === 'undefined' ? null : PT_LIVE.get('pt_fgiLedger');
+    const usable = L && !L.dead && L.snap && PT_LIVE_UP && auth.currentUser && auth.currentUser.uid === PT_LIVE_UID;
+    return usable ? ptList(L.snap.val()) : null;
+  },
+  plain: async () => ptList(await ptGet('pt_fgiLedger')),
+  now: () => Date.now(),
+  pause: ms => new Promise(done => setTimeout(done, ms)),
+};
+
+/** Only while the lineHold switch is on. */
+const FGIG_LIVE = { on: () => lineHoldOn(), readLedger: (rec, saves) => fgigLedgerAfterWrite(rec, saves, FGIG_COPY), overTaken: fgigOverTaken };
 /* ============================== FILE: src/app/inventory/fg-photoshoot-list.js ============================== */
 /* ================= PHOTOSHOOT CAPS, FIXED IN THE CODE (Ravi, 3 Dec) =================
  * The most pieces of each SKU that may be kept for the photo shoot: the "Inv For PhotoShoot" column of the sheet

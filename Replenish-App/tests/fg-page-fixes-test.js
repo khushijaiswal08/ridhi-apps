@@ -6,6 +6,7 @@ const { whole, line, cut, appFile, check: ok, counts } = require('./india-store-
 const vm = require('vm');
 
 const KINDS = { ISSUE: { dir: -1, label: 'Issue', who: 'Issued to' }, FBA: { dir: -1, label: 'FBA', who: 'Account' }, RECEIVE: { dir: 1, label: 'Receive', who: 'Received from' } };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const copy = v => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 const CR = 'inventory/fg-change-remove.js', CO = 'inventory/fg-corrections.js', FG = 'inventory/finished-goods.js';
 
@@ -45,7 +46,7 @@ function pc(S, o) {
     ptGet: async p => { if (o.readFails) throw new Error('no signal'); return copy(S.at(p)); },
     ptPatch: async u => { if (S.failWrites) throw new Error('offline'); S.patchLog.push(u); Object.entries(u).forEach(([p, v]) => S.set(p, v)); },
     ptPut: async (p, v) => ctx.ptPatch({ [p]: v }),
-    ptNeed: async () => { if (o.masterArrivesOnNeed) ctx.PTG.mdb = o.masterArrivesOnNeed; },
+    ptNeed: async () => { if (o.masterArrivesOnNeed) ctx.PTG.mdb = o.masterArrivesOnNeed; if (o.ordersArriveOnNeed) o.orders = o.ordersArriveOnNeed; },
     ptStamp: () => 'now', ptReadReg: async () => {}, renderFgi() {}, fgiCorrBadge() {}, fgiOverBadge() {}, dToday: () => '2026-12-04',
     fgiNewId: p => p + '-' + (o.name || 'pc') + '-' + (++seq),
     ptIsoDate: v => { const m = String(v || '').match(/^(\d\d)\/(\d\d)\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; },
@@ -62,7 +63,7 @@ function pc(S, o) {
     cut(appFile(CO), "/** A row's edit history as a list", '/* ---- the one path every edit takes'),
     line(CR, 'const FGI_ON_FBA_LIST'), line(CR, 'const fgiOnFbaList'), whole(CR, 'fgiDeletePlan'), whole(CR, 'fgiDeleteRun'), whole(CR, 'fgiSkuEditSave'), whole(CR, 'fgiBulkEditSave'), whole(CR, 'fgiEditLocked'),
     line(CO, 'let FGC'), line(CO, 'const FGC_MOVED_SEEN'), line(CO, 'const fgiCorrOf'), whole(CO, 'fgiCorrLoad'), whole(CO, 'fgiCorrApprove'),
-    whole(CO, 'fgiEditApply'), whole(CO, 'fgiEditOverFlag'),
+    whole(CO, 'fgiEditApply'), whole(CO, 'fgiEditOverFlag'), line(CO, 'const fgiOrderBookLoaded'),
     cut(appFile('inventory/fg-entry-access.js'), 'const fgiRecvOnOrder', '/** The Order Console'), whole('inventory/fg-entry-access.js', 'fgiOrdersFor'), whole('inventory/fg-entry-access.js', 'fgiOrderKnown'),
     whole('inventory/fg-external-orders.js', 'fgiExtOrder'), whole('inventory/fg-external-orders.js', 'fgiExtNewNo'), whole('inventory/fg-external-orders.js', 'fgiExtNewNoFresh'),
     whole('inventory/fg-other-movements.js', 'fgiRecvOrderCheck'), whole('inventory/fg-over-order.js', 'fgiOverReview'),
@@ -195,6 +196,9 @@ const dbStock = (S, sku) => dbRows(S).reduce((t, r) => t + (r.sku === sku ? ({ O
     ok('zero is still not a movement', odd.bad.some(b => /^Line 4/.test(b)));
     ok('the good line is still read', odd.out.length === 1 && odd.out[0].qty === 5);
     ok('a SKU with no quantity is refused with its line', /^Line 2/.test(parse('A, 1\nJUSTASKU').bad[0]));
+    const sheet = parse('RPC165-2020\tPlain cotton double\t10\nRPC166-2020, Blue, 1,200\nRPC167-2020  7');
+    ok('a sheet paste with a name column: the first column is the SKU, the last the pieces', sheet.bad.length === 0
+      && sheet.out.map(x => x.sku + ':' + x.qty).join(' ') === 'RPC165-2020:10 RPC166-2020:1200 RPC167-2020:7', JSON.stringify(sheet));
   }
 
   console.log('== opening stock: below zero ==');
@@ -325,6 +329,37 @@ const dbStock = (S, sku) => dbRows(S).reduce((t, r) => t + (r.sku === sku ? ({ O
     S = shelf({ pt_fgiLedger: ledger(row('R', 'RECEIVE', 60, { receivedFrom: 'Press', orderNo: 'ORD-1', orderSource: 'console', date: '01/12/2026' }), row('R2', 'RECEIVE', 30, { receivedFrom: 'Press', orderNo: 'ORD-1', orderSource: 'console' })) });
     A = pc(S, { name: 'A', orders });
     ok('raising it to exactly the order is fine', (await A.ctx.fgiEditApply('R', { qty: 70 })) === '' && !S.at('pt_fgiLedger/R/overQty'));
+  }
+
+  console.log('== editing a receipt before the order book is loaded (server list) ==');
+  {
+    const orders = [{ orderNo: 'ORD-1', sku: 'A', qty: 100, orderDate: '' }];
+    const world = () => shelf({ pt_fgiLedger: ledger(row('R', 'RECEIVE', 120, { receivedFrom: 'Press', orderNo: 'ORD-1', orderSource: 'console', overQty: 20, overOrdered: 100, overReason: 'extra cloth', overStatus: 'open', date: '01/12/2026' })) });
+    let S = world();
+    let A = pc(S, { name: 'A', orders: [], ordersArriveOnNeed: orders });
+    ok('the page asks for the order book itself, then edits 120 down to 100', (await A.ctx.fgiEditApply('R', { qty: 100 })) === '');
+    ok('the order is still a Console order and its "Extra 20" flag is gone', S.at('pt_fgiLedger/R/orderSource') === 'console' && S.at('pt_fgiLedger/R/overQty') === 0, JSON.stringify(S.at('pt_fgiLedger/R')));
+    S = world();
+    A = pc(S, { name: 'A', orders: [] });
+    ok('an order book that never arrives: the pieces change', (await A.ctx.fgiEditApply('R', { qty: 110 })) === '' && S.at('pt_fgiLedger/R/qty') === 110);
+    ok('but the flag it had is left as it was, not cleared on a guess', S.at('pt_fgiLedger/R/overQty') === 20, String(S.at('pt_fgiLedger/R/overQty')));
+    ok('and so are its order and where the order came from: never turned into an outside order on a guess',
+      S.at('pt_fgiLedger/R/orderSource') === 'console' && S.at('pt_fgiLedger/R/orderNo') === 'ORD-1' && S.at('pt_fgiLedger/R/overOrdered') === 100);
+    ok('the edit says the order flag was left as it was', /left as they were/.test(A.box('fgMsg').textContent), A.box('fgMsg').textContent);
+    const patched = S.patchLog.flatMap(u => Object.keys(u));
+    ok('nothing was written to the order, its source or the flag', !patched.some(k => /\/(orderNo|orderSource|overQty|overOrdered|overStatus)$/.test(k)), JSON.stringify(patched));
+    S = shelf({ pt_fgiLedger: ledger(row('X', 'RECEIVE', 120, { receivedFrom: 'Press', orderNo: 'EXT-1', orderSource: 'external', extOrderQty: 100, overQty: 20, overOrdered: 100, date: '01/12/2026' })) });
+    A = pc(S, { name: 'A', orders: [] });
+    ok('an outside-order receipt edited while the book is missing: its flag is not re-judged either', (await A.ctx.fgiEditApply('X', { qty: 110 })) === '' && S.at('pt_fgiLedger/X/qty') === 110 && S.at('pt_fgiLedger/X/overQty') === 20, JSON.stringify(S.at('pt_fgiLedger/X')));
+    /* the flag check itself, asked directly: an order the book does not hold is never judged, whichever way the form was filled */
+    const was = row('R', 'RECEIVE', 120, { orderNo: 'ORD-1', orderSource: 'console', overQty: 20, overOrdered: 100 });
+    const judge = after => A.ctx.fgiEditOverFlag(was, Object.assign({}, was, after));
+    ok('a receipt whose order is not in the book we hold: the flag is left alone, not cleared and not changed',
+      same(await judge({ qty: 110 }), { fields: {} }) && same(await judge({ qty: 110, orderSource: 'external' }), { fields: {} }));
+    S = world();
+    A = pc(S, { name: 'A', orders: [] });
+    const retyped = await A.ctx.fgiEditApply('R', { qty: 110, orderNo: 'ORD-9' });
+    ok('a different order typed while the book is missing is refused, nothing written', /could not be read/.test(retyped) && S.at('pt_fgiLedger/R/qty') === 120 && !S.patchLog.length, retyped);
   }
 
   console.log('== two PCs making an external order number ==');

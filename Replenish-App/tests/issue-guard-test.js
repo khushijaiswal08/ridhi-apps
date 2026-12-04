@@ -85,6 +85,31 @@ function shelf(pieces) {
     ok('an issue that adds pieces to a row already there says what the ledger was without them', same(seen, [1, 'custom']), JSON.stringify(seen));
   }
 
+  console.log('== the check reads the live copy, not the whole ledger ==');
+  {
+    /* A made-up clock: a pause moves it on. liveAt(n) = the live copy shows `rows` from the n-th look on (the write's echo arriving). */
+    const world = ({ echoAtLook = Infinity, copyOpen = true, rowQty = 3 } = {}) => {
+      const g = guardWorld(), seen = { plain: 0, looks: 0 }; let clock = 0;
+      const mine = { _id: 'ISS-1', sku: 'A', qty: 3 }, others = [{ _id: 'O' }];
+      const copy = { live: () => (copyOpen ? (++seen.looks >= echoAtLook ? others.concat({ _id: 'ISS-1', qty: rowQty }) : others) : null),
+        plain: async () => { seen.plain++; return others.concat({ _id: 'ISS-1', qty: 3 }); }, now: () => clock, pause: async ms => { clock += ms; } };
+      return { g, seen, mine, copy, read: saves => g.ctx.fgigLedgerAfterWrite(mine, saves || {}, copy) };
+    };
+    const w = world({ echoAtLook: 4 }), rows = await w.read();
+    ok('our row shows up in the live copy a moment after the write: judged on the copy, nothing downloaded',
+      rows.some(r => r._id === 'ISS-1') && w.seen.plain === 0 && w.seen.looks === 4 && !w.g.warns.length, JSON.stringify(w.seen));
+    const late = world(), lateRows = await late.read();
+    ok('our row never shows: the whole ledger is read once, as before, and the console says why',
+      late.seen.plain === 1 && lateRows.length === 2 && late.g.warns.length === 1 && /A: .*did not show in the live copy/.test(late.g.warns[0]), JSON.stringify([late.seen, late.g.warns]));
+    ok('…and it waited no longer than the 5 seconds the page distrusts a copy for', late.seen.looks <= 5000 / 100 + 1, String(late.seen.looks));
+    const shut = world({ copyOpen: false }), shutRows = await shut.read();
+    ok('no live copy open: the whole ledger is read at once, with a console line', shut.seen.plain === 1 && shut.seen.looks === 0 && shutRows.length === 2 && /no live copy/.test(shut.g.warns[0]), JSON.stringify(shut.g.warns));
+    const more = world({ echoAtLook: 1, rowQty: 2 }), moreRows = await more.read({ landed: row => row.qty === 3 });
+    ok('pieces added to a row already there: the copy still holding the old figure is not taken as the echo', more.seen.plain === 1 && moreRows.length === 2 && /did not show/.test(more.g.warns[0]), JSON.stringify(more.g.warns));
+    const done = world({ echoAtLook: 2, rowQty: 3 }), doneRows = await done.read({ landed: row => row.qty === 3 });
+    ok('…and the copy with the new figure is', done.seen.plain === 0 && doneRows.length === 2);
+  }
+
   console.log('== the real check: stock and the bucket the pieces came from ==');
   {
     const S = store({ lineHold: true, rows: [row('O', 'OPENING', 5)], lines: [], web: 0, need: NO_FBA_NEED });

@@ -283,7 +283,7 @@ const row = (no, counted) => ({ no, counted });
     const w = Object.assign({ owed: 2, row: { id: 'k1', orderNo: 'B2B-1', sku: SKU, stockDone: 1, stockLog: [] }, unread: '', casAnswers: [] }, over), patches = [], cas = [];
     const ctx = { console: { warn() {} }, nf: String, obUC: s => String(s).toUpperCase(), ME: { email: 'store@test', admin: true }, spIsVendor: () => false,
       ordIsMto: no => /^(SHP|ONL)-/.test(no), fgiStockReread: async () => w.unread, fgiOutCheck: () => '', fgaIssueRefusal: () => '', fgiNewId: p => p + '-new',
-      PTG: { ob: [w.row] }, ptPatch: async u => { patches.push(u); }, FGI: { rows: [] }, renderOrd: () => {}, lineHoldOn: () => false,
+      PTG: { ob: [w.row] }, ptPatch: async u => { patches.push(u); }, FGI: { rows: [] }, renderOrd: () => {}, lineHoldOn: () => w.hold !== false,
       /* the line's own count in the database, and the compare-and-set that adds to it (answers: '' = written, 'changed' = somebody else added) */
       ptGetFresh: async p => (/stockDone$/.test(p) ? w.row.stockDone : null), ptCas: async (p, expect, next) => { cas.push([p, expect, next]); return w.casAnswers.shift() || ''; } };
     vm.createContext(ctx); vm.runInContext(src('inventory/fg-issue-guard.js') + src('orders/complete-from-stock.js'), ctx);

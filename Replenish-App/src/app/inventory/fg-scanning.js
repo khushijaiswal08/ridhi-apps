@@ -335,6 +335,7 @@ async function fgiScanIssueMore(old, add) {
   Object.keys(add.next).forEach(f => { was[f] = old[f] === undefined ? null : old[f]; undo[`pt_fgiLedger/${id}/${f}`] = was[f]; });
   const rec = { _id: id, txnType: 'ISSUE', sku: add.sku, qty: add.n, orders: add.orders || [] };
   return fgigIssue(rec, { write: () => ptPatch(add.patch), undo: () => ptPatch(undo),
+    landed: row => fgiNum(row.qty) === add.next.qty,
     before: rows => rows.map(x => (fgiRowId(x) === id ? Object.assign({}, x, was) : x)) });
 }
 

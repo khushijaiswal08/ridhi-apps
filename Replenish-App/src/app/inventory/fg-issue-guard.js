@@ -52,7 +52,7 @@ async function fgigFirstLost(recs, saves, outside) {
 /** Did another PC take these pieces too? false when that cannot be told: the issue then stands, with a console line. */
 async function fgigLost(rec, saves, outside) {
   try {
-    const rows = await outside.readLedger();
+    const rows = await outside.readLedger(rec, saves);
     const without = saves.before ? saves.before(rows) : rows.filter(r => fgiRowId(r) !== rec._id);
     return outside.overTaken(rec, without);
   } catch (e) {
@@ -83,5 +83,41 @@ function fgigOverTaken(rec, ledgerWithout) {
   finally { FGI.rows = shown; }
 }
 
-/** The live copy of the ledger is read, not downloaded again: it follows the database as it changes. */
-const FGIG_LIVE = { on: () => lineHoldOn(), readLedger: async () => ptList(await ptGet('pt_fgiLedger')), overTaken: fgigOverTaken };
+const FGIG_ECHO_WAIT_MS = 5000, FGIG_ECHO_POLL_MS = 100;   // as long as core/live-copies.js distrusts a copy after a write
+
+/** The ledger as the database has it once our own issue is in it. The page's live copy of the ledger gets every change by itself,
+ *  so no download is needed: wait (at most FGIG_ECHO_WAIT_MS) until our row shows in the copy, then judge on the copy. The plain
+ *  read of core/live-copies.js is not used, as it downloads the whole ledger for 5 seconds after every write of this page, and the
+ *  ledger cannot be cut to one SKU (no index on its sku field; the rules belong to Sellora). Only when the row does not show in
+ *  time, or there is no live copy, is the whole ledger downloaded once, as before, and the console says why.
+ *  saves.landed(row), if given, tells that a row already there has taken in this issue's pieces. */
+async function fgigLedgerAfterWrite(rec, saves, copy) {
+  const deadline = copy.now() + FGIG_ECHO_WAIT_MS;
+  const landed = saves.landed || (() => true);
+  let why = '';
+  while (!why) {
+    const rows = copy.live();
+    if (!rows) why = 'there is no live copy of the ledger';
+    else if (rows.some(r => fgiRowId(r) === rec._id && landed(r))) return rows;
+    else if (copy.now() >= deadline) why = `its row did not show in the live copy within ${FGIG_ECHO_WAIT_MS / 1000} s`;
+    else await copy.pause(FGIG_ECHO_POLL_MS);
+  }
+  console.warn(`[issue guard] ${rec.sku}: reading the whole ledger, because ${why}.`);
+  return copy.plain();
+}
+
+/** The outside world of that wait: the page's live copy of the ledger (null when it is not open or not trusted), the plain
+ *  download, the clock and a pause. */
+const FGIG_COPY = {
+  live: () => {
+    const L = typeof PT_LIVE === 'undefined' ? null : PT_LIVE.get('pt_fgiLedger');
+    const usable = L && !L.dead && L.snap && PT_LIVE_UP && auth.currentUser && auth.currentUser.uid === PT_LIVE_UID;
+    return usable ? ptList(L.snap.val()) : null;
+  },
+  plain: async () => ptList(await ptGet('pt_fgiLedger')),
+  now: () => Date.now(),
+  pause: ms => new Promise(done => setTimeout(done, ms)),
+};
+
+/** Only while the lineHold switch is on. */
+const FGIG_LIVE = { on: () => lineHoldOn(), readLedger: (rec, saves) => fgigLedgerAfterWrite(rec, saves, FGIG_COPY), overTaken: fgigOverTaken };

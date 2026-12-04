@@ -55,6 +55,15 @@ const breaks = {
   'old lists are not read': [CO, '(Array.isArray(e) ? e : Object.values(e))', 'Object.values(e).slice(0, 0)'],
   'the history on screen forgets the new line': [CO, '  r.edits = fgiEditsWith(r, editKey, entry);\n', ''],
   'a bulk edit rewrites the whole list': [CR, 'touched.push([r, set, fgiEditAdd(updates, id, entry), entry]);', "updates['pt_fgiLedger/' + id + '/edits'] = [entry]; touched.push([r, set, 'k', entry]);"],
+  /* editing a receipt before the order book is loaded */
+  'a receipt edit does not ask for the order book': [CO, '      await fgiNeedMaster();   // the order book too', '      // the order book too'],
+  'a receipt edit judges every order as external when the form was not drawn': [CO, "pick: after.orderSource === 'external' ? 'external' : 'console', ", ''],
+  'an order that cannot be judged clears the flag': [CO, 'if (check.err) return { fields: {} };', 'if (check.err) return { fields: had ? { overQty: 0 } : {} };'],
+  'an order book that is not loaded turns the receipt into an outside order': [CO, '      if (!fgiOrderBookLoaded()) {', '      if (false) {'],
+  'a receipt edit without the order book does not say so': [CO, "    + (orderUnjudged ? ' The Order Console could not be read, so the order and its \"more than ordered\" flag were left as they were.' : '');", "    + '';"],
+  'a new order typed without the order book is silently dropped': [CO, "if (ord !== obUC(r.orderNo)) return `The Order Console could not be read", "if (false) return `The Order Console could not be read"],
+  /* opening stock pasted with a name column */
+  'a pasted name column becomes part of the SKU': [FG, 'obUC(m[1].split(/\\s*[,\\t]\\s*/)[0])', 'obUC(m[1])'],
 };
 let caught = 0; const missed = [];
 for (const [name, [file, from, to]] of Object.entries(breaks)) {

@@ -868,7 +868,8 @@ function fgiOpeningQty(text) {
   return null;
 }
 
-/** One line per SKU: the SKU, then the pieces after a comma, tab or spaces, so a paste from anywhere works. */
+/** One line per SKU: the SKU, then the pieces after a comma, tab or spaces, so a paste from anywhere works. With more columns
+ *  between them (SKU, name, pieces) the first is the SKU and the last the pieces. */
 function fgiOpeningParse(text) {
   const out = [], bad = [];
   String(text || '').split(/\r?\n/).forEach((line, i) => {
@@ -878,7 +879,7 @@ function fgiOpeningParse(text) {
     const qty = fgiOpeningQty(m[2]);
     if (qty === null) { bad.push(`Line ${i + 1}: "${m[2]}" is not a whole number of pieces — write 1200 or 1,200.`); return; }
     if (qty === 0) { bad.push(`Line ${i + 1}: "${m[2]}" is not a quantity.`); return; }
-    out.push({ sku: obUC(m[1]), qty });
+    out.push({ sku: obUC(m[1].split(/\s*[,\t]\s*/)[0]), qty });   // a sheet with a name column between SKU and pieces: the first column is the SKU
   });
   return { out, bad };
 }

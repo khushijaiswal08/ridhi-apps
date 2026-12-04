@@ -13,6 +13,12 @@ const breaks = {
   'only the first SKU of a batch is checked': [G, 'for (const rec of recs) if (await fgigLost', 'for (const rec of recs.slice(0, 1)) if (await fgigLost'],
   'the message does not name the SKU': [G, 'fgigGiveBack(taken, `${taken.sku}: ${FGIG_LOST}`, saves)', 'fgigGiveBack(taken, FGIG_LOST, saves)'],
   'the message says something else': [G, "const FGIG_LOST = 'Another PC issued the same pieces first.';", "const FGIG_LOST = 'Not saved.';"],
+  'the check downloads the whole ledger instead of waiting for the live copy': [G, '    else if (rows.some(r => fgiRowId(r) === rec._id && landed(r))) return rows;', "    else if (rows.some(r => fgiRowId(r) === rec._id && landed(r))) return copy.plain();"],
+  'the check does not wait for our row to show in the live copy': [G, 'else if (rows.some(r => fgiRowId(r) === rec._id && landed(r))) return rows;', 'else if (rows) return rows;'],
+  'the wait has no end': [G, 'else if (copy.now() >= deadline) why =', 'else if (false) why ='],
+  'a ledger that never shows our row is judged on the copy anyway': [G, "  console.warn(`[issue guard] ${rec.sku}: reading the whole ledger, because ${why}.`);\n  return copy.plain();", '  return copy.live() || [];'],
+  'the fall-back to the whole ledger leaves no console line': [G, "  console.warn(`[issue guard] ${rec.sku}: reading the whole ledger, because ${why}.`);\n", ''],
+  'pieces added to a scanned row are taken as landed at once': [G, "const landed = saves.landed || (() => true);", "const landed = () => true;"],
   'the custom "without this issue" is ignored': [G, 'saves.before ? saves.before(rows) :', ''],
   'the screen keeps the ledger of the check': [G, '  finally { FGI.rows = shown; }', '  finally { }'],
   'the bucket is not checked': [G, "|| fgaIssueRefusal(fgigWants(rec))", ''],
@@ -45,7 +51,7 @@ for (const [name, [file, from, to]] of Object.entries(breaks)) {
   if (!src.includes(from)) { console.log('  BAD    ' + name + ' - the text to break is not in ' + file); missed.push(name); continue; }
   const tmp = path.join(os.tmpdir(), 'teeth-issue-guard-' + process.pid + '.js');
   fs.writeFileSync(tmp, src.replace(from, () => to));
-  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'issue-guard-test.js')], { env: Object.assign({}, process.env, { FGA_MUT_FILE: file, FGA_MUT_SRC: tmp }), encoding: 'utf8', maxBuffer: 1 << 26 });
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'issue-guard-test.js')], { env: Object.assign({}, process.env, { FGA_MUT_FILE: file, FGA_MUT_SRC: tmp }), timeout: 60000, encoding: 'utf8', maxBuffer: 1 << 26 });
   if (r.status !== 0) { caught++; console.log('  CAUGHT ' + name); } else { missed.push(name); console.log('  MISSED ' + name); }
   fs.unlinkSync(tmp);
 }

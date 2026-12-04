@@ -297,7 +297,7 @@ async function fbaHoldOne(id, at) {
     if (!last.row) return last;
     if (fbaHoldLive(seen)) return Object.assign(last, { busy: `being changed by ${String(seen.fbaHoldBy || 'somebody').split('@')[0]} just now` });
     const mine = Object.assign({}, seen, { fbaHoldBy: ME.email, fbaHoldAt: at });
-    if (!(await ptCas(FBA_LEDGER + id, seen, mine))) return Object.assign(last, { seen, mine });   // '' = it is held
+    if (!(await ptCas(FBA_LEDGER + id, seen, mine, { quiet: true }))) return Object.assign(last, { seen, mine });   // '' = it is held
   }
   return Object.assign(last, { busy: 'changed by somebody else just now — press Refresh' });
 }
@@ -310,7 +310,7 @@ function fbaLetGoUpdates(held) {
 /** Let the holds go when nothing is written: each record goes back to what was read, if it is still as held. Never throws. */
 async function fbaRelease(held) {
   await Promise.all(held.filter(h => h.mine).map(async h => {
-    try { await ptCas(FBA_LEDGER + h.id, h.mine, h.seen); }
+    try { await ptCas(FBA_LEDGER + h.id, h.mine, h.seen, { quiet: true }); }
     catch (e) { console.warn('FBA Dispatch: the hold on ' + h.id + ' was not let go; it frees itself after 2 minutes:', e.message || e); }
   }));
 }

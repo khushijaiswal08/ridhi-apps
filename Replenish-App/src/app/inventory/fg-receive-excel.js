@@ -97,6 +97,7 @@ function fgiRecvXlPlan(list, fileName) {
   const seenDay = [];
   const today = (() => { const d = dToday().split('-'); return d[2] + '/' + d[1] + '/' + d[0]; })();
   const now = new Date().toISOString();
+  const loadKey = fgiNewId('XL');                            // this file load's own key: its rows' ids are never another load's
   const items = (list || []).map(v => {
     const it = { v, err: '', warn: '' };
     const date = v.date ? fgsDate(v.date) : today;
@@ -119,7 +120,7 @@ function fgiRecvXlPlan(list, fileName) {
     const otherWay = (FGI.rows || []).find(r => r && r.date === date && obUC(r.sku) === v.sku && FGI_KINDS[r.txnType] && FGI_KINDS[r.txnType].dir < 0);
     if (twin) it.warn = `already received from "${who}" on ${date} (${nf(fgiNum(twin.qty))} pcs)`;
     else if (otherWay) it.warn = `already sent out on ${date} (${nf(fgiNum(otherWay.qty))} pcs)`;
-    it.rec = { _id: fgiXlRowId('RCP', fileName, v, date), txnType: 'RECEIVE', sku: v.sku, qty, date, reason: String(v.reason || '').trim(),
+    it.rec = { _id: fgiXlRowId('RCP', loadKey, v), txnType: 'RECEIVE', sku: v.sku, qty, date, reason: String(v.reason || '').trim(),
       orderNo: o.orderNo, orderSource: o.orderSource,
       ...(o.orderSource === 'external' ? { extOrderFrom: o.extFrom, ...(o.extQty ? { extOrderQty: o.extQty } : {}) } : {}),
       ...(o.overQty ? { overQty: o.overQty, overReason: o.overReason, overOrdered: o.overOrdered, overStatus: 'open' } : {}),
@@ -128,7 +129,7 @@ function fgiRecvXlPlan(list, fileName) {
     seenDay.push(it.rec);
     return it;
   });
-  return { items, bad: items.filter(x => x.err), good: items.filter(x => x.rec) };
+  return { loadKey, items, bad: items.filter(x => x.err), good: items.filter(x => x.rec) };
 }
 
 /** Every issue row checked as the form checks an issue; the shelf goes down as the rows go. */
@@ -139,6 +140,7 @@ function fgiIssXlPlan(list, fileName) {
   const seenDay = [];
   const today = (() => { const d = dToday().split('-'); return d[2] + '/' + d[1] + '/' + d[0]; })();
   const now = new Date().toISOString();
+  const loadKey = fgiNewId('XL');                            // this file load's own key: its rows' ids are never another load's
   const items = (list || []).map(v => {
     const it = { v, err: '', warn: '' };
     const date = v.date ? fgsDate(v.date) : today;
@@ -166,14 +168,14 @@ function fgiIssXlPlan(list, fileName) {
     const otherWay = (FGI.rows || []).find(r => r && r.date === date && obUC(r.sku) === v.sku && FGI_KINDS[r.txnType] && FGI_KINDS[r.txnType].dir > 0);
     if (twin) it.warn = `already issued to "${who}" on ${date} (${nf(fgiNum(twin.qty))} pcs)`;
     else if (otherWay) it.warn = `already received on ${date} (${nf(fgiNum(otherWay.qty))} pcs)`;
-    it.rec = { _id: fgiXlRowId('ISS', fileName, v, date), txnType: 'ISSUE', sku: v.sku, qty, date, reason: String(v.reason || '').trim(),
+    it.rec = { _id: fgiXlRowId('ISS', loadKey, v), txnType: 'ISSUE', sku: v.sku, qty, date, reason: String(v.reason || '').trim(),
       ...oc.fields,
       issuedFor: who, remarks: String(v.remarks || '').trim(), source: 'excel: ' + (fileName || 'sheet'),
       createdAt: now, createdBy: ME.email };
     seenDay.push(it.rec);
     return it;
   });
-  return { kind: 'ISSUE', items, bad: items.filter(x => x.err), good: items.filter(x => x.rec) };
+  return { kind: 'ISSUE', loadKey, items, bad: items.filter(x => x.err), good: items.filter(x => x.rec) };
 }
 
 /** Excel keeps a date as days since 1899-12-30; a sheet saved as CSV may keep the text instead.
@@ -203,10 +205,12 @@ function fgsRealDay(day, month, year) {
 function fgiXlDateWhy(v, dmy) {
   return ptDateErr(ptIsoDate(dmy), `Row ${v.line} (${v.sku}) date`, 'fixed');
 }
-/** A sheet row's own ledger id: the same row of the same file always gets the same id, so a save pressed again after a
- *  failure writes those rows over themselves instead of receiving or issuing them twice. */
-function fgiXlRowId(prefix, fileName, v, dmy) {
-  return lstKey(`${prefix}-XL-${fileName || 'sheet'}-R${v.line}-${v.sku}-${dmy}-${v.qty}`);
+/** A sheet row's own ledger id: one key for each time a file is chosen, plus the sheet row. Save pressed again in the same dialog
+ *  keeps the key, so a retry after a failure writes those rows over themselves instead of receiving or issuing them twice. Choosing
+ *  a file again (even a reused template with the same name, rows and blank date) is a new delivery and gets a new key, so it can
+ *  never overwrite an earlier receipt. */
+function fgiXlRowId(prefix, loadKey, v) {
+  return lstKey(`${prefix}-${loadKey}-R${v.line}`);
 }
 
 let FGI_XL = null;

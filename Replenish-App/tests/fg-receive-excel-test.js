@@ -1,16 +1,17 @@
 /* RECEIVE / ISSUE FROM EXCEL (src/app/inventory/fg-receive-excel.js):
  *   - a date must be a real calendar day and not after today (India); the refusal names the row and the SKU;
- *   - each sheet row has an id of its own, so a save pressed again writes the same rows, not new ones;
+ *   - each sheet row has an id of its own, made from the key of that file load: a save pressed again in the same dialog writes the
+ *     same rows, but a file chosen again (a reused template, same name, same row, blank date) never overwrites an earlier receipt;
  *   - a big sheet goes in patches: when a later patch fails, the dialog says which rows are saved, and pressing Save again
  *     finishes the rest without receiving or issuing the first ones twice.
  *   node tests/fg-receive-excel-test.js      (teeth: node tests/teeth/teeth-fgfix.js) */
 const vm = require('vm');
-const { whole, line, suite, copy, DATE_RULES } = require('./fgfix-load');
+const { whole, line, between, suite, copy, DATE_RULES } = require('./fgfix-load');
 const { ok, done } = suite();
 
 const REC = 'inventory/fg-receive-excel.js';
 const CODE = () => DATE_RULES() + line('inventory/fg-change-remove.js', 'const fgiRowId') + line('inventory/finished-goods.js', 'const fgiNum')
-  + line('core/gates.js', 'const obUC') + line('inventory/amazon-listing-status.js', 'const lstKey')
+  + between('inventory/finished-goods.js', 'let FGI_SEQ = 0;', 'let FGI = {') + line('core/gates.js', 'const obUC') + line('inventory/amazon-listing-status.js', 'const lstKey')
   + ['fgsDate', 'fgsRealDay', 'fgiXlDateWhy', 'fgiXlRowId', 'fgiRecvXlPlan', 'fgiIssXlPlan', 'fgiRecvXlSave', 'fgiXlUnsaved', 'fgiXlMerge', 'fgiXlWrite', 'fgiXlPartWhy']
     .map(n => whole(REC, n)).join('') + line(REC, 'const FGI_XL_CHUNK')
   + '({ fgsDate, fgiRecvXlPlan, fgiIssXlPlan, fgiRecvXlSave, setPlan: p => { FGI_XL = p; }, plan: () => FGI_XL });';
@@ -73,11 +74,24 @@ const indiaDay = n => new Date(Date.parse(indiaToday() + 'T00:00:00Z') + n * 864
     const S = screen();
     const rows = [sheetRow(2, { date: '05/09/2026', qty: '3' }), sheetRow(3, { date: '05/09/2026', qty: '3' })];
     const ids = f => S.fgiRecvXlPlan(rows, f).items.map(x => x.rec._id);
-    ok('the same sheet, read twice, gives the same ids', ids('in.xlsx').join() === ids('in.xlsx').join());
-    ok('two identical rows of one sheet are still two rows', new Set(ids('in.xlsx')).size === 2);
-    ok('another file is other receipts', ids('in.xlsx')[0] !== ids('next-week.xlsx')[0]);
-    ok('a changed row is another row', S.fgiRecvXlPlan([sheetRow(2, { date: '05/09/2026', qty: '4' })], 'in.xlsx').items[0].rec._id !== ids('in.xlsx')[0]);
+    const plan = S.fgiRecvXlPlan(rows, 'in.xlsx');
+    ok('two identical rows of one sheet are still two rows', new Set(plan.items.map(x => x.rec._id)).size === 2);
+    ok('the plan carries the key of this file load, which the dialog keeps for Save', !!plan.loadKey && plan.items.every(x => x.rec._id.length > plan.loadKey.length));
     ok('the ids are safe database keys', ids('My file (1).xlsx').every(id => !/[.#$\[\]/]/.test(id)), ids('My file (1).xlsx').join());
+  }
+
+  console.log('== a template used again: same file name, same row, same SKU, same pieces, date left blank ==');
+  {
+    const S = screen();
+    const template = () => [sheetRow(2, { qty: '10' })];
+    const morning = S.fgiRecvXlPlan(template(), 'receive.xlsx'), afternoon = S.fgiRecvXlPlan(template(), 'receive.xlsx');
+    ok('each time the file is chosen its receipts get ids of their own', morning.items[0].rec._id !== afternoon.items[0].rec._id);
+    S.setPlan(morning); await S.fgiRecvXlSave();
+    S.setPlan(afternoon); await S.fgiRecvXlSave();
+    ok('the afternoon delivery is a second receipt, the morning 10 pieces are still there', S.ledger.size === 2 && [...S.ledger.values()].every(r => r.qty === 10), String(S.ledger.size));
+    const iss = [sheetRow(2, { qty: '15', who: 'Shop' })];
+    const first = S.fgiIssXlPlan(iss, 'issue.xlsx'), second = S.fgiIssXlPlan(iss, 'issue.xlsx');
+    ok('an issue sheet chosen again gets ids of its own too', first.items[0].rec._id !== second.items[0].rec._id);
   }
 
   console.log('== a big sheet whose second patch fails ==');
@@ -94,10 +108,13 @@ const indiaDay = n => new Date(Date.parse(indiaToday() + 'T00:00:00Z') + n * 864
     const retry = await S.fgiRecvXlSave();
     ok('pressing Save again finishes it: 900 receipts, not 1,300', retry === '' && S.ledger.size === 900 && S.ctx.FGI.rows.length === 900, retry + ' ' + S.ledger.size);
     ok('…and the screen holds each receipt once', new Set(S.ctx.FGI.rows.map(r => r._id)).size === 900);
-    const dup = screen();
-    dup.setPlan(dup.fgiRecvXlPlan(rows.slice(0, 5), 'small.xlsx')); await dup.fgiRecvXlSave();
-    dup.setPlan(dup.fgiRecvXlPlan(rows.slice(0, 5), 'small.xlsx')); await dup.fgiRecvXlSave();
-    ok('the same small file picked and saved twice is still 5 receipts', dup.ledger.size === 5 && dup.ctx.FGI.rows.length === 5);
+    const ids = [...S.ledger.keys()].sort().join();
+    ok('the retry wrote the same ids as the plan made, none of them new', S.plan() === null && ids === S.ctx.FGI.rows.map(r => r._id).sort().join());
+    const dup = screen(); dup.net.failAt = 1;
+    dup.setPlan(dup.fgiRecvXlPlan(rows.slice(0, 5), 'small.xlsx'));
+    const planned = dup.plan().good.map(x => x.rec._id).join();
+    await dup.fgiRecvXlSave(); dup.net.failAt = 0; await dup.fgiRecvXlSave();
+    ok('Save pressed again in the same dialog gives the same 5 receipts, not 10', dup.ledger.size === 5 && [...dup.ledger.keys()].join() === planned);
     const first = screen(); first.net.failAt = 1;
     first.setPlan(first.fgiRecvXlPlan(rows.slice(0, 3), 'tiny.xlsx'));
     const none = await first.fgiRecvXlSave();
@@ -117,6 +134,18 @@ const indiaDay = n => new Date(Date.parse(indiaToday() + 'T00:00:00Z') + n * 864
     S.net.failAt = 0;
     const retry = await S.fgiRecvXlSave();
     ok('Save again issues the last 50, and is not refused for stock the first 400 already took', retry === '' && S.ledger.size === 450, retry);
+  }
+
+  console.log('== the same issue sheet chosen again must still be checked against the shelf ==');
+  {
+    const S = screen();
+    const sheet = () => [sheetRow(2, { qty: '15', who: 'Shop' })];
+    const one = S.fgiIssXlPlan(sheet(), 'issue.xlsx'), two = S.fgiIssXlPlan(sheet(), 'issue.xlsx');   // both look fine against the 20 on the shelf
+    S.setPlan(one);
+    ok('the first sheet issues its 15', (await S.fgiRecvXlSave()) === '' && S.ledger.size === 1);
+    S.setPlan(two);
+    const said = await S.fgiRecvXlSave();
+    ok('the second one is refused: 5 are left, and it is not taken for the first one saved again', /no more of A/.test(said) && S.ledger.size === 1 && S.ctx.FGI.rows.length === 1, said);
   }
 
   done();

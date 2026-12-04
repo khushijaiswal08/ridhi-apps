@@ -1,6 +1,8 @@
 /* FBA DISPATCH: Return, Ship and Ship from Excel on the same dispatch (fba-ship-excel.js, fba-dispatch.js).
  *   - two PCs acting on the same open pieces: only one wins (a hold taken with a compare-and-set before the decision);
- *   - a Return pressed again after its answer was lost does not return the pieces twice;
+ *   - a Return pressed again after its answer was lost does not return the pieces twice, and a return row deleted later never
+ *     lets the next return take the id of one still standing;
+ *   - holding and letting go of a dispatch are quiet saves: no history line, mirror write or order alert for each Ship or Return;
  *   - a typed piece count must be a whole number: 2.7 or 3abc is refused, not cut down;
  *   - a shipment file with a real Excel date is read, not refused.
  *   node tests/fba-claim-test.js      (teeth: node tests/teeth/teeth-fgfix.js) */
@@ -24,9 +26,10 @@ const CODE = () => DATE_RULES()
 /* The database: a path → record map, with the same compare-and-set the real one gives (the answer is a tick later, the check and the write are one step). */
 function database(rows) {
   const map = new Map(rows.map(r => [r._id ? 'pt_fgiLedger/' + r._id : '', r]));
-  const db = { map, patches: [], lostReply: false };
+  const db = { map, patches: [], lostReply: false, casOptions: [] };
   db.get = async path => { await tick(); return map.has(path) ? copy(map.get(path)) : null; };
-  db.cas = async (path, expect, next) => {
+  db.cas = async (path, expect, next, opts) => {
+    db.casOptions.push(opts);
     await tick();
     if (JSON.stringify(map.has(path) ? map.get(path) : null) !== JSON.stringify(expect == null ? null : expect)) return 'changed';
     map.set(path, copy(next)); return '';
@@ -126,10 +129,42 @@ const noHold = rec => !('fbaHoldAt' in rec) && !('fbaHoldBy' in rec);
     const A = pc(db, 'anil@test'); A.fbaReturnOpen(['d1']); A.fill({ fbrQty: '4', fbrReason: 'damaged', fbrRemarks: '' });
     await A.fbaReturnSave(['d1']);
     const first = db.returns()[0];
-    ok('its id is made of the dispatch and what had come back before (none)', first && first._id === 'FBR-D1-0' && first.qty === 4 && db.rec('d1').fbaReturned === 4, JSON.stringify(first));
+    ok('its id is made of the dispatch and the key of the press that made it', first && first._id === 'FBR-D1-FBP-1' && first.qty === 4 && db.rec('d1').fbaReturned === 4, JSON.stringify(first));
     A.fbaReturnOpen(['d1']); A.fill({ fbrQty: '3', fbrReason: 'damaged', fbrRemarks: '' });
     await A.fbaReturnSave(['d1']);
-    ok('the next return of it starts from 4, so it is another row', db.returns().map(r => r._id).sort().join() === 'FBR-D1-0,FBR-D1-4' && db.returnedPcs() === 7 && db.rec('d1').fbaReturned === 7);
+    ok('the next return of it is another press, so another row', db.returns().map(r => r._id).sort().join() === 'FBR-D1-FBP-1,FBR-D1-FBP-2' && db.returnedPcs() === 7 && db.rec('d1').fbaReturned === 7);
+  }
+
+  console.log('== a return row deleted, then the dispatch returned again ==');
+  {
+    const db = database([dispatch()]);
+    const A = pc(db, 'anil@test');
+    const giveBack = async qty => { A.fbaReturnOpen(['d1']); A.fill({ fbrQty: qty, fbrReason: 'damaged', fbrRemarks: '' }); await A.fbaReturnSave(['d1']); };
+    await giveBack('2'); await giveBack('2');
+    const [firstRow, secondRow] = db.returns().map(r => r._id);
+    db.map.delete('pt_fgiLedger/' + firstRow);                       // Finished Goods delete of the first return row ...
+    db.rec('d1').fbaReturned -= 2;                                   // ... takes its 2 pieces off the dispatch too (the fbaBack step)
+    await giveBack('3');
+    const ids = db.returns().map(r => r._id);
+    ok('the second return row is still there, untouched, and the new return is a third row of its own', ids.length === 2 && ids.includes(secondRow) && db.rec(secondRow).qty === 2 && db.returnedPcs() === 5, ids.join());
+    ok('the dispatch counts what is really back: 2 + 3', db.rec('d1').fbaReturned === 5);
+    const ship = pc(db, 'anil@test'); ship.fbaShipOpen(['d1']); ship.fill({ fbsShipment: 'FBA1', fbsDate: today(), fbsQty: '4', fbsReason: 'short', fbsRemarks: '' });
+    await ship.fbaShipSave(['d1']);
+    ok('shipping fewer after that adds its own row too: 4 shipped, 1 back, nothing overwritten', db.returns().length === 3 && db.rec(secondRow).qty === 2 && db.returnedPcs() === 6, db.returns().map(r => r._id + ':' + r.qty).join());
+  }
+
+  console.log('== holding a dispatch for a save is a quiet write ==');
+  {
+    const db = database([dispatch(), dispatch({ _id: 'd2' })]);
+    const A = pc(db, 'anil@test'); A.fbaReturnOpen(['d1']); A.fill({ fbrQty: '4', fbrReason: 'x', fbrRemarks: '' });
+    await A.fbaReturnSave(['d1']);
+    A.fbaShipOpen(['d2']); A.fill({ fbsShipment: 'FBA2', fbsDate: today(), fbsQty: '', fbsReason: '', fbsRemarks: '' });
+    await A.fbaShipSave(['d2']);
+    ok('every hold taken by Return and Ship is quiet: no history line, mirror write or order alert', db.casOptions.length >= 2 && db.casOptions.every(o => o && o.quiet === true), JSON.stringify(db.casOptions));
+    const refused = database([dispatch()]);
+    const R = pc(refused, 'anil@test'); R.fbaReturnOpen(['d1']); R.fill({ fbrQty: '11', fbrReason: 'x', fbrRemarks: '' });
+    await R.fbaReturnSave(['d1']);
+    ok('so is the hold let go again when nothing is saved', refused.casOptions.length === 2 && refused.casOptions.every(o => o && o.quiet === true), JSON.stringify(refused.casOptions));
   }
 
   console.log('== a return whose answer was lost, pressed again ==');

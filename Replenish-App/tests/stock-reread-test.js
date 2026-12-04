@@ -76,7 +76,7 @@ const SAVES = [
     return { a, said: await a.ctx.fgiScanSave() };
   } },
   { title: 'Order Console — complete from stock', run: async w => {
-    const a = app('orders/complete-from-stock.js', ['ordStockSave', 'ordStockWrite', 'ordStockCredit', 'ordStockAdd', 'ordStockLog'], w, { ordStockCan: () => true, ordIsMto: () => false, ordStockOwed: () => 10, ORD_STOCK_TRIES: 4, ptGetFresh: async () => null, ptCas: async () => '',
+    const a = app('orders/complete-from-stock.js', ['ordStockSave', 'ordStockWrite', 'ordStockOneSave', 'ordStockGuardedSave', 'ordStockShown', 'ordStockCredit', 'ordStockAdd', 'ordStockLog'], w, { ordStockCan: () => true, ordIsMto: () => false, ordStockOwed: () => 10, ORD_STOCK_TRIES: 4, ptGetFresh: async () => null, ptCas: async () => '',
       ordStockRows: () => [{ id: 'row1' }], PTG: { ob: [] } });
     return { a, said: await a.ctx.ordStockSave({ orderNo: 'OC-1', sku: SKU }, { pcs: '4' }) };
   } },

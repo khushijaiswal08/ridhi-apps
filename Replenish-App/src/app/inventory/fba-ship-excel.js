@@ -210,7 +210,7 @@ function fbaShipPlan(held, ship) {
     if (!row.fbaAcceptedAt) { set.fbaAcceptedAt = now; set.fbaAcceptedBy = ME.email; }
     if (ship.note) set.fbaNote = ship.note;
     if (shipQty < s.open) {
-      const rec = fbaReturnRec(row, s.open - shipQty, ship.reason, 'not shipped in ' + ship.shipment);
+      const rec = fbaReturnRec(row, s.open - shipQty, { reason: ship.reason, remarks: 'not shipped in ' + ship.shipment, press: ship.press });
       rec.fbaShipBack = ship.shipment;   // the shipment that left these behind — undoing it takes this row back out
       updates[FBA_LEDGER + rec._id] = rec;
       set.fbaReturned = s.returned + rec.qty;
@@ -222,13 +222,13 @@ function fbaShipPlan(held, ship) {
   return { updates, done, skipped, again, backs };
 }
 
-/** The return row for pieces coming back. Its id is the dispatch's own id and how much of it had come back before, so the
- *  same return can never be written as two rows — only one press at a time gets that figure, and the next return of the same
- *  dispatch starts from a bigger one. */
-function fbaReturnRec(row, qty, reason, remarks) {
-  return { _id: 'FBR-' + lstKey(fgiRowId(row)) + '-' + fbaState(row).returned, txnType: 'FBA_RETURN', sku: obUC(row.sku), qty,
-    date: fgiDmy(dToday()), linkedFbaId: fgiRowId(row), receivedFrom: 'FBA team', reason: reason || '',
-    remarks: remarks || '', createdAt: new Date().toISOString(), createdBy: ME.email };
+/** The return row for pieces coming back. why: { reason, remarks, press }. Its id is the dispatch's own id and the key of the press
+ *  that made it, so a return can never take the id of an earlier one — the pieces returned so far go down when a return row is
+ *  deleted, so they cannot name a row. The same press seen again is stopped before this runs (fbaPress), so it never adds twice. */
+function fbaReturnRec(row, qty, why) {
+  return { _id: 'FBR-' + lstKey(fgiRowId(row)) + '-' + (why.press || fgiNewId('FBP')), txnType: 'FBA_RETURN', sku: obUC(row.sku), qty,
+    date: fgiDmy(dToday()), linkedFbaId: fgiRowId(row), receivedFrom: 'FBA team', reason: why.reason || '',
+    remarks: why.remarks || '', createdAt: new Date().toISOString(), createdBy: ME.email };
 }
 
 function fbaReturnOpen(ids) {
@@ -296,7 +296,7 @@ async function fbaReturnPlan(held, back) {
     if (!returnable) { skipped.push({ id, why: 'already ' + FBA_PILL[s.st][1] }); continue; }
     const q = back.qty || s.open;
     if (q > s.open) return { refuse: `Only ${nf(s.open)} piece(s) of this dispatch are open.` };
-    const rec = fbaReturnRec(row, q, back.reason, back.remarks);
+    const rec = fbaReturnRec(row, q, back);
     updates[FBA_LEDGER + rec._id] = rec;
     updates[FBA_LEDGER + id + '/fbaReturned'] = s.returned + q;
     updates[FBA_LEDGER + id + '/fbaReturnedAt'] = now;

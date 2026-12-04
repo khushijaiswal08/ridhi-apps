@@ -83,6 +83,7 @@ async function fgiEditApply(id, input) {
   if (locked && input._reqBy && ['txnType', 'sku', 'qty'].some(f => has(f) && String(f === 'sku' ? obUC(input[f]) : input[f])
     !== String(f === 'qty' ? fgiNum(r.qty) : (f === 'sku' ? obUC(r.sku) : r[f])))) return locked;
   const next = {};
+  let orderUnjudged = false;
   /* A row imported without a date shows its creation day; leaving that alone is not a change. */
   const isoWas = ptIsoDate(r.date) || String(r.createdAt || '').slice(0, 10);
   if (has('date') && input.date && input.date !== isoWas) next.date = fgiDmy(input.date);
@@ -111,7 +112,12 @@ async function fgiEditApply(id, input) {
     const ord = obUC(has('orderNo') ? input.orderNo : (r.orderNo || ''));
     const sku = next.sku || obUC(r.sku);
     if (ord) {
-      if (fgiOrdersFor(sku).some(o => o.orderNo === ord)) { next.orderNo = ord; next.orderSource = 'console'; }
+      await fgiNeedMaster();   // the order book too: with the server list on it is not loaded yet, and every order would look external
+      if (!fgiOrderBookLoaded()) {
+        /* Not judged: the order, its source and its "more than ordered" flag stay exactly as the receipt has them. */
+        if (ord !== obUC(r.orderNo)) return `The Order Console could not be read, so ${ord} cannot be checked. Try again in a moment.`;
+        orderUnjudged = true;
+      } else if (fgiOrdersFor(sku).some(o => o.orderNo === ord)) { next.orderNo = ord; next.orderSource = 'console'; }
       else if (fgiOrderKnown(ord)) return `${ord} is in the Order Console but has no line for ${sku}.`;
       else { next.orderNo = ord; next.orderSource = 'external'; }
     /* Old receipts from the Ready Goods sheet never had one; an edit that leaves the box empty does not make them invalid. */
@@ -120,7 +126,7 @@ async function fgiEditApply(id, input) {
 
   /* The balance after, for every SKU the edit touches. */
   const after = Object.assign({}, r, next);
-  const over = fgiEditOverFlag(r, after);
+  const over = await fgiEditOverFlag(r, after);
   if (over.err) return over.err;
   Object.assign(next, over.fields); Object.assign(after, over.fields);
   const hit = new Map();
@@ -170,26 +176,31 @@ async function fgiEditApply(id, input) {
   renderFgi();
   $('fgMsg').className = 'muted';
   $('fgMsg').textContent = `Changed: ${Object.keys(was).join(', ')} on ${obUC(r.sku)}`
-    + ` · ${obUC(r.sku)} now reads ${nf(fgiOf(r.sku).current)}.`;
+    + ` · ${obUC(r.sku)} now reads ${nf(fgiOf(r.sku).current)}.`
+    + (orderUnjudged ? ' The Order Console could not be read, so the order and its "more than ordered" flag were left as they were.' : '');
   return '';
 }
+
+/** Is the Order Console's order book here? Without it no order can be judged: every one would look like an outside order. */
+const fgiOrderBookLoaded = () => { try { return ordLines().length > 0; } catch (e) { return false; } };
 
 /** A receipt's "more than ordered" flag after an edit, judged by the same check the receive form runs (fgiRecvOrderCheck) on the
  *  order as it stands without this receipt's old pieces. Receive 120 against an order of 100, edit it to 100: the "Extra 20"
  *  goes. Only when the edit touches the pieces, SKU, order or type, so a note change never re-judges other people's receipts.
- *  Returns { fields } to write, or { err } when the edit would newly take the order past what it asked for with no reason. */
-function fgiEditOverFlag(r, after) {
+ *  Returns { fields } to write, or { err } when the edit would newly take the order past what it asked for with no reason.
+ *  An order that cannot be judged (not in the order book we hold) leaves the receipt's flag alone: never cleared on a guess. */
+async function fgiEditOverFlag(r, after) {
   const had = fgiNum(r.overQty);
   const touched = fgiNum(after.qty) !== fgiNum(r.qty) || obUC(after.sku) !== obUC(r.sku)
     || obUC(after.orderNo) !== obUC(r.orderNo) || after.txnType !== r.txnType;
   if (!touched || r.txnType !== 'RECEIVE') return { fields: {} };
   if (after.txnType !== 'RECEIVE' || !obUC(after.orderNo)) return { fields: had ? { overQty: 0 } : {} };
   const ownPieces = (no, sku) => (no === obUC(r.orderNo) && sku === obUC(r.sku) ? -fgiNum(r.qty) : 0);
-  const check = fgiRecvOrderCheck({ sku: after.sku, qty: after.qty, orderNo: after.orderNo, extQty: after.extOrderQty || '',
-    over: r.overReason || '', flow: true }, ownPieces);
+  const check = fgiRecvOrderCheck({ sku: after.sku, qty: after.qty, orderNo: after.orderNo, extQty: after.extOrderQty || '', extFrom: after.extOrderFrom || '',
+    pick: after.orderSource === 'external' ? 'external' : 'console', over: r.overReason || '', flow: true }, ownPieces);
   if (check.needOver) return { err: `That would take ${obUC(after.orderNo)} past what it ordered, and a receipt above its order needs a reason. `
     + 'Add the extra as a new receipt with the reason, then change this one.' };
-  if (check.err) return { err: check.err };
+  if (check.err) return { fields: {} };   // the order cannot be judged (not in the order book we hold): the flag it has stays as it is
   const now = check.overQty || 0;
   if (now === had) return { fields: {} };
   return { fields: Object.assign({ overQty: now, overOrdered: check.overOrdered || fgiNum(r.overOrdered) }, now > had ? { overStatus: 'open' } : {}) };

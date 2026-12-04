@@ -5,9 +5,11 @@
  * same for those) can be completed by hand, in full or in part, from pieces already made and held in the India store (Finished Goods):
  *   - the store gives them up: an ISSUE row in pt_fgiLedger naming the order,
  *   - the line is credited: stockDone (+ stockLog) on its order-book row, so the pieces count as made AND pressed and the line stops asking
- *     the floor for them. The issue row goes first and is checked against other PCs (fg-issue-guard.js); the credit is then ADDED to the
- *     line's own count in the database, so two PCs completing pieces of one line both count. If the credit cannot be saved the issue row is
- *     taken away again, so the store never gives up pieces the line does not know about.
+ *     the floor for them.
+ * Switch lineHold OFF: both go in ONE write, so a closed tab never leaves an issue without its credit. ON: the issue row goes first and is
+ * checked against other PCs (fg-issue-guard.js); the credit is then ADDED to the line's own count in the database, so two PCs completing
+ * pieces of one line both count; if the credit cannot be saved the issue row is taken away again, so the store never gives up pieces the
+ * line does not know about.
  * Cut, issued, received, QC and press registers are never touched.
  * Finished Goods issues a Custom order through the same write (inventory/fg-custom-issue.js, Ravi 2 Dec). There an order whose pieces
  * were already made can be issued too: the issue row carries all the pieces, the line is credited only with what it still owed.
@@ -39,14 +41,36 @@ async function ordStockWrite(l, v) {
   const now = new Date().toISOString(), d = new Date(), p2 = x => String(x).padStart(2, '0');
   const issue = { _id: fgiNewId('ISS'), txnType: 'ISSUE', sku: obUC(l.sku), qty: pcs, date: p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(),
     issuedFor: 'Order ' + l.orderNo, reason: v.reason || 'Order Console â€” completed from ready stock', remarks: String(v.note || '').trim(), stockForOrder: l.orderNo, createdAt: now, createdBy: ME.email };
+  return lineHoldOn() ? ordStockGuardedSave(l, key, pcs, issue) : ordStockOneSave(l, row, key, pcs, issue);
+}
+/** Switch lineHold OFF: as it always was — the issue row and the line's credit go in ONE write, so a closed tab never leaves an
+ *  issue without its credit. */
+async function ordStockOneSave(l, row, key, pcs, issue) {
+  const credit = Math.min(pcs, ordStockOwed(l)), upd = { ['pt_fgiLedger/' + issue._id]: issue }, lineNow = {};
+  if (credit) {
+    lineNow.stockDone = (parseInt(row.stockDone, 10) || 0) + credit;
+    lineNow.stockLog = (Array.isArray(row.stockLog) ? row.stockLog.slice(-19) : []).concat([{ qty: credit, at: issue.createdAt, by: ME.email, fgi: issue._id, note: issue.remarks }]);
+    Object.keys(lineNow).forEach(f => { upd['pt_orderBook/' + key + '/' + f] = lineNow[f]; });
+  }
+  try { await ptPatch(upd); }
+  catch (x) { return 'Not saved: ' + (x.message || x); }
+  return ordStockShown(key, issue, lineNow);
+}
+/** Switch lineHold ON: the issue row is written and checked against other PCs, then the credit is ADDED in the database so two PCs
+ *  completing pieces of one line both count. */
+async function ordStockGuardedSave(l, key, pcs, issue) {
   try {
     const lost = await fgigIssue(issue, fgigRowSaves(issue, () => ptPatch({ ['pt_fgiLedger/' + issue._id]: issue })));
     if (lost) return lost;
   } catch (x) { return 'Not saved: ' + (x.message || x); }
   const credited = await ordStockCredit(key, Math.min(pcs, ordStockOwed(l)), issue);
   if (credited.err) return credited.err;
+  return ordStockShown(key, issue, credited.lineNow);
+}
+/** The screen's own copies now show the issue and the line's credit. */
+function ordStockShown(key, issue, lineNow) {
   FGI.rows = (FGI.rows || []).concat(issue);
-  PTG.ob = (PTG.ob || []).map(r => (r && (r.id || r._key) === key ? Object.assign({}, r, credited.lineNow) : r));
+  PTG.ob = (PTG.ob || []).map(r => (r && (r.id || r._key) === key ? Object.assign({}, r, lineNow) : r));
   if (typeof renderOrd === 'function') { try { renderOrd(); } catch (e) { /* the next draw shows it */ } }
   return '';
 }

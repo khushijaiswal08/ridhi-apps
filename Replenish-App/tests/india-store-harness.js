@@ -123,7 +123,7 @@ const WAYS = {
     const S = store(o);
     Object.assign(S.ctx, { ordStockCan: () => true, ordIsMto: () => false, ordStockOwed: () => 99, ordStockRows: () => [{ id: 'k' }] });
     S.ctx.PTG.ob = [];
-    S.run(['ordStockSave', 'ordStockWrite', 'ordStockCredit', 'ordStockAdd', 'ordStockLog'].map(f => whole('orders/complete-from-stock.js', f)).join('') + line('orders/complete-from-stock.js', 'const ORD_STOCK_TRIES'));
+    S.run(['ordStockSave', 'ordStockWrite', 'ordStockCredit', 'ordStockAdd', 'ordStockLog', 'ordStockOneSave', 'ordStockGuardedSave', 'ordStockShown'].map(f => whole('orders/complete-from-stock.js', f)).join('') + line('orders/complete-from-stock.js', 'const ORD_STOCK_TRIES'));
     S.ctx.l = { orderNo: (o.alloc || [{ orderNo: 'NONE' }])[0].orderNo, sku: 'A' };
     return { S, said: await S.run(`ordStockSave(l, { pcs: ${q} })`) };
   } },
