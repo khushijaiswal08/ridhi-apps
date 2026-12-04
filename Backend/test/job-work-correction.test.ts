@@ -110,6 +110,20 @@ test('ASK twice (a retry) does not make a second request', async () => {
   assert.equal(Object.keys(db.store).filter(k => k.startsWith('pt_jwCorrReqs/')).length, 1);
 });
 
+test('the same request twice with no memory writes once — even after the request was answered in between', async () => {
+  const db = fakeDb({ 'pt_baseData/b1': row() });
+  const d = { ...deps(db), newId: undefined };                     // the real ids: from the request, no counter, no random
+  const x = { requestId: RID, op: 'ask' as const, rowId: 'b1', why: 'counted wrong', change: { receivedPieces: 6 } };
+  const a = await jobWorkCorrection('staff@x.com', x, d);
+  assert.match(a.id, /^jwc_[0-9a-z]+$/);
+  await jobWorkCorrection('boss@x.com', { requestId: 'req-approve1', op: 'approve', id: a.id }, d);
+  const before = JSON.stringify(db.store);
+  const b = await jobWorkCorrection('staff@x.com', x, d);         // the lost answer's retry, after the approve
+  assert.deepEqual([b.id, b.repeat], [a.id, true]);
+  assert.equal(JSON.stringify(db.store), before);
+  assert.equal(Object.keys(db.store).filter(k => k.startsWith('pt_jwCorrReqs/')).length, 1);
+});
+
 test('APPROVE: the entry and the request change together, read fresh', async () => {
   const db = fakeDb({ 'pt_baseData/b1': row(), 'pt_jwCorrReqs/jwc_q1': pend() });
   await jobWorkCorrection('boss@x.com', { requestId: RID, op: 'approve', id: 'jwc_q1' }, deps(db));

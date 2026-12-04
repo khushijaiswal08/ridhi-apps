@@ -17,7 +17,91 @@
  */
 let QC = { checks: null, issue: null, ret: null, err: '', busy: false, at: '' };
 
+/* WAITING FOR QC / QC PASSED FROM THE SERVER (3 Dec, as the Order Console's book). Off unless THIS browser is switched on:
+ *   localStorage.setItem('erpBackend', '<backend address>')            where the R-one backend is
+ *   localStorage.setItem('quality-controlServer', '1')        those two lists are drawn from the server's answer, and opening
+ *                                                              this screen on them does not download the registers
+ *   localStorage.setItem('quality-controlServer', 'compare')  the screen works as today AND asks the server, and says on the
+ *                                                              status line and in the console whether the two agree
+ *   localStorage.removeItem('quality-controlServer')          off: exactly as before
+ * The server works the rows out with this page's own qcInboxStatuses (the live release). */
+const QC_SRV = { key: '', data: null, busy: false, err: '', cmp: '', cmpKey: '' };
+function qcSrvMode() {
+  try {
+    const m = localStorage.getItem('quality-controlServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+const qcSrvView = () => { const v = qcView(); return v === 'inbox' || v === 'passed' ? v : ''; };
+function qcSrvQuery() {
+  const [d1, d2] = ptRangeOf('qcD1', 'qcD2');
+  return { view: qcSrvView() || 'inbox', q: (($('qcQ') || {}).value || '').trim().toLowerCase(), d1: d1 || '', d2: d2 || '' };
+}
+/** Every row of the list asked (600 a call). Never throws; the answer, or null with QC_SRV.err saying why. */
+async function qcSrvAsk(q) {
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const r = await fetch(flowBackendUrl() + '/erp/read/quality-control', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(Object.assign({ idToken }, q, { offset, limit: 600 })) });
+      const out = await r.json();
+      if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+      return out;
+    };
+    const first = await ask(0), rows = first.rows.slice();
+    for (let off = 600; off < first.total && off < 30000; off += 600) rows.push(...(await ask(off)).rows);
+    QC_SRV.err = '';
+    return Object.assign({}, first, { rows });
+  } catch (e) { QC_SRV.err = e.message || String(e); return null; }
+}
+async function qcSrvLoad() {
+  const q = qcSrvQuery();
+  QC_SRV.busy = true;
+  QC_SRV.data = await qcSrvAsk(q); QC_SRV.key = JSON.stringify(q);
+  QC_SRV.busy = false;
+}
+/** COMPARE: the page's own rows against the server's for the same question. */
+const QC_SRV_FIELDS = ['since', 'accepted', 'wait', 'last', 'passed', 'alteration', 'spotting', 'touching', 'rejected', 'done'];
+function qcSrvCompare(rows, srv) {
+  const mine = new Map(rows.map(x => [String(x.r.id), x])), diffs = [];
+  (srv.rows || []).forEach(s => {
+    const m = mine.get(String(s.r && s.r.id));
+    if (!m) { diffs.push((s.r && s.r.id) + ': only on the server'); return; }
+    QC_SRV_FIELDS.forEach(f => { if (String(m[f]) !== String(s[f])) diffs.push(`${s.r.id} ${s.r.sku}: ${f} page ${m[f]} / server ${s[f]}`); });
+  });
+  if (rows.length !== srv.total) diffs.push(`rows: page ${rows.length} / server ${srv.total}`);
+  return diffs;
+}
+/** Compare mode, after the page drew its own rows: ask once per question, then say the verdict on the status line. */
+function qcSrvCompareAfter(rows) {
+  const q = qcSrvQuery(), key = JSON.stringify(q);
+  if (QC_SRV.cmpKey === key) { if (QC_SRV.cmp && $('qcMsg')) $('qcMsg').textContent += ' · ' + QC_SRV.cmp; return; }
+  if (QC_SRV.busy) return;
+  QC_SRV.busy = true; QC_SRV.cmpKey = key; QC_SRV.cmp = 'server compare: asking…';
+  if ($('qcMsg')) $('qcMsg').textContent += ' · ' + QC_SRV.cmp;
+  qcSrvAsk(q).then(srv => {
+    QC_SRV.busy = false;
+    if (!srv) { QC_SRV.cmp = 'server compare: could not ask — ' + QC_SRV.err; console.warn('[quality-control] server compare:', QC_SRV.err); }
+    else {
+      const d = qcSrvCompare(rows, srv);
+      QC_SRV.cmp = d.length ? `server compare: ${d.length} difference(s) — see the console` : 'server compare: the same';
+      if (d.length) console.warn('[quality-control] server compare —', d.length, 'difference(s):', d); else console.info('[quality-control] server compare: the same', srv.total, 'rows');
+    }
+    if (typeof TAB_NOW === 'undefined' || TAB_NOW === 'qc') renderQc();
+  });
+}
+
 async function ensureQc() {
+  /* THE LISTS FROM THE SERVER (switch quality-controlServer = 1): only when this screen itself is open on Waiting for QC or
+   * QC passed — other screens call ensureQc for the registers and still get them. */
+  if (qcSrvMode() === '1' && qcSrvView() && typeof TAB_NOW !== 'undefined' && TAB_NOW === 'qc'
+      && (QC.checks === null || QC.issue === null || QC.ret === null || ptLack(PTG_ALL, 'mdb'))) {
+    QC.busy = true; renderQc();
+    await qcSrvLoad();
+    QC.busy = false; QC.at = ptStamp(); renderQc();
+    return;
+  }
   /* All three lists, not only the checks (18 Nov 2026): Order Console and the flow view fill the checks for their own
    * use, and "Received back" / "Issued for alteration" then stayed empty here until F5. */
   if (QC.checks === null || QC.issue === null || QC.ret === null || ptLack(PTG_ALL, 'mdb')) {
@@ -1004,7 +1088,16 @@ const QC_INBOX_COLS = ['Received', 'Karigar', 'SKU', 'Image', 'Item', 'Order', '
 
 /** Waiting for QC, or QC passed: the same columns, the list's own rows. */
 function renderQcInbox(view) {
-  const rows = qcListRows(view);
+  /* Drawing from the server (switch = 1) while the registers are not here: its rows, asked again when the question changes. */
+  const srvOnly = qcSrvMode() === '1' && QC.checks === null;
+  if (srvOnly && QC_SRV.key !== JSON.stringify(qcSrvQuery())) {
+    if (!QC_SRV.busy) qcSrvLoad().then(() => { if (typeof TAB_NOW === 'undefined' || TAB_NOW === 'qc') renderQc(); });
+    $('qcMsg').className = 'muted'; $('qcMsg').textContent = 'Asking the server…'; ptEmpty('qcTable', 'Loading…'); return;
+  }
+  if (srvOnly && !QC_SRV.data) {
+    $('qcMsg').className = 'err'; $('qcMsg').textContent = 'The server could not answer: ' + QC_SRV.err; ptEmpty('qcTable', 'Nothing to show.'); $('qcKpis').innerHTML = ''; return;
+  }
+  const rows = srvOnly ? QC_SRV.data.rows : qcListRows(view);
   QC.rows = rows.map(x => x.r); QC.inbox = rows;
   $('qcKpis').innerHTML = view === 'passed' ? qcPassedKpis(rows) : qcWaitingKpis(rows);
   const head = '<thead><tr>' + QC_INBOX_COLS.map((h, i) => `<th${i === 0 ? ' class="frz"' : (i >= 6 && i <= 12 ? ' class="num"' : '')}>${h}</th>`).join('') + '</tr></thead>';
@@ -1029,6 +1122,8 @@ function renderQcInbox(view) {
     ? `${nf(rows.length)} entr${rows.length === 1 ? 'y' : 'ies'} finished QC, newest first · every piece passed or rejected, nothing left at spotting, touching or with a karigar`
     : `${nf(rows.length)} entr${rows.length === 1 ? 'y' : 'ies'}, oldest first · QC Accept = QC has received the pieces; then QC pass checks them (passed, alteration, rejected, spotting, touching) · a row stays here until nothing is left waiting, at spotting, at touching or with a karigar, then moves to QC passed`)
     + (rows.length > 600 ? ' · showing the first 600 — narrow the dates or search' : '');
+  if (srvOnly) $('qcMsg').textContent += ' · from the server';
+  else if (qcSrvMode() === 'compare') qcSrvCompareAfter(rows);
 }
 /* Ravi, 19 Nov: "when I do qc Accept it should show me qc accept to get grey but qc pass to stay untouched by system and
  * only work when the user clicks on it" — QC Accept, once pressed, is a grey closed button saying when and by whom; QC pass

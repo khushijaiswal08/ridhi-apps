@@ -65,12 +65,59 @@ const SO_DLG_DETAIL_HEAD = { size: 'Size', color: 'Colour', material: 'Quality',
 
 let SOX = { rows: null, err: '', busy: false, at: '', shown: [] };
 
+/* THE TABLE FROM THE SERVER (3 Dec, as the Order Console). Off unless THIS browser is switched on:
+ *   localStorage.setItem('erpBackend', '<backend address>')        where the R-one backend is
+ *   localStorage.setItem('sales-ordersServer', '1')        the table's rows come from the server: the registers are not downloaded
+ *   localStorage.setItem('sales-ordersServer', 'compare')  works as today AND asks the server; says whether the two agree
+ *   localStorage.removeItem('sales-ordersServer')          off: exactly as before
+ * The sales orders themselves are still read here (the pop-ups need them); only the 11 MB of registers is skipped. */
+const SO_SRV = { key: '', data: null, err: '', busy: false };
+function soSrvUrl() {
+  try { return (typeof flowBackendUrl === 'function' && flowBackendUrl()) || localStorage.getItem('erpBackend') || ''; } catch (e) { return ''; }
+}
+function soSrvMode() {
+  try { const m = localStorage.getItem('sales-ordersServer'); return (m === '1' || m === 'compare') && soSrvUrl() ? m : ''; } catch (e) { return ''; }
+}
+/** Ask the server for every row these filters give (600 a call). Never throws; SO_SRV.err says why. */
+async function soSrvLoad(filters, key) {
+  SO_SRV.busy = true; SO_SRV.err = '';
+  try {
+    const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!idToken) throw new Error('Sign in again.');
+    const ask = async offset => {
+      const r = await fetch(soSrvUrl() + '/erp/read/sales-orders', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ idToken, filters, offset, limit: 600 }) });
+      const out = await r.json();
+      if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+      return out;
+    };
+    const first = await ask(0), rows = first.rows.slice();
+    for (let off = 600; off < first.total; off += 600) rows.push(...(await ask(off)).rows);
+    SO_SRV.data = Object.assign({}, first, { rows });
+  } catch (e) { SO_SRV.err = e.message || String(e); SO_SRV.data = null; }
+  SO_SRV.key = key; SO_SRV.busy = false;
+}
+/** COMPARE: the page's rows against the server's, order by order. */
+const SO_SRV_FIELDS = ['skus', 'lines', 'qty', 'cut', 'press', 'missing', 'cutPct', 'mfgPct'];
+function soSrvCompare(rows, srv) {
+  const diffs = [], mine = new Map(rows.map(x => [x.o._id, x]));
+  (srv.rows || []).forEach((x, i) => {
+    const m = mine.get(x.o._id);
+    if (!m) { diffs.push(x.o._id + ': only on the server'); return; }
+    if (rows[i] && rows[i].o._id !== x.o._id) diffs.push(`row ${i + 1}: page ${rows[i].o._id} / server ${x.o._id}`);
+    SO_SRV_FIELDS.forEach(f => { if (String(m.s[f]) !== String(x.s[f])) diffs.push(`${x.o._id}: ${f} page ${m.s[f]} / server ${x.s[f]}`); });
+  });
+  if (rows.length !== srv.total) diffs.push(`orders: page ${rows.length} / server ${srv.total}`);
+  return diffs;
+}
+
 async function ensureSox() {
   if (SOX.rows === null) {
     SOX.busy = true; renderSox();
     /* Read together — none of the three needs another's answer. */
+    const fromSrv = soSrvMode() === '1';
     await Promise.all([
-      ptNeed(PTG_ALL, { why: 'sales-orders', has: 'ob' }),
+      fromSrv ? Promise.resolve() : ptNeed(PTG_ALL, { why: 'sales-orders', has: 'ob' }),
       ptGet('pt_salesOrders').then(v => { SOX.rows = ptList(v); SOX.err = ''; },
         e => { SOX.err = e.message || String(e); SOX.rows = SOX.rows || []; }),
       odrLoad(true),
@@ -151,7 +198,8 @@ function renderSox() {
   const all = SOX.rows || [];
   if (!all.length) { $('sxMsg').className = 'muted'; $('sxMsg').textContent = ''; $('sxKpis').innerHTML = ''; ptEmpty('sxTable', 'No sales orders.'); return; }
 
-  const w = soWork();
+  const srvMode = soSrvMode();
+  const w = srvMode === '1' ? null : soWork();
   /* BY CHANNEL (Ravi, 2026-09-25). The list is the channels the orders actually carry, named from the channel
    * master where it knows them; the choice survives a redraw. The cards count the channel picked. */
   const chOf = o => String((o && o.channel) || '').trim().toUpperCase();
@@ -174,7 +222,14 @@ function renderSox() {
    * the new-order form and day-first from the vendor side, which is why this goes through ptInRange
    * and not through a string compare. */
   const [sxD1, sxD2] = apxOn('so.flt.dates') ? ptRangeOf('sxD1', 'sxD2') : ['', ''];
-  const rows = base
+  /* THE SERVER'S ROWS (switch sales-ordersServer): asked once per set of filters, then drawn. */
+  const srvFilters = { ch, st, md, smo, d1: sxD1 || '', d2: sxD2 || '', q }, srvKey = JSON.stringify(srvFilters);
+  if (srvMode && SO_SRV.key !== srvKey && !SO_SRV.busy) { soSrvLoad(srvFilters, srvKey).then(renderSox); }
+  if (srvMode === '1') {
+    if (SO_SRV.key !== srvKey || SO_SRV.busy) { $('sxMsg').className = 'muted'; $('sxMsg').textContent = 'Reading the sales orders from the server…'; ptEmpty('sxTable', 'Loading…'); return; }
+    if (!SO_SRV.data) { $('sxMsg').className = 'err'; $('sxMsg').textContent = 'The server could not answer: ' + SO_SRV.err; ptEmpty('sxTable', 'Nothing to show.'); $('sxKpis').innerHTML = ''; return; }
+  }
+  const rows = srvMode === '1' ? SO_SRV.data.rows : base
     .filter(o => !st || soStatus(o) === st)
     .filter(o => !md || soShipMode(o) === md)
     .filter(o => !smo || o.saleMonth === smo)
@@ -236,6 +291,15 @@ function renderSox() {
   $('sxMsg').className = missing ? 'err' : 'muted';
   $('sxMsg').textContent = `${nf(rows.length)} of ${nf(all.length)} order(s)`
     + (missing ? ` · ${nf(missing)} approved SKU(s) not in the order book` : '');
+  if (srvMode === '1') $('sxMsg').textContent += ' · from the server';
+  if (srvMode === 'compare' && SO_SRV.key === srvKey && !SO_SRV.busy) {
+    if (!SO_SRV.data) $('sxMsg').textContent += ' · server compare: could not ask (' + SO_SRV.err + ')';
+    else {
+      const diffs = soSrvCompare(rows, SO_SRV.data);
+      if (diffs.length) console.warn('[sales-orders server compare] ' + diffs.length + ' difference(s)', diffs.slice(0, 50));
+      $('sxMsg').textContent += diffs.length ? ` · server compare: ${nf(diffs.length)} difference(s) — see the console` : ' · server compare: the same';
+    }
+  }
   $('sxMsg').title = 'Cut and made are counted against this order only, so work booked to another order cannot finish it.'
     + (missing ? ` ${nf(missing)} approved SKU(s) never reached the order book, so nothing can be cut or pressed against them.` : '');
 }
@@ -287,7 +351,7 @@ function soDlgRow(o, g, opt) {
     + `<td style="font-family:ui-monospace,monospace;text-align:left">${esc(g.sku)}`
     + `${g.lines > 1 ? ` <span class="muted" style="font-size:11px">${nf(g.lines)} lines</span>` : ''}`
     + `${g.adjusted ? ' <span class="pill pill-low">qty changed</span>' : ''}`
-    + `${changed ? ' <span class="pill pill-low">changed</span>' : ''}</td>`
+    + `${changed ? ' <span class="pill pill-low">changed</span>' : ''}${b2bpsSlot(o, g)}</td>`
     + soMarkTd(ptImgCell(g.sku), 'so.dlg.order.col.image')
     + (b2b ? `<td${soDlgColPart('Article')} style="text-align:left">${esc(d.itemName) || '<span class="muted">—</span>'}</td>` + cell('size') + cell('color') + cell('material') : '')
     + `<td class="num" style="font-weight:700">${nf(g.qty)}</td>`
@@ -421,6 +485,7 @@ function soOpen(id, msg) {
         + '</tbody></table></div>' : ''),
   });
   ptImgFill(shown.map(g => g.sku), false, ptImgPatch);
+  b2bpsFill(o);
   const box = $('sxDlgTable');
   if (!box || !b2b || !mayEdit) return;
   /* Only the row clicked opens or closes — the rest of the order, and where it is scrolled to, stay put. */

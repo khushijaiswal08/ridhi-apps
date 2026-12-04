@@ -637,7 +637,14 @@ function clNowOf(field, F) {
 function clFix(field, text, c, F) {
   const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
   try {
-    if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
+    if (field === 'title' && typeof aiTitleAutoFix === 'function') {
+      const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed;
+      // (3 Dec 2026) never an under-60 title shown: made longer in our format with true words (listing-copy.js cpyTitleLong)
+      const lim = typeof ttLimits === 'function' ? ttLimits(c && c.cfg) || {} : {}, min = lim.min || 60, max = lim.max || 75;
+      if (s.text.length < min && typeof cpyTitleLong === 'function' && typeof cpyCtxClone === 'function') {
+        try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
+      }
+    }
     else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
     else if (field === 'kw' && typeof aiKwClean === 'function') {
       // search terms: corrected against the CURRENT ones (the clone's, new colour / size / shape in): phrases whole, the important words may
@@ -668,6 +675,10 @@ async function clAiWrite(o) {
   let tpl = '';
   try { const t = typeof lrTemplateFor === 'function' ? lrTemplateFor(Object.assign({}, c.row, { sku: CL.src }), c.cfg) : null; tpl = t && t.template ? t.template : ''; } catch (e) { tpl = ''; }
   CL.ai = {};
+  // (3 Dec 2026) our rules' writing (listing-copy.js): bullets, description, search keywords and Item Highlights written from the new
+  // child's facts and our proven words, in the copied SKU's (or the family's) bullet format; the title stays the copied SKU's, fixed
+  let cw = null;
+  if (o.prep && typeof cpyWrite === 'function') { try { cw = cpyWrite(cpyCtxClone(c, F)); } catch (e) { console.error('Create Listing: the writing could not run', e); cw = null; } }
   let off = !ai;
   // (2 Dec 2026) only the tasks the backend lists are asked; an answer later than 25 s is not waited for — our rules write the rest
   CL.aiNote = '';
@@ -688,18 +699,36 @@ async function clAiWrite(o) {
       const text = task === 'title' ? v.title || '' : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description || '' : v.kw || '';
       CL.ai[field] = Object.assign(clFix(field, text, c, F), { style: r.style || null, cost: r.costUsd, by: 'ai' });
     } else if (o.prep) {
-      // Prepare listing without the AI (not set up, or it failed): the clone's own text, fixed by the same rules
-      CL.ai[field] = Object.assign(clFix(field, clNowOf(field, field === 'kw' ? F : null), c, F), { by: 'rules', why: r && r.reason ? r.reason : '' });
+      // Prepare listing without the AI (not set up, or it failed): our rules' writing (the title: the clone's own, fixed by the same rules)
+      const mine = cw && field !== 'title' && (field === 'bullets' ? cw.bullets.length : String(cw[field] || '').trim());
+      const fx = !mine ? clFix(field, clNowOf(field, field === 'kw' ? F : null), c, F)
+        : field === 'kw' ? clKwRules(c, cw.kw, F) : clFix(field, cw[field], c, F);
+      CL.ai[field] = Object.assign(fx, { by: 'rules', written: !!mine, why: r && r.reason ? r.reason : '' });
     } else CL.ai[field] = { err: (r && r.reason) || 'AI not set up yet' };
   }
+  // Item Highlights: our rules' (Use all puts it in the box; never the title again)
+  if (cw && cw.hl) CL.ai.hl = { text: cw.hl, by: 'rules', written: true, fixed: [], left: [] };
   CL.busy = '';
   clDraw();
   return CL.ai;
+}
+// (3 Dec 2026) our written search keywords through the one word rule (aiKwClean) — nothing put back from the copied SKU's own terms
+function clKwRules(c, text, F) {
+  const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
+  try { if (typeof aiKwClean === 'function') { const cl = aiKwClean(c, text, '', { F }); s.text = cl.text; s.cleaned = cl.removed || []; s.fixed = cl.fixed || []; } } catch (e) { /* as written */ }
+  return s;
+}
+// The writing's context of the open listing (listing-copy.js) — for the scores
+function clCpyCtx() {
+  if (typeof cpyCtxClone !== 'function') return null;
+  try { const c = clWithCat(() => clCtx()); return cpyCtxClone(c, clWithCat(() => clTitleFacts(c))); } catch (e) { return null; }
 }
 // A suggestion judged by the same rules as the field — shown in plain words, never blocking (Use it only fills the box).
 function clAiCheck(field) {
   const s = CL.ai[field];
   if (!s || s.err) return null;
+  // Item Highlights: the writing's own checks (never the title again, ≤ 125, only true phrases)
+  if (field === 'hl') { const cx = clCpyCtx(); const fails = cx && typeof cpyCheck === 'function' ? cpyCheck('hl', s.text, cx) : []; return { pass: !fails.length, fails, notes: [] }; }
   const was = { title: CL.title, bullets: CL.bullets, desc: CL.desc, kw: CL.kw };
   Object.assign(CL, { [field === 'title' ? 'title' : field === 'bullets' ? 'bullets' : field === 'desc' ? 'desc' : 'kw']: field === 'bullets' ? (s.text || []).concat(['', '', '', '', '']).slice(0, 5) : s.text });
   const r = clChecks()[field];
@@ -715,6 +744,7 @@ function clAiUse(field, quiet) {
   const s = CL.ai[field];
   if (!s || s.err || s.text == null) return null;
   if (field === 'bullets') CL.bullets = (s.text || []).concat(['', '', '', '', '']).slice(0, Math.max(5, (s.text || []).length));
+  else if (field === 'hl') CL.fields = Object.assign({}, CL.fields || {}, { title_differentiation: s.text });     // Item Highlights' attribute
   else CL[field] = s.text;
   if (field === 'kw') CL.kwNote = null;
   if (s.by === 'ai') CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
@@ -724,8 +754,8 @@ function clAiUse(field, quiet) {
 }
 /** Use all: every suggestion into its box. */
 function clAiUseAll() {
-  const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length;
-  if (typeof fyUseHl === 'function') fyUseHl();                  // a family's Item Highlights too (family-format.js)
+  const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length + (CL.ai && CL.ai.hl && clAiUse('hl', true) ? 1 : 0);   // + Item Highlights (3 Dec 2026)
+  if (typeof fyUseHl === 'function') fyUseHl();                  // a family's Item Highlights too (family-format.js) — only into an empty box
   CL.msg = n ? `${n} suggestion${n === 1 ? '' : 's'} put in the boxes — the checks below follow them.` : CL.msg;
   clDraftSoon();
   clDraw();
@@ -748,7 +778,7 @@ async function clPrepare() {
   try { if (fam) await fyPrepare(); else await clAiWrite({ prep: true }); }
   catch (e) { CL.busy = ''; CL.msg = 'Could not prepare the text: ' + String((e && e.message) || e).slice(0, 200); clDraw(); return null; }
   CL.prepared = Date.now();
-  const n = Object.values(CL.ai).filter(s => s && !s.err).length;
+  const n = CL_AI_FIELDS.filter(([, f]) => CL.ai[f] && !CL.ai[f].err).length;       // the 4 texts (Item Highlights comes with them)
   // (2 Dec 2026) why our rules wrote it, when the AI was meant to: the backend does not list the task yet, or the AI did not answer in 25 s
   const why = CL.aiNote && !(fam && CL.fy && CL.fy.by === 'ai') ? (CL.aiNote === CL_AI_LATE ? `${CL_AI_LATE} — using our rules` : `Prepared by our rules (${CL.aiNote})`) : '';
   CL.msg = fam && CL.fy && why ? `${why}, in the family's format (model ${CL.fy.model}): ${n} of 4 texts — the same headings and order; only the colour, size and shape are this child's. Use each one, or Use all.`
@@ -813,7 +843,11 @@ function clAiHtml(field) {
   if (s.err) return `<div class="ai-quiet">✨ ${clEsc(s.err)}</div>`;
   const chk = clAiCheck(field);
   const text = Array.isArray(s.text) ? s.text.map((b, i) => `${i + 1}. ${b}`).join('\n') : s.text;
-  const line = s.by === 'rules' ? `From ${CL.src}'s own text, fixed by our rules${s.why ? ' — the AI: ' + s.why : ''}` : typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
+  const line = s.by === 'rules' ? (s.written ? `Written by our rules from the new child's facts and our proven words${field === 'bullets' ? ` — in ${CL.fy ? "the family's" : CL.src + "'s"} bullet format` : ''}` : `From ${CL.src}'s own text, fixed by our rules`) + (s.why ? ' — the AI: ' + s.why : '')
+    : typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
+  // (3 Dec 2026) the quality score and why it is better (listing-copy.js)
+  const cx = field !== 'title' && typeof cpyScoreHtml === 'function' ? clCpyCtx() : null;
+  const score = cx ? cpyScoreHtml(field, s.text, Object.assign(cx, { bullets: field === 'desc' && CL.ai.bullets ? CL.ai.bullets.text : null })) : '';
   const fixedLine = s.fixed && s.fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${s.fixed.map(clEsc).join(' · ')}</p>` : '';
   const diff = field === 'kw' && s.diff && typeof aiKwDiffHtml === 'function' ? aiKwDiffHtml(s.diff) : '';
   // what is still wrong, in plain words — never blocking (Use it only fills the box)
@@ -822,7 +856,7 @@ function clAiHtml(field) {
   const still = !chk ? '' : chk.pass ? '<div class="tt-chk">✓ Passes every rule we check</div>'
     : `<div class="tt-chk is-bad">${clPrio(chk.fails, field)} ${clEsc(typeof aiStillText === 'function' ? aiStillText(chk.fails, fixTo) : 'Still wrong by house style: ' + chk.fails.join(' · '))}</div>`;
   const head = s.by === 'rules' ? '✨ Prepared suggestion' : '✨ AI suggestion';
-  return `<div class="ai-card cl-ai" data-cl-ai="${field}"><div class="ai-h"><b>${head}</b>${s.used ? ' <span class="muted">· in the box</span>' : ''}</div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${diff}${still}`
+  return `<div class="ai-card cl-ai" data-cl-ai="${field}"><div class="ai-h"><b>${head}</b>${s.used ? ' <span class="muted">· in the box</span>' : ''}</div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${diff}${still}${score}`
     + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}">Use it</button><span class="muted ai-hint">Fills the box — the checks follow it.</span></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
 }
 function clDraw() {

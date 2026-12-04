@@ -147,6 +147,8 @@ inventory/fg-external-orders.js
 inventory/fg-scanning.js
 inventory/fg-shop-hold.js
 inventory/fg-store-alloc.js
+inventory/fg-photoshoot-list.js
+inventory/fg-photoshoot.js
 inventory/fg-custom-issue.js
 inventory/fg-store-newdev.js
 inventory/fg-fba-repeat.js
@@ -171,6 +173,12 @@ masters/recipe-bucket.js
 masters/sku-codes.js
 inventory/store.js
 inventory/store-ops.js
+inventory/printer-ledger-core.js
+inventory/printer-ledger-import.js
+inventory/printer-ledger.js
+inventory/opening-cut-stock.js
+orders/b2b-printer-stock.js
+orders/printer-stock-lines.js
 masters/cloth-per-piece.js
 masters/fabric-master.js
 reports/day-by-day-target.js

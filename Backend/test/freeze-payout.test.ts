@@ -34,6 +34,19 @@ const ccRow = (n: string, pcs: number, rate: number) => ({ empName: n, articleTy
 const vRow = (rate: number | null) => ({ key: 'k1', vendorCode: 'V1', vendor: 'Vend', run: 'R1', unit: 'pcs', what: 'Stitch', service: 's', rate, rateNote: '', qty: 10, over: 0, rej: 0, gone: 0, amount: rate == null ? 0 : 10 * rate, dels: [] });
 const base = { requestId: 'req-12345678', yr: 2026, mo: 11 };
 
+test('the same request twice with no memory writes once (freeze and re-open)', async () => {
+  const db = fakeDb({});
+  const x = { ...base, kind: 'cc' as const, per: 1 as const, on: true, rows: [ccRow('A', 2, 5)] };
+  await freezePayout('admin@x.com', x, deps(db));
+  const snap = JSON.stringify(db.store);
+  const again = await freezePayout('admin@x.com', { ...x, rows: [ccRow('A', 9, 5)] }, deps(db));   // later figures: still the first snapshot
+  assert.deepEqual([again.already, db.writes(), JSON.stringify(db.store)], [true, 1, snap]);
+  const off = { ...base, requestId: 'req-87654321', kind: 'cc' as const, per: 1 as const, on: false };
+  await freezePayout('admin@x.com', off, deps(db));
+  const off2 = await freezePayout('admin@x.com', off, deps(db));
+  assert.deepEqual([off2.already, db.writes(), KEY in db.store], [true, 2, false]);
+});
+
 test('good input: CC half frozen with the page\'s exact row and meta shape; other half kept', async () => {
   const other = { frozen: { '2': true }, periods: { '2': [ccRow('Z', 1, 1)] }, meta: { '2': { by: 'o', at: 't', lines: 1, pieces: 1, amount: 1 } } };
   const db = fakeDb({ [KEY]: other });

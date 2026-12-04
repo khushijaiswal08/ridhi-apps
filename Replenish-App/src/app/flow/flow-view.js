@@ -32,7 +32,8 @@ async function flowEnsureData() {
   /* QC checks and the Finished Goods ledger: the QC bucket and the hand-over read them. */
   if (typeof QC !== 'undefined' && QC.checks == null && PTG.qc && PTG.qc.length) QC.checks = PTG.qc;
   errs.push(...await flowReads([
-    ['the order book and registers', ptLack(PTG_ALL, 'mdb') ? ptNeed(PTG_ALL, { why: 'flow' }) : null],
+    /* flowServer = 1: the lines come from the server (flowSrvLoad), the order book is not downloaded for them */
+    ['the order book and registers', ptLack(PTG_ALL, 'mdb') && flowSrvMode() !== '1' ? ptNeed(PTG_ALL, { why: 'flow' }) : null],
     ['QC checks', typeof QC !== 'undefined' && QC.checks == null ? ptGet('pt_qcChecks').then(v => { QC.checks = ptList(v); }) : null],
     ['Finished Goods', typeof FGI !== 'undefined' && FGI.rows == null && typeof fgiLoad === 'function' ? fgiLoad() : null],
     ['plans and challans', flowLoad()], ['the fabric register', flowFabLoad()],
@@ -93,7 +94,7 @@ function renderFlow() {
   const pass = x => (!only || x.r.__t) && (!src || flowSrcOf(x) === src) && flowFiltPass(x, ff)
     && (!q || [x.r.orderNo, x.r.sku, x.r.color, x.r.size, x.r.articleSubtype, x.r.articleType, x.r.shopOrderNo, flowFacet(x).fab, flowFacet(x).prn]
       .join(' ').toLowerCase().includes(q));
-  const shown = all.filter(pass), n = flowCounts(shown);
+  let shown = all.filter(pass), n = flowCounts(shown);
   /* PPC › Demand › Outsourced — Demand is one bucket with its tabs (flowDemandTabs). */
   const dem = allowed.filter(b => b[4] === 'demand'), bar = [];
   const before = allowed.some(x => x[0] === 'ppcdone') ? 'ppcdone' : 'ppc';
@@ -104,10 +105,19 @@ function renderFlow() {
    * rakhna h, aur andar PPC and Demand like before — outsource rakhna hi nahi h"). */
   $('flBuckets').innerHTML = bar.map(([k, l, , tip]) => `<button class="fl-b${k === FLOW_VIEW || (k === 'demand' && FLOW_DEMAND.includes(FLOW_VIEW)) ? ' on' : ''}" data-flb="${k}" title="${esc(tip)}">
       <span class="fl-n">${nf(n[k] || 0)}</span><span>${esc(l)}</span></button>`).join('<span class="fl-arrow">›</span>');
-  const rows = FLOW_VIEW === 'new' ? shown.filter(x => x.recent) : shown.filter(x => flowInView(FLOW_VIEW, x.s));
+  let rows = FLOW_VIEW === 'new' ? shown.filter(x => x.recent) : shown.filter(x => flowInView(FLOW_VIEW, x.s));
   /* cloth is given out on Demand → RFD, so that list stands in the order the cloth goes (flowClothOrder) */
   rows.sort((a, b) => (FLOW_VIEW === 'drfd' ? flowClothOrder(a.r, b.r)
     : String(a.r.orderDate || '').localeCompare(String(b.r.orderDate || '')) || String(a.r.orderNo).localeCompare(String(b.r.orderNo))));
+  /* THE SERVER'S LINES (switch flowServer; off → nothing here runs). '1': drawn from the server's answer; 'compare': the page's
+   * own rows stay on screen and are checked against the server's for the same question. */
+  const srvMode = flowSrvMode();
+  if (srvMode) {
+    const sq = { view: FLOW_VIEW, q, filters: Object.assign({}, ff), testOnly: only };
+    if (srvMode === '1' && FLOW_SRV.data && FLOW_SRV.key === JSON.stringify(sq)) {
+      rows = FLOW_SRV.data.rows; shown = rows; n = Object.assign({}, n, FLOW_SRV.data.counts || {});
+    } else flowSrvKick(sq, srvMode === 'compare' ? rows : null);
+  }
   FLOW.panel = ''; FLOW.stock = ''; FLOW.byprint = ''; FLOW.bysize = '';
   // The Accessories tab also lists what is reserved and not issued, so a reservation can be let go (flowTable, 'dacc').
   FLOW.held = FLOW_VIEW === 'dacc' ? shown.filter(x => x.s.res && !x.s.issued && x.s.bucket !== 'done') : [];
@@ -181,8 +191,72 @@ function renderFlow() {
     PTG.err ? 'Could not read the order book: ' + PTG.err : '',
     rows.length > 800 ? `${nf(rows.length)} line(s) — showing the oldest 800` : '',
     (FLOW.testOnly != null ? FLOW.testOnly : flowTestOnly()) ? 'Showing test orders only' : '',
-    (nFilt || q) && shown.length < all.length ? `Showing ${nf(shown.length)} of ${nf(all.length)} line(s) — ${[q ? `search “${q}”` : '', nFilt ? nFilt + ' filter(s)' : ''].filter(Boolean).join(' + ')}` : '']
+    (nFilt || q) && shown.length < all.length ? `Showing ${nf(shown.length)} of ${nf(all.length)} line(s) — ${[q ? `search “${q}”` : '', nFilt ? nFilt + ' filter(s)' : ''].filter(Boolean).join(' + ')}` : '',
+    srvMode ? flowSrvSay(srvMode) : '']
     .filter(Boolean).join('\n');
+}
+
+/* ---- THE PRODUCTION FLOW FROM THE SERVER (copy of the Order Console's switch, order-console.js ordSrv*) ----
+ * Off unless THIS browser is switched on:
+ *   localStorage.setItem('erpBackend', '<backend address>')
+ *   localStorage.setItem('flowServer', 'compare')  works as today AND asks the server; the line under the toolbar says
+ *                                                 "server compare: the same" or "N difference(s) — see the console"
+ *   localStorage.setItem('flowServer', '1')        the bucket's lines are drawn from the server; the order book is not downloaded
+ *   localStorage.removeItem('flowServer')          off: exactly as before */
+const FLOW_SRV = { key: '', data: null, busy: '', err: '', cmp: '' };
+function flowSrvMode() {
+  try {
+    const m = localStorage.getItem('flowServer');
+    return (m === '1' || m === 'compare') && typeof flowBackendUrl === 'function' && flowBackendUrl() ? m : '';
+  } catch (e) { return ''; }
+}
+function flowSrvSay(mode) {
+  if (FLOW_SRV.err) return 'Server: ' + FLOW_SRV.err;
+  if (FLOW_SRV.busy) return 'Server: asking…';
+  return mode === 'compare' ? FLOW_SRV.cmp : (FLOW_SRV.data ? 'Lines from the server' + (FLOW_SRV.data.stale ? ' (old: ' + FLOW_SRV.data.stale + ')' : '') : '');
+}
+/** Ask once per question (600 a call, up to the 800 the screen draws); draw again when it is in. Never throws. */
+function flowSrvKick(sq, mine) {
+  const key = JSON.stringify(sq);
+  if (FLOW_SRV.busy === key || (FLOW_SRV.key === key && (FLOW_SRV.data || FLOW_SRV.err))) return;
+  FLOW_SRV.busy = key; FLOW_SRV.err = '';
+  (async () => {
+    try {
+      const idToken = auth && auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      if (!idToken) throw new Error('Sign in again.');
+      const ask = async offset => {
+        const r = await fetch(flowBackendUrl() + '/erp/read/flow', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(Object.assign({ idToken }, sq, { offset, limit: 600 })) });
+        const out = await r.json();
+        if (!out || !out.ok) throw new Error((out && out.error) || 'The backend did not answer.');
+        return out;
+      };
+      const first = await ask(0), got = first.rows.slice();
+      if (first.total > 600) got.push(...(await ask(600)).rows);
+      FLOW_SRV.data = Object.assign({}, first, { rows: got });
+      if (mine) {
+        const d = flowSrvCompare(mine, FLOW_SRV.data);
+        FLOW_SRV.cmp = d.length ? `server compare: ${d.length} difference(s) — see the console` : 'server compare: the same';
+        if (d.length) console.warn('[flowServer] differences', d);
+      }
+    } catch (e) { FLOW_SRV.err = (e && e.message) || String(e); FLOW_SRV.data = null; }
+    FLOW_SRV.key = key; FLOW_SRV.busy = '';
+    try { renderFlow(); } catch (e) { /* the screen is gone */ }
+  })();
+}
+/** The page's own rows against the server's, for the same question: which lines, in which bucket, in what order. */
+function flowSrvCompare(rows, srv) {
+  const diffs = [], top = rows.slice(0, (srv.rows || []).length);
+  const k = x => x.r.orderNo + '|' + x.r.sku;
+  const mine = new Map(rows.map(x => [k(x), x]));
+  (srv.rows || []).forEach((x, i) => {
+    const m = mine.get(k(x));
+    if (!m) { diffs.push(k(x) + ': only on the server'); return; }
+    if (String(m.s && m.s.bucket) !== String(x.s && x.s.bucket)) diffs.push(`${k(x)}: bucket page ${m.s && m.s.bucket} / server ${x.s && x.s.bucket}`);
+    if (top[i] && k(top[i]) !== k(x)) diffs.push(`row ${i + 1}: page ${k(top[i])} / server ${k(x)}`);
+  });
+  if (rows.length !== srv.total) diffs.push(`lines: page ${rows.length} / server ${srv.total}`);
+  return diffs;
 }
 
 /* ---- SEARCH AND FILTERS (Ravi, 15 Oct: "add a search bar and filter all action") ----

@@ -91,7 +91,7 @@ function fgiEntryOpen(type, sku) {
           padding:10px;border:1px solid var(--line);border-radius:10px">
           <label style="grid-column:1/-1"><span>For which order <b style="color:var(--bad)">*</b></span><select id="fgmOutOrd"><option value="">Auto — oldest orders first</option></select></label>
           <label id="fgmOutWhyWrap" class="hide" style="grid-column:1/-1"><span>Why is it for no order? <b style="color:var(--bad)">*</b></span>
-            <input id="fgmOutWhy" type="text" placeholder="e.g. sample, damaged, photo shoot"></label>
+            <input id="fgmOutWhy" type="text" placeholder="e.g. sample, damaged"></label>
           <label id="fgmInvWrap" class="hide">Invoice no<input id="fgmInv" type="text" placeholder="if billed"></label>
           <label id="fgmTransWrap" class="hide">Transporter / courier<input id="fgmTrans" type="text" list="fgmTransList" placeholder="who carries it">
             <datalist id="fgmTransList">${fgiSeen('transporter').map(r => `<option value="${esc(r)}">`).join('')}</datalist></label>

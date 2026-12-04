@@ -208,8 +208,10 @@ export async function qcPass(email: string, x: QcPassInput, d: QcDeps): Promise<
     const checksMap = asMap(await get('pt_qcChecks', 'sku', SKU));
     const checks = Object.entries(checksMap).map(([k, c]) => (c && typeof c === 'object' ? { ...c, id: c.id || k } : null)).filter(Boolean);
     const want = [id, id + 's', id + 't'];
-    const mine = checks.filter((c: any) => want.includes(c.id));
-    if (mine.length) return { ok: true as const, ids: mine.map((c: any) => c.id), repeat: true };
+    // a repeat is found by the ids themselves (path reads), so it is found even if the entry's SKU was changed since
+    const mine: string[] = [];
+    for (const w of want) if (await get('pt_qcChecks/' + w) != null) mine.push(w);
+    if (mine.length) return { ok: true as const, ids: mine, repeat: true };
 
     const skus = Array.from(new Set([SKU, String(row.sku)]));
     const base: Record<string, any> = {}, cut: Record<string, any> = {};

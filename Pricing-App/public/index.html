@@ -45863,6 +45863,11 @@ const aiKwMax = c => (typeof lrKwMax === 'function' ? lrKwMax(c.cfg) : 249);
  * then re-checks with the same rules (aiCheck); "Use it" is enabled when nothing red is left. aiTextSwap does the same for bullets and the
  * description of a new listing: the old colour / size / shape → the new ones, and any other size or shape left is flagged. Nothing is sent. */
 const AI_SHAPE_RE = /\b(?:square|rectangle|rectangular|oblong|round|circle|circular|oval)\b/gi;
+// (3 Dec 2026) THE SHAPE SYNONYMS (listing-rules.js LR_SW_SHAPES): oblong / rectangular = Rectangle; circle / circular = Round; Oval; Square
+// only Square (square ≠ rectangle). A word of the row's own shape is never "another shape".
+const AI_SHAPE_SYN = typeof LR_SW_SHAPES !== 'undefined' ? LR_SW_SHAPES : { rectangle: ['rectangle', 'rectangular', 'oblong'], square: ['square'], round: ['round', 'circle', 'circular'], oval: ['oval'] };
+const aiShapeKey = w => { const k = String(w || '').toLowerCase(); return Object.keys(AI_SHAPE_SYN).find(s => AI_SHAPE_SYN[s].includes(k)) || ''; };
+const aiShapeSame = (word, shape) => !!aiShapeKey(word) && aiShapeKey(word) === aiShapeKey(shape);
 const AI_ROUND_SIZE_RE = /\b(?:round|dia(?:meter|\.)?|circle)\b|Ø/i;
 const aiNums = s => (String(s || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
 const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -45898,7 +45903,10 @@ function aiTitleFacts(c, o) {
   // a size Sellora can write our way: two or three numbers, or a round one ("70", "70 Inch", "70 Round") — never "Set of 4", never cm
   let nums = /\bcm\b/i.test(sizeIn) ? [] : aiNums(sizeIn);
   const oneRound = nums.length === 1 && /^\s*\d+(?:\.\d+)?\s*(?:inch(?:es)?|in\.?|"|”|″)?\s*(?:round|dia(?:meter)?\.?)?\s*$/i.test(sizeIn);
-  const round = oneRound || (nums.length >= 1 && AI_ROUND_SIZE_RE.test(sizeIn)) || (famRound && (nums.length === 1 || (nums.length === 2 && nums[0] === nums[1])));
+  // (3 Dec 2026) o.round: the row's own shape from its size is known (Create Listing step 3) — it decides, never the source title's
+  // ("60x60" in a draft whose first size is round is Square). Without it, as before: a round family's NxN is round.
+  const famRoundSz = o.round != null ? !!o.round : famRound;
+  const round = oneRound || (nums.length >= 1 && AI_ROUND_SIZE_RE.test(sizeIn)) || (famRoundSz && (nums.length === 1 || (nums.length === 2 && nums[0] === nums[1])));
   if (!round && nums.length < 2) nums = [];
   const shape = !nums.length ? '' : round ? 'Round' : nums.length === 2 && nums[0] === nums[1] ? 'Square' : nums.length === 2 ? aiFamilyLong(c, title0) : '';
   // (2 Dec 2026) the size exactly as typed — its order ("60x90" stays 60x90), its "x" / "×" and spaces, its unit; "Inch" only when it names none
@@ -45974,7 +45982,9 @@ function aiTitleAutoFix(text, F, c) {
   }
   // 4 the size: the family's format and order; another size (the old one) → the new one, a second one out
   if (F.fmt) {
-    const sizes = typeof hTitleSizes === 'function' ? hTitleSizes(t, F.round) : [];
+    // (3 Dec 2026) the old size was a round one ("90 Inch") and this row is not round (60x60): find the one-number size too (as aiTextSwap does)
+    const oldOne = !F.round && aiNums((F.old && F.old.size) || '').length === 1;
+    const sizes = typeof hTitleSizes === 'function' ? hTitleSizes(t, F.round).concat(oldOne ? hTitleSizes(t, true).filter(x => x.one && !hTitleSizes(t, F.round).some(y => y.text === x.text)) : []) : [];
     let have = false;
     sizes.forEach(s => {
       const same = aiSameNums(aiNums(s.text), F.nums) || (F.round && s.a === F.nums[0] && s.b === F.nums[0]);
@@ -46000,6 +46010,15 @@ function aiTitleAutoFix(text, F, c) {
   }
   t = t.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/([-–,])\s*$/, '').replace(/\(\s*\)/g, '').trim();
   return { text: t, fixed: [...new Set(fixed)] };
+}
+// (3 Dec 2026) A measurement tip, not a product size: a number (or range) followed by drop / overhang / hang, or after "allow" / "leave"
+// ("allow a 6 to 12 inch drop", "a 12 inch overhang", "allow 6–8 inches") — never flagged as another size.
+function aiSizeIsTip(s, sz) {
+  const t = String(s || ''), at = t.indexOf(sz.text);
+  if (at < 0) return false;
+  const after = t.slice(at + sz.text.length, at + sz.text.length + 30), before = t.slice(Math.max(0, at - 30), at);
+  return /^\s*(?:inch(?:es)?\s*|"\s*|in\.?\s*)?(?:of\s+)?(?:drop|overhang|hang|fall)\b/i.test(after) || /\b(?:allow|leave|add|plus)\b(?:\s+(?:a|an|about|around|at least))?\s*(?:\d+(?:\.\d+)?\s*(?:to|–|-|—)\s*)?$/i.test(before)
+    || /\b\d+(?:\.\d+)?\s*(?:to|–|-|—)\s*$/.test(before) && /^\s*(?:inch(?:es)?\s*)?(?:drop|overhang)\b/i.test(after);
 }
 /** Bullets / description of a new listing: the old colour, size and shape → the new ones (each text as it writes them), and whatever
  *  other size or shape is left, flagged. value: a string or a list. → { value, fixed: [], left: ['bullet 3 still names 305 x 203 cm'] }. */
@@ -46038,7 +46057,8 @@ function aiTextSwap(value, F, what) {
       });
     }
     if (F.old.shape && F.shape) {
-      const variants = F.old.shape.toLowerCase() === 'rectangle' ? ['rectangular', 'rectangle'] : [F.old.shape];
+      // (3 Dec 2026) every word of the old shape (oblong / rectangular too) — none when the new shape is the same one
+      const variants = aiShapeSame(F.old.shape, F.shape) ? [] : (AI_SHAPE_SYN[aiShapeKey(F.old.shape)] || [F.old.shape]).slice().sort((a, b) => b.length - a.length);
       variants.forEach(v => {
         if (!aiHasPhrase(s, v)) return;
         s = s.replace(aiWordRe(v, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.shape.toLowerCase() : F.shape));
@@ -46049,13 +46069,12 @@ function aiTextSwap(value, F, what) {
     if (F.nums.length && typeof hTitleSizes === 'function') {
       hTitleSizes(s, F.round).forEach(sz => {
         const n = sz.one ? [sz.a] : sz.c == null ? [sz.a, sz.b] : [sz.a, sz.b, sz.c];
+        if (aiSizeIsTip(s, sz)) return;            // (3 Dec 2026) "a 6 to 12 inch drop", "12 inch overhang", "allow 6–8 inches": a tip, not a size
         if (!aiSameNums(n, F.nums) && !(F.round && n.length === 2 && n[0] === F.nums[0] && n[1] === F.nums[0])) left.push(`${where} still names another size: ${sz.text}`);
       });
     }
     if (F.shape) (s.match(AI_SHAPE_RE) || []).forEach(w => {
-      const k = w.toLowerCase(), want = F.shape.toLowerCase();
-      const fine = k === want || (want === 'round' && /^(circle|circular)$/.test(k)) || (want === 'rectangle' && k === 'rectangular') || (want === 'rectangular' && k === 'rectangle');
-      if (!fine) left.push(`${where} still says "${w}" (the new size is ${F.shape})`);
+      if (!aiShapeSame(w, F.shape)) left.push(`${where} still says "${w}" (the new size is ${F.shape})`);
     });
     if (F.old.colour && aiHasPhrase(s, F.old.colour)) left.push(`${where} still names the old colour ${F.old.colour}`);
     return s;
@@ -46103,11 +46122,7 @@ const aiKwKey = w => (typeof lrSwKey === 'function' ? lrSwKey(w) : String(w).toL
 // A shape word that the new size does not say (54x54 is Square: "rectangular", "oblong" go; Round keeps "circle" / "circular").
 function aiKwShapeWrong(k, shape) {
   if (!shape || !AI_KW_SHAPES.has(k)) return false;
-  const want = shape.toLowerCase();
-  if (k === want) return false;
-  if (want === 'round' && (k === 'circle' || k === 'circular')) return false;
-  if ((want === 'rectangle' || want === 'rectangular' || want === 'oblong') && (k === 'rectangle' || k === 'rectangular' || k === 'oblong')) return false;
-  return true;
+  return !aiShapeSame(k, shape);                 // (3 Dec 2026) the shape synonyms: oblong = rectangle, circle = round, square only square
 }
 function aiKwClean(c, text, before, o) {
   o = o || {};
@@ -47762,7 +47777,14 @@ function clNowOf(field, F) {
 function clFix(field, text, c, F) {
   const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
   try {
-    if (field === 'title' && typeof aiTitleAutoFix === 'function') { const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed; }
+    if (field === 'title' && typeof aiTitleAutoFix === 'function') {
+      const af = aiTitleAutoFix(s.text, F, c); s.text = af.text; s.fixed = af.fixed;
+      // (3 Dec 2026) never an under-60 title shown: made longer in our format with true words (listing-copy.js cpyTitleLong)
+      const lim = typeof ttLimits === 'function' ? ttLimits(c && c.cfg) || {} : {}, min = lim.min || 60, max = lim.max || 75;
+      if (s.text.length < min && typeof cpyTitleLong === 'function' && typeof cpyCtxClone === 'function') {
+        try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
+      }
+    }
     else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
     else if (field === 'kw' && typeof aiKwClean === 'function') {
       // search terms: corrected against the CURRENT ones (the clone's, new colour / size / shape in): phrases whole, the important words may
@@ -47793,6 +47815,10 @@ async function clAiWrite(o) {
   let tpl = '';
   try { const t = typeof lrTemplateFor === 'function' ? lrTemplateFor(Object.assign({}, c.row, { sku: CL.src }), c.cfg) : null; tpl = t && t.template ? t.template : ''; } catch (e) { tpl = ''; }
   CL.ai = {};
+  // (3 Dec 2026) our rules' writing (listing-copy.js): bullets, description, search keywords and Item Highlights written from the new
+  // child's facts and our proven words, in the copied SKU's (or the family's) bullet format; the title stays the copied SKU's, fixed
+  let cw = null;
+  if (o.prep && typeof cpyWrite === 'function') { try { cw = cpyWrite(cpyCtxClone(c, F)); } catch (e) { console.error('Create Listing: the writing could not run', e); cw = null; } }
   let off = !ai;
   // (2 Dec 2026) only the tasks the backend lists are asked; an answer later than 25 s is not waited for — our rules write the rest
   CL.aiNote = '';
@@ -47813,18 +47839,36 @@ async function clAiWrite(o) {
       const text = task === 'title' ? v.title || '' : task === 'bullets' ? (v.bullets || []) : task === 'description' ? v.description || '' : v.kw || '';
       CL.ai[field] = Object.assign(clFix(field, text, c, F), { style: r.style || null, cost: r.costUsd, by: 'ai' });
     } else if (o.prep) {
-      // Prepare listing without the AI (not set up, or it failed): the clone's own text, fixed by the same rules
-      CL.ai[field] = Object.assign(clFix(field, clNowOf(field, field === 'kw' ? F : null), c, F), { by: 'rules', why: r && r.reason ? r.reason : '' });
+      // Prepare listing without the AI (not set up, or it failed): our rules' writing (the title: the clone's own, fixed by the same rules)
+      const mine = cw && field !== 'title' && (field === 'bullets' ? cw.bullets.length : String(cw[field] || '').trim());
+      const fx = !mine ? clFix(field, clNowOf(field, field === 'kw' ? F : null), c, F)
+        : field === 'kw' ? clKwRules(c, cw.kw, F) : clFix(field, cw[field], c, F);
+      CL.ai[field] = Object.assign(fx, { by: 'rules', written: !!mine, why: r && r.reason ? r.reason : '' });
     } else CL.ai[field] = { err: (r && r.reason) || 'AI not set up yet' };
   }
+  // Item Highlights: our rules' (Use all puts it in the box; never the title again)
+  if (cw && cw.hl) CL.ai.hl = { text: cw.hl, by: 'rules', written: true, fixed: [], left: [] };
   CL.busy = '';
   clDraw();
   return CL.ai;
+}
+// (3 Dec 2026) our written search keywords through the one word rule (aiKwClean) — nothing put back from the copied SKU's own terms
+function clKwRules(c, text, F) {
+  const s = { text, fixed: [], left: [], cleaned: [], putBack: [] };
+  try { if (typeof aiKwClean === 'function') { const cl = aiKwClean(c, text, '', { F }); s.text = cl.text; s.cleaned = cl.removed || []; s.fixed = cl.fixed || []; } } catch (e) { /* as written */ }
+  return s;
+}
+// The writing's context of the open listing (listing-copy.js) — for the scores
+function clCpyCtx() {
+  if (typeof cpyCtxClone !== 'function') return null;
+  try { const c = clWithCat(() => clCtx()); return cpyCtxClone(c, clWithCat(() => clTitleFacts(c))); } catch (e) { return null; }
 }
 // A suggestion judged by the same rules as the field — shown in plain words, never blocking (Use it only fills the box).
 function clAiCheck(field) {
   const s = CL.ai[field];
   if (!s || s.err) return null;
+  // Item Highlights: the writing's own checks (never the title again, ≤ 125, only true phrases)
+  if (field === 'hl') { const cx = clCpyCtx(); const fails = cx && typeof cpyCheck === 'function' ? cpyCheck('hl', s.text, cx) : []; return { pass: !fails.length, fails, notes: [] }; }
   const was = { title: CL.title, bullets: CL.bullets, desc: CL.desc, kw: CL.kw };
   Object.assign(CL, { [field === 'title' ? 'title' : field === 'bullets' ? 'bullets' : field === 'desc' ? 'desc' : 'kw']: field === 'bullets' ? (s.text || []).concat(['', '', '', '', '']).slice(0, 5) : s.text });
   const r = clChecks()[field];
@@ -47840,6 +47884,7 @@ function clAiUse(field, quiet) {
   const s = CL.ai[field];
   if (!s || s.err || s.text == null) return null;
   if (field === 'bullets') CL.bullets = (s.text || []).concat(['', '', '', '', '']).slice(0, Math.max(5, (s.text || []).length));
+  else if (field === 'hl') CL.fields = Object.assign({}, CL.fields || {}, { title_differentiation: s.text });     // Item Highlights' attribute
   else CL[field] = s.text;
   if (field === 'kw') CL.kwNote = null;
   if (s.by === 'ai') CL.aiUsed = (CL.aiUsed || []).concat([Array.isArray(s.text) ? s.text.join(' · ') : s.text]);
@@ -47849,8 +47894,8 @@ function clAiUse(field, quiet) {
 }
 /** Use all: every suggestion into its box. */
 function clAiUseAll() {
-  const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length;
-  if (typeof fyUseHl === 'function') fyUseHl();                  // a family's Item Highlights too (family-format.js)
+  const n = CL_AI_FIELDS.filter(([, f]) => clAiUse(f, true)).length + (CL.ai && CL.ai.hl && clAiUse('hl', true) ? 1 : 0);   // + Item Highlights (3 Dec 2026)
+  if (typeof fyUseHl === 'function') fyUseHl();                  // a family's Item Highlights too (family-format.js) — only into an empty box
   CL.msg = n ? `${n} suggestion${n === 1 ? '' : 's'} put in the boxes — the checks below follow them.` : CL.msg;
   clDraftSoon();
   clDraw();
@@ -47873,7 +47918,7 @@ async function clPrepare() {
   try { if (fam) await fyPrepare(); else await clAiWrite({ prep: true }); }
   catch (e) { CL.busy = ''; CL.msg = 'Could not prepare the text: ' + String((e && e.message) || e).slice(0, 200); clDraw(); return null; }
   CL.prepared = Date.now();
-  const n = Object.values(CL.ai).filter(s => s && !s.err).length;
+  const n = CL_AI_FIELDS.filter(([, f]) => CL.ai[f] && !CL.ai[f].err).length;       // the 4 texts (Item Highlights comes with them)
   // (2 Dec 2026) why our rules wrote it, when the AI was meant to: the backend does not list the task yet, or the AI did not answer in 25 s
   const why = CL.aiNote && !(fam && CL.fy && CL.fy.by === 'ai') ? (CL.aiNote === CL_AI_LATE ? `${CL_AI_LATE} — using our rules` : `Prepared by our rules (${CL.aiNote})`) : '';
   CL.msg = fam && CL.fy && why ? `${why}, in the family's format (model ${CL.fy.model}): ${n} of 4 texts — the same headings and order; only the colour, size and shape are this child's. Use each one, or Use all.`
@@ -47938,7 +47983,11 @@ function clAiHtml(field) {
   if (s.err) return `<div class="ai-quiet">✨ ${clEsc(s.err)}</div>`;
   const chk = clAiCheck(field);
   const text = Array.isArray(s.text) ? s.text.map((b, i) => `${i + 1}. ${b}`).join('\n') : s.text;
-  const line = s.by === 'rules' ? `From ${CL.src}'s own text, fixed by our rules${s.why ? ' — the AI: ' + s.why : ''}` : typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
+  const line = s.by === 'rules' ? (s.written ? `Written by our rules from the new child's facts and our proven words${field === 'bullets' ? ` — in ${CL.fy ? "the family's" : CL.src + "'s"} bullet format` : ''}` : `From ${CL.src}'s own text, fixed by our rules`) + (s.why ? ' — the AI: ' + s.why : '')
+    : typeof aiStyleLine === 'function' ? aiStyleLine({ reply: { style: s.style } }) : '';
+  // (3 Dec 2026) the quality score and why it is better (listing-copy.js)
+  const cx = field !== 'title' && typeof cpyScoreHtml === 'function' ? clCpyCtx() : null;
+  const score = cx ? cpyScoreHtml(field, s.text, Object.assign(cx, { bullets: field === 'desc' && CL.ai.bullets ? CL.ai.bullets.text : null })) : '';
   const fixedLine = s.fixed && s.fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${s.fixed.map(clEsc).join(' · ')}</p>` : '';
   const diff = field === 'kw' && s.diff && typeof aiKwDiffHtml === 'function' ? aiKwDiffHtml(s.diff) : '';
   // what is still wrong, in plain words — never blocking (Use it only fills the box)
@@ -47947,7 +47996,7 @@ function clAiHtml(field) {
   const still = !chk ? '' : chk.pass ? '<div class="tt-chk">✓ Passes every rule we check</div>'
     : `<div class="tt-chk is-bad">${clPrio(chk.fails, field)} ${clEsc(typeof aiStillText === 'function' ? aiStillText(chk.fails, fixTo) : 'Still wrong by house style: ' + chk.fails.join(' · '))}</div>`;
   const head = s.by === 'rules' ? '✨ Prepared suggestion' : '✨ AI suggestion';
-  return `<div class="ai-card cl-ai" data-cl-ai="${field}"><div class="ai-h"><b>${head}</b>${s.used ? ' <span class="muted">· in the box</span>' : ''}</div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${diff}${still}`
+  return `<div class="ai-card cl-ai" data-cl-ai="${field}"><div class="ai-h"><b>${head}</b>${s.used ? ' <span class="muted">· in the box</span>' : ''}</div><div class="tt-new ai-txt">${clEsc(text)}</div>${fixedLine}${diff}${still}${score}`
     + `<div class="ai-a"><button type="button" class="sp-main" data-cl="aiuse" data-cl-f="${field}">Use it</button><span class="muted ai-hint">Fills the box — the checks follow it.</span></div><div class="ai-foot muted">${clEsc(line)}</div></div>`;
 }
 function clDraw() {
@@ -48513,6 +48562,14 @@ function cnAiFacts(fx) {
     order: F.order, max: 75, hlMax: CN_HL_MAX, kwMax: typeof lrKwMax === 'function' ? lrKwMax(fx.c.cfg) : 249, words: fx.keep.map(p => p.text).slice(0, 20), avoid: avoid.slice(0, 30),
     common: cnCommon(s.comps).map(x => x.w).slice(0, 30), win, competitors: [] };
   const attrsOf = c => Object.entries(c.attrs || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
+  // (3 Dec 2026) the writing's sources (listing-copy.js): the facts it may state, our PPC winning words, the scout's words, the competitors' themes
+  if (typeof cpyCtxNew === 'function') {
+    try {
+      const x = cpyCtxNew(fx), f = x.f;
+      Object.assign(d, { facts: { care: f.care, seats: f.seats, handBlock: f.block, madeInIndia: f.india, pattern: f.kind, brandName: f.brandFull },
+        ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: Object.values(CPY_HOUSE_HEADS) });
+    } catch (e) { /* asked without them */ }
+  }
   for (const c of s.comps) {
     d.competitors.push({ t: c.title.slice(0, 160), b: (c.bullets || []).slice(0, 5).map(x => x.slice(0, 170)), a: attrsOf(c).slice(0, 240) });
     if (JSON.stringify(d).length > 7600) { d.competitors.pop(); break; }
@@ -48542,6 +48599,11 @@ function cnRulesDraft(fx) {
     care && `Care: ${care.replace(/\.$/, '')}.`,
     pack && `In the box: ${pack.charAt(0).toLowerCase() + pack.slice(1)}.`,
   ].filter(Boolean);
+  // (3 Dec 2026) the writing (listing-copy.js): Item Highlights, bullets, description and search keywords like a top copywriter — from the
+  // facts, our PPC / scout words and the competitors' themes; the titles above unchanged. The old plain text only if that cannot run.
+  if (typeof cpyWrite === 'function') {
+    try { const w = cpyWrite(cpyCtxNew(fx), { max: cnS().bmax || CN_BMAX_DEF }); if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw }; } catch (e) { console.error('Create Listing: the writing could not run', e); }
+  }
   const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care });
   // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
   const kw = cnRulesKw(fx, prod, [mat, design], titles[0]);
@@ -48587,6 +48649,7 @@ async function cnGenerate() {
   if (miss.length) { CL.msg = `Type the ${miss.join(', ')} first.`; clDraw(); return null; }
   CL.busy = 'cngen'; CL.msg = ''; clDraw();
   const bmax = await cnBulletMax(String(b.pt).toUpperCase());
+  s.bmax = bmax;                                    // (3 Dec 2026) the rules write exactly the category maximum
   const fx = cnFacts();
   const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
   let raw = null, by = 'rules', why = '', cost = 0;
@@ -48596,15 +48659,43 @@ async function cnGenerate() {
   else if (ai) {
     if (typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without the winning words */ } }
     const r = await aiAsk('new_listing', CL.brand, '', { d: cnAiFacts(fx), style: typeof aiStyleParam === 'function' ? aiStyleParam(String(b.pt).toUpperCase()) : '' });
-    if (r && r.ok && r.result) { const v = r.result; raw = { titles: v.titles || [], bullets: v.bullets || [], hl: v.highlights || '', desc: v.description || '', kw: v.kw || '' }; by = 'ai'; cost = r.costUsd || 0; }
+    if (r && r.ok && r.result) { const v = r.result; raw = { titles: v.titles || [], bullets: v.bullets || [], hl: v.highlights || '', desc: v.descriptions || v.description || '', kw: v.kw || '' }; by = 'ai'; cost = r.costUsd || 0; }
     else if (r && r.timeout) note = "AI didn't answer";
     else why = (r && r.reason) || 'the AI gave no answer';
   }
+  // (3 Dec 2026) the AI's options judged field by field (listing-copy.js cpyCheck): Item Highlights (3 options), each bullet (2 options),
+  // the description (2), the keywords — a field that fails is written by our rules instead, and said so
+  const picked = {};
+  if (raw && typeof cpyPick === 'function') {
+    try {
+      const rules = cnRulesDraft(fx), ctx = cpyCtxNew(fx);
+      const B = cpyPickBullets(raw.bullets, rules.bullets, ctx);
+      const H = cpyPick('hl', raw.hl, rules.hl, ctx), D = cpyPick('desc', raw.desc, rules.desc, Object.assign({}, ctx, { bullets: B.text })), K = cpyPick('kw', raw.kw, rules.kw, ctx);
+      raw = { titles: raw.titles, bullets: B.text, hl: H.text, desc: D.text, kw: K.text };
+      Object.assign(picked, { bullets: B.ai === B.n ? 'ai' : B.ai ? 'mixed' : 'rules', hl: H.by, desc: D.by, kw: K.by });
+    } catch (e) { /* the answer as it is; every option is still checked below */ }
+  } else if (raw) raw = Object.assign({}, raw, { hl: Array.isArray(raw.hl) ? raw.hl[0] || '' : raw.hl, desc: Array.isArray(raw.desc) ? raw.desc[0] || '' : raw.desc, bullets: (raw.bullets || []).map(x => (Array.isArray(x) ? x[0] : x)) });
   if (!raw) raw = cnRulesDraft(fx);
-  const titles = (raw.titles || []).slice(0, CN_TITLES).map(t => Object.assign({ was: t }, cnFix('title', cnLine(t), fx)));
+  const lim = typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {}, tMin = lim.min || 60, tMax = lim.max || 75;
+  let tctx = null;
+  try { tctx = typeof cpyCtxNew === 'function' ? cpyCtxNew(fx) : null; } catch (e) { tctx = null; }
+  const longer = o => {
+    if (o.text.length >= tMin || !tctx || typeof cpyTitleLong !== 'function') return o;
+    const t2 = cpyTitleLong(o.text, tctx.f, { min: tMin, max: tMax });
+    if (t2 === o.text) return o;
+    const o2 = cnFix('title', t2, fx);
+    return Object.assign(o2, { was: o.was, fixed: [...new Set((o.fixed || []).concat(o2.fixed || [], [`made longer: ${o.text.length} → ${o2.text.length} characters (${tMin}–${tMax})`]))] });
+  };
+  const seenT = new Set();
+  let titles = (raw.titles || []).slice(0, CN_TITLES).map(t => longer(Object.assign({ was: t }, cnFix('title', cnLine(t), fx)))).filter(o => { const k = o.text.toLowerCase(); if (seenT.has(k)) return false; seenT.add(k); return true; });
+  const inRange = titles.filter(o => o.text.length >= tMin && o.text.length <= tMax);
+  titles = inRange.length ? inRange : titles.sort((a, z) => z.text.length - a.text.length).slice(0, 1);
   const bullets = (raw.bullets || []).slice(0, CN_BULLETS).map(t => Object.assign({ was: t }, cnFix('bullet', cnLine(t), fx)));
-  s.gen = { by, why, cost, at: Date.now(), titles, pick: 0, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
-    hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx) };
+  // the best passing title picked (the longest that passes every title rule), never a short one
+  let pick = 0;
+  try { const ok = titles.map((o, i) => [i, cnJudge('title', o.text).pass, o.text.length]); const best = ok.filter(x => x[1]).sort((a, z) => z[2] - a[2])[0] || ok.sort((a, z) => z[2] - a[2])[0]; pick = best ? best[0] : 0; } catch (e) { pick = 0; }
+  s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
+    hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
   s.bmax = bmax;
   CN_MEMO.clear();
   CL.busy = '';
@@ -48722,13 +48813,19 @@ function cnGenHtml() {
       + `<input type="checkbox" data-cn-tick="${i}" aria-label="Use bullet ${pos + 1}"${g.on[i] ? ' checked' : ''}${off ? ' disabled title="The maximum is ticked — untick one first"' : ''}>`
       + `<span class="cn-opt-b"><span>${cnEsc(x.text)}</span> <span class="muted">${x.text.length} characters</span>${cnFixed(x)}${cnChk(cnJudge('bullet', x.text), 'bullet')}</span>`
       + `<span class="cn-mv"><button type="button" class="ghost im-b" data-cn="up" data-cn-i="${pos}" aria-label="Move up"${pos ? '' : ' disabled'}>↑</button><button type="button" class="ghost im-b" data-cn="down" data-cn-i="${pos}" aria-label="Move down"${pos < g.order.length - 1 ? '' : ' disabled'}>↓</button></span></div>`; }).join('');
-  const one = (label, key, o, extra) => `<div class="cn-sec"><b>${label}</b> ${extra || ''}<div class="tt-new ai-txt">${cnEsc(o.text || '—')}</div>${cnFixed(o)}${cnChk(cnJudge(key, o.text || ''), key)}</div>`;
+  // (3 Dec 2026) the quality score of each field and why it is better (listing-copy.js); a field the AI failed: written by our rules, said
+  let cx = null;
+  if (typeof cpyCtxNew === 'function') { try { cx = cpyCtxNew(cnFacts()); cx.bullets = cnPicked(g); } catch (e) { cx = null; } }
+  const score = (key, v) => (cx && typeof cpyScoreHtml === 'function' ? cpyScoreHtml(key, v, cx) : '');
+  const fell = key => (g.by === 'ai' && g.picked && /rules|mixed/.test(g.picked[key] || '') ? `<div class="muted cpy-fell" data-cpy-fell="${key}">${g.picked[key] === 'mixed' ? 'Some bullets' : 'This'} failed our checks in the AI's answer — written by our rules instead.</div>` : '');
+  const one = (label, key, o, extra) => `<div class="cn-sec"><b>${label}</b> ${extra || ''}<div class="tt-new ai-txt">${cnEsc(o.text || '—')}</div>${cnFixed(o)}${cnChk(cnJudge(key, o.text || ''), key)}${score(key, o.text || '')}${fell(key)}</div>`;
   const kwBytes = typeof lrKwBytes === 'function' ? lrKwBytes(g.kw.text || '') : (g.kw.text || '').length;
+  const kwMax = typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249;
   return `<div class="cn-gen" id="cnGen"><div class="cn-sec"><b>Title</b> <span class="muted">pick one</span>${titles || '<div class="muted">No title written.</div>'}</div>`
-    + `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${bullets}</div>`
+    + `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${score('bullets', cnPicked(g))}${fell('bullets')}${bullets}</div>`
     + one('Item Highlights', 'hl', g.hl, `<span class="muted">${(g.hl.text || '').length} of ${CN_HL_MAX} characters</span>`)
     + one('Description', 'desc', g.desc, `<span class="muted">${(g.desc.text || '').length} characters</span>`)
-    + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} bytes of words</span>`)
+    + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} / ${kwMax} bytes</span>`)
     + `<div class="cn-use"><button type="button" class="sp-main" data-cn="use" style="width:auto;padding:6px 16px">Use selected</button> <span class="muted">Puts the picked title, the ticked bullets in this order, Item Highlights, the description and keywords in the listing. Nothing is sent.</span></div>`
     + `<div class="ai-foot muted">${g.by === 'ai' ? `✨ Written by the AI from our facts — the competitors only as inspiration${g.cost ? ` · $${Number(g.cost).toFixed(3)}` : ''}` : 'Prepared by our rules from the facts you typed'}</div></div>`;
 }
@@ -49516,6 +49613,8 @@ const ffRx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * 3. EACH ROW'S CONTENT — the chosen text with the row's colour, size and shape (the clone's own rules)
  * ============================================================================================ */
 const ffHl = () => String((CL.fields || {}).title_differentiation || '');
+// (3 Dec 2026) a size as people say it: a plain number or "N Round" → "90 Round"; anything else as typed ("120x80")
+const ffSizeShort = z => { const t = String(z || '').trim(), m = t.match(/^(\d+(?:\.\d+)?)(?:\s*(?:inch(?:es)?|in\.?|"))?(?:\s*round)?$/i); return ffTextile() && m ? `${m[1]} Round` : t; };
 /** { title, bullets, desc, kw, hl, fixed } for one row (an override wins field by field). */
 function ffContent(row) {
   const o = row.over || {};
@@ -49536,7 +49635,8 @@ function ffContent(row) {
     } else if (typeof aiTitleFacts === 'function' && (row.colour !== CL.colour || row.size !== CL.size)) {
       try {
         const c = typeof clCtx === 'function' ? clCtx() : null;
-        const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size });
+        // (3 Dec 2026) the row's OWN shape from its size (ffShapeOf: 60x60 Square, 90x60 Rectangle, 90 Round) decides its text's shape
+        const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size, round: row.shape ? /^round$/i.test(row.shape) : undefined });
         const t = aiTitleAutoFix(CL.title, F, c);
         const sw = (v, what) => aiTextSwap(v, F, what);
         const b = sw(base.bullets), d = sw(base.desc), w = sw(base.kw, 'the search terms'), h = sw(base.hl, 'Item Highlights');
@@ -49545,6 +49645,8 @@ function ffContent(row) {
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
+    // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
+    if (!row.parent && row.shape && ffTextile() && typeof cpyKwShape === 'function') { try { base = Object.assign({}, base, { kw: cpyKwShape(base.kw, row.shape, base.title) }); } catch (e) { /* as it is */ } }
     FF.cmemo.set(k, base);
     if (FF.cmemo.size > 2000) FF.cmemo.delete(FF.cmemo.keys().next().value);
   }
@@ -50198,8 +50300,13 @@ function ffPatternSuggest(col) {
 function ffSuggestOf(col) {
   if (ffPatternCol(col)) return ffPatternSuggest(col);
   if (!col.valid) return '';
-  const text = ' ' + [CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join(' ').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' ';
-  const hit = col.valid.find(v => { const w = v.toLowerCase(); return text.includes(' ' + w + ' ') || text.includes(' ' + w + 's ') || (w.endsWith('y') && text.includes(' ' + w.slice(0, -1) + 'ies ')); });
+  // (3 Dec 2026) the title first — what it names is THIS listing's (Christmas); the bullets, description and search terms name many
+  // occasions in general ("weddings, birthday parties and housewarmings")
+  const norm = s => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' ';
+  // the value our text names FIRST (our proven words lead the text: "farmhouse, boho, rustic, cottage…" → Farmhouse), not the list's first
+  const at = (text, v) => { const w = v.toLowerCase(); const ps = [' ' + w + ' ', ' ' + w + 's '].concat(w.endsWith('y') ? [' ' + w.slice(0, -1) + 'ies '] : []).map(p => text.indexOf(p)).filter(i => i >= 0); return ps.length ? Math.min(...ps) : -1; };
+  const hitIn = text => col.valid.map(v => [v, at(text, v)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0])[0];
+  const hit = hitIn(norm(CL.title)) || hitIn(norm([CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join(' ')));
   return hit || '';
 }
 // FBA / FBM: typed in step 3; else nothing (our listings' own way is offered as a one-click default)
@@ -50502,7 +50609,8 @@ function ffCheck() {
     if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
     if (r.imp) ffImpCheck(r, E, W);
     if (!r.parent) {
-      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : 'No price');
+      // (3 Dec 2026) the size named: "No price for 90 Round — type it in Prices"
+      if (!(Number(r.price) > 0) && !(r.imp && r.amzPrice)) E(r, 'Price', r.imp && r.asin ? 'No price — Amazon has none for this SKU: type one' : `No price for ${ffSizeShort(r.size)} — type it in Prices`);
       if (!ffS().exempt && r.upc && !/^\d{12,14}$/.test(String(r.upc).replace(/\s/g, ''))) E(r, 'UPC', `"${r.upc}" is not a 12–14 digit UPC / EAN`);
     }
     const c = ffContent(r);
@@ -51629,7 +51737,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
  *   • THE SWITCH "Follow the family format" (step 2): ON by default only when the parent has LIVE children (buyable, stock > 0); OFF =
  *     exactly the old behaviour (the copied SKU's own text, no family checks).
  *   • SEATING (tablecloths): a sentence that names seating ("six to eight people", "seats 6-8", "a 6-seater") gets the new size's number
- *     by the team's seating table (FY_SEATS_DEF, editable in the card, shared at history/fyseats); no rule → "Check seating line".
+ *     by the team's seating table (FY_SEATS_DEF, editable in the card, shared at history/fyseats); no rule → the seating left out (3 Dec 2026).
  *   • (2 Dec 2026) sizes are accepted as written: no "the family writes 80x120 — house style says 120x80" flag and no size fix of the
  *     whole family (it was "Fix the whole family"'s only fix: the button is gone).
  *   • WRONG PRODUCT: before a child is used as the model, its title / bullets / description / search terms are read for another product
@@ -51829,6 +51937,7 @@ function fyLeaks(c, me, others) {
       if (re.test(s)) out.push(`${where} names ${col} (another child's colour)`);
     });
     fySizesIn(s).forEach(z => {
+      if (typeof aiSizeIsTip === 'function' && aiSizeIsTip(s, z)) return;     // (3 Dec 2026) "a 6 to 12 inch drop": a tip, not a size
       const zn = fyNumsOf(z);
       if (fySameSize(zn, myN)) return;
       if (others.sizes.some(n => fySameSize(zn, n))) out.push(`${where} names ${z.text} (another child's size)`);
@@ -51862,6 +51971,7 @@ async function fyPrepare() {
   if (typeof clF === 'function') clF.k = '';
   const heads = fyFamHeads(sk);
   const info = { model: md.sku, by: 'rules', note: '', fixedHeads: [] };
+  CL.fyFell = '';
   const aiFam = typeof aiOn === 'function' && aiOn() && typeof aiHas === 'function' && aiHas('follow_family');
   // the rules' text (always: the fallback, and what a rejected AI answer is replaced by)
   await clAiWrite({ prep: true, rules: true });
@@ -51869,7 +51979,7 @@ async function fyPrepare() {
   if (aiFam) {
     CL.busy = 'prep';
     const r = await fyAiAsk(sk, heads);
-    if (r.ok) { info.by = 'ai'; }
+    if (r.ok) { info.by = 'ai'; if (CL.fyFell) info.note = CL.fyFell; }
     else { CL.ai = rules; info.note = r.why; }
   } else if (typeof aiOn === 'function' && aiOn()) {
     // the backend without follow_family yet: the usual AI questions; bullets with other headings → our rules' (the family's)
@@ -51886,7 +51996,7 @@ async function fyPrepare() {
   // the headings exactly as the family writes them (a fix may have touched one)
   const bl = CL.ai.bullets;
   if (bl && !bl.err && Array.isArray(bl.text)) { const kh = fyKeepHeads(bl.text, heads); bl.text = kh.value; info.fixedHeads = kh.fixed; }
-  // seating ("fits … six to eight people") follows the new size by the seating table; no rule → "Check seating line"
+  // seating ("fits … six to eight people") follows the new size by the seating table; no rule → the seating sentence / clause left out
   if (fySeatPt()) [['title', 'the title'], ['bullets', ''], ['desc', 'the description'], ['kw', 'the search terms']].forEach(([f, where]) => {
     const s = CL.ai[f];
     if (!s || s.err) return;
@@ -51909,10 +52019,14 @@ async function fyPrepare() {
     const leaks = fyLeaks({ [k]: s.text }, me, others);
     if (leaks.length) s.left = [...new Set((s.left || []).concat(leaks))];
   });
-  // Item Highlights: the model's, the facts swapped
+  // Item Highlights: (3 Dec 2026) the writing's (listing-copy.js — true benefit phrases in the family's separator, never the title again;
+  // the AI's when it passed the checks); without it, the model's with the facts swapped
   const hl0 = fyHlOf(md);
   CL.fyHl = '';
-  if (hl0) { try { const F = typeof clF === 'function' ? clF() : null; CL.fyHl = F && typeof aiTextSwap === 'function' ? aiTextSwap(hl0, F, 'Item Highlights').value : hl0; } catch (e) { CL.fyHl = hl0; } }
+  if (CL.ai && CL.ai.hl && CL.ai.hl.text) CL.fyHl = CL.ai.hl.text;
+  else if (CL.ai && rules.hl && rules.hl.text) { CL.ai.hl = rules.hl; CL.fyHl = rules.hl.text; }
+  else if (hl0) { try { const F = typeof clF === 'function' ? clF() : null; CL.fyHl = F && typeof aiTextSwap === 'function' ? aiTextSwap(hl0, F, 'Item Highlights').value : hl0; } catch (e) { CL.fyHl = hl0; } }
+  if (CL.fyHlAi && CL.ai && CL.ai.hl && CL.ai.hl.by !== 'ai') CL.fyHlAi = '';      // an AI highlight that failed the checks is never put in
   CL.fy = Object.assign(info, { at: Date.now(), heads });
   CL.busy = '';
   return CL.ai;
@@ -51926,10 +52040,39 @@ async function fyAiAsk(sk, heads) {
   const d = { heads, model: { sku: md.sku, title: cut(md.t, 220), bullets: sk.model.bl.slice(0, 10).map(b => cut(b, 450)), description: cut(md.d, 1800), kw: cut(md.kw, 300), highlights: cut(fyHlOf(md), 300) },
     ours: { colour: CL.colour, size: F && F.fmt ? F.fmt : CL.size, shape: F ? F.shape : '', product: (CL.wb && CL.wb.product) || '', pattern: (CL.wb && CL.wb.design) || '', pack: (CL.wb && CL.wb.pack) || '' },
     was: { colour: sk.model.f.colour, size: sk.model.f.size, shape: F && F.old ? F.old.shape : '' }, max: 200, kwMax: typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249 };
+  // (3 Dec 2026) the writing's sources (listing-copy.js): the facts it may state, our PPC / scout words; the answer gives options per field
+  let cx = null, rules = null;
+  if (typeof cpyCtxClone === 'function') {
+    try {
+      const c0 = typeof clWithCat === 'function' ? clWithCat(() => clCtx()) : clCtx();
+      cx = cpyCtxClone(c0, F);
+      rules = CL.ai || null;
+      Object.assign(d, { facts: { material: cx.f.mat, care: cx.f.care, seats: cx.f.seats, handBlock: cx.f.block, madeInIndia: cx.f.india, pattern: cx.f.kind, brandName: cx.f.brandFull },
+        ppc: cx.W.ppc.slice(0, 15).map(e => e.w), scout: cx.W.scout.slice(0, 15).map(e => e.w) });
+    } catch (e) { cx = null; }
+  }
   const r = await aiAsk('follow_family', CL.brand, '', { d });
   if (r && !r.ok && r.timeout) CL.aiNote = "AI didn't answer";     // (2 Dec 2026) no answer in 25 s: said as such on the screen
   if (!r || !r.ok) return { ok: false, why: `✨ follow_family did not answer (${(r && r.reason) || 'no answer'}) — written by our rules from ${md.sku}.` };
-  const v = r.result || {};
+  const v = Object.assign({}, r.result || {});
+  // options → one text per field: each bullet the first of its options that passes our checks (else the rules' bullet), the first passing
+  // description and Item Highlights (else the rules'); an answer of the old shape (one text each) is taken as one option
+  if (cx && typeof cpyPickBullets === 'function') {
+    const rb = rules && rules.bullets && Array.isArray(rules.bullets.text) ? rules.bullets.text : [];
+    const ctx = Object.assign({}, cx, { heads });
+    const PB = cpyPickBullets(v.bullets, rb, ctx);
+    v.bullets = PB.text;
+    if (PB.ai < PB.n) v.fellNote = `✨ ${PB.n - PB.ai} of the AI's ${PB.n} bullets did not pass our checks (the family's heading, a fact we do not have, a claim) — written by our rules.`;
+    const rd = rules && rules.desc ? rules.desc.text : '', rh = rules && rules.hl ? rules.hl.text : '';
+    v.description = cpyPick('desc', v.descriptions || v.description, rd, Object.assign({}, ctx, { bullets: v.bullets })).text;
+    const H = cpyPick('hl', v.highlights, rh, ctx);
+    v.highlights = H.by === 'ai' ? H.text : '';
+    v.hlRules = H.by === 'ai' ? '' : rh;
+  } else {
+    v.bullets = (v.bullets || []).map(x => (Array.isArray(x) ? x[0] : x));
+    v.description = Array.isArray(v.descriptions) ? v.descriptions[0] || v.description : v.description;
+    if (Array.isArray(v.highlights)) v.highlights = v.highlights[0] || '';
+  }
   const bl = fyBl(v.bullets);
   const diff = !String(v.title || '').trim() || !bl.length ? 'no title or no bullets' : fyHeadsDiffer(bl, heads);
   // the model's own colour / size never stays
@@ -51939,7 +52082,9 @@ async function fyAiAsk(sk, heads) {
   try { c = typeof clWithCat === 'function' ? clWithCat(() => clCtx()) : clCtx(); } catch (e) { c = null; }
   const fix = (f, t) => Object.assign(typeof clFix === 'function' ? clFix(f, t, c, F) : { text: t, fixed: [], left: [] }, { by: 'ai', cost: r.costUsd, style: null });
   CL.ai = { title: fix('title', String(v.title)), bullets: fix('bullets', bl), desc: fix('desc', String(v.description || '')), kw: fix('kw', String(v.kw || '')) };
-  if (v.highlights) CL.fyHlAi = String(v.highlights);
+  if (v.fellNote) CL.fyFell = v.fellNote;
+  if (v.highlights) { CL.fyHlAi = String(v.highlights); CL.ai.hl = { text: CL.fyHlAi, by: 'ai', fixed: [], left: [] }; }
+  else if (v.hlRules) CL.ai.hl = { text: v.hlRules, by: 'rules', written: true, fixed: [], left: [] };
   return { ok: true };
 }
 /** Use all with a family: its Item Highlights too (when the box is empty). */
@@ -52139,7 +52284,9 @@ function fyStep2Cols(sk) {
 /* ----- SEATING BY SIZE (tablecloths): "fits … six to eight people" follows the new size; the table is the team's, editable ----- */
 // [sizes, seats]: "60x60 / 54x54" (exact, either order), "102–108" (the longer side in that range), "132+" (the longer side from 132),
 // "90 Round" (a round one; "60–70 Round", "100+ Round" too)
-const FY_SEATS_DEF = [['60x60 / 54x54', '2–4'], ['70x52 / 90x60', '4–6'], ['102–108', '6–8'], ['120x60 / 120x80', '8–10'], ['132+', '10–12'], ['90 Round', '4–6'], ['120 Round', '8–10']];
+// (3 Dec 2026) every round size of ours: 60 → 2–4, 72 → 4, 90 → 4–6, 110 → 6–8, 120 → 8, 132 → 8–10
+const FY_SEATS_DEF = [['60x60 / 54x54', '2–4'], ['70x52 / 90x60', '4–6'], ['102–108', '6–8'], ['120x60 / 120x80', '8–10'], ['132+', '10–12'],
+  ['60 Round', '2–4'], ['72 Round', '4'], ['90 Round', '4–6'], ['110 Round', '6–8'], ['120 Round', '8'], ['132 Round', '8–10']];
 const FY_SEATS_DOC = 'fyseats';
 const fySeatRows = () => (Array.isArray(FY.seats) && FY.seats.length ? FY.seats : FY_SEATS_DEF);
 // the shared table (history/fyseats), read once per page
@@ -52176,8 +52323,25 @@ const FY_SEAT_RANGE = `${FY_SEAT_N}(?:\\s*(?:–|—|-|to)\\s*${FY_SEAT_N})?`;
 // "six to eight people", "6–8 guests", "a 6-seater", "seats 6-8", "seating for 4"
 const FY_SEAT_RES = [new RegExp(`\\b(${FY_SEAT_RANGE})(?=\\s*-?\\s*(?:seaters?|people|persons|guests|diners|chairs)\\b)`, 'gi'), new RegExp(`\\b(?:seats|seating(?:\\s+for)?)\\s+(?:up\\s+to\\s+)?(${FY_SEAT_RANGE})\\b`, 'gi')];
 const fySeatNum = w => (/^\d+$/.test(w) ? Number(w) : FY_NUMW.indexOf(String(w).toLowerCase()));
+/** (3 Dec 2026) No seating rule for the size: the seating is LEFT OUT (never the model's number, no warning) — a sentence that is only
+ *  about seating goes ("It seats 4–6 people comfortably, …."), a seating clause inside a sentence goes (" and seats 4–6 people",
+ *  " for six to eight people", ", a 6-seater"). → the text */
+function fySeatCut(s) {
+  const R = FY_SEAT_RANGE, who = '(?:people|persons|guests|diners)';
+  let t = String(s || '');
+  // a sentence about seating only: "It seats 4–6 people comfortably, with room for …." / "Seats 6–8." / "Seating for 4."
+  t = t.replace(new RegExp(`(^|[.!?]\\s+|[-–—:]\\s+)(?:It\\s+)?(?:comfortably\\s+)?(?:seats|seating(?:\\s+for)?)\\s+(?:up\\s+to\\s+)?${R}\\b[^.!?]*[.!?]\\s*`, 'gi'), '$1');
+  // a clause: " and seats 4–6 people", " for six to eight people", ", a 6-seater", "(seats 4–6)"
+  t = t.replace(new RegExp(`,?\\s+and\\s+seats\\s+(?:up\\s+to\\s+)?${R}(?:\\s+${who})?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s+(?:that\\s+seats|seating|for)\\s+(?:up\\s+to\\s+)?${R}\\s*-?\\s*(?:${who}|seaters?)\\b`, 'gi'), '')
+    .replace(new RegExp(`,?\\s*\\(?(?:an?\\s+)?${R}\\s*-?\\s*seaters?\\)?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s*\\(?seats\\s+(?:up\\s+to\\s+)?${R}\\)?`, 'gi'), '')
+    .replace(new RegExp(`,?\\s+${R}\\s+${who}\\b`, 'gi'), '');
+  if (t === String(s || '')) return t;                 // nothing about seating: the text exactly as it was (its line breaks too)
+  return t.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;:!?])/g, '$1').replace(/,([.!?])/g, '$1').replace(/[ \t]+$/gm, '');
+}
 /** The seating part of a text for a size: the number part rewritten in the text's own style ("six to eight" → "four to six", "6-8" → "4-6");
- *  no rule for the size → kept and flagged "Check seating line". → { value, fixed, left }. */
+ *  no rule for the size → the seating left out (fySeatCut — never the model's number, no warning). → { value, fixed, left }. */
 function fySeatSwap(value, size, where) {
   const list = Array.isArray(value) ? value.slice() : [String(value == null ? '' : value)];
   const fixed = [], left = [];
@@ -52185,11 +52349,15 @@ function fySeatSwap(value, size, where) {
   const out = list.map((s0, i) => {
     let s = String(s0 || '');
     const at = Array.isArray(value) ? `bullet ${i + 1}` : where || 'the text';
+    if (!want.length) {
+      const cut = fySeatCut(s);
+      if (cut !== s) fixed.push(`seating left out in ${at} (no seating rule for ${size})`);
+      return cut;
+    }
     FY_SEAT_RES.forEach(re => {
       s = s.replace(re, (all, part) => {
         const toks = part.split(/\s*(?:–|—|-|to)\s*/i);
         const sep = (part.match(/\s*(?:–|—|-|to)\s*/i) || [' to '])[0];
-        if (!want.length) { left.push(`Check seating line: ${at} says "${part}" — no seating rule for ${size}`); return all; }
         const words = !/^\d/.test(toks[0]);
         const cap = /^[A-Z]/.test(toks[0]);
         // in words when the text writes words ("Six to eight" — only the first keeps its capital), else digits
@@ -52221,9 +52389,9 @@ function fySeatRow(base, row) {
 function fySeatsHtml() {
   const rows = FY.seatEdit || fySeatRows();
   const z = typeof CL !== 'undefined' && CL.size ? CL.size : '';
-  return `<details class="fy-cmpbox fy-seats" data-fy-seats${FY.seatEdit ? ' open' : ''}><summary>Seating by size (tablecloths) — ${fyEsc(z ? `${z}: ${fySeatsFor(z) || 'no rule — check the seating line'}` : 'the table')}</summary>`
+  return `<details class="fy-cmpbox fy-seats" data-fy-seats${FY.seatEdit ? ' open' : ''}><summary>Seating by size (tablecloths) — ${fyEsc(z ? `${z}: ${fySeatsFor(z) || 'no rule — the seating is left out'}` : 'the table')}</summary>`
     + `<table class="fy-cmp"><thead><tr><th>Sizes</th><th>Seats</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td><input data-fy-seat="${i}|0" value="${fyEsc(r[0])}" aria-label="sizes"></td><td><input data-fy-seat="${i}|1" value="${fyEsc(r[1])}" aria-label="seats" style="max-width:90px"></td></tr>`).join('')}</tbody></table>`
-    + '<small class="muted">"60x60 / 54x54" exact sizes · "102–108" the longer side in that range · "132+" from 132 · "90 Round" a round one. A sentence that names seating gets the new size\'s number; no rule → "check seating line".</small><div class="cn-row">'
+    + '<small class="muted">"60x60 / 54x54" exact sizes · "102–108" the longer side in that range · "132+" from 132 · "90 Round" a round one. A sentence that names seating gets the new size\'s number; no rule → that seating is left out.</small><div class="cn-row">'
     + '<button type="button" class="ghost im-b" data-fy="seatadd">Add a row</button><button type="button" class="sp-main" data-fy="seatsave" style="width:auto;padding:3px 12px">Save the table</button><button type="button" class="ghost im-b" data-fy="seatdef">Back to the default</button></div></details>';
 }
 async function fySeatsSave(rows) {
@@ -52427,6 +52595,630 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (t.dataset.fyOn !== undefined) fySetOn(t.checked);
   });
 }
+/* ============================== FILE: src/app/listing/listing-copy.js ============================== */
+/* Create Listing — THE WRITING (3 Dec 2026). Item Highlights, bullet points, description and search terms written the way a top Amazon
+ * copywriter writes them — from FACTS ONLY, never invented — in OUR format, with our proven words woven in. The house style, the title, the
+ * wizard, Follow the family and every existing rule stay as they are: only the quality of the writing changes.
+ *   Sources, in this order:
+ *   1 our product facts — typed basics, the copied SKU's attributes, the template's values (material, size, shape, colour, pattern, print,
+ *     care when known, pack); a tablecloth's seating from the team's seating table (family-format.js fySeatsFor)
+ *   2 our PPC winning words (kw-win.js — search terms with 2+ orders: the family's; a new family: every family of the same product type)
+ *   3 the bestseller scout's words (kw-win.js — ≥ 30 % of the top listings, no brands)
+ *   4 the competitors (create-new.js, up to 5): the THEMES their bullets stress — never their wording (cnCopied flags a run of 8+ words)
+ *   Item Highlights: 3–5 short true phrases, never the title again, ≤ 125. Bullets: the family's headings, order and style (else ours,
+ *   "SIZE & FIT - …"), only the sentence after the heading written — BENEFIT → FACT → USE, 180–250 characters, each a different purpose.
+ *   Description: 2–4 paragraphs, 800–1,500 characters — story, craft (only when hand block printed), material & care, size & fit,
+ *   occasions & gifting, a closing line with the brand. Search keywords: PPC words first, then scout words, synonyms and buyer phrases,
+ *   occasion / style words — never a title word, a repeat, another brand, filler or a care word; within the byte limit.
+ *   The AI (ListingAI.gs new_listing / follow_family) is judged by cpyCheck field by field; a failing answer is replaced by these rules.
+ *   Every field gets a score ("Bullets 92/100 — benefits ✓ facts ✓ PPC words 4 ✓ length ✓") and a line on why it is better.
+ * Nothing here sends anything. Every name starts with cpy / CPY. */
+
+const CPY_HL_MAX = 125;
+const CPY_B_MIN = 300, CPY_B_MAX = 450, CPY_B_HARD = 500;          // (3 Dec 2026, 2nd) longer, richer bullets
+const CPY_D_MIN = 800, CPY_D_MAX = 1500;
+const CPY_SEP_DEF = ' | ';
+// Claims we never make (Amazon's prohibited / unsupported claims), sale and shipping words, emojis
+const CPY_BANNED = [/\bbest(?:[- ]selling|[- ]seller)?\b/i, /#\s?1\b/, /\bnumber one\b/i, /\beco[- ]?friendly\b/i, /\borganic\b/i, /\banti[- ]?bacterial\b/i, /\bnon[- ]?toxic\b/i,
+  /\b100\s?% satisf/i, /\bsatisfaction guarantee/i, /\bguarantee[ds]?\b/i, /\bmoney[- ]back\b/i, /\b(?:free|fast|quick|express) (?:shipping|delivery)\b/i, /\bships? (?:free|fast)\b/i,
+  /\bcheap(?:est)?\b/i, /\blowest price\b/i, /\bon sale\b/i, /\bdiscount\b/i, /\$\s?\d/, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u];
+const CPY_FILLER = /\b(?:this product is|it is very good|very good quality|high quality product|top quality|good quality)\b/i;
+// Search keywords: never these (filler, subjective claims) — "decor" / "design" only inside a phrase
+const CPY_KW_NO = /^(?:enhances?|enhancing|charms?|charming|best|#1|cheap|cheapest|perfect|premium|quality|amazing|beautiful|great|nice|elegant|stylish|luxury|luxurious|top|new|sale|gift-ready)$/i;
+const CPY_KW_ALONE = /^(?:designs?|decor|décor|decorative|home|style|styles|look)$/i;
+// claims a search word must not make about our cloth (a bestseller's feature, not ours): wrinkle free, waterproof, stain resistant …
+const CPY_KW_CLAIM = /^(?:wrinkle|wrinkles|waterproof|water|stain|stains|spill|spillproof|resistant|proof|fade|durable|heavy|thick|vinyl|plastic|wipeable|non-iron)$/i;
+// Word kinds our writing can weave in naturally (a PPC / scout word of another kind goes to the search keywords only)
+const CPY_STYLE = ['farmhouse', 'boho', 'bohemian', 'rustic', 'vintage', 'modern', 'cottage', 'country', 'coastal', 'traditional', 'classic', 'minimalist', 'shabby', 'chic', 'french', 'mediterranean', 'indian', 'ethnic'];
+const CPY_OCC = { party: 'parties', parties: 'parties', wedding: 'weddings', weddings: 'weddings', birthday: 'birthdays', birthdays: 'birthdays', picnic: 'picnics', picnics: 'picnics',
+  buffet: 'buffets', banquet: 'banquets', brunch: 'brunches', housewarming: 'housewarmings', shower: 'bridal showers', showers: 'bridal showers', reception: 'receptions', receptions: 'receptions' };
+// a PPC / scout word as written (singular) → a phrase that keeps it whole, so the word itself is in the text
+const CPY_OCC_ONE = { party: 'party tables', wedding: 'wedding celebrations', birthday: 'birthday parties', picnic: 'picnic lunches', buffet: 'buffet spreads', banquet: 'banquet tables',
+  brunch: 'brunch with friends', housewarming: 'housewarming parties', shower: 'shower brunches', reception: 'reception tables' };
+const CPY_ROOM = { kitchen: 'the kitchen', dining: 'the dining room', patio: 'the patio', outdoor: 'outdoor tables', garden: 'the garden', restaurant: 'restaurants', cafe: 'cafés' };
+// The competitors' themes we can speak to — only when the fact behind it is ours (learnt as themes, never as wording)
+const CPY_THEMES = [
+  { k: 'hand', re: /hand[\s-]*(?:block|print|made|crafted)|artisan|block[\s-]*print/i },
+  { k: 'soft', re: /\bsoft|breathable|natural fib|cotton\b/i },
+  { k: 'wash', re: /machine[\s-]*wash|washable|easy (?:to )?(?:clean|care)/i },
+  { k: 'fit', re: /\bfits?\b|seats?\b|seating|people|guests|dimension|measure/i },
+  { k: 'occasion', re: /party|wedding|holiday|dinner|everyday|occasion|gathering|picnic/i },
+  { k: 'style', re: /farmhouse|boho|rustic|vintage|cottage|decor/i },
+  { k: 'gift', re: /\bgift/i },
+];
+const CPY_HOUSE_HEADS = { fit: 'SIZE & FIT', design: 'UNIQUE DESIGN', material: 'SOFT FABRIC', care: 'EASY CARE', occasion: 'FOR EVERY OCCASION', gift: 'THOUGHTFUL GIFT', brand: 'MADE WITH CARE',
+  decor: 'STYLE IT YOUR WAY', everyday: 'EVERYDAY TABLE' };
+// (3 Dec 2026) the category maximum always (7 for TABLECLOTH): a purpose whose fact we do not have (care, the brand's India craft) gives its
+// place to the next true one — styling the table, everyday use
+const CPY_ORDER = ['fit', 'design', 'material', 'care', 'occasion', 'gift', 'brand', 'decor', 'everyday'];
+// A heading's purpose by its words (the family's headings keep their words; only the sentence after them is written)
+const CPY_HEAD_PURPOSE = [[/gift/i, 'gift'], [/care|wash|clean|maintain/i, 'care'], [/packag|includ|\bsize|\bfit|dimension|measure|what you get|in the box|seat/i, 'fit'],
+  [/design|print|pattern|unique|handcraft|hand[\s-]?made|artisan|block|craft|\bart\b/i, 'design'], [/material|fabric|cotton|linen|soft|quality|premium|feel|texture/i, 'material'],
+  [/occasion|versatil|perfect for|\buse|decor|style|home|party|dining|everyday|ideal|table/i, 'occasion'], [/brand|promise|about|why|\bour\b|from|made in|made with/i, 'brand']];
+
+const cpyLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const cpyCap = s => { const t = cpyLine(s); return t.charAt(0).toUpperCase() + t.slice(1); };
+const cpyEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+const cpyRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const cpyHas = (text, w) => new RegExp(`(^|[^\\p{L}\\p{N}])${cpyRx(w)}(?=$|[^\\p{L}\\p{N}])`, 'iu').test(String(text || ''));
+const cpyKey = w => String(w || '').toLowerCase().replace(/[^\p{L}\p{N}%-]+/gu, '');
+const cpyToks = s => String(s || '').toLowerCase().split(/[^\p{L}\p{N}%-]+/u).filter(Boolean);
+const cpyList = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+const cpyBytes = t => (typeof lrKwBytes === 'function' ? lrKwBytes(t) : (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(String(t || '')).length : String(t || '').length));
+const cpyKwMax = cfg => (typeof lrKwMax === 'function' ? lrKwMax(cfg || (typeof LR !== 'undefined' && LR) || {}) : 249);
+
+/* ----- 1. THE FACTS ----- */
+/** b: { pt, product, colour, size, shape, material, design, print, pack, care, brand, country, textile } → the facts the writing may state. */
+function cpyFacts(b) {
+  b = b || {};
+  const f = { pt: String(b.pt || '').toUpperCase(), prod: cpyLine(b.product) || (typeof cnProductOf === 'function' ? cnProductOf(b.pt) : '') || 'Product', colour: cpyLine(b.colour),
+    size: cpyLine(b.size), shape: cpyLine(b.shape), mat: cpyLine(b.material), design: typeof cnName === 'function' ? cnName(b.design || '') : cpyLine(b.design), print: cpyLine(b.print),
+    pack: cpyLine(b.pack), care: cpyLine(b.care).replace(/\.$/, ''), brand: cpyLine(b.brand), country: cpyLine(b.country), textile: b.textile !== false };
+  f.low = f.prod.toLowerCase();
+  f.matLow = f.mat.replace(/\b(\d+)\s?%/, '$1%').toLowerCase();
+  f.natural = /cotton|linen|jute|hemp|bamboo/i.test(f.mat);
+  f.block = f.textile && /block/i.test(f.print);
+  f.hand = f.textile && /hand|block/i.test(f.print);
+  // our hand block printed textiles are made in India (the template's Country of Origin, our default India) — only then the artisans line
+  f.india = f.block && (!f.country || /india/i.test(f.country));
+  f.wash = /machine[\s-]*wash/i.test(f.care);
+  f.brandFull = typeof cnBrandFull === 'function' ? cnBrandFull(f.brand) : f.brand;
+  const nums = typeof aiNums === 'function' ? aiNums(f.size) : (f.size.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  f.round = /round/i.test(f.size) || /round/i.test(f.shape) || (f.textile && nums.length === 1);
+  const core = f.size.replace(/\s*(?:inch(?:es)?|"|in\.?)\b/gi, ' ').replace(/\bround\b/i, '').replace(/\s+/g, ' ').trim();
+  f.core = f.textile ? core : f.size;
+  f.sizeText = !f.size ? '' : !f.textile ? f.size : `${core} inches`;      // "it measures …"
+  f.sizeAdj = !f.size ? '' : !f.textile ? f.size : f.round ? `${core} inch round` : `${core} inch`;            // "a 90x60 inch tablecloth"
+  f.shapeLow = f.round ? '' : f.shape.toLowerCase();
+  f.table = /TABLECLOTH|TABLE_?RUNNER|RUNNER|NAPKIN|PLACE_?MAT|TABLE_COVER/.test(f.pt) || /table|napkin|placemat|place mat/i.test(f.prod);
+  f.seats = f.table && /TABLECLOTH|TABLE_COVER/.test(f.pt) && typeof fySeatsFor === 'function' ? fySeatsFor(f.size) : '';
+  f.seatsMax = (f.seats.match(/\d+/g) || []).map(Number).pop() || 0;
+  f.kind = '';
+  if (f.design && typeof FF_PATTERN_KIND !== 'undefined') { const t = ' ' + f.design.toLowerCase() + ' '; const k = FF_PATTERN_KIND.find(([re]) => re.test(t)); f.kind = k ? k[1][0].toLowerCase() : ''; }
+  const packN = Number((f.pack.match(/\d+/) || [])[0]) || 0;
+  f.one = packN > 1 ? `a ${f.pack.replace(/^\d+$/, 'pack of ' + packN).replace(/^(pack|set)/i, m => m.toLowerCase())} ${f.low}${/s$/.test(f.low) ? '' : 's'}` : `1 ${f.low}`;
+  return f;
+}
+
+/* ----- 2 + 3. OUR WORDS: PPC winning words, the bestseller scout ----- */
+/** The PPC terms with orders of every family of this product type (a new family has no ads of its own yet): [{ t, o }] by orders. */
+function cpyPpcOfType(brand, pt) {
+  if (typeof kwPpcModel !== 'function' || !pt) return [];
+  const md = kwPpcModel(brand);
+  if (!md) return [];
+  const rows = (typeof HEALTH !== 'undefined' && HEALTH[brand] && HEALTH[brand].rows) || [];
+  const fams = new Set();
+  rows.forEach(r => { const m = typeof lmGet === 'function' ? lmGet(r.sku, brand) : null; if (m && String(m.pt || '').toUpperCase() === pt) fams.add(String(r.parent || r.asin)); });
+  const sum = new Map();
+  md.by.forEach((terms, fam) => { if (!fams.has(fam)) return; terms.forEach(b => { const x = sum.get(b.t) || { t: b.t, o: 0, c: 0 }; x.o += b.o; x.c += b.c; sum.set(b.t, x); }); });
+  const min = typeof KW_PPC_MIN_ORDERS !== 'undefined' ? KW_PPC_MIN_ORDERS : 2;
+  return [...sum.values()].filter(x => x.o >= min).sort((a, z) => z.o - a.o || z.c - a.c);
+}
+/** → { ppc: [{ w, term, orders }], scout: [{ w }] } — the words this listing may take (kw-win.js filters: its shape, colour, size, no brand). */
+function cpyWords(c, f) {
+  const out = { ppc: [], scout: [] };
+  if (!c) return out;
+  let win = [];
+  try { win = typeof aiWinWords === 'function' ? aiWinWords(c, '') : []; } catch (e) { win = []; }
+  win.forEach(e => { const w = String(e.w || '').toLowerCase(); if (!w) return; (e.src === 'ppc' ? out.ppc : out.scout).push({ w, term: e.term || w, orders: e.orders || 0 }); });
+  // a new family: the PPC terms of our other families of the same product type
+  if (!out.ppc.length && typeof kwWordFilter === 'function' && typeof kwWords === 'function') {
+    try {
+      const item = { brand: c.brand, sku: c.sku, title: c.now && c.now.title, kw: '', facts: c.facts, pt: f.pt, cfg: c.cfg };
+      const flt = kwWordFilter(item, c.cfg), seen = new Set();
+      cpyPpcOfType(c.brand, f.pt).forEach(t => {
+        const ww = kwWords(t.t);
+        if (flt.term(ww.keys, t.t, ww.words)) return;
+        ww.keys.forEach((k, j) => { const w = String(ww.words[j]).toLowerCase(); if (seen.has(w) || !flt.word(k, ww.words[j])) return; seen.add(w); out.ppc.push({ w, term: t.t, orders: t.o }); });
+      });
+      out.scout = out.scout.filter(x => !out.ppc.some(p => p.w === x.w));
+    } catch (e) { /* without them */ }
+  }
+  return out;
+}
+/** The competitors' themes, most stressed first (only the theme keys — their wording is never used). */
+function cpyThemes(comps) {
+  const n = new Map();
+  (comps || []).forEach(cp => {
+    const text = [cp.title].concat(cp.bullets || [], [cp.hl || '', cp.desc || '']).join(' ');
+    CPY_THEMES.forEach(t => { if (t.re.test(text)) n.set(t.k, (n.get(t.k) || 0) + 1); });
+  });
+  return [...n.entries()].sort((a, z) => z[1] - a[1]).map(([k]) => k);
+}
+// The style / occasion / room words among our words (PPC first), each as the writing uses it
+function cpyKinds(W) {
+  const all = (W.ppc || []).concat(W.scout || []).map(x => x.w);
+  const styles = [...new Set(all.filter(w => CPY_STYLE.includes(w)))].slice(0, 3);
+  const occ = [...new Set(all.map(w => CPY_OCC_ONE[w] || CPY_OCC[w]).filter(Boolean))];
+  const rooms = [...new Set(all.map(w => CPY_ROOM[w]).filter(Boolean))].slice(0, 3);
+  return { styles, occ, rooms };
+}
+
+/* ----- ITEM HIGHLIGHTS (3 Dec 2026, 2nd): ONE natural keyword phrase, generic — no colour, size, seats, brand or gift fluff; no "|".
+ * [Decorative + style / pattern / print / material words] + [product phrase] + "for" + [uses / rooms], [occasions] + "Decor", Title Case,
+ * ≤ 125 characters and most of the space used (110–125), e.g. our team's "Decorative Boho Floral Farmhouse Reusable Card Table Cloth for
+ * Dining, Kitchen, Wedding Thanksgiving Christmas Mahjong Decor". Words: PPC + scout words, the competitors' themes, our facts — only true. */
+const CPY_HL_OCC = { weddings: 'Wedding', parties: 'Party', birthdays: 'Birthday', picnics: 'Picnic', buffets: 'Buffet', banquets: 'Banquet', brunches: 'Brunch', housewarmings: 'Housewarming', 'bridal showers': 'Shower', receptions: 'Reception' };
+const CPY_HL_ROOM = { 'the kitchen': 'Kitchen', 'the dining room': 'Dining', 'the patio': 'Patio', 'outdoor tables': 'Outdoor', 'the garden': 'Garden', restaurants: 'Restaurant', 'cafés': 'Cafe' };
+// The table words a product's highlight says it as (a keyword phrase that is not the title's own word)
+const CPY_HL_PROD = [[/tablecloth|table cover/i, f => `${f.round ? 'Round ' : f.shapeLow ? cpyCap(f.shapeLow) + ' ' : ''}Table Cloth`], [/napkin/i, () => 'Cloth Napkins'], [/runner/i, () => 'Table Runner'], [/placemat|place mat/i, () => 'Placemats'], [/pillow|cushion/i, () => 'Throw Pillow Cover']];
+// Style / occasion / room words the competitors' own text uses (a theme — the word, never their sentence)
+function cpyCompWords(comps) {
+  const text = ' ' + (comps || []).map(cp => [cp.title].concat(cp.bullets || [], [cp.hl || '']).join(' ')).join(' ').toLowerCase().replace(/[^a-z ]+/g, ' ') + ' ';
+  const has = w => text.includes(' ' + w + ' ');
+  return { styles: CPY_STYLE.filter(has), occ: Object.keys(CPY_OCC).filter(has).map(w => CPY_OCC[w]), rooms: Object.keys(CPY_ROOM).filter(has).map(w => CPY_ROOM[w]) };
+}
+/** Is a text the title again (or nearly)? Most of its words are the title's. */
+function cpyNearTitle(text, title) {
+  const a = cpyToks(text).filter(w => w.length > 2), t = new Set(cpyToks(title).map(w => w.replace(/(ed|s)$/, '')));
+  if (!a.length || !t.size) return false;
+  const same = a.filter(w => t.has(w.replace(/(ed|s)$/, ''))).length;
+  return same / a.length >= 0.6 || cpyLine(text).toLowerCase() === cpyLine(title).toLowerCase();
+}
+function cpyHl(f, W, themes, o) {
+  o = o || {};
+  const max = o.max || CPY_HL_MAX, K = cpyKinds(W), C = cpyCompWords(o.comps);
+  const uniq = l => [...new Set(l.filter(Boolean))];
+  const styles = uniq(K.styles.concat(C.styles)).map(cpyCap);
+  const matWord = f.mat ? cpyCap(f.mat.replace(/\d+\s?%/g, '').replace(/\s+/g, ' ').trim()) : '';
+  const print = f.block ? 'Hand Block Printed' : f.hand ? 'Hand Printed' : '';
+  const prodHit = CPY_HL_PROD.find(([re]) => re.test(f.prod) || re.test(f.pt.replace(/_/g, ' ')));
+  const prod = prodHit ? prodHit[1](f) : f.prod;
+  const uses = f.table ? uniq(['Dining', 'Kitchen'].concat(K.rooms.concat(C.rooms).map(r => CPY_HL_ROOM[r]))) : [];
+  const occWord = x => CPY_HL_OCC[x] || cpyCap((Object.keys(CPY_OCC_ONE).find(k => CPY_OCC_ONE[k] === x) || ''));
+  const occ = f.textile ? uniq(K.occ.concat(C.occ).map(occWord).concat(['Party', 'Holiday', 'Birthday', 'Picnic', 'Buffet', 'Everyday'])) : [];
+  // what is in: [kind, words…] per part; the first of each part always, the rest added while the phrase fits
+  const sel = { pre1: ['Decorative', styles[0]], pre2: [], kind: f.kind ? cpyCap(f.kind) : '', print, mat: matWord, reuse: f.table ? 'Reusable' : '', wash: '', uses: uses.slice(0, 2), occ: occ.slice(0, 1) };
+  const make = s => {
+    const pre = uniq(s.pre1.concat([s.kind], s.pre2, [s.print, s.mat, s.wash, s.reuse]));
+    const tail = s.uses.length ? ` for ${s.uses.concat(s.occ.length ? [s.occ.join(' ')] : []).join(', ')}` : s.occ.length ? ` for ${s.occ.join(' ')}` : '';
+    return `${pre.join(' ')} ${prod}${tail}${f.table ? ' Decor' : ''}`.replace(/\s+/g, ' ').trim();
+  };
+  // more words while they fit: the next occasion, the next style, the next use, in turn
+  const more = [];
+  for (let i = 1; i < 8; i++) { if (occ[i]) more.push(['occ', occ[i]]); if (styles[i]) more.push(['pre2', styles[i]]); if (uses[i + 1]) more.push(['uses', uses[i + 1]]); }
+  more.forEach(([k, w]) => { const t = Object.assign({}, sel, { [k]: sel[k].concat([w]) }); if (make(t).length <= max) Object.assign(sel, t); });
+  let hl = make(sel);
+  // over the limit even so: the optional words go, the last first
+  for (const k of ['wash', 'reuse', 'mat', 'kind']) { if (hl.length <= max) break; sel[k] = ''; hl = make(sel); }
+  return hl;
+}
+// (kept for older drafts' family highlights) the separator a text uses
+const cpySepOf = texts => { const t = (texts || []).filter(Boolean).join(' '); return /\s\|\s/.test(t) || !t ? CPY_SEP_DEF : /,\s/.test(t) ? ', ' : CPY_SEP_DEF; };
+
+/* ----- BULLET POINTS (3 Dec 2026, 2nd): 300–450 characters — BENEFIT → 2–3 concrete facts / details → who / where / when → a small
+ * reassurance (fit, care when known). What the buyer sees and feels, how it looks on the table, the tables / rooms / occasions, the decor
+ * styles it pairs with, what is in the pack. PPC / scout words woven in once (each in one bullet only). ----- */
+const CPY_STYLE_DEF = ['boho', 'farmhouse', 'cottage', 'rustic', 'modern'];
+/** The sentences of one purpose, best first (falsy = a fact we do not have: left out). */
+function cpyPieces(purpose, f, K, used) {
+  const L = f.low, col = f.colour, mat = f.matLow || 'fabric', occ = K.occ, rooms = K.rooms;
+  const styles = [...new Set(K.styles.concat(K.compStyles || [], CPY_STYLE_DEF))].slice(0, 5);
+  const matBase = f.mat ? f.mat.replace(/\d+\s?%/g, '').trim().toLowerCase() : '';
+  switch (purpose) {
+    case 'fit': return [
+      f.sizeAdj ? `A generous ${f.sizeAdj}${f.shapeLow ? ' ' + f.shapeLow : ''} ${L} that drapes neatly over the edges and frames every place setting.` : `A ${L} that dresses up the table and frames every place setting.`,
+      f.seats && `It seats ${f.seats} people comfortably, with room for plates, glasses and a centerpiece.`,
+      `You get ${f.one.charAt(0).toLowerCase() + f.one.slice(1)}${col ? ` in ${col}` : ''}, ready to set the table.`,
+      f.table && 'Measure your table first and allow a 6 to 12 inch drop on each side for a tailored look.',
+      f.table && 'Between two sizes? The larger one gives a fuller, more graceful fall at the corners.',
+    ];
+    case 'design': return [
+      f.design ? `The ${f.design}${f.kind && !cpyHas(f.design, f.kind) ? ' ' + f.kind : ''} pattern in ${col || 'its colors'} brings real character to your table.`
+        : col ? `This ${col} ${L} brings ${f.hand ? 'the warmth of real handcraft' : 'fresh character'} to your table.` : f.hand ? 'Bring the warmth of real handcraft to your table.' : 'Bring fresh character to your table.',
+      f.block && `Every ${L} is hand block printed${f.india ? ' by artisans in India' : ''} with carved wooden blocks, so each piece carries small variations that make it one of a kind.`,
+      'The print looks crisp across the whole table and adds color without overpowering your plates.',
+      'It sits happily beside plain white dishes, wood and rattan, or bold patterned tableware.',
+      f.hand && 'No two pieces are exactly alike, a sign of real handwork rather than a flaw.',
+    ];
+    case 'material': return f.mat ? [
+      f.natural ? `Soft, breathable ${mat} that drapes beautifully and feels natural to the touch.` : `Smooth ${mat} that lays neatly and is pleasant to the touch.`,
+      'It lays smooth under plates and glasses and gives the table a relaxed, natural texture you can see and feel.',
+      'Light enough to fold into a drawer, yet it hangs nicely at the edges once it is on the table.',
+      'Comfortable for family breakfasts, yet polished enough for guests and special dinners.',
+      f.natural && matBase && `${cpyCap(matBase)} is a timeless choice for table linens.`,
+    ] : [];
+    case 'care': return f.care ? [
+      f.wash ? 'Easy care for busy homes.' : 'Simple to look after.',
+      `${cpyCap(f.care)}.`,
+      `After a long dinner, ${f.wash ? 'put it in the washing machine' : 'follow the care label'} and it is ready for the next gathering.`,
+      'Fold it away after the meal, or leave it on the table for weekday use.',
+      f.wash ? 'A practical, reusable choice that saves on disposable table covers.' : 'Following the label keeps the colors looking fresh for longer.',
+    ] : [];
+    case 'occasion': {
+      const base = p => p.split(' ')[0].replace(/s$/, '');
+      const list = ['everyday dining', 'family dinners', 'holiday gatherings'].concat(occ, ['birthday parties', 'weddings', 'housewarmings'].filter(d => !occ.some(o => base(o) === base(d))));
+      return [
+        'Set a welcoming table for every occasion.',
+        `Lovely for ${cpyList([...new Set(list)].slice(0, 6))}${rooms.length ? `, in ${cpyList(rooms)}` : ''}.`,
+        `It pairs beautifully with ${cpyList(styles)} decor, from relaxed weekend brunches to dressed-up evenings.`,
+        'Dress it up with candles and flowers, or keep it simple for weeknight meals.',
+        f.table && 'It works on dining tables, kitchen islands, buffets and outdoor tables alike.',
+      ];
+    }
+    case 'gift': return [
+      'A thoughtful gift for hosts, newlyweds and anyone who loves to entertain.',
+      `The ${col ? col + ' ' : ''}${f.design ? f.design + ' ' : ''}${L} makes a memorable housewarming, anniversary or hostess gift that gets used again and again.`,
+      f.hand && 'Handmade pieces like this are always a welcome surprise.',
+      'Choose the size that suits their table, and it becomes a piece they reach for at every get-together.',
+      'Beautiful and useful, long after the celebration is over.',
+    ];
+    case 'brand': return f.india ? [
+      `From ${f.brandFull || 'our studio'}: hand block printed home textiles made in India.`,
+      'Each design is printed by hand with carved wooden blocks, a craft passed down through generations, and finished for daily use at home.',
+      'Our patterns and colors are chosen to feel fresh and current while keeping the character of traditional block printing.',
+      'A table that feels personal and made with care.',
+    ] : [];
+    case 'decor': return f.table ? [
+      'Make the table the centerpiece of the room.',
+      'Layer it with chargers, candles and a low arrangement of greenery or flowers for a finished, put-together look.',
+      `The ${col ? col + ' ' : ''}${f.kind ? f.kind + ' print' : 'color'} works with wood, brass and white ceramics, and changes the feel of the room without new furniture.`,
+      'Swap it in with the seasons, or keep it out all year as part of your everyday decor.',
+      'A simple way to refresh the room before guests arrive.',
+    ] : [];
+    case 'everyday': return f.table ? [
+      'Made for real, everyday meals, not just special occasions.',
+      `It covers the table during breakfast, lunch, dinner and homework time, adding ${col ? 'a touch of ' + col : 'color'} to ordinary days.`,
+      'Keep one on the table and another folded in the drawer, so the table always looks cared for.',
+      'A small change that makes weeknight meals feel a little more special for the whole family.',
+    ] : [];
+    default: return [];
+  }
+}
+/** One bullet within 300–450 characters (never over 500): the heading, then the sentences in order while they fit. */
+function cpyFit(head, pieces, min, max) {
+  min = min || CPY_B_MIN; max = max || CPY_B_MAX;
+  const ps = (pieces || []).filter(Boolean);
+  if (!ps.length) return '';
+  let body = '';
+  const len = b => (head ? head + ' ' : '').length + b.length;
+  ps.forEach(p => { const nb = body ? body + ' ' + p : p; if (len(nb) <= max || !body) body = nb; });
+  return (head ? head + ' ' : '') + body;
+}
+// "SIZE & FIT -" (our house style: CAPS + dash) — the family's own heading wins
+const cpyHouseHead = p => `${CPY_HOUSE_HEADS[p]} -`;
+/** The purposes the facts allow, in our order (max of them). */
+function cpyPurposes(f, max) {
+  const ok = { fit: true, design: true, material: !!f.mat, care: !!f.care, occasion: f.textile, gift: f.textile, brand: f.india, decor: f.table, everyday: f.table };
+  return CPY_ORDER.filter(p => ok[p]).slice(0, max || 7);
+}
+/** The bullets. o: { heads: [raw heading] (the family's / the copied SKU's; '' = none), bodies: [the model's bullet] (kept where a heading's
+ *  purpose is not one we write), max, house (true: our headings) } → { bullets, purposes, used: Set of PPC / scout words woven in } */
+function cpyBullets(f, W, themes, o) {
+  o = o || {};
+  const K = Object.assign(cpyKinds(W), { compStyles: cpyCompWords(o.comps).styles }), used = new Set(), out = [], purposes = [];
+  const heads = o.heads && o.heads.length ? o.heads : null;
+  if (heads) {
+    const taken = new Set();
+    heads.forEach((h, i) => {
+      const word = String(h || '').replace(/[-–—:|]+\s*$/, '');
+      const hit = CPY_HEAD_PURPOSE.find(([re]) => re.test(word));
+      let p = hit && !taken.has(hit[1]) ? hit[1] : '';
+      if (p && !cpyPieces(p, f, K, new Set()).filter(Boolean).length) p = '';
+      const model = (o.bodies || [])[i] || '';
+      if (!h && !p) p = CPY_ORDER.find(x => !taken.has(x) && cpyPieces(x, f, K, new Set()).filter(Boolean).length) || '';
+      if (!p) { out.push(model); purposes.push(''); return; }        // a heading we do not write for: the family's own sentence stays
+      taken.add(p);
+      out.push(cpyFit(h, cpyPieces(p, f, K, used)));
+      purposes.push(p);
+    });
+  } else {
+    cpyPurposes(f, o.max).forEach(p => { const b = cpyFit(o.noHeads ? '' : cpyHouseHead(p), cpyPieces(p, f, K, used)); if (b) { out.push(b); purposes.push(p); } });
+  }
+  // the PPC / scout words the bullets name (woven into the sentences above)
+  const named = new Set((W.ppc || []).concat(W.scout || []).map(x => x.w).filter(w => out.some(b => cpyHas(b, w))));
+  return { bullets: out.filter(Boolean), purposes, used: named };
+}
+
+/* ----- DESCRIPTION: story → craft → material & care → size & fit → occasions & gifting → brand ----- */
+function cpyDesc(f, W, o) {
+  o = o || {};
+  const K = cpyKinds(W), L = f.low, col = f.colour;
+  const paras = [
+    [`Gather around a table that feels special every day.`,
+      `This ${col ? col + ' ' : ''}${L}${f.design ? ` in the ${f.design}${f.kind && !cpyHas(f.design, f.kind) ? ' ' + f.kind : ''} pattern` : ''} brings color and warmth to weekday meals, weekend brunches and the celebrations in between.`,
+      K.styles.length ? `Its look sits easily in ${cpyList(K.styles)} homes.` : 'It is the kind of piece that makes guests ask where it came from.'],
+    f.block ? [`The print is made the traditional way.`,
+      `${f.india ? 'Artisans in India carve' : 'Our printers carve'} the pattern into wooden blocks, dip each block in color and press it onto the fabric by hand, one impression at a time.`,
+      'Small variations in line and shade are the signature of real handwork, not flaws, so no two pieces are exactly alike.'] : null,
+    [f.mat && `Made from ${f.matLow}${f.natural ? ', it is soft and breathable and falls in easy, graceful folds' : ', it lays smooth and neat'}.`,
+      f.care && `Care is simple: ${f.care.charAt(0).toLowerCase() + f.care.slice(1)}.`,
+      f.sizeText && `It measures ${f.sizeText}${f.round ? ' (round)' : f.shapeLow ? ' (' + f.shapeLow + ')' : ''}${f.seats ? ` and seats ${f.seats} people` : ''}.`,
+      f.table && 'For a balanced look, measure your table and leave a 6 to 12 inch drop on every side.'],
+    [`Use it for ${cpyList(['family dinners', 'holiday feasts'].concat(K.occ.length ? K.occ.slice(0, 2) : ['birthday parties', 'bridal showers']))}, or wrap it up as a housewarming or hostess gift.`,
+      f.brandFull ? `From ${f.brandFull}${f.block ? ', hand block printed with care' : ''}.` : ''],
+  ].filter(Boolean).map(p => p.filter(Boolean));
+  const join = ps => ps.map(p => p.join(' ')).filter(Boolean).join(o.br ? '<br><br>' : '\n\n');
+  let d = join(paras);
+  // within 800–1,500: drop the softest sentences when long; add true ones when short
+  const soft = ['It is the kind of piece that makes guests ask where it came from.', 'For a balanced look, measure your table and leave a 6 to 12 inch drop on every side.'];
+  for (const s of soft) { if (d.length <= CPY_D_MAX) break; paras.forEach(p => { const i = p.indexOf(s); if (i >= 0) p.splice(i, 1); }); d = join(paras); }
+  const more = [[0, `Lay it out for a quiet breakfast or dress it up with candles and flowers for a dinner party.`], [paras.length - 1, `It is a simple way to give any room a fresh, finished look.`],
+    [paras.length - 1, `Pick the size and color that suit your table, and make every meal feel a little more special.`]];
+  for (const [i, s] of more) { if (d.length >= CPY_D_MIN) break; if (d.length + s.length + 1 <= CPY_D_MAX) { paras[i].splice(Math.max(0, paras[i].length - (i === paras.length - 1 && f.brandFull ? 1 : 0)), 0, s); d = join(paras); } }
+  return d;
+}
+
+/* ----- SEARCH KEYWORDS: PPC words → scout words → synonyms & buyer phrases → occasion / style words ----- */
+const CPY_SYN = [
+  [/tablecloth|table cover/i, f => ['table cover', 'table cloth', 'dining table cover', 'kitchen table cloth', f.shapeLow === 'rectangle' && 'rectangular oblong', f.shapeLow === 'square' && 'square table cover', f.round && 'circle table cover', 'tablecloths', 'table linens']],
+  [/napkin/i, () => ['cloth napkins', 'dinner napkins', 'table napkins', 'reusable napkins']],
+  [/runner/i, () => ['table runner', 'dining table runner', 'dresser runner', 'sideboard']],
+  [/placemat|place mat/i, () => ['place mats', 'table mats', 'dining mats']],
+  [/pillow|cushion/i, () => ['throw pillow cover', 'cushion cover', 'sofa pillow', 'couch']],
+];
+const CPY_KW_OCC = ['dining', 'kitchen', 'dinner', 'party', 'wedding', 'holiday', 'buffet', 'picnic', 'outdoor', 'patio', 'housewarming gift', 'hostess gift', 'everyday', 'farmhouse', 'boho', 'rustic', 'brunch', 'birthday', 'anniversary', 'bridal shower', 'reception', 'restaurant', 'cafe', 'gathering', 'entertaining', 'family'];
+function cpyKw(f, W, o) {
+  o = o || {};
+  const max = o.max || cpyKwMax(o.cfg);
+  const inTitle = new Set(cpyToks(o.title).map(cpyKey));
+  let others = [];
+  try { others = typeof kwOthers === 'function' ? kwOthers(o.cfg).map(b => String(b).toLowerCase()) : []; } catch (e) { others = []; }
+  const care = typeof CN_KW_DROP !== 'undefined' ? CN_KW_DROP : /^(wash|machine|dry|iron|bleach|care)$/i;
+  const seen = new Set(), out = [];
+  let text = '';
+  const add = phrase => {
+    const words = cpyToks(phrase).filter(w => !inTitle.has(cpyKey(w)) && !seen.has(cpyKey(w)) && !care.test(w) && !CPY_KW_NO.test(w) && !CPY_KW_CLAIM.test(w) && !CPY_KW_ALONE.test(w) && !/^b0[a-z0-9]{8}$/.test(w) && !others.some(b => b === w || (b.includes(' ') && cpyHas(phrase, b))));
+    if (!words.length) return;
+    const next = text ? text + ' ' + words.join(' ') : words.join(' ');
+    if (cpyBytes(next) > max) return;
+    words.forEach(w => seen.add(cpyKey(w)));
+    text = next;
+    out.push(...words);
+  };
+  (W.ppc || []).forEach(x => add(x.w));
+  (W.scout || []).forEach(x => add(x.w));
+  const syn = CPY_SYN.find(([re]) => re.test(f.prod) || re.test(f.pt.replace(/_/g, ' ')));
+  if (syn) syn[1](f).filter(Boolean).forEach(add);
+  (typeof cnUseOf === 'function' ? cnUseOf(f.prod).words : []).forEach(add);
+  // the facts the title does not carry: the material, the pattern's kind and name, handmade (hand block printed only)
+  if (f.mat) add(f.matLow);
+  if (f.kind) add(f.kind);
+  if (f.design) add(f.design);
+  if (f.hand) ['handmade', 'block printed', 'artisan', 'indian'].forEach(add);
+  CPY_KW_OCC.forEach(add);
+  return text;
+}
+
+/** (3 Dec 2026) A row's search keywords for ITS OWN shape: another shape's words out ("round" on a Rectangle row; "oblong" /
+ *  "rectangular" on a Round row), its own shape's words the title does not say in (Round: circle circular; Rectangle: rectangular
+ *  oblong — Square: "square" is in its title already), each once, within the byte limit (the last words go first). */
+const CPY_KW_SHAPE = { rectangle: ['rectangular', 'oblong'], round: ['circle', 'circular'], square: [], oval: [] };
+function cpyKwShape(kw, shape, title, max) {
+  const keyOf = w => (typeof aiShapeKey === 'function' ? aiShapeKey(w) : '');
+  const key = keyOf(shape);
+  if (!key) return String(kw || '');
+  max = max || cpyKwMax();
+  const inTitle = new Set(cpyToks(title).map(cpyKey)), seen = new Set();
+  let at = -1;
+  const words = [];
+  String(kw || '').split(/\s+/).filter(Boolean).forEach(w => {
+    const k = keyOf(w), lk = w.toLowerCase();
+    if (k && at < 0) at = words.length;                                 // where the shape words stood
+    if (k && (k !== key || inTitle.has(cpyKey(w)))) return;            // another shape — or its own shape that the title says
+    if (k && seen.has(lk)) return;                                       // only shape words are touched here (a repeat of others is Check rows')
+    seen.add(lk); words.push(w);
+  });
+  // its own shape's words only while they fit (the person's own words are never cut here — Check rows says when they are too long)
+  const add = [];
+  (CPY_KW_SHAPE[key] || []).filter(w => !inTitle.has(w) && !seen.has(w)).forEach(w => { if (cpyBytes(words.concat(add, [w]).join(' ')) <= max) add.push(w); });
+  words.splice(at < 0 ? words.length : Math.min(at, words.length), 0, ...add);
+  return words.join(' ');
+}
+
+/** (3 Dec 2026) A title under the minimum (60) made longer IN OUR FORMAT with true words only — the design name and the pattern's kind
+ *  before the print words ("Marigold Floral Hand Block Print"), the material before the product ("100% Cotton Tablecloth") — never the
+ *  order changed, never the colour or size twice, never over the maximum. → the title (as it was when nothing fits). */
+function cpyTitleLong(t, f, o) {
+  o = o || {};
+  const min = o.min || 60, max = o.max || 75;
+  let title = cpyLine(t);
+  if (title.length >= min || !f) return title;
+  const has = w => cpyHas(title, w);
+  const before = (anchor, word) => { if (!anchor || !word || has(word)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(anchor)})(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${word} ${a}`) : ''; };
+  const printAt = (title.match(/\b(hand\s+block\s+print(?:ed)?|block\s+print(?:ed)?|hand\s+print(?:ed)?)\b/i) || [])[1] || f.shape || f.prod;
+  const matFull = f.mat ? cpyCap(f.mat.replace(/\s+/g, ' ')) : '', matBase = f.mat ? cpyCap(f.mat.replace(/\d+\s?%/g, '').trim()) : '';
+  const tries = [
+    () => before(f.prod, matFull), () => before(f.prod, matBase),
+    () => before(printAt, f.kind ? cpyCap(f.kind) : ''),
+    () => before(f.kind && has(f.kind) ? cpyCap(f.kind) : printAt, f.design),
+  ];
+  for (const t1 of tries) {
+    if (title.length >= min) break;
+    const x = t1();
+    if (x && x.length <= max) title = x;
+  }
+  return title;
+}
+
+/* ----- THE CHECKS (an AI answer passes them or is replaced by the rules) and THE SCORE ----- */
+const cpyBannedIn = t => { for (const re of CPY_BANNED) { const m = String(t || '').match(re); if (m) return m[0]; } const fm = String(t || '').match(CPY_FILLER); return fm ? fm[0] : ''; };
+/** The facts a phrase / sentence states that are not ours (hand printing, machine wash, a material, seating). */
+function cpyUntrue(text, f) {
+  const t = String(text || ''), out = [];
+  if (!f.hand && /hand[\s-]*(?:block|print)|block[\s-]*print/i.test(t)) out.push('says hand block printed');
+  if (!f.wash && /machine[\s-]*wash/i.test(t)) out.push('says machine washable (care not known)');
+  const mats = ['cotton', 'linen', 'polyester', 'silk', 'wool', 'jute', 'velvet', 'satin', 'vinyl'];
+  mats.forEach(m => { if (cpyHas(t, m) && !cpyHas(f.mat, m)) out.push(`says ${m}`); });
+  if (f.seats) { const m = t.match(/seats?\s+(\d+)\s*(?:–|-|to)\s*(\d+)/i); if (m && `${m[1]}–${m[2]}` !== f.seats.replace(/-/g, '–')) out.push(`seats ${m[1]}–${m[2]} (the seating table says ${f.seats})`); }
+  return out;
+}
+/** What is wrong with a field's text: [reason] ([] = passes). ctx: { f, W, title, heads, comps, kwMax }. */
+function cpyCheck(field, value, ctx) {
+  const f = ctx.f, fails = [];
+  const add = s => { if (s && !fails.includes(s)) fails.push(s); };
+  const copied = t => (typeof cnCopied === 'function' && ctx.comps && ctx.comps.length ? cnCopied(t, ctx.comps) : []);
+  if (field === 'hl') {
+    const t = cpyLine(value);
+    if (!t) return ['empty'];
+    if (t.length > CPY_HL_MAX) add(`${t.length} characters, over ${CPY_HL_MAX}`);
+    if (cpyNearTitle(t, ctx.title)) add('repeats the title');
+    cpyUntrue(t, f).forEach(add);
+    // (3 Dec 2026, 2nd) ONE generic keyword phrase: no separators or bullets, no colour, size, seats, brand or gift line
+    if (/[|•·]/.test(t)) add('one phrase — no "|" separators');
+    if (/\d/.test(t)) add('names a size or a number');
+    if (/\bseats?\b|\bseater|\bpeople\b/i.test(t)) add('names the seating');
+    if (/\bgifts?\b/i.test(t)) add('a gift line — keep it generic');
+    cpyToks(f.colour).filter(w => w.length > 2).forEach(w => { if (cpyHas(t, w)) add(`names the colour (${f.colour})`); });
+    [f.brand, f.brandFull].filter(Boolean).forEach(b => { if (cpyHas(t, b)) add(`names the brand (${b})`); });
+  } else if (field === 'bullets') {
+    const bl = (Array.isArray(value) ? value : [value]).map(cpyLine).filter(Boolean);
+    if (!bl.length) return ['empty'];
+    bl.forEach((b, i) => {
+      if (b.length > CPY_B_HARD) add(`bullet ${i + 1}: ${b.length} characters, over ${CPY_B_HARD}`);
+      cpyUntrue(b, f).forEach(x => add(`bullet ${i + 1} ${x}`));
+    });
+    if (ctx.heads && ctx.heads.length && typeof fyHeadsDiffer === 'function') { const d = fyHeadsDiffer(bl, ctx.heads); if (d) add(d); }
+  } else if (field === 'desc') {
+    const t = String(value || '').trim();
+    if (!t) return ['empty'];
+    if (t.length > 2000) add(`${t.length} characters, over Amazon's 2,000`);
+    cpyUntrue(t, f).forEach(add);
+    if (ctx.bullets && typeof cnCopied === 'function') { const cp = cnCopied(t, [{ asin: 'the bullets', title: '', bullets: ctx.bullets, desc: '' }]); if (cp.length) add(`repeats a bullet word for word (“${cp[0].phrase.slice(0, 60)}”)`); }
+  } else if (field === 'kw') {
+    const t = cpyLine(value);
+    if (!t) return ['empty'];
+    const max = ctx.kwMax || cpyKwMax();
+    if (cpyBytes(t) > max) add(`${cpyBytes(t)} bytes, over ${max}`);
+    const ws = cpyToks(t), keys = ws.map(cpyKey), inTitle = new Set(cpyToks(ctx.title).map(cpyKey));
+    const rep = [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i && !/^\d/.test(k)))];
+    if (rep.length) add(`said twice: ${rep.slice(0, 5).join(', ')}`);
+    const tw = [...new Set(keys.filter(k => inTitle.has(k)))];
+    if (tw.length) add(`already in the title: ${tw.slice(0, 5).join(', ')}`);
+    const filler = ws.filter(w => CPY_KW_NO.test(w));
+    if (filler.length) add(`filler: ${filler.slice(0, 4).join(', ')}`);
+  }
+  const all = Array.isArray(value) ? value.join(' ') : String(value || '');
+  const bad = cpyBannedIn(all);
+  if (bad) add(`claim or word we never use: “${bad}”`);
+  copied(all).forEach(x => add(`copies ${x.n} words from ${x.asin}`));
+  return fails;
+}
+/** The score of a field: { n, parts: [[label, ok]], why } — shown under each field. */
+function cpyScore(field, value, ctx) {
+  const f = ctx.f, fails = cpyCheck(field, value, ctx), parts = [];
+  const ppcWords = (ctx.W && ctx.W.ppc || []).map(x => x.w);
+  let n = 100 - fails.length * 12;
+  let why = '';
+  if (field === 'hl') {
+    const t = cpyLine(value), generic = !fails.some(x => /colour|size|seating|brand|gift|separators/.test(x));
+    n -= t.length < 100 ? 10 : 0;
+    parts.push(['one phrase', !/[|•·]/.test(t)], ['generic', generic], ['not the title', !cpyNearTitle(t, ctx.title)], [`${t.length} / ${CPY_HL_MAX}`, t.length >= 100 && t.length <= CPY_HL_MAX], ['true', !cpyUntrue(t, f).length]);
+    why = 'Why this is better: one natural search phrase — styles, uses and occasions buyers type — instead of the title again.';
+  } else if (field === 'bullets') {
+    const bl = (Array.isArray(value) ? value : [value]).filter(Boolean), inLen = bl.filter(b => b.length >= CPY_B_MIN && b.length <= CPY_B_MAX).length;
+    const pw = ppcWords.filter(w => bl.some(b => cpyHas(b, w)));
+    const facts = [f.sizeText && 'size', f.mat && f.matLow, f.block && 'hand block print', f.seats && 'seating'].filter(Boolean);
+    n -= (bl.length - inLen) * 3;
+    parts.push(['benefits', true], ['facts', facts.every(x => bl.some(b => cpyHas(b, x === 'size' ? f.core : x === 'seating' ? f.seats : x === 'hand block print' ? 'hand block printed' : x)))],
+      [ppcWords.length ? `PPC words ${pw.length}` : 'PPC words (no ad data yet)', pw.length >= 2 || !ppcWords.length], [`length ${inLen}/${bl.length}`, inLen === bl.length], ...(ctx.heads && ctx.heads.length ? [['family headings', !fails.some(x => /heading|bullets — the family/.test(x))]] : []));
+    why = `Why this is better: each bullet leads with a benefit, backs it with a fact (${facts.join(', ') || 'the facts we have'}) and says who it is for${pw.length ? `; ${pw.length} proven search word${pw.length === 1 ? '' : 's'} woven in` : ''}.`;
+  } else if (field === 'desc') {
+    const t = String(value || ''), paras = t.split(/\n\s*\n|<br\s*\/?>\s*<br\s*\/?>/i).filter(x => x.trim()).length;
+    n -= t.length < CPY_D_MIN || t.length > CPY_D_MAX ? 10 : 0;
+    parts.push([`${t.length} characters`, t.length >= CPY_D_MIN && t.length <= CPY_D_MAX], [`${paras} paragraphs`, paras >= 2 && paras <= 4], ['brand line', !f.brandFull || cpyHas(t, f.brandFull)], ['no bullet copied', !fails.some(x => /bullet word for word/.test(x))]);
+    why = `Why this is better: a short story${f.block ? ', the hand block printing craft' : ''}, material, size and occasions in ${paras} easy paragraphs — no bullet repeated.`;
+  } else if (field === 'kw') {
+    const t = cpyLine(value), max = ctx.kwMax || cpyKwMax(), ws = cpyToks(t);
+    const first = ppcWords.filter(w => ws.includes(w));
+    const lead = first.length && ws.slice(0, first.length).every(w => first.includes(w));
+    parts.push([`${cpyBytes(t)} / ${max} bytes`, cpyBytes(t) <= max], ['no title words', !fails.some(x => /in the title/.test(x))], ['no repeats', !fails.some(x => /said twice/.test(x))], ...(ppcWords.length ? [['PPC words first', !!lead]] : []));
+    why = `Why this is better: ${first.length ? `${first.length} proven PPC word${first.length === 1 ? '' : 's'} first, then ` : ''}buyer phrases and synonyms — no title words, no repeats, no filler.`;
+  }
+  n = Math.max(0, Math.min(100, n - parts.filter(p => !p[1]).length * 5));
+  return { n, parts, why, fails };
+}
+const CPY_LABEL = { hl: 'Item Highlights', bullets: 'Bullets', desc: 'Description', kw: 'Keywords' };
+function cpyScoreHtml(field, value, ctx) {
+  if (!ctx) return '';
+  let s;
+  try { s = cpyScore(field, value, ctx); } catch (e) { return ''; }
+  return `<div class="cpy-score" data-cpy-score="${field}"><b>${CPY_LABEL[field]} ${s.n}/100</b> — ${s.parts.map(([l, ok]) => `${cpyEsc(l)} ${ok ? '✓' : '<span class="err">✕</span>'}`).join(' ')}<div class="muted">${cpyEsc(s.why)}</div></div>`;
+}
+
+/* ----- THE TWO PLACES THAT WRITE ----- */
+/** "New listing" (create-new.js): the context from the typed basics, the competitors and our words. fx = cnFacts(). */
+function cpyCtxNew(fx) {
+  const s = typeof cnS === 'function' ? cnS() : { basics: {}, comps: [] }, b = s.basics, F = fx.F;
+  const f = cpyFacts({ pt: b.pt || CL.pt, product: F.product, colour: typeof cnCaps === 'function' ? cnCaps(b.colour) : b.colour, size: F.fmt || b.size, shape: F.shape, material: b.material,
+    design: b.design, print: F.print || b.print, pack: b.pack, care: typeof cnCareOf === 'function' ? cnCareOf() : '', brand: F.brand, country: cpyCountry(), textile: F.textile });
+  const W = cpyWords(fx.c, f);
+  return { f, W, themes: cpyThemes(s.comps), comps: s.comps || [], title: F.order, heads: null, kwMax: cpyKwMax(fx.c && fx.c.cfg), cfg: fx.c && fx.c.cfg };
+}
+// The template's / the copied SKU's country of origin ('' = not known)
+function cpyCountry() { try { const a = typeof ffAttrPlain === 'function' ? ffAttrPlain() : {}; return cpyLine(a.country_of_origin || ''); } catch (e) { return ''; } }
+/** "Existing listing" (create-listing.js / family-format.js): the facts of the new child, the format of the copied SKU (or the family). */
+function cpyCtxClone(c, F) {
+  let a = {};
+  try { a = typeof ffAttrPlain === 'function' ? ffAttrPlain() : {}; } catch (e) { a = {}; }
+  const wb = CL.wb && typeof cwWb === 'function' ? cwWb() : (CL.wb || {});
+  const textile = typeof cnTextile === 'function' ? cnTextile(CL.pt) : true;
+  const fam0 = typeof fyActive === 'function' && fyActive() && typeof fyFamily === 'function' ? fyFamily() : null;
+  let va = (fam0 && fam0.model && fam0.model.m.va) || null;
+  if (!va && CL.src && typeof lmGet === 'function') { try { va = (lmGet(CL.src, CL.brand) || {}).va || null; } catch (e) { va = null; } }
+  const vaOf = k => { const v = (va || {})[k]; const x = Array.isArray(v) ? v[0] : v; return cpyLine(x && typeof x === 'object' ? x.value : x); };
+  const src0 = (CL.bullets || []).map(x => String(x || '').trim()).filter(Boolean);
+  const careB = src0.map(b => (typeof fyHead === 'function' ? fyHead(b) : null)).find(h => h && /care|wash/i.test(h.word) && /wash|clean|dry/i.test(h.body));
+  const f = cpyFacts({ pt: CL.pt, product: wb.product || (typeof cnProductOf === 'function' ? cnProductOf(CL.pt) : ''), colour: CL.colour, size: (F && F.fmt) || CL.size, shape: F && F.shape,
+    material: wb.material || a.fabric_type || a.material || vaOf('fabric_type') || vaOf('material') || '', design: wb.design || '', print: textile ? (wb.print || (/block/i.test(CL.title || '') ? 'Hand Block Print' : '')) : wb.print || '',
+    pack: wb.pack || '', care: (CL.fields || {}).care_instructions || a.care_instructions || vaOf('care_instructions') || (careB ? careB.body.replace(/\.\s*$/, '') : ''), brand: (F && F.brand) || CL.brandName || '', country: a.country_of_origin || '', textile });
+  // the format: the family's headings (Follow the family), else the copied SKU's own bullets
+  const fam = fam0, src = src0;
+  const heads = fam ? (typeof fyFamHeads === 'function' ? fyFamHeads(fam) : fam.heads) : src.map(b => (typeof fyHead === 'function' ? (fyHead(b) || { raw: '' }).raw : ''));
+  const W = cpyWords(c, f);
+  let title = CL.title || '';
+  try { if (F && typeof aiTitleAutoFix === 'function' && title) title = aiTitleAutoFix(title, F, c).text || title; } catch (e) { /* the title as it is */ }
+  const hlSrc = fam ? [typeof fyHlOf === 'function' ? fyHlOf(fam.model.m) : ''] : [String((CL.fields || {}).title_differentiation || '')];
+  return { f, W, themes: [], comps: [], title, heads: heads.some(Boolean) ? heads : null, noHeads: !!src.length && !heads.some(Boolean), bodies: src,
+    sep: cpySepOf(hlSrc), br: /<br/i.test(fam ? fam.model.m.d || '' : CL.desc || ''), kwMax: cpyKwMax(c && c.cfg), cfg: c && c.cfg };
+}
+/** The four texts by our rules for a context → { hl, bullets, desc, kw, used }. */
+function cpyWrite(ctx, o) {
+  o = o || {};
+  const B = cpyBullets(ctx.f, ctx.W, ctx.themes, { heads: ctx.heads, bodies: ctx.bodies, max: o.max, noHeads: ctx.noHeads, comps: ctx.comps });
+  const desc = cpyDesc(ctx.f, ctx.W, { br: ctx.br });
+  return { hl: cpyHl(ctx.f, ctx.W, ctx.themes, { title: ctx.title, comps: ctx.comps }), bullets: B.bullets, purposes: B.purposes, used: B.used, desc,
+    kw: cpyKw(ctx.f, ctx.W, { title: ctx.title, cfg: ctx.cfg, max: ctx.kwMax }) };
+}
+/** The best option of an AI answer for a field (the first that passes cpyCheck), else the rules' text: { text, by }. */
+function cpyPick(field, options, rules, ctx) {
+  const list = (Array.isArray(options) ? options : [options]).filter(x => (Array.isArray(x) ? x.length : cpyLine(x)));
+  for (const v of list) if (!cpyCheck(field, v, ctx).length) return { text: v, by: 'ai' };
+  return { text: rules, by: 'rules', why: list.length ? `✨ the AI's ${CPY_LABEL[field]} did not pass our checks (${cpyCheck(field, list[0], ctx)[0]}) — written by our rules` : '' };
+}
+/** The AI's bullets, option by option: each bullet the first of its options that passes, else the rules' bullet of the same place. */
+function cpyPickBullets(options, rules, ctx) {
+  const opts = (options || []).map(x => (Array.isArray(x) ? x : [x]).map(cpyLine).filter(Boolean));
+  let ai = 0;
+  const one = (b, i) => { const one1 = Object.assign({}, ctx, { heads: ctx.heads ? [ctx.heads[i]] : null }); return !cpyCheck('bullets', [b], one1).length; };
+  const n = ctx.heads && ctx.heads.length ? ctx.heads.length : Math.max(opts.length, rules.length);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const pick = (opts[i] || []).find(b => one(b, i));
+    if (pick) { out.push(pick); ai++; } else if (rules[i]) out.push(rules[i]);
+  }
+  return { text: out, by: ai ? 'ai' : 'rules', ai, n: out.length };
+}
 /* ============================== FILE: src/app/listing/create-wizard.js ============================== */
 /* ================= LISTING · CREATE LISTING — THE 3-STEP WIZARD (redesign, 30 Nov 2026) =================
  * The Create Listing screen, re-arranged (every working part is the same code as before — the clone, Fetch, Generate, the SKU generator,
@@ -52618,6 +53410,11 @@ function cwStep1Html() {
 }
 
 /* ----- step 2: what to write ----- */
+// (3 Dec 2026) a size typed as a plain number is a round one's diameter: said beside the box — "90 → 90 Round"
+function cwRoundHint(sizes) {
+  const plain = cwLines(sizes).filter(l => /^\d+(?:\.\d+)?$/.test(l.trim()));
+  return plain.length ? `<span class="muted cw-round" data-cw-round style="font-size:12px">${plain.map(l => `${cwEsc(l.trim())} → ${cwEsc(l.trim())} Round`).join(' · ')}</span>` : '';
+}
 function cwBasicsHtml() {
   const wb = cwWb(), textile = cwIsTextile();
   const sug = CL.mode === 'new' && typeof cnSuggest === 'function' ? cnSuggest((CL.cn && CL.cn.comps) || []) : {};
@@ -52635,7 +53432,7 @@ function cwBasicsHtml() {
     + box('product', 'Product name', textile ? 'e.g. Tablecloth' : 'e.g. Moisture Absorber', { need: true })
     + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
     + box('colours', 'Colour(s)', 'one per line (add "= 305" for its own SKU code)', { area: true, need: textile, opt: !textile, sug: cwCodeMiss() })
-    + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) })
+    + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) + (textile ? cwRoundHint(wb.sizes) : '') })
     + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
     + box('price', 'Price (US $)', '0.00')
     + (textile ? box('print', 'Print words', 'Hand Block Print', { opt: true }) + box('design', 'Pattern / design name', 'e.g. Marigold', { opt: true })
@@ -52693,7 +53490,7 @@ function cwWriteHtml() {
       + (typeof cnGenHtml === 'function' ? cnGenHtml() : '') + (s.used && CL.title ? '<div class="cw-found">✓ In the listing — Next for the rows</div>' : '') + '</div>';
   }
   // Existing: the clone's own text with the new colour / size, by our rules (and the AI when set up)
-  const fields = [['title', 'Title'], ['bullets', 'Bullet points'], ['desc', 'Description'], ['kw', 'Search terms']];
+  const fields = [['title', 'Title'], ['bullets', 'Bullet points'], ['hl', 'Item Highlights'], ['desc', 'Description'], ['kw', 'Search terms']];
   const has = Object.values(CL.ai || {}).some(x => x && !x.err);
   return `<div class="cw-card"><div class="cw-h">The text <small class="muted">from ${cwEsc(CL.src || 'the SKU')}, with the new colour and size — checked by our rules</small></div>`
     + `<button type="button" class="${CL.cloned && CL.colour && CL.size ? 'sp-main' : 'ghost im-b'} ai-btn" data-cl="prep" style="width:auto;padding:5px 14px"${CL.cloned && CL.colour && CL.size && !CL.busy ? '' : ' disabled'}${CL.cloned ? '' : ' title="Copy a SKU first"'}>${CL.busy === 'prep' ? '✨ Preparing…' : has ? 'Prepare again' : '✨ Prepare the text'}</button>`

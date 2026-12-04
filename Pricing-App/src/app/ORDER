@@ -60,6 +60,7 @@ listing/flat-file.js
 listing/stock-import.js
 listing/listing-feed.js
 listing/family-format.js
+listing/listing-copy.js
 listing/create-wizard.js
 research/keywords.js
 research/by-amazon-link.js
