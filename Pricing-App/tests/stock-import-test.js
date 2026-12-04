@@ -91,6 +91,8 @@ async function setup(o) {
       // a Listed sibling of the same parent: how the other rows find their parent SKU
       'CPC031-6R': it('CPC031-6R', 'B0FX1SIB01', 'CPC', 'TABLECLOTH', { t: 'CPC Sage Garden Round Tablecloth 90 Inch', psku: 'CPC-RT-P', theme: 'COLOR/SIZE', va: { color: 'Sage Garden', size: '90 Inch Round' } }) } },
     lmCatalog_CPC_1_0: { b: 'CPC', items: { B0HB56FWHC: { asin: 'B0HB56FWHC', t: OLD_TITLE, img: { MAIN: { u: PIC('main'), w: 2000, h: 2000 }, PT01: { u: PIC(1), w: 2000, h: 2000 }, PT02: { u: PIC(2), w: 2000, h: 2000 } }, pa: ['B0FX15TBJM'], kids: [], vals: {}, readAt: now } } } };
+  // o.items: more listings for the cache, { SP: { sku: item }, CPC: { … } } (create-three-rules-test: the brands' heading styles)
+  if (o.items) ['SP', 'CPC'].forEach(b => Object.entries(o.items[b] || {}).forEach(([sku, x]) => { tabs[`lmListings_${b}_1_0`].items[sku] = it(sku, x.asin || 'B0' + sku.replace(/[^A-Z0-9]/gi, '').toUpperCase().padEnd(8, 'X').slice(0, 8), b, x.pt || 'TABLECLOTH', x); }));
   let C;
   const pane = () => C.el('clPane');
   const document = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, createElement: () => ({ click() {} }), activeElement: null,

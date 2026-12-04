@@ -644,6 +644,8 @@ function clFix(field, text, c, F) {
       if (s.text.length < min && typeof cpyTitleLong === 'function' && typeof cpyCtxClone === 'function') {
         try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
       }
+      // (4 Dec 2026) the shape word the new size says — also when the title is a family / model SKU's of another shape (listing-copy.js)
+      if (typeof cpyTitleShape === 'function' && (typeof cnTextile !== 'function' || cnTextile(CL.pt))) { const sh = cpyTitleShape(s.text, (F && F.fmt) || CL.size); s.text = sh.text; s.fixed = s.fixed.concat(sh.fixed); }
     }
     else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
     else if (field === 'kw' && typeof aiKwClean === 'function') {
@@ -677,8 +679,8 @@ async function clAiWrite(o) {
   CL.ai = {};
   // (3 Dec 2026) our rules' writing (listing-copy.js): bullets, description, search keywords and Item Highlights written from the new
   // child's facts and our proven words, in the copied SKU's (or the family's) bullet format; the title stays the copied SKU's, fixed
-  let cw = null;
-  if (o.prep && typeof cpyWrite === 'function') { try { cw = cpyWrite(cpyCtxClone(c, F)); } catch (e) { console.error('Create Listing: the writing could not run', e); cw = null; } }
+  let cw = null, cwx = null;
+  if (o.prep && typeof cpyWrite === 'function') { try { cwx = cpyCtxClone(c, F); cw = cpyWrite(cwx); } catch (e) { console.error('Create Listing: the writing could not run', e); cw = null; } }
   let off = !ai;
   // (2 Dec 2026) only the tasks the backend lists are asked; an answer later than 25 s is not waited for — our rules write the rest
   CL.aiNote = '';
@@ -705,6 +707,13 @@ async function clAiWrite(o) {
         : field === 'kw' ? clKwRules(c, cw.kw, F) : clFix(field, cw[field], c, F);
       CL.ai[field] = Object.assign(fx, { by: 'rules', written: !!mine, why: r && r.reason ? r.reason : '' });
     } else CL.ai[field] = { err: (r && r.reason) || 'AI not set up yet' };
+  }
+  // (4 Dec 2026) the AI's bullets with other headings than the brand + category style (no family followed): our rules' bullets, said why
+  const bAi = CL.ai.bullets;
+  if (cw && cwx && cwx.hs && cwx.heads && bAi && !bAi.err && bAi.by === 'ai' && typeof fyHeadsOf === 'function') {
+    const got = fyHeadsOf(bAi.text), at = cwx.heads.findIndex((h, k) => got[k] !== h);
+    if (at >= 0) CL.ai.bullets = Object.assign(clFix('bullets', cw.bullets, c, F), { by: 'rules', written: true,
+      why: `✨ The AI's bullets were not used: bullet ${at + 1} heading "${got[at] || '(none)'}" — the ${cwx.hs.label} style says "${cwx.heads[at]}" (written by our rules).` });
   }
   // Item Highlights: our rules' (Use all puts it in the box; never the title again)
   if (cw && cw.hl) CL.ai.hl = { text: cw.hl, by: 'rules', written: true, fixed: [], left: [] };

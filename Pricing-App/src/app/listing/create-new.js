@@ -397,7 +397,7 @@ function cnAiFacts(fx) {
     try {
       const x = cpyCtxNew(fx), f = x.f;
       Object.assign(d, { facts: { care: f.care, seats: f.seats, handBlock: f.block, madeInIndia: f.india, pattern: f.kind, brandName: f.brandFull },
-        ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: Object.values(CPY_HOUSE_HEADS) });
+        ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: x.heads || Object.values(CPY_HOUSE_HEADS) });   // (4 Dec 2026) the brand + category heading style
     } catch (e) { /* asked without them */ }
   }
   for (const c of s.comps) {
@@ -432,7 +432,12 @@ function cnRulesDraft(fx) {
   // (3 Dec 2026) the writing (listing-copy.js): Item Highlights, bullets, description and search keywords like a top copywriter — from the
   // facts, our PPC / scout words and the competitors' themes; the titles above unchanged. The old plain text only if that cannot run.
   if (typeof cpyWrite === 'function') {
-    try { const w = cpyWrite(cpyCtxNew(fx), { max: cnS().bmax || CN_BMAX_DEF }); if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw }; } catch (e) { console.error('Create Listing: the writing could not run', e); }
+    // (4 Dec 2026) Item Highlights never repeat a word of ANY of the title options (the one picked may add the material or the design)
+    try {
+      const cx = cpyCtxNew(fx), lim = typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {};
+      const w = cpyWrite(Object.assign(cx, { hlTitle: cpyHlTitleOf(titles, cx.f, lim) }), { max: cnS().bmax || CN_BMAX_DEF });
+      if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw };
+    } catch (e) { console.error('Create Listing: the writing could not run', e); }
   }
   const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care });
   // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
@@ -463,7 +468,11 @@ function cnRulesOther(fx) {
 function cnFix(field, text, fx) {
   const out = { text, fixed: [], left: [] };
   try {
-    if (field === 'title') { if (typeof aiTitleAutoFix === 'function') { const a = aiTitleAutoFix(text, fx.F, fx.c); out.text = a.text; out.fixed = a.fixed; } }
+    if (field === 'title') {
+      if (typeof aiTitleAutoFix === 'function') { const a = aiTitleAutoFix(text, fx.F, fx.c); out.text = a.text; out.fixed = a.fixed; }
+      // (4 Dec 2026) the shape word the size says (60x60 Square, 120x80 Rectangle, 90 Round; Oval only when typed) — one shape word only
+      if (fx.F.textile && typeof cpyTitleShape === 'function') { const sh = cpyTitleShape(out.text, fx.F.fmt || cnS().basics.size, { shape: cnS().basics.shape }); out.text = sh.text; out.fixed = out.fixed.concat(sh.fixed); }
+    }
     else if (field === 'kw' && typeof aiKwClean === 'function') { const k = aiKwClean(fx.c, text, '', { F: fx.F }); out.text = k.text; out.fixed = k.fixed || []; out.removed = k.removed || []; }
     else if (typeof aiTextSwap === 'function') { const w = aiTextSwap(text, fx.F, field === 'hl' ? 'Item Highlights' : field === 'bullet' ? 'this bullet' : undefined); out.text = w.value; out.fixed = w.fixed; out.left = w.left; }
     // another product: "Hand Block Print" out of the title (unless typed) — any other textile word is flagged (cnLeaks), never guessed away
@@ -499,6 +508,7 @@ async function cnGenerate() {
   if (raw && typeof cpyPick === 'function') {
     try {
       const rules = cnRulesDraft(fx), ctx = cpyCtxNew(fx);
+      ctx.hlTitle = cpyHlTitleOf((raw.titles || []).concat(rules.titles || []), ctx.f, typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {});
       const B = cpyPickBullets(raw.bullets, rules.bullets, ctx);
       const H = cpyPick('hl', raw.hl, rules.hl, ctx), D = cpyPick('desc', raw.desc, rules.desc, Object.assign({}, ctx, { bullets: B.text })), K = cpyPick('kw', raw.kw, rules.kw, ctx);
       raw = { titles: raw.titles, bullets: B.text, hl: H.text, desc: D.text, kw: K.text };

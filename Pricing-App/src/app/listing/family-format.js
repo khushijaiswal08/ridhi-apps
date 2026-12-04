@@ -309,6 +309,8 @@ async function fyPrepare() {
   if (CL.ai && CL.ai.hl && CL.ai.hl.text) CL.fyHl = CL.ai.hl.text;
   else if (CL.ai && rules.hl && rules.hl.text) { CL.ai.hl = rules.hl; CL.fyHl = rules.hl.text; }
   else if (hl0) { try { const F = typeof clF === 'function' ? clF() : null; CL.fyHl = F && typeof aiTextSwap === 'function' ? aiTextSwap(hl0, F, 'Item Highlights').value : hl0; } catch (e) { CL.fyHl = hl0; } }
+  // (4 Dec 2026) Item Highlights never repeat a word of the title: the model's own (the last fallback) is not used when it does
+  if (CL.fyHl && !(CL.ai && CL.ai.hl && CL.ai.hl.text) && typeof cpyHlRepeats === 'function' && cpyHlRepeats(CL.fyHl, (CL.ai && CL.ai.title && CL.ai.title.text) || CL.title).length) CL.fyHl = '';
   if (CL.fyHlAi && CL.ai && CL.ai.hl && CL.ai.hl.by !== 'ai') CL.fyHlAi = '';      // an AI highlight that failed the checks is never put in
   CL.fy = Object.assign(info, { at: Date.now(), heads });
   CL.busy = '';

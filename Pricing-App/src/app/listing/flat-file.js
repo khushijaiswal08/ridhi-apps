@@ -713,6 +713,21 @@ function ffContent(row) {
         base = { title: t.text, bullets: b.value, desc: d.value, kw: w.value, hl: h.value, fixed: [...new Set(t.fixed.concat(b.fixed, d.fixed, w.fixed, h.fixed))], left: [...new Set(b.left.concat(d.left, w.left, h.left))] };
       } catch (e) { /* the chosen text as it is; the checks say so */ }
     }
+    // (4 Dec 2026) the title's shape word follows the row's OWN size (60x60 Square, 120x80 Rectangle, 90 Round; Oval only when typed) —
+    // also when the chosen title is a model SKU's of another shape; never two shape words (listing-copy.js)
+    if (!row.parent && ffTextile() && typeof cpyTitleShape === 'function') {
+      // a title that still names another size (the model SKU's own, copied and not yet prepared): the same swap as every other row —
+      // its size (and the model's colour) → this row's, so a row never carries another size
+      if (typeof cpyTitleShapeProblems === 'function' && typeof aiTitleFacts === 'function' && cpyTitleShapeProblems(base.title, row.size).some(m => /another size/.test(m))) {
+        try {
+          const c = typeof clCtx === 'function' ? clCtx() : null;
+          const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: base.title, srcColour: CL.srcColour || CL.colour, srcSize: '', round: row.shape ? /^round$/i.test(row.shape) : undefined });
+          const t = aiTitleAutoFix(base.title, F, c);
+          base = Object.assign({}, base, { title: t.text, fixed: [...new Set((base.fixed || []).concat(t.fixed))] });
+        } catch (e) { /* as it is; Check rows says so */ }
+      }
+      try { const sh = cpyTitleShape(base.title, row.size, { shape: ffRowOval(row) }); if (sh.text !== base.title) base = Object.assign({}, base, { title: sh.text, fixed: [...new Set((base.fixed || []).concat(sh.fixed))] }); } catch (e) { /* as it is */ }
+    }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
     // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
@@ -722,6 +737,8 @@ function ffContent(row) {
   }
   return Object.assign({}, base, ['title', 'desc', 'kw', 'hl'].reduce((a, f) => (o[f] != null ? Object.assign(a, { [f]: o[f] }) : a), {}), o.bullets ? { bullets: o.bullets } : {});
 }
+// (4 Dec 2026) Oval only when typed: the size says it ("90x60 Oval"), or the imported row's own file does
+const ffRowOval = row => (/\boval\b/i.test(String(row.size || '')) || (row.imp && /\boval\b/i.test(String(row.imp.sub || ''))) ? 'Oval' : '');
 // The parent's title: the chosen title without a colour, size or "Inch" (a parent has no colour or size of its own).
 function ffParentTitle() {
   let t = String(CL.title || '');
@@ -1696,6 +1713,12 @@ function ffCheck() {
     if (!r.parent && !r.asin && tpl && tpl.cols.some(cl => ffConcept(cl.name).k === 'img' && ffConcept(cl.name).n === 0)) W(r, 'Image', 'Main image needed — add it in the Image Manager once the listing exists (Amazon hides a listing without one)');
     if (r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title')) return;          // Amazon's title is kept: not ours to judge here
     if ((c.title || '').length > FF_TITLE_MAX) E(r, 'Title', `${c.title.length} characters — Amazon's limit is ${FF_TITLE_MAX}`);
+    // (4 Dec 2026) the title's shape word is the one its own size says; one shape word; never another row's size (listing-copy.js)
+    if (!r.parent && ffTextile() && c.title && typeof cpyTitleShapeProblems === 'function') cpyTitleShapeProblems(c.title, r.size, { shape: ffRowOval(r) }).forEach(m => E(r, 'Title', `Shape: ${m}`));
+    // (4 Dec 2026) Item Highlights never repeat a word of the title (typed by hand, or kept from an old text)
+    if (!r.parent && c.hl && c.title && typeof cpyHlRepeats === 'function') { const rep = cpyHlRepeats(c.hl, c.title); if (rep.length) W(r, 'Item Highlights', `Item Highlights repeats title words: ${rep.join(', ')}`); }
+    // (4 Dec 2026) the bullets' headings against the brand + category heading style (not when the row follows its family)
+    if (!r.parent && typeof cpyHsRowMsgs === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r) && !sfWrite(r, 'bullets'))) cpyHsRowMsgs(c.bullets).forEach(m => W(r, 'Bullets', m));
     (c.left || []).forEach(x => W(r, 'Text', x));
   });
   // house style (warnings): every child title by the same title rules as a single listing
