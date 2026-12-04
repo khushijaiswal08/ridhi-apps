@@ -504,6 +504,7 @@ function renderInvGuard() {
   if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igEmptyHtml(S); igActBar(); return; }
   $('igFilters').innerHTML = igFiltersHtml(M);
   $('igMain').innerHTML = igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S);
+  if (typeof pkTableKit === 'function') pkTableKit('igTable', { page: 'invguard', act: true, picker: 'igCols' });   // Stage 6: the table's frame
   igActBar();
 }
 /* ---------- Both brands (Stage 5) ----------
@@ -521,7 +522,7 @@ function igRenderBoth(S) {
     const M = IG_M = igModel(S, x);
     Ms.push(M);
     asof.push(igAsOfHtml(S, M));
-    parts.push(`<section class="ig-bsec" data-igb="${x}">${head}` + igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S) + '</section>');
+    parts.push(`<section class="ig-bsec" data-igb="${x}">${head}` + igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S, 'igTable' + x) + '</section>');
   });
   IG.brand = 'ALL';
   IG_M = igMerge(Ms);
@@ -529,6 +530,7 @@ function igRenderBoth(S) {
   $('igFilters').innerHTML = IG_M ? igFiltersHtml(IG_M) : '';
   $('igMain').innerHTML = '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
     + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>' + parts.join('');
+  if (typeof pkTableKit === 'function') ['SP', 'CPC'].forEach(x => pkTableKit('igTable' + x, { page: 'invguard', act: true, picker: 'igCols' + x }));
   igActBar();
 }
 // The two brands' models as one, for the filter row's counts, the CSV and Download Excel: products, cards and the next 14 days
@@ -548,7 +550,7 @@ function igMerge(Ms) {
 function igBothRoute(e) {
   if (IG.brand !== 'ALL' || !e.target || !e.target.closest) return false;
   const sec = e.target.closest('[data-igb]');
-  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],a.pk-asin,[data-pkcopy],summary,[data-igrs],[data-igfo]')) return false;
+  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],a.pk-asin,[data-pkcopy],summary,[data-igrs],[data-igfo],.pk-colpick,[data-pkpg]')) return false;
   if (!e.target.closest('button,input,select,[data-igitem],[data-igopen]')) return false;
   IG.brand = sec.dataset.igb;
   IG.ticks = {};
@@ -904,8 +906,16 @@ function igTableRows(M) {
   rows = rows.slice().sort((a, z) => { const x = f(a), y = f(z); if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1; return (x < y ? -1 : x > y ? 1 : 0) * IG.sort.dir; });
   return rows;
 }
-function igTableHtml(M, S) {
-  const rows = igTableRows(M);
+function igTableHtml(M, S, tid) {
+  // Stage 6: the table's id (each brand's own under Both brands); past 500 products, pages of 500 — back to the first when
+  // the brand, the search, the box, the filters, the day or the sort change.
+  tid = tid || 'igTable';
+  const all = igTableRows(M);
+  const key = JSON.stringify([IG.brand, IG.q, IG.box, IG.f, IG.sort, IG.fday, all.length]);
+  if (!IG.pgs) IG.pgs = {};
+  if (!IG.pgs[tid] || IG.pgs[tid].key !== key) IG.pgs[tid] = { key, pg: 0 };
+  const PG = typeof pkPage === 'function' ? pkPage(all.length, IG.pgs[tid].pg) : { on: false };
+  const rows = PG.on ? all.slice(PG.from, PG.to) : all;
   const th = (k, t, cls) => `<th${cls ? ` class="${cls}"` : ''}><button type="button" class="rbsh-sort${IG.sort.k === k ? ' on' : ''}" data-igsort="${k}">${t}${IG.sort.k === k ? (IG.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
   const cls = p => (p.cover == null ? '' : !isFinite(p.cover) || p.cover > M.set.over ? 'ig-c-over' : p.cover < M.set.low ? 'ig-c-low' : p.cover < M.set.watch ? 'ig-c-watch' : 'ig-c-ok');
   // the status: a button that shows its card (the watch list: the table filtered to it)
@@ -913,8 +923,8 @@ function igTableHtml(M, S) {
     const k = p.card || '', t = k ? (IG_CARDS.find(c => c[0] === k) || ['', 'Watch'])[1] : '';
     return k ? `<button type="button" class="rb-st ig-st-${k} ig-stbtn" data-igshow="${k}" title="${staEsc(`Show the “${t}” ${k === 'watch' ? 'list' : 'card'}`)}">${staEsc(t)}</button>` : '<span class="sta-dash">—</span>';
   };
-  return `<div class="card sta-tcard"><div class="sta-thead"><div class="tt"><b>Products <span class="rb-count">${staInt(rows.length)}</span></b><small>Velocity: units ÷ the window's days (Sellora keeps no daily stock history, so days at 0 stock are not taken out). A row, or its Details, opens the product; its status shows its card.${IG.fday >= 0 ? ` Showing those running out on ${staShortDay(M.forecast[IG.fday].d)}.` : ''}</small></div></div>`
-    + `<div class="sta-wrap"><table class="xl ig-table"><thead><tr>${th('title', 'Product')}${th('ful', 'Fulfillable', 'num')}${th('fc', 'FC transfer', 'num')}${th('inb', 'Inbound', 'num')}${th('v', `Velocity ${M.set.win} d (7 d)`, 'num')}${th('cover', 'Cover', 'num')}${th('out', 'Runs out')}${th('ads', 'Campaigns', 'num')}${th('spend', 'Ad spend 7 d', 'num')}${th('acos', 'ACoS 7 d', 'num')}${th('card', 'Status')}</tr></thead><tbody>`
+  return `<div class="card sta-tcard"><div class="sta-thead"><div class="tt"><b>Products <span class="rb-count">${staInt(all.length)}</span></b><small>Velocity: units ÷ the window's days (Sellora keeps no daily stock history, so days at 0 stock are not taken out). A row, or its Details, opens the product; its status shows its card.${IG.fday >= 0 ? ` Showing those running out on ${staShortDay(M.forecast[IG.fday].d)}.` : ''}</small></div><span id="${tid.replace('igTable', 'igCols')}" class="pk-colhost"></span></div>`
+    + `<div class="sta-wrap"><table id="${tid}" class="xl ig-table"><thead><tr>${th('title', 'Product')}${th('ful', 'Fulfillable', 'num')}${th('fc', 'FC transfer', 'num')}${th('inb', 'Inbound', 'num')}${th('v', `Velocity ${M.set.win} d (7 d)`, 'num')}${th('cover', 'Cover', 'num')}${th('out', 'Runs out')}${th('ads', 'Campaigns', 'num')}${th('spend', 'Ad spend 7 d', 'num')}${th('acos', 'ACoS 7 d', 'num')}${th('card', 'Status')}</tr></thead><tbody>`
     + (rows.map(p => `<tr class="rb-row ig-tr" data-igopen="${staEsc(p.asin)}"><td class="rb-item"><div class="rb-ttl"><b>${staEsc(p.title || p.asin)}</b></div><small class="sta-s">${staEsc(p.skus.join(', '))} · ASIN ${pkAsinLink(p.asin)}${igPar(p.asin) ? ' · parent ' + pkAsinLink(igPar(p.asin)) : ''}</small>`
       + `<button type="button" class="sta-linkbtn ig-tdet" data-igopen="${staEsc(p.asin)}" aria-label="${staEsc('Details of ' + (p.title || p.asin))}">Details</button></td>`
       + `<td class="num">${p.ful == null ? '<span class="sta-dash">—</span>' : staInt(p.ful)}</td><td class="num">${p.fc == null ? '<span class="sta-dash" title="Not stored in Sellora">—</span>' : staInt(p.fc)}</td>`
@@ -924,7 +934,8 @@ function igTableHtml(M, S) {
       + (p.outNow ? '<td class="num ig-nocover" title="No cover: out of stock"></td><td><b class="ig-c-low" title="No fulfillable unit in the stock read. Since when is not known: Sellora keeps no daily stock history.">Out now</b></td>'
         : `<td class="num"><b class="${cls(p)}">${igDays(p.cover)}</b></td><td>${p.outDate ? staShortDay(p.outDate) : '<span class="sta-dash">—</span>'}</td>`)
       + `<td class="num">${staInt(p.ads.filter(igRunning).length)} / ${staInt(p.ads.length)}</td><td class="num">${p.spend7 == null ? '—' : staMoney0(p.spend7)}</td><td class="num">${p.acos7 == null ? '—' : staPct(p.acos7)}</td><td>${chip(p)}</td></tr>`).join('')
-      || '<tr><td colspan="11" class="rb-empty">No product with these choices.</td></tr>') + '</tbody></table></div></div>';
+      || '<tr><td colspan="11" class="rb-empty">No product with these choices.</td></tr>') + '</tbody></table></div>'
+    + (PG.on ? `<div data-igpgt="${tid}">${pkPager(all.length, PG.page, 'products')}</div>` : '') + '</div>';
 }
 // The selection bar: what is ticked, and Apply / Send to review / Download (Apply locked shows the missing steps).
 // Shown only once the person has ticked or unticked something, or after an action said something: each recommendation and
@@ -1064,6 +1075,9 @@ function igWire() {
   pane.addEventListener('click', async e => {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
     if (igBothRoute(e)) return;
+    // the product table's pages (Stage 6: past 500 products)
+    const pg = e.target.closest('[data-igpgt] [data-pkpg]');
+    if (pg) { const tid = pg.closest('[data-igpgt]').dataset.igpgt; if (!pg.disabled && IG.pgs && IG.pgs[tid]) { IG.pgs[tid].pg = +pg.dataset.pkpg; renderInvGuard(); } return; }
     const t = e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igopen],[data-igdemo],[data-igact],[data-iggo],[data-igdo],[data-igcdo],[data-igmore],[data-igshow],[data-igfads],[data-igfcover],[data-igfsell],[data-igfclear],[data-igmsgx],[data-igchoose]');
     // a click on a recommendation (not on one of its controls) opens its details
     if (!t && !e.target.closest('button,a,input,select,label,summary,textarea')) { const it = e.target.closest('[data-igitem]'); if (it) igDrawerOpen(it.dataset.igitem); return; }

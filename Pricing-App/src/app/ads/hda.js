@@ -210,6 +210,7 @@ function renderHda() {
   dMsg(rows.length > 400
     ? `${rows.length} record(s) · showing the 400 most recent · Export covers all of them.`
     : `${rows.length} record(s) · click a row to open it.`);
+  if (typeof pkTableKit === 'function') pkTableKit('dHdaTable', { page: 'deals-hda', picker: 'dHdaCols' });   // Stage 6: the table's frame
 }
 
 /* ---------- the HDA record box ---------- */
@@ -693,6 +694,7 @@ function dSetMode(m) {
 }
 // Redraw whichever mode is open.
 function renderDealsAny() {
+  if (typeof dDataLine === 'function') dDataLine();
   if (D_MODE === 'events') renderEvents();
   else if (D_MODE === 'done') renderDone();
   else if (D_MODE === 'hda') renderHda();

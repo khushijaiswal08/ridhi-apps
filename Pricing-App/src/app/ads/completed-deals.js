@@ -146,6 +146,7 @@ function renderDone() {
   dMsg(rows.length > 400
     ? `${rows.length} finished deal(s) · showing the 400 most recent · Export covers all of them.`
     : `${rows.length} finished deal(s) · click a row to open it.`);
+  if (typeof pkTableKit === 'function') pkTableKit('dDoneTable', { page: 'deals-done', picker: 'dDoneCols' });   // Stage 6: the table's frame
 }
 
 // A click on a row opens that deal in the planner's deal box.

@@ -506,6 +506,7 @@ function ppchDrawItems(items, total, loading) {
     <th>Campaign · ad group</th><th><span class="sta-dash">Open</span></th></tr></thead><tbody>`
     + (body || ppchEmpty(COLS, loading, total)) + '</tbody>';
   ppchFoot(items.length, 'changes', 'newest step first');
+  if (typeof pkTableKit === 'function') pkTableKit('ppchTable', { page: 'ppch', act: true, picker: 'ppchCols' });   // Stage 6: the table's frame
 }
 // Every step: one row per step, newest first.
 function ppchDrawSteps(steps, total, loading) {
@@ -525,6 +526,7 @@ function ppchDrawSteps(steps, total, loading) {
   $('ppchTable').innerHTML = `<thead><tr><th>When</th><th>Who</th><th>Device</th><th>Action</th><th>Brand</th><th>Change</th><th>Item</th><th><span class="sta-dash">Open</span></th></tr></thead><tbody>`
     + (body || ppchEmpty(COLS, loading, total)) + '</tbody>';
   ppchFoot(steps.length, 'steps', 'newest first');
+  if (typeof pkTableKit === 'function') pkTableKit('ppchTable', { page: 'ppch', act: true, picker: 'ppchCols' });
 }
 function ppchPage(rows) {
   const pages = Math.max(1, Math.ceil(rows.length / PPCH.size));

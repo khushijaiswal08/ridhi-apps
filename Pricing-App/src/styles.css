@@ -8112,6 +8112,8 @@
   table.pk-tbl tr.sel>.pk-pin{background:color-mix(in srgb,var(--brand) 5%,var(--card))}
   .pk-colhost{margin-left:auto}
   .pk-colhost:empty{display:none}
+  .pk-tblbar{display:flex;justify-content:flex-end;margin-top:12px}
+  .pk-tblbar:has(.pk-colhost:empty){display:none}
   .pk-colpick{position:relative;display:inline-block}
   .pk-colpick>summary{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);padding:0 14px;border:1px solid var(--card-line);border-radius:var(--r-ctl);
     font-weight:600;font-size:13px;cursor:pointer;list-style:none;background:var(--card)}

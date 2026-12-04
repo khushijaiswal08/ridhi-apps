@@ -589,6 +589,80 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     await D.run('dpDemoSet(false)');
     D.run(`renderDaypart();`);
     ok('…Back to real data: the preview gone, Auto locked again', D.run('DPX.autoPrev') === false && /data-dpmode="auto"[^>]*disabled/.test(D.els.dpModeSeg.innerHTML));
+  }  console.log('== Stage 6: one page layout — Inventory Guard, Deal Calendar, PPC History ==');
+  {
+    // The order of each pane's blocks in index.html: Header · Data line · Controls · Tiles · … · Footer.
+    const html = fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const kids = pane => {
+      const at = html.indexOf(`id="${pane}"`), re = /<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>/g;
+      re.lastIndex = html.lastIndexOf('<', at);
+      const out = []; let depth = 0, m;
+      while ((m = re.exec(html))) {
+        const t = m[2].toLowerCase();
+        if (['input', 'br', 'img', 'hr'].includes(t) || m[4]) continue;
+        if (m[1]) { depth--; if (depth === 0) break; continue; }
+        if (depth === 1) out.push(((/\bid="([^"]+)"/.exec(m[3]) || [])[1] ? '#' + /\bid="([^"]+)"/.exec(m[3])[1] : '') + ((/\bclass="([^"]+)"/.exec(m[3]) || [])[1] ? '.' + /\bclass="([^"]+)"/.exec(m[3])[1].split(/\s+/).join('.') : '')
+          + ((/data-pk(head|foot)="([^"]+)"/.exec(m[3]) || [])[0] ? '[' + /data-pk(head|foot)="([^"]+)"/.exec(m[3])[0] + ']' : ''));
+        depth++;
+      }
+      return out;
+    };
+    const I = kids('paneInvguard'), D = kids('paneDeals'), P = kids('panePpch');
+    ok('Inventory Guard: Header · Data line · the demo note · Controls (sticky) · the page (boxes, cards, forecast, the table) · Footer', I[0] === '.pk-head[data-pkhead="invguard"]' && I[1] === '#igAsOf.ads-asofs'
+      && I[2] === '#igDemoNote.dp-demo.hide' && I[3] === '.card.sta-barcard.pk-controls' && I[4] === '#igMain' && I[5] === '.pk-foot[data-pkfoot="invguard"]', I.join(' '));
+    ok('Deal Calendar: Header · Data line · Controls (sticky) · the summary tiles · the modes\' tables · Footer', D[0] === '.pk-head[data-pkhead="deals"]' && D[1] === '#dDataLine' && D[2] === '.card.pk-controls'
+      && D[3] === '#dKpis.kpis' && D[D.length - 1] === '.pk-foot[data-pkfoot="deals"]', D.join(' '));
+    ok('PPC History: Header · Data line · Controls (sticky) · the strip · the table · Footer', P[0] === '.pk-head[data-pkhead="ppch"]' && P[1] === '#ppchAsOf.ads-asofs' && P[2] === '.card.pk-controls'
+      && P[3] === '#ppchSum.sta-sum' && P[4] === '.card.sta-tcard' && P[5] === '.pk-foot[data-pkfoot="ppch"]', P.join(' '));
+    ok('…every id once (the new ones too)', ['igAsOf', 'igDemoNote', 'igMain', 'igSel', 'dDataLine', 'dKpis', 'dPlanTable', 'dDoneCols', 'dHdaCols', 'ppchAsOf', 'ppchSum', 'ppchTable', 'ppchCols']
+      .every(id => (html.match(new RegExp(`id="${id}"`, 'g')) || []).length === 1));
+  }
+  {
+    // Inventory Guard: the table framed (Status, its last column, never hidden), the picker in its heading; past 500
+    // products, pages of 500 — back to the first when the sort changes.
+    const C = IGT.app();
+    IGT.fixture(C);
+    C.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.shown = {}; renderInvGuard();`);
+    const h0 = C.els.igMain.innerHTML;
+    ok('Inventory Guard: the table has its id and the Columns picker\'s place; framed after each draw (Status never hidden)', /<table id="igTable" class="xl ig-table">/.test(h0) && /<span id="igCols" class="pk-colhost"><\/span><\/div>/.test(h0)
+      && C.run(`JSON.stringify(PK_TBL.igTable)`) === JSON.stringify({ page: 'invguard', act: true, picker: 'igCols' }) && !/data-pkpg/.test(h0), C.run(`JSON.stringify(PK_TBL.igTable)`));
+    const real = C.run(`igTableRows(IG_M).length`);
+    C.run(`(() => { const one = igTableRows; igTableRows = M => { const r = one(M); return Array.from({ length: 1203 }, (_, i) => Object.assign({}, r[i % r.length], { asin: 'B0X' + String(i).padStart(7, '0') })); }; })()`);
+    C.run(`IG.shown = {}; renderInvGuard();`);
+    const rows = h => (h.match(/<tr class="rb-row ig-tr"/g) || []).length;
+    const h1 = C.els.igMain.innerHTML;
+    ok('…1,203 products: 500 on the page, "Rows 1–500 of 1,203 products · 500 a page", the count in the heading all 1,203', rows(h1) === 500 && /Rows 1–500 of 1,203 products · 500 a page/.test(h1)
+      && /<b>Products <span class="rb-count">1,203<\/span><\/b>/.test(h1) && /<div data-igpgt="igTable"><nav class="pk-pager"/.test(h1), [rows(h1), real]);
+    C.run(`IG.pgs.igTable.pg = 2; IG.shown = {}; renderInvGuard();`);
+    const h2 = C.els.igMain.innerHTML;
+    ok('…page 3: rows 1,001–1,203, the 203 left', rows(h2) === 203 && /Rows 1,001–1,203 of 1,203 products/.test(h2) && /data-igopen="B0X0001000"/.test(h2) && !/data-igopen="B0X0000999"/.test(h2));
+    C.run(`IG.sort = { k: 'title', dir: 1 }; IG.shown = {}; renderInvGuard();`);
+    ok('…another sort: back to the first page', /Rows 1–500 of 1,203 products/.test(C.els.igMain.innerHTML) && C.run('IG.pgs.igTable.pg') === 0);
+    const src = fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8');
+    ok('…the page buttons are wired (data-pkpg inside the table\'s data-igpgt); under Both brands the picker and the pages do not open a brand', /e\.target\.closest\('\[data-igpgt\] \[data-pkpg\]'\)/.test(src)
+      && /\[data-igrs\],\[data-igfo\],\.pk-colpick,\[data-pkpg\]'\)\) return false;/.test(src));
+    C.run(`IG.brand = 'ALL'; IG.shown = {}; renderInvGuard();`);
+    const hb = C.els.igMain.innerHTML;
+    ok('…Both brands: each brand\'s table its own id and picker (no id twice)', /<table id="igTableSP" class="xl ig-table">/.test(hb) && /<span id="igColsSP" class="pk-colhost">/.test(hb) && !/id="igTable"/.test(hb) && !/id="igCols"/.test(hb));
+  }
+  {
+    // PPC History: framed after each draw, Open (its last column) never hidden, the picker in #ppchCols.
+    const { C, $ } = PHT.setup({ names: ['PK_TBL'] });
+    $('panePpch').classList.remove('hide');
+    C.renderPpch();
+    ok('PPC History: the table framed, Open never hidden, the picker beside the title', JSON.stringify(C.PK_TBL.ppchTable) === JSON.stringify({ page: 'ppch', act: true, picker: 'ppchCols' }), JSON.stringify(C.PK_TBL.ppchTable));
+  }
+  {
+    // Deal Calendar: the data line; Completed and HDA framed with their pickers.
+    const C = deals();
+    dealsFixture(C);
+    C.run(`DEALS.at = '2026-12-01 09:30'; dSetMode('done')`);
+    const dl = C.els.dDataLine.innerHTML;
+    ok('Deal Calendar: the data line — the trends (not read here: grey), the recommendations file uploaded (no age flag), the BSR week', /pk-dline/.test(dl) && /Sales and ad trends <b>not read yet<\/b>/.test(dl)
+      && /title="Recommendations file: up to date"><i class="pk-dot" aria-hidden="true"><\/i>Recommendations file <b>uploaded 1 Dec, /.test(dl) && /BSR snapshot/.test(dl) && !/over 24 h old/.test(dl), dl);
+    ok('…Completed framed, its picker in #dDoneCols', C.run(`JSON.stringify(PK_TBL.dDoneTable)`) === JSON.stringify({ page: 'deals-done', picker: 'dDoneCols' }));
+    C.run(`dSetMode('hda')`);
+    ok('…HDA framed, its picker in #dHdaCols', C.run(`JSON.stringify(PK_TBL.dHdaTable)`) === JSON.stringify({ page: 'deals-hda', picker: 'dHdaCols' }));
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

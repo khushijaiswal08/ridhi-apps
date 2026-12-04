@@ -1467,9 +1467,11 @@
        ads and campaigns: Search Term Analysis's caches). Nothing reaches Amazon unless Search Term Analysis's Apply switches
        allow it. Demo data: nothing saved, sent or applied. -->
   <div id="paneInvguard" class="hide sta-scope">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="invguard"></div>
     <div id="igAsOf" class="ads-asofs"></div>
     <div id="igDemoNote" class="dp-demo hide" role="note"></div>
-    <div class="card sta-barcard">
+    <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
           <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
@@ -1488,6 +1490,8 @@
       <div id="igFilters" class="ig-filters"></div>
     </div>
     <div id="igMain"></div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="invguard"></div>
     <div id="igSel" class="sta-selbar ig-selbar hide" role="region" aria-label="Ticked changes" aria-live="polite"></div>
     <!-- Apply: every change listed, the stock's age, the dry run first. -->
     <div id="igConf" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-labelledby="igConfTitle"><div class="modalbox">
@@ -1508,9 +1512,11 @@
 
   <!-- ============ PPC History: who changed what in the ads from Sellora, from which device, and when (ads/ppc-history.js) ============ -->
   <div id="panePpch" class="hide sta-scope">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="ppch"></div>
     <!-- The "Data as of" bar (ads/ads-numbers.js, 30 Nov 2026): one look on every Ads page. -->
     <div id="ppchAsOf" class="ads-asofs"></div>
-    <div class="card" style="padding:12px 14px">
+    <div class="card pk-controls" style="padding:12px 14px">
       <div class="toolbar">
         <select id="ppchBrand" style="flex:0 0 180px" aria-label="Brand">
           <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
@@ -1535,6 +1541,7 @@
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="ppchTitle">Every change made from Sellora</b><small id="ppchSub"></small></div>
+        <span id="ppchCols" class="pk-colhost"></span>
       </div>
       <div class="sta-vbar">
         <div class="seg" id="ppchViewSeg" role="tablist" aria-label="View">
@@ -1549,6 +1556,8 @@
       <div class="sta-wrap"><table id="ppchTable" class="xl"></table></div>
       <div id="ppchFoot" class="sta-more"></div>
     </div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="ppch"></div>
   </div><!-- /panePpch -->
 
   <!-- ============ Reimbursement · Overview: what Amazon owes us, what to claim this week, and what it paid (reimb/reimb-overview.js) ============
@@ -2724,7 +2733,11 @@
 
   <!-- ============ Deal Calendar: what is planned and running, per parent ============ -->
   <div id="paneDeals" class="hide">
-    <div class="card" style="padding:12px 14px">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="deals"></div>
+    <!-- The data line: the trends behind the effect columns, the recommendations file, the BSR week (deal-calendar.js). -->
+    <div id="dDataLine"></div>
+    <div class="card pk-controls" style="padding:12px 14px">
       <div class="toolbar">
         <div class="seg">
           <button id="dModePlan" class="segbtn on">Planner</button>
@@ -2812,6 +2825,7 @@
          finished deal simply scrolls off it — this is where it goes on being readable. -->
     <div id="dDoneCard" class="hide" style="margin-top:12px">
       <div id="dDoneKpis" class="kpis"></div>
+      <div class="pk-tblbar"><span id="dDoneCols" class="pk-colhost"></span></div>
       <div class="card xlwrap" style="margin-top:12px">
         <table id="dDoneTable" class="xl"></table>
       </div>
@@ -2823,11 +2837,14 @@
          discount that was set up in Seller Central and never went through the planner. -->
     <div id="dHdaCard" class="hide" style="margin-top:12px">
       <div id="dHdaKpis" class="kpis"></div>
+      <div class="pk-tblbar"><span id="dHdaCols" class="pk-colhost"></span></div>
       <div class="card xlwrap" style="margin-top:12px">
         <table id="dHdaTable" class="xl"></table>
       </div>
     </div>
 
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="deals"></div>
   </div><!-- /paneDeals -->
 
   <!-- ============ TikTok Toolkit ============

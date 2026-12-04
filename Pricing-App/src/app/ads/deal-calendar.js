@@ -115,6 +115,19 @@ async function saveDeals(withRecs) {
   });
 }
 // Called when the tab opens: load what the calendar depends on (names, health, BSR, deals, trends), then draw.
+// The data line (Stage 6): the trends behind the effect columns (nightly: red past 24 h), the recommendations file and the
+// BSR week (uploaded and weekly: their age is not flagged).
+function dDataLine() {
+  const el = typeof $ === 'function' ? $('dDataLine') : null;
+  if (!el || typeof pkDataLine !== 'function') return;
+  const utc = s => (s ? String(s).replace(' ', 'T') + 'Z' : '');
+  const wk = (typeof BSR_WEEKS !== 'undefined' ? [].concat(BSR_WEEKS.SP || [], BSR_WEEKS.CPC || []) : []).sort().pop() || '';
+  el.innerHTML = pkDataLine([
+    { name: 'Sales and ad trends', at: utc(typeof TREND !== 'undefined' ? TREND.at : ''), note: 'the effect columns: sales before, during and after a deal' },
+    DEALS.at ? { name: 'Recommendations file', txt: 'uploaded ' + pkWhen(utc(DEALS.at)), note: 'Amazon\'s Deal Recommendations, uploaded by hand: its age is not flagged' } : { name: 'Recommendations file', at: '' },
+    wk ? { name: 'BSR snapshot', txt: 'week of ' + wk, note: 'the planner\'s rows (parents and names); weekly' } : { name: 'BSR snapshot', at: '' },
+  ]);
+}
 async function ensureDeals() {
   dMsg('Loading…');
   await loadParentNames();
