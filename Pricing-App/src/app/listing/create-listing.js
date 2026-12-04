@@ -646,6 +646,12 @@ function clFix(field, text, c, F) {
       }
       // (4 Dec 2026) the shape word the new size says — also when the title is a family / model SKU's of another shape (listing-copy.js)
       if (typeof cpyTitleShape === 'function' && (typeof cnTextile !== 'function' || cnTextile(CL.pt))) { const sh = cpyTitleShape(s.text, (F && F.fmt) || CL.size); s.text = sh.text; s.fixed = s.fixed.concat(sh.fixed); }
+      // (4 Dec 2026, format) the Reference ASIN's / our listings' title order and separators; no shape word where the type uses none
+      // (the family's own title when Follow the family is on)
+      if (typeof cpyFmtFor === 'function' && !(typeof fyActive === 'function' && fyActive())) {
+        const fm = cpyFmtFor({ pt: CL.pt });
+        if (fm.from !== 'default') { const tf = cpyTitleFmt(s.text, fm, F); s.text = tf.text; s.fixed = s.fixed.concat(tf.fixed); }
+      }
     }
     else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
     else if (field === 'kw' && typeof aiKwClean === 'function') {
@@ -712,8 +718,12 @@ async function clAiWrite(o) {
   const bAi = CL.ai.bullets;
   if (cw && cwx && cwx.hs && cwx.heads && bAi && !bAi.err && bAi.by === 'ai' && typeof fyHeadsOf === 'function') {
     const got = fyHeadsOf(bAi.text), at = cwx.heads.findIndex((h, k) => got[k] !== h);
+    // (4 Dec 2026, format) the Reference ASIN's headings — and its bullet count — the same way
+    const what = cwx.fmt && cwx.fmt.from === 'ref' ? `the reference ${cwx.fmt.label}` : `the ${cwx.hs.label} style`;
     if (at >= 0) CL.ai.bullets = Object.assign(clFix('bullets', cw.bullets, c, F), { by: 'rules', written: true,
-      why: `✨ The AI's bullets were not used: bullet ${at + 1} heading "${got[at] || '(none)'}" — the ${cwx.hs.label} style says "${cwx.heads[at]}" (written by our rules).` });
+      why: `✨ The AI's bullets were not used: bullet ${at + 1} heading "${got[at] || '(none)'}" — ${what} says "${cwx.heads[at]}" (written by our rules).` });
+    else if (got.length !== cwx.heads.length) CL.ai.bullets = Object.assign(clFix('bullets', cw.bullets, c, F), { by: 'rules', written: true,
+      why: `✨ The AI's bullets were not used: ${got.length} bullets — ${what} has ${cwx.heads.length} (written by our rules).` });
   }
   // Item Highlights: our rules' (Use all puts it in the box; never the title again)
   if (cw && cw.hl) CL.ai.hl = { text: cw.hl, by: 'rules', written: true, fixed: [], left: [] };

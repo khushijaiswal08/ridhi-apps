@@ -726,7 +726,10 @@ function ffContent(row) {
           base = Object.assign({}, base, { title: t.text, fixed: [...new Set((base.fixed || []).concat(t.fixed))] });
         } catch (e) { /* as it is; Check rows says so */ }
       }
-      try { const sh = cpyTitleShape(base.title, row.size, { shape: ffRowOval(row) }); if (sh.text !== base.title) base = Object.assign({}, base, { title: sh.text, fixed: [...new Set((base.fixed || []).concat(sh.fixed))] }); } catch (e) { /* as it is */ }
+      // (4 Dec 2026, format) a type whose listings / template use no shape (a tote bag): no shape word in any row's title
+      let shapeOk = true;
+      try { shapeOk = typeof cpyFmtFor !== 'function' || cpyFmtFor({ pt: CL.pt }).shapeOk; } catch (e) { shapeOk = true; }
+      try { const sh = cpyTitleShape(base.title, row.size, { shape: ffRowOval(row), ok: shapeOk ? undefined : false }); if (sh.text !== base.title) base = Object.assign({}, base, { title: sh.text, fixed: [...new Set((base.fixed || []).concat(sh.fixed))] }); } catch (e) { /* as it is */ }
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
@@ -1917,7 +1920,10 @@ async function ffDownload(kind) {
   // the file itself read again the way Excel reads it: its red cells
   let redLine = '';
   if (kind !== 'txt' && built) { try { const rc = await ffRedCellsOfFile(built); if (rc.rules) redLine = ` The file: ${rc.red.length} red cell${rc.red.length === 1 ? '' : 's'} (read like Excel)${rc.partial ? `, ${rc.partial} on Partial-update rows (Amazon keeps its values)` : ''}${rc.other ? `, ${rc.other} in BR / MX columns (US only)` : ''}.`; } catch (e) { /* the download stands */ } }
-  FF.msg = `Downloaded ${name} — ${chk.rows} rows${chk.warns.length ? `, ${chk.warns.length} warning${chk.warns.length === 1 ? '' : 's'}` : ''}.${redLine} Upload it in Seller Central → Add Products via Upload. Nothing was sent by Sellora.`;
+  // (4 Dec 2026, format) a product type the brand had never listed: this file's format becomes the brand + type style (listing-copy.js)
+  let first = false;
+  try { first = typeof cpyFmtSaveFirst === 'function' ? await cpyFmtSaveFirst() : false; } catch (e) { first = false; }
+  FF.msg = `Downloaded ${name} — ${chk.rows} rows${chk.warns.length ? `, ${chk.warns.length} warning${chk.warns.length === 1 ? '' : 's'}` : ''}.${redLine} Upload it in Seller Central → Add Products via Upload. Nothing was sent by Sellora.${first ? ` Its format is now the ${CL.brandName || 'brand'} · ${typeof cnProductOf === 'function' ? cnProductOf(CL.pt) : CL.pt} style for the team.` : ''}`;
   ffRedraw();
   return { name, blob };
 }

@@ -182,7 +182,8 @@ function fyOn() {
   return fyLiveN(fyFamily()) > 0;
 }
 // the family's format is followed (Existing listing, the switch ON, a sibling with bullets)
-const fyActive = () => { if (CL.mode === 'new') return false; const sk = fyFamily(); return !!(sk && sk.model && sk.model.bl.length) && fyOn(); };
+// (4 Dec 2026, format) a Reference ASIN comes first: while one is set the family's format steps aside (listing-copy.js cpyRefOn)
+const fyActive = () => { if (CL.mode === 'new') return false; if (typeof cpyRefOn === 'function' && cpyRefOn()) return false; const sk = fyFamily(); return !!(sk && sk.model && sk.model.bl.length) && fyOn(); };
 
 /* ----- 3. WRITE THE NEW CHILD: the model sibling's text, only the facts swapped; the headings exactly; another child's fact flagged ----- */
 /** The family's headings back on a list of bullets (a fix or the AI may change one): → { value, fixed: [] }. */
@@ -530,6 +531,7 @@ function fyCardHtml() {
   if (!sk) return CL.parentSku || CL.parentAsin ? `<div class="cw-card fy-card" data-fy-card><div class="cw-h">Follow the family <small class="muted">no other child of ${fyEsc(CL.parentSku || CL.parentAsin)} in our data — the text follows ${fyEsc(CL.src)}</small></div>${busy}</div>` : '';
   // THE SWITCH: ON by default only when the parent has live children; OFF = the old way (the copied SKU's own text, no family checks)
   const live = fyLiveN(sk), on = fyOn();
+  if (on && typeof cpyRefOn === 'function' && cpyRefOn()) return `<div class="cw-card fy-card" data-fy-card><div class="cw-h">Follow the family <small class="muted">${sk.n} children of ${fyEsc(CL.parentSku || CL.parentAsin)}</small></div><div class="ff-warn" data-fy-ref>A Reference ASIN is set (${fyEsc(CL.ref.asin || CL.ref.sku)}) — its format comes first. The family's format is used again when the reference is cleared.</div></div>`;
   const sw = `<label class="fy-switch"><input type="checkbox" data-fy-on${on ? ' checked' : ''}> <b>Follow the family format</b> <small class="muted">${live ? `${live} live child${live === 1 ? '' : 'ren'} — on by default` : 'no live child — off by default'}${CL.fyOn != null ? ' · set by you' : ''}</small></label>`;
   const head = `<div class="cw-h">Follow the family <small class="muted">${sk.n} children of ${fyEsc(CL.parentSku || CL.parentAsin)}${on ? ' — the new child is written in their format: the same headings, order and sentences; only its own colour, size and shape change' : ''}</small></div>`;
   if (!on) return `<div class="cw-card fy-card" data-fy-card>${head}${sw}<div class="muted" data-fy-off style="font-size:12px">Off — the text is ${fyEsc(CL.src)}'s own, as before; step 3 does not check the family's format.</div>${busy}</div>`;
