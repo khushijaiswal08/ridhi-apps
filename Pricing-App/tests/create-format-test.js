@@ -67,7 +67,7 @@ const TABLE_WORDS = /\b(?:tables?|drapes?|place setting|seats?|plates?|dining|ta
     C.clDraw();
     let h = strip(C.el('clPane').innerHTML);
     ok('step 2: "Format from B0REFTOTE1 (our tote bag)"', /Format from B0REFTOTE1 \(our tote bag\)/.test(h), (h.match(/Reference ASIN[^]{0,400}/) || [''])[0]);
-    ok('…and the format line: 5 bullets "Heading: paragraph", the title order', /Format: 5 bullets · "Heading: paragraph" ·[^·]+characters each · description 3 paragraphs/.test(h) && /title Brand · Colour · Print · Material · Product · Size/.test(h) && /no shape word/.test(h), (h.match(/Format: [^]{0,260}/) || [''])[0]);
+    ok('…and the format line: 5 bullets "Heading: paragraph", the title order', /Format: 5 bullets · "Heading: paragraph" · description 3 paragraphs/.test(h) && /title Brand · Colour · Print · Material · Product · Size/.test(h) && /no shape word/.test(h), (h.match(/Format: [^]{0,260}/) || [''])[0]);
     const fm = C.cpyFmtFor({ pt: 'TOTE_BAG' });
     ok('cpyFmtFor: from the reference — 5 headings exactly, count 5 (not 7), no shape', fm.from === 'ref' && fm.count === 5 && fm.heads.join('|') === REF_HEADS.join('|') && !fm.shapeOk, JSON.stringify({ from: fm.from, count: fm.count, heads: fm.heads }));
 
@@ -75,11 +75,12 @@ const TABLE_WORDS = /\b(?:tables?|drapes?|place setting|seats?|plates?|dining|ta
     const g = C.cnS().gen, bl = g.bullets.filter((b, i) => g.on[i]).map(b => b.text), title = g.titles[g.pick].text;
     after = { title, bullets: bl, hl: g.hl.text, desc: g.desc.text };
     ok('5 bullets ticked, each with the reference\'s heading in its order', bl.length === 5 && C.fyHeadsOf(bl).join('|') === REF_HEADS.join('|'), C.fyHeadsOf(bl).join(' | '));
-    ok('…about the reference\'s length (≤ 15 % longer)', bl.every(b => b.length <= Math.round(C.cpyFmtOf(R.m).blen * 1.15)), bl.map(b => b.length).join(','));
+    // (4 Dec 2026, writing — the team) every bullet 300–450 characters, whatever the reference's own length
+    ok('…each 300–450 characters (the team\'s rule — the reference\'s shorter bullets no longer shorten ours)', bl.every(b => b.length >= 300 && b.length <= 450), bl.map(b => b.length).join(','));
     ok('the title in the reference\'s ORDER and separators: Brand · Colour · Print · Material · Product | Size', /^Ridhi Indigo Hand Block Print (?:100% )?Cotton Tote Bag \| 15x16 Inch$/.test(title), title);
     ok('…no shape word in a tote bag\'s title (the reference has none); the size as typed', !/\b(?:rectangle|square|round)\b/i.test(title) && /15x16 Inch/.test(title), title);
     ok('the description in the reference\'s 3 paragraphs', after.desc.split(/\n\s*\n/).length === 3, after.desc);
-    ok('Item Highlights: never a title word, near the reference\'s length (≤ ' + Math.max(80, C.cpyFmtOf(R.m).hl.len + 10) + ', not 125)', !C.cpyHlRepeats(g.hl.text, g.titles.map(t => t.text).join(' ')).length && g.hl.text.length <= Math.max(80, C.cpyFmtOf(R.m).hl.len + 10), `${g.hl.text} [${g.hl.text.length}]`);
+    ok('Item Highlights: never a title word, 100–125 characters (the team\'s rule)', !C.cpyHlRepeats(g.hl.text, g.titles.map(t => t.text).join(' ')).length && g.hl.text.length >= 100 && g.hl.text.length <= 125, `${g.hl.text} [${g.hl.text.length}]`);
     ok('the AI is told the format: 5 bullets, the headings, the title order, no shape word', (() => { const d = C.cnAiFacts(C.cnFacts()); return d.format && d.format.bullets === 5 && d.format.heads.join('|') === REF_HEADS.join('|') && d.format.titleOrder === 'Brand · Colour · Print · Material · Product · Size' && d.format.shapeWord === false && /reference B0REFTOTE1/.test(d.format.from); })(), JSON.stringify(C.cnAiFacts(C.cnFacts()).format));
     // the AI's bullets in another format (7 "SIZE & FIT -") are refused, our rules' instead
     const ctx = C.cpyCtxNew(C.cnFacts());
