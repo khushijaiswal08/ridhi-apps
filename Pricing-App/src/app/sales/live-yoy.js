@@ -33,6 +33,13 @@ const yoyNice = v => { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor
 const yoyDate = (iso, year) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: year === false ? undefined : 'numeric' });
 const yoyTime = iso => new Date(iso).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
 
+// Window and scope after a money card's label, as on the Ads pages (" · to 3:40 PM PT · both brands"): `win` = the days
+// on view in words, or from–to calendar days. Nothing where the page kit is not loaded.
+const yoyBrandTxt = () => (YOY_BRAND === 'ALL' ? 'both brands' : YOY_BRANDS[YOY_BRAND] || YOY_BRAND);
+const yoyScope = (win, to) => (typeof pkScope === 'function' ? pkScope(to ? pkWinTxt('calendar', win, to) : win, yoyBrandTxt()) : '');
+// A card label with its scope, in one span (the label is a flex row: its icon, then this).
+const yoyLbl = (t, sc) => (sc ? '<span>' + t + sc + '</span>' : t);
+
 // The message line: grey normally, red when bad.
 function yoyMsg(text, bad) { const m = $('yoyMsg'); m.textContent = text || ''; m.className = bad ? 'err' : 'muted'; }
 
@@ -242,7 +249,9 @@ function yoyRender() {
     el.className = 'val ' + (p >= 0 ? 'yoy-up' : 'yoy-down');
   };
   // Layout A (2026-11-20): short card lines ("was $X"); the dates once, in the comparison line above the sections.
-  $('yoyTodayLbl').textContent = live ? 'Sales today' : 'Sales';
+  const dayWin = live ? 'to ' + yoyTime(V.asOf) + ' PT' : yoyDate(V.day, false);
+  $('yoyTodayLbl').innerHTML = yoyLbl(live ? 'Sales today' : 'Sales', yoyScope(dayWin));
+  if ($('yoyPaceLbl')) $('yoyPaceLbl').innerHTML = yoyLbl('Pace for the day', yoyScope(live ? 'whole day' : yoyDate(V.day, false)));
   $('yoyToday').textContent = yoyMoney(today.sales);
   $('yoyTodaySub').textContent = yoyInt(today.orders) + ' orders';
   delta('yoyVsLy', today.sales, lySame.sales);
@@ -332,6 +341,10 @@ function yoyRenderAds(V, today) {
   const wkSales = week.reduce((t, d) => t + (salesOn[d] || 0), 0), haveWk = week.every(d => salesOn[d] != null);
   const ids = ['yoyAdSpend', 'yoyTacos', 'yoyAcos', 'yoyAdSales', 'yoyOrganic', 'yoyClicks'];
   const pc = (a, b) => (b > 0 ? (a / b * 100).toFixed(1) + '%' : '—');
+  // The ad cards' window and scope: the day on view (its ad report runs behind the sales), the brands.
+  const adWin = yoyScope(V.day === sdToday() ? 'today' : yoyDate(V.day, false));
+  if ($('yoyAdSpendLbl')) $('yoyAdSpendLbl').innerHTML = yoyLbl('Ad spend', adWin);
+  if ($('yoyAdSalesLbl')) $('yoyAdSalesLbl').innerHTML = yoyLbl('Ad sales', adWin);
   if (!A) {
     ids.forEach(id => { $(id).textContent = '—'; $(id + 'Sub').textContent = ''; });
     const err = V.keys.map(k => YOY[k].ads && YOY[k].ads.err).filter(Boolean)[0];
@@ -476,6 +489,10 @@ function yoyRenderShop(V, live, frac, amzToday, amzLySame, amzLwSame, amzAds) {
   $('yoyShopNote').textContent = 'Shopify Admin API · Pacific day' + (M ? ' · Meta Marketing API (ad account’s own day)' : '') + (errs.length ? ' · ' + errs.join(' · ') : '');
   // --- the overview: both channels ---
   const allSales = amzToday.sales + sh.sales, allLw = amzLwSame.sales + shLw.sales, allLy = amzLySame.sales + shLy.sales;
+  // The two money cards' window and scope (Stage 4), as on the Amazon cards below.
+  const allWin = yoyScope(live ? 'to ' + yoyTime(V.asOf) + ' PT' : yoyDate(V.day, false));
+  if ($('yoyAllSalesLbl')) $('yoyAllSalesLbl').innerHTML = yoyLbl(live ? 'Sales today' : 'Sales', allWin);
+  if ($('yoyAllSpendLbl')) $('yoyAllSpendLbl').innerHTML = yoyLbl('Ad spend · TACoS', allWin);
   set('yoyAllSales', yoyMoney(allSales), yoyInt(amzToday.orders + sh.orders) + ' orders');
   const [e, ec] = chg(allSales, allLy);
   set('yoyAllVsLy', e, 'was ' + yoyMoney(allLy) + (shLy.sales ? '' : ' (Shopify $0)'), ec);
@@ -623,25 +640,26 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
   const aov = r => (r.orders ? '$' + (r.sales / r.orders).toFixed(2) : '—');
   const adNote = adFrom && adFrom > start ? ' · ads from ' + yoyDate(adFrom, false) : '';
   const [cA, kA] = chg(all, allLy), [cZ, kZ] = chg(amz.sales, amzLy.sales), [cS, kS] = vsZero(shp.sales, shpLy.sales);
+  const sc = yoyScope(start, end);   // the period's calendar days and the brands, after each money card's label
   $('yoyPAll').innerHTML =
-    yoyCard('sd-b-indigo', NAME + ' sales', yoyMoney(all), 'Amazon ' + yoyMoney(amz.sales) + ' · Shopify ' + yoyMoney(shp.sales))
+    yoyCard('sd-b-indigo', yoyLbl(NAME + ' sales', sc), yoyMoney(all), 'Amazon ' + yoyMoney(amz.sales) + ' · Shopify ' + yoyMoney(shp.sales))
     + yoyCard('sd-b-orange', 'vs last year', cA, 'last year ' + yoyMoney(allLy) + (shpLy.sales ? '' : ' (Shopify $0)'), kA)
     + yoyCard('sd-b-teal', 'Orders', yoyInt(amz.orders + shp.orders), yoyInt(amz.units + shp.units) + ' units')
-    + yoyCard('yoy-b-spend', metaDays ? 'Ad spend' : 'Amazon ad spend', spend || metaSpend ? yoyMoney(spend + metaSpend) : '—',
+    + yoyCard('yoy-b-spend', yoyLbl(metaDays ? 'Ad spend' : 'Amazon ad spend', sc), spend || metaSpend ? yoyMoney(spend + metaSpend) : '—',
       (metaDays ? 'Amazon ' + yoyMoney(spend) + ' · Meta ' + yoyMoney(metaSpend) + (metaDays < nDays ? ' (Meta ' + metaDays + ' of ' + nDays + ' days)' : '') : 'Meta not connected') + adNote)
     + yoyCard('yoy-b-tacos', 'TACoS', spend || metaSpend ? pc(spend + metaSpend, adA + adS) : '—', (metaDays ? 'Amazon + Meta ads ÷ all sales' : 'Amazon ads ÷ all sales') + adNote)
     + yoyCard('yoy-b-adsales', 'Channel split', all > 0 ? Math.round(aPct) + ' / ' + Math.round(100 - aPct) : '—',
       `<span class="yoy-split" style="display:flex;margin:4px 0 8px"><i style="width:${aPct}%"></i><i style="width:${all > 0 ? 100 - aPct : 0}%"></i></span>Amazon ${pc(amz.sales, all)} · Shopify ${pc(shp.sales, all)}`);
   $('yoyPAmz').innerHTML =
-    yoyCard('sd-b-cyan', NAME + ' sales', yoyMoney(amz.sales), yoyInt(amz.orders) + ' orders · ' + yoyInt(amz.units) + ' units')
+    yoyCard('sd-b-cyan', yoyLbl(NAME + ' sales', sc), yoyMoney(amz.sales), yoyInt(amz.orders) + ' orders · ' + yoyInt(amz.units) + ' units')
     + yoyCard('sd-b-orange', 'vs last year', cZ, 'last year ' + yoyMoney(amzLy.sales) + ' · ' + yoyInt(amzLy.orders) + ' orders', kZ)
     + yoyCard('sd-b-pink', 'Average order', aov(amz), amzLy.orders ? 'last year ' + aov(amzLy) : '')
-    + yoyCard('yoy-b-spend', 'Ad spend', spend ? yoyMoney(spend) : '—', adNote ? adNote.slice(3) : 'Products + Brands + Display')
+    + yoyCard('yoy-b-spend', yoyLbl('Ad spend', sc), spend ? yoyMoney(spend) : '—', adNote ? adNote.slice(3) : 'Products + Brands + Display')
     + yoyCard('yoy-b-tacos', 'TACoS', spend ? pc(spend, adA) : '—', 'ad spend ÷ Amazon sales' + adNote)
     + yoyCard('sd-b-indigo', 'Best day', best.amz ? yoyMoney(best.amz[1]) : '—', best.amz ? yoyDate(best.amz[0], false) : 'today is the first day');
   yoyRenderBreakdown(start, end, amzK);
   $('yoyPShop').innerHTML = shopOn
-    ? yoyCard('sd-b-cyan', NAME + ' sales', yoyMoney(shp.sales), yoyInt(shp.orders) + ' orders · ' + yoyInt(shp.units) + ' units')
+    ? yoyCard('sd-b-cyan', yoyLbl(NAME + ' sales', sc), yoyMoney(shp.sales), yoyInt(shp.orders) + ' orders · ' + yoyInt(shp.units) + ' units')
       + yoyCard('sd-b-orange', 'vs last year', cS, 'last year ' + yoyMoney(shpLy.sales) + (shpLy.sales ? '' : ' · the store opened in January 2026'), kS)
       + yoyCard('sd-b-pink', 'Average order', aov(shp), '')
       + yoyCard('yoy-b-organic', 'Share of all sales', pc(shp.sales, all), 'Shopify ÷ (Amazon + Shopify)')
@@ -734,7 +752,7 @@ function yoyRenderTrend(V, tot, lySame, lyDay) {
   const avg = done.length ? done.reduce((t, b) => t + b.v, 0) / done.length : 0, lyAvg = done.length ? done.reduce((t, b) => t + b.lv, 0) / done.length : 0;
   const span = wk ? 'Last 26 weeks' : 'Last 30 days';
   $('yoyTrendK').innerHTML =
-    yoyCard('sd-b-indigo', span, yoyMoney(tySum), yoyInt(has.reduce((t, b) => t + b.ty.o, 0)) + ' orders' + (amzOn && shopOn ? ' · Shopify ' + yoyMoney(has.reduce((t, b) => t + b.ty.s, 0)) : ''))
+    yoyCard('sd-b-indigo', yoyLbl(span, yoyScope(B[0].a, T)), yoyMoney(tySum), yoyInt(has.reduce((t, b) => t + b.ty.o, 0)) + ' orders' + (amzOn && shopOn ? ' · Shopify ' + yoyMoney(has.reduce((t, b) => t + b.ty.s, 0)) : ''))
     + yoyCard('sd-b-orange', 'vs last year', c, 'last year ' + yoyMoney(lySum) + (shopOn && !has.some(b => b.ly.s) ? ' (Shopify $0)' : ''), k)
     + yoyCard('sd-b-teal', 'Average a ' + unit, done.length ? yoyMoney(avg) : '—', done.length ? 'last year ' + yoyMoney(lyAvg) + ' · finished ' + unit + 's' : '')
     + yoyCard('sd-b-pink', 'Best ' + unit, best ? yoyMoney(best.v) : '—', best ? name(best) : '');

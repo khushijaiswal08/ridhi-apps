@@ -327,6 +327,7 @@ function wellFormed(xml) {
     const K = app();
     ok('the window in words: settled / calendar with real dates, "today"', K.run(`[pkWinTxt('settled', '2026-10-25', '2026-11-23'), pkWinTxt('calendar', '2026-11-26', '2026-12-02'), pkWinTxt('today'), pkWinTxt('calendar', '', '')].join('|')`)
       === 'settled 25 Oct–23 Nov|calendar 26 Nov–2 Dec|today|calendar');
+    ok('…one day reads as one day ("calendar 29 Nov", not "29 Nov–29 Nov")', K.run(`pkWinTxt('calendar', '2026-11-29', '2026-11-29')`) === 'calendar 29 Nov', K.run(`pkWinTxt('calendar', '2026-11-29', '2026-11-29')`));
     ok('settled only when the last day is 8+ days back (every sale in); calendar otherwise or when not known', K.run(`[pkWinKind('2026-11-25'), pkWinKind('2026-11-26'), pkWinKind('2026-12-02'), pkWinKind('')].join('|')`) === 'settled|calendar|calendar|calendar');
     ok('the brands: "both brands" for ALL or two, the brand\'s own name for one', K.run(`[pkBrandsTxt('ALL'), pkBrandsTxt(['SP', 'CPC']), pkBrandsTxt('SP'), pkBrandsTxt(['CPC']), pkBrandsTxt()].join('|')`) === 'both brands|both brands|Ridhi|CPC|both brands');
     const sc = K.run(`pkScope('settled 25 Oct–23 Nov', 'both brands', '', null)`);

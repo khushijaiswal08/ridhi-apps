@@ -84,7 +84,7 @@ const pkComing = (label, waits, cls) => `<button type="button" class="pk-coming$
 // The window's words: ('settled', '2026-10-25', '2026-11-23') → "settled 25 Oct–23 Nov"; ('today') → "today".
 function pkWinTxt(kind, from, to) {
   if (kind === 'today') return 'today';
-  return [kind || '', from || to ? pkRange(from, to) : ''].filter(Boolean).join(' ');
+  return [kind || '', from || to ? (from === to ? pkDay(from) : pkRange(from, to)) : ''].filter(Boolean).join(' ');   // one day: "29 Nov"
 }
 // settled or calendar, from a window's last day: settled when it is 8 or more days before today (every sale in).
 function pkWinKind(to, today) {

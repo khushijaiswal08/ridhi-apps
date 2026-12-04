@@ -8028,6 +8028,9 @@
   .segbtn.on .pk-chipd{color:inherit;opacity:.85}
   /* inside a tile that is a button, the scope wraps with its label */
   .adx-l .pk-scope{font-size:11px}
+  .adx-l>span:has(>.pk-scope){white-space:normal;line-height:1.3}
+  .sta-sum small .pk-scope{display:block;font-size:10px;font-weight:500;margin-top:1px}
+  .sd-card .lbl .pk-scope{font-size:11px}
   /* the small terms beside Money at stake (the "Data as of" bar, the Overview); Placement's ad spend against Search Term Analysis's */
   .ads-asof-small{color:var(--muted)}
   .adt-sk-vw small.adt-sk-small{font-weight:500}

@@ -1072,6 +1072,9 @@ function renderWeeklyKpis(rows, weeks) {
       ? `<span class="muted">${txt} · no week before</span>`
       : `<span class="${d >= 0 ? 'up' : 'dn'}">${txt} · ${d > 0 ? '+' : ''}${d.toFixed(d > -10 && d < 10 ? 1 : 0)}%</span>`;
 
+  // The money figures' window and scope (Stage 4): the week's days so far and the brands.
+  const wEnd = last ? sdShift(last, (done ? 7 : Math.max(1, wDaysIn(last))) - 1) : '';
+  const sc = last && typeof pkScope === 'function' ? pkScope(pkWinTxt('calendar', last, wEnd), pkBrandsTxt(($('wBrand') || {}).value || 'ALL')) : '';
   // --- the card ---
   $('wKpis').innerHTML = `<div class="kpi" style="flex-basis:100%">
     <div class="kpihead"><span class="kpiname">Latest week — ${esc(wLabel(last))}${
@@ -1080,14 +1083,14 @@ function renderWeeklyKpis(rows, weeks) {
         WEEKLY.adAt ? ' · ads ' + esc(WEEKLY.adAt) : ''}</span></div>
     <div class="metrics">
       <div class="metric">
-        <div class="v" style="font-size:15px">${money(sales)}</div><div class="l">Total sales</div>
+        <div class="v" style="font-size:15px">${money(sales)}</div><div class="l">Total sales${sc}</div>
         <div class="sub" style="color:${done && delta != null && delta < 0 ? 'var(--bad-ink)' : 'inherit'}">${
           !done ? running : delta == null ? '— vs week before' : (delta > 0 ? '+' : '') + delta + '% vs week before'}</div>
         <div class="sub" title="Ad spend ÷ TOTAL sales — what all of the sales cost in advertising.">TACoS <b style="color:${
           tacos != null && tacos > 20 ? 'var(--bad-ink)' : 'inherit'}">${tacos == null ? '—' : tacos + '%'}</b></div>
       </div>
       <div class="metric">
-        <div class="v" style="font-size:15px">${money(spend)}</div><div class="l">Ad spend</div>
+        <div class="v" style="font-size:15px">${money(spend)}</div><div class="l">Ad spend${sc}</div>
         <div class="sub" title="Ad spend ÷ AD sales only — what the advertised sales cost.">ACoS <b style="color:${
           acos != null && acos > 60 ? 'var(--bad-ink)' : 'inherit'}">${acos == null ? '—' : acos + '%'}</b></div>
       </div>
