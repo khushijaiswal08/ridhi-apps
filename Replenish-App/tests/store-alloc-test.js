@@ -113,16 +113,18 @@ const { same, cut, line, whole, appFile, NOW, HOUR, iso, row, sent, ordLine, sto
   }
 
   console.log('== every way out of the store ==');
+  /* issue rows written: an order line completed from stock or a Customer Orders line also writes its own count beside the issue */
+  const issueRows = S => S.writes.filter(w => Object.keys(w).some(k => k.startsWith('pt_fgiLedger/'))).length;
   for (const [name, way] of Object.entries(WAYS)) {
     for (const t of way.types) {
       const o = t === 'ISSUE' && way.order ? { alloc: forOrder(way.order, 99) } : {};
       const limit = t === 'FBA' ? 9 : (o.alloc ? 9 : 5);
       const a = await way.go(o, limit, t);
-      ok(`${name} ${t}: ${limit} may leave`, a.said === '' && a.S.writes.length === 1, a.said);
+      ok(`${name} ${t}: ${limit} may leave`, a.said === '' && issueRows(a.S) === 1, a.said);
       const b = await way.go(o, limit + 1, t);
       ok(`${name} ${t}: ${limit + 1} may not`, b.said !== '' && b.S.writes.length === 0, b.said);
       const c = await way.go(Object.assign({ ls: '0' }, o), 18, t);
-      ok(`${name} ${t}: switch off, as before`, c.said === '' && c.S.writes.length === 1, c.said);
+      ok(`${name} ${t}: switch off, as before`, c.said === '' && issueRows(c.S) === 1, c.said);
       ok(`${name} ${t}: the order book is read again before saving`, a.S.reads.includes('ob') && a.S.reads.includes('shopProd') && a.S.reads.includes('pt_fgiLedger'), a.S.reads.join());
     }
     const down = await way.go({ bookDown: true }, 1, way.types[0]);
@@ -153,11 +155,13 @@ const { same, cut, line, whole, appFile, NOW, HOUR, iso, row, sent, ordLine, sto
 
     const returned = [row('O', 'OPENING', 20), sent('F', 5, { fbaReturned: 5, fbaShippedAt: 'x', fbaShipment: 'S1', createdAt: iso(NOW - 900 * HOUR) }), row('R', 'FBA_RETURN', 5, { linkedFbaId: 'F', fbaShipBack: 'S1' })];
     const back = async (how, o) => {
-      const S = store(Object.assign({ rows: returned.map(r => Object.assign({}, r)) }, o));
+      /* a return can be deleted on its own only while its dispatch is not shipped (otherwise it is undone on FBA Dispatch) */
+      const unshipped = r => (r.id === 'F' || r._id === 'F' ? Object.assign({}, r, { fbaShippedAt: '', fbaShipment: '' }) : Object.assign({}, r));
+      const S = store(Object.assign({ rows: returned.map(how === 'delete' ? unshipped : r => Object.assign({}, r)) }, o));
       if (how === 'delete') {
-        Object.assign(S.ctx, { FGI_PICK: { ledger: new Set() } });
-        S.run(whole('inventory/fg-change-remove.js', 'fgiDeleteRun'));
-        S.ctx.plan = { gone: ['R'], rows: [returned[2]], refused: [], skus: [], updates: { x: null }, pressBack: new Map(), fbaBack: new Map() };
+        Object.assign(S.ctx, { FGI_PICK: { ledger: new Set() }, fgiSrvStale() {} });
+        S.run(line('inventory/fg-change-remove.js', 'const fgiIsMarker') + line('inventory/fg-change-remove.js', 'const FGI_ON_FBA_LIST') + line('inventory/fg-change-remove.js', 'const fgiOnFbaList') + whole('inventory/fg-change-remove.js', 'fgiDeletePlan') + whole('inventory/fg-change-remove.js', 'fgiDeleteRun'));
+        S.ctx.plan = { ids: ['R'] };   // the run works the plan out again from the ledger it has just read
         return { S, said: await S.run('fgiDeleteRun(plan)') };
       }
       Object.assign(S.ctx, { fbaCan: () => true, fbaFresh: async () => [{ id: 'F', row: S.ctx.FGI.rows[1] }], renderFba() {}, FBA_PILL: {} });
@@ -235,7 +239,7 @@ const { same, cut, line, whole, appFile, NOW, HOUR, iso, row, sent, ordLine, sto
     const table = (o, phone) => {
       const S = store(o);
       Object.assign(S.ctx, { fgiMaster: () => ({}), fgiStatus: () => ({ txt: 'ok' }), lstOf: () => ({ st: 'unknown' }), LST_PILL: { unknown: ['', ''] }, ptFillSelect: () => {},
-        FGI_PICK: { stock: new Set() }, ptImgCell: () => '<td></td>', ptImgInner: () => '', ptImgFill: () => {}, ptImgPatch: null, mobOn: () => !!phone });
+        FGI_PICK: { stock: new Set() }, ptImgCell: () => '<td></td>', ptImgInner: () => '', ptImgFill: () => {}, ptImgPatch: null, fgiSrvMode: () => '', mobOn: () => !!phone });
       S.run(cut(appFile('inventory/finished-goods.js'), 'const FGI_NUM_COLS', 'function fgiRenderStock(') + whole('inventory/finished-goods.js', 'fgiRenderStock') + whole('inventory/finished-goods.js', 'fgiCard'));
       S.run('fgiRenderStock(new Map([["A", { sku: "A", current: 20, opening: 20, received: 0, issued: 0, fba: 0, pending: 0 }]]))');
       return { S, html: S.box('fgTable').innerHTML };
@@ -338,7 +342,7 @@ const { same, cut, line, whole, appFile, NOW, HOUR, iso, row, sent, ordLine, sto
       const S = store(o);
       const master = o.master || MASTER;
       Object.assign(S.ctx, { fgiStatus: () => ({ txt: 'ok' }), lstOf: () => ({ st: 'unknown' }), LST_PILL: { unknown: ['', ''] }, ptFillSelect: () => {},
-        FGI_PICK: { stock: new Set() }, ptImgCell: () => '<td></td>', ptImgInner: () => '', ptImgFill: () => {}, ptImgPatch: null, mobOn: () => !!o.phone,
+        FGI_PICK: { stock: new Set() }, ptImgCell: () => '<td></td>', ptImgInner: () => '', ptImgFill: () => {}, ptImgPatch: null, fgiSrvMode: () => '', mobOn: () => !!o.phone,
         PTG: { mdb: master }, mdbOf: sku => master.find(m => m.sku === String(sku).trim().toUpperCase()),
         esc: v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') });
       S.run('const fgiMaster = sku => mdbOf(sku) || {};' + cut(appFile('inventory/finished-goods.js'), 'const FGI_NUM_COLS', 'function fgiRenderStock(')
@@ -414,7 +418,7 @@ const { same, cut, line, whole, appFile, NOW, HOUR, iso, row, sent, ordLine, sto
     const list = (o = {}) => {
       const S = store(Object.assign({ rows }, o));
       Object.assign(S.ctx, { fgiStatus: () => ({ txt: 'ok' }), lstOf: () => ({ st: 'unknown' }), LST_PILL: { unknown: ['', ''] }, ptFillSelect: () => {},
-        FGI_PICK: { stock: new Set() }, ptImgCell: () => '<td></td>', ptImgInner: () => '', ptImgFill: () => {}, ptImgPatch: null, mobOn: () => !!o.phone,
+        FGI_PICK: { stock: new Set() }, ptImgCell: () => '<td></td>', ptImgInner: () => '', ptImgFill: () => {}, ptImgPatch: null, fgiSrvMode: () => '', mobOn: () => !!o.phone,
         PTG: { mdb: MASTER }, mdbOf: sku => MASTER.find(m => m.sku === String(sku).trim().toUpperCase()) });
       S.run('const fgiMaster = sku => mdbOf(sku) || {};' + cut(appFile('inventory/finished-goods.js'), 'const FGI_NUM_COLS', 'function fgiRenderStock(')
         + whole('inventory/finished-goods.js', 'fgiRenderStock') + whole('inventory/finished-goods.js', 'fgiCard'));
