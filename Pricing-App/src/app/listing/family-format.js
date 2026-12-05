@@ -42,8 +42,12 @@ const fyBl = bl => (Array.isArray(bl) ? bl : []).map(x => String(x == null ? '' 
 const fyHlOf = m => (Array.isArray(m && m.hl) ? m.hl.join(' ') : String((m && m.hl) || '')).trim();
 
 /* ----- 1. A BULLET'S HEADING: "SIZE:", "Size –", "📏 SIZE |", "Hand block printed:" — its exact text, style and the sentence after it ----- */
-// [symbols / emoji] WORDS [: | – — -] body — at most 5 words, a dash only as " – " / "—"
-const FY_HEAD_RE = /^([^\p{L}\p{N}]*?)(\p{L}[\p{L}\p{N}&'’/+.]*(?: [\p{L}\p{N}&'’/+.]+){0,4}?)(\s*[:|]\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u;
+// [symbols / emoji] WORDS [: | – — -] body — a dash only as " – " / "—" / "--"
+// (5 Dec 2026) up to 7 words ("Great Value Multipurpose Tote Bags Set :", "Ideal for Birthdays & Special Occasions –"), a hyphen inside a word
+// ("Spacious & Multi-Purpose Tote Bag –"), a number first ("100% Cotton Canvas:"), "--" ("CONVENIENT AND PORTABLE--"); 6–7 words only
+// when written as a heading (Title Case / CAPS)
+const FY_HEAD_RE = /^([^\p{L}\p{N}]*?)((?:\p{N}+(?:\.\p{N}+)?%?\s+)?\p{L}[\p{L}\p{N}&'’/+.-]*(?: [\p{L}\p{N}&'’/+.-]+){0,6}?)(\s*[:|]\s*|\s*-{2,}\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u;
+const FY_HEAD_SMALL = /^(?:for|and|&|of|the|a|an|with|in|to|or|on|at|by)$/i;
 /** → { raw (the heading as written: "SIZE:"), word ("SIZE"), key ("size"), style: CAPS | Title | text, body } or null (no heading). */
 function fyHead(b) {
   const s = String(b == null ? '' : b).replace(/^\s+/, '');
@@ -51,6 +55,8 @@ function fyHead(b) {
   if (!m) return null;
   const word = m[2], body = s.slice(m[0].length);
   if (body.length < 3) return null;
+  const ws = word.split(' ').filter(Boolean);
+  if (ws.length > 5 && !ws.every(w => FY_HEAD_SMALL.test(w) || /^[\p{Lu}\p{N}]/u.test(w))) return null;
   const caps = word === word.toUpperCase() && /\p{Lu}/u.test(word);
   return { raw: (m[1] + word + m[3]).replace(/\s+$/, ''), word, key: word.toLowerCase().replace(/\s+/g, ' '), style: caps ? 'CAPS' : /^\p{Lu}/u.test(word) ? 'Title' : 'text', body };
 }

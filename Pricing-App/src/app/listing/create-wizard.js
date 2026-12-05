@@ -183,7 +183,7 @@ function cwStep1Html() {
   const missHtml = miss ? `<div class="cw-need" data-cw-miss>Download <b>${cwEsc(miss.pt)}</b> from <b>${cwEsc(miss.brand)}</b>'s Seller Central (Catalog → Add Products via Upload) and upload it here — the saved one is ${cwEsc(miss.have.join(' / '))}'s, and Amazon takes a brand only from its own account's template.</div>` : '';
   return missHtml + `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
     + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`
-    + pend + found + loading + cards
+    + pend + found + loading + (tpl && typeof cpfViewHtml === 'function' ? cpfViewHtml() : '') + cards
     + (CL.mode === 'clone' ? '<div class="cw-help muted">Existing listing: once you pick the SKU in step 2, the saved template of its product type is chosen by itself.</div>' : '');
 }
 

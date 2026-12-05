@@ -302,7 +302,17 @@ async function ffParseTemplate(bytes, name) {
   Object.values(cf).forEach(l => l.sort((a, b) => a.p - b.p));
   const fnames = {};
   Object.keys(book.names).forEach(n => { if (/PTList\d|^CONDITION_LIST_\d+$/.test(n)) fnames[n] = book.names[n]; });
-  return { ok: true, sheet: sh.name, path: sh.path, attrRow: attrR, labelRow: labelR, dataStart, settings: !!set, cols, head, version: String(rowAt(1)[0] || '').slice(0, 160),
+  // (5 Dec 2026) Browse Data: the browse nodes Amazon offers this category — [{ node, path }] (category-profile.js suggests one)
+  const browse = [];
+  const bsh = book.sheets.find(s => /^browse\s*data$/i.test(s.name.trim()));
+  if (bsh) {
+    const br = sheetRows(bsh), h = br.find(r => r.cells.some(c => /browse\s*node|node\s*id/i.test(String(c))));
+    if (h) {
+      const ni = h.cells.findIndex(c => /browse\s*node|node\s*id/i.test(String(c))), pi = h.cells.findIndex(c => /path/i.test(String(c)));
+      br.filter(r => r.r > h.r).forEach(r => { const node = String(r.cells[ni] || '').trim(); if (node) browse.push({ node, path: pi >= 0 ? String(r.cells[pi] || '').trim() : '' }); });
+    }
+  }
+  return { ok: true, sheet: sh.name, path: sh.path, attrRow: attrR, labelRow: labelR, dataStart, settings: !!set, cols, head, version: String(rowAt(1)[0] || '').slice(0, 160), browse,
     rules: Object.keys(rules).length ? rules : null, clists, cf: Object.keys(cf).length && redDxf.size ? cf : null, fnames,
     pt: src[0] ? String(src[0]).toUpperCase() : '', ptFrom: src[1], nReq: cols.filter(c => c.req === 'required').length, nValid: cols.filter(c => c.valid).length,
     xlsm: !!files['xl/vbaProject.bin'] || /macroEnabled/.test(ffText(files['[Content_Types].xml'])) };
@@ -654,9 +664,58 @@ function ffAutoSku(prefix, c, size) {
   const code = ffLine((c && c.code) || '');
   if (c && c.colour && !code) return '';
   const rc = ffRoundCodeOf(size || '');
-  const sz = rc || ffNums(size).slice().sort((a, b) => a - b).map(v => String(v).replace(/\.0+$/, '').replace('.', '')).join('');
+  const sz = rc || ffSizeCode(size, ffPt());
   return [ffLine(prefix), code, sz].filter(Boolean).join('-').replace(/\s+/g, '');
 }
+/* (5 Dec 2026) THE SIZE IN A SKU, learned from our SKUs of the type (both brands, the listing cache): which numbers (all, or the two biggest
+ * of three — the depth never: 16.5x17.5x6.5 is a 16.5x17.5 bag), their order and how a decimal is written ("drop" 16.5 → 165, "whole" 16.5 →
+ * 16, "round" 16.5 → 17). A listing's size (its "(Pack of 2)" left out) and its SKU vote for the way that gives a code the SKU holds;
+ * none: the two biggest, smaller first, the dot dropped (16.5x17.5 → 165175; 60x90 → 6090 as before). */
+const FF_SIZE_RULE_DEF = { sel: 'two', ord: 'asc', dec: 'drop' };
+const FF_SIZE_RULE_MEMO = new Map();
+const ffSizeNums = z => ffNums(String(z || '').replace(/\((?:pack|set)[^)]*\)|\b(?:pack|set)\s+of\s+\d+/gi, ' '));
+function ffSizeCodeBy(nums, r) {
+  let n = nums.slice();
+  if (r.sel === 'two' && n.length > 2) n = n.slice().sort((a, b) => b - a).slice(0, 2);
+  n.sort((a, b) => (r.ord === 'desc' ? b - a : a - b));
+  const one = v => (Number.isInteger(v) ? String(v) : r.dec === 'whole' ? String(Math.floor(v)) : r.dec === 'round' ? String(Math.round(v)) : String(v).replace(/\.0+$/, '').replace('.', ''));
+  return n.map(one).join('');
+}
+/** The way our SKUs of a product type write a size → { sel, ord, dec, n (listings that agree), of (listings with a size code) }. */
+function ffSizeRule(pt) {
+  const P = String(pt || '').toUpperCase(), k = P + '|' + (typeof lmVersion === 'function' ? lmVersion() : 0);
+  if (FF_SIZE_RULE_MEMO.has(k)) return FF_SIZE_RULE_MEMO.get(k);
+  const votes = new Map();
+  let of = 0;
+  try {
+    if (typeof LM !== 'undefined' && LM.list && typeof lmGet === 'function') ['SP', 'CPC'].forEach(acct => {
+      const list = LM.list[acct];
+      if (!list || !list.forEach) return;
+      list.forEach((raw, sku) => {
+        const m = lmGet(sku, acct);
+        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P) return;
+        const nums = ffSizeNums(ffValOf(m.va && m.va.size));
+        if (nums.length < 2) return;
+        const has = code => code && new RegExp(`(^|\\D)${code}(\\D|$)`).test(String(sku));
+        const ways = [];
+        ['two', 'all'].forEach(sel => ['asc', 'desc'].forEach(ord => ['drop', 'whole', 'round'].forEach(dec => { const r = { sel, ord, dec }; if (has(ffSizeCodeBy(nums, r))) ways.push(r); })));
+        if (!ways.length) return;
+        of++;
+        // each way that fits votes; a decimal size says how its dot is written, a three-number size which numbers count
+        ways.forEach(r => { const key = `${r.sel}|${r.ord}|${r.dec}`; votes.set(key, (votes.get(key) || 0) + 1 + (nums.some(v => !Number.isInteger(v)) ? 1 : 0) + (nums.length > 2 ? 1 : 0)); });
+      });
+    });
+  } catch (e) { /* the default */ }
+  const pref = k2 => { const [sel, ord, dec] = k2.split('|'); return (sel === FF_SIZE_RULE_DEF.sel) + (ord === FF_SIZE_RULE_DEF.ord) + (dec === FF_SIZE_RULE_DEF.dec); };
+  const top = [...votes.entries()].sort((a, z) => z[1] - a[1] || pref(z[0]) - pref(a[0]))[0];
+  const res = top ? Object.assign(Object.fromEntries(['sel', 'ord', 'dec'].map((x, i) => [x, top[0].split('|')[i]])), { n: top[1], of }) : Object.assign({}, FF_SIZE_RULE_DEF, { n: 0, of: 0 });
+  FF_SIZE_RULE_MEMO.set(k, res);
+  if (FF_SIZE_RULE_MEMO.size > 40) FF_SIZE_RULE_MEMO.delete(FF_SIZE_RULE_MEMO.keys().next().value);
+  return res;
+}
+const ffValOf = v => { const x = Array.isArray(v) ? v[0] : v; return String(x && typeof x === 'object' ? x.value : x == null ? '' : x); };
+/** A typed size's code in a SKU, the way our SKUs of the type write it (ffSizeRule). */
+const ffSizeCode = (size, pt) => ffSizeCodeBy(ffSizeNums(size), ffSizeRule(pt));
 /* (2 Dec 2026, the team) CHILD SKUs AS TYPED — one per line, line N = the Nth child row (colours × sizes, the table's order); a blank line
  * keeps its place (that row has no SKU yet). A line pasted from a spreadsheet with more cells: its first cell. Nothing else is changed. */
 const ffSkuLines = text => String(text || '').replace(/\r/g, '').split('\n').map(l => ffLine(l.split('\t').map(x => x.trim()).find(Boolean) || '')).reduce((a, l, i, all) => (i === all.length - 1 && !l ? a : a.concat([l])), []);
@@ -810,6 +869,8 @@ function ffContent(row) {
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
+    // (5 Dec 2026) every product type: a row's title under 60 → 60–75 in our format with true words (listing-copy.js cpyTitleRowLong)
+    if (!row.parent && typeof cpyTitleRowLong === 'function') { const t2 = cpyTitleRowLong(base.title, row); if (t2 && t2 !== base.title) base = Object.assign({}, base, { title: t2, fixed: [...new Set((base.fixed || []).concat([`made longer: ${String(base.title).length} → ${t2.length} characters`]))] }); }
     // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
     if (!row.parent && row.shape && ffTextile() && typeof cpyKwShape === 'function') { try { base = Object.assign({}, base, { kw: cpyKwShape(base.kw, row.shape, base.title) }); } catch (e) { /* as it is */ } }
     FF.cmemo.set(k, base);
@@ -984,7 +1045,8 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'desc') v = row.parent && !ffParentFills(tpl, col, cc) ? '' : t.desc;
     else if (cc.k === 'kw') v = row.parent ? '' : t.kw;
     else if (cc.k === 'hl') v = row.parent ? '' : t.hl;
-    else if (cc.k === 'itk') v = ffPick(col, [(CL.fields || {}).item_type_keyword || plain.item_type_keyword || '']);
+    // (5 Dec 2026) none chosen / copied: the category profile's (our listings' most used browse node, or the one the team confirmed)
+    else if (cc.k === 'itk') v = ffPick(col, [(CL.fields || {}).item_type_keyword || plain.item_type_keyword || '']) || (typeof cpfFill === 'function' ? cpfFill(col) : '');
     else if (cc.k === 'img') v = '';                                   // pictures: never invented (stock-import.js writes Amazon's own back)
     // a new listing is a full create / update: "Update" (older templates), "Create or Replace (Full Update)" (newer ones) — the template's own words
     else if (cc.k === 'action') v = col.valid ? (col.valid.find(x => /^(update|full[_ ]?update)$/i.test(x)) || col.valid.find(x => /full update|create or replace/i.test(x)) || ffPick(col, ['Update', 'full_update', 'update'])) : '';
@@ -1501,14 +1563,17 @@ function ffBasicOf(col) {
 function ffOtherVal(col, cc, plain) {
   const basic = ffBasicOf(col);
   if (basic) return basic;
-  if (ffCareCol(col)) return '';                                            // Care Instructions: by hand only (2 Dec 2026)
-  if (ffPatternCol(col)) return '';                                         // Pattern: asked, with a suggestion from our words (3 Dec 2026)
+  // (5 Dec 2026) the category profile (category-profile.js): our listings' most common value — Care Instructions only when our listings
+  // state it, Pattern only when most of them agree (never the copied SKU's own design — the "Ghost" rule stays)
+  const prof = typeof cpfFill === 'function' ? cpfFill(col) : '';
+  if (ffCareCol(col)) return prof;                                          // Care Instructions: by hand only (2 Dec 2026) — or our listings'
+  if (ffPatternCol(col)) return prof;                                       // Pattern: asked, with a suggestion from our words (3 Dec 2026)
   const multi = ffMultiOf(col);                                             // Special Features / Occasion: ours, every value apart
   if (multi) return multi.v;
   const own = (cc.first || 1) > 1 ? '' : plain[cc.base];
   const ownV = own ? ffPick(col, [own]) : '';
   if (ownV && (!col.valid || col.valid.includes(ownV))) return ownV;        // our SKU's value, as the template writes it
-  return ffDefaultOf(col) || ownV || '';                                     // else our default; else ours as it is (Check rows says so)
+  return ffDefaultOf(col) || prof || ownV || '';                             // else our default; else our listings'; else ours as it is
 }
 /** The closest allowed value (never put in by itself — offered): same letters, then a value that starts with / holds it, then 1–2 letters off. */
 function ffClosest(list, v) {
@@ -1537,6 +1602,8 @@ function ffSrcOf(row, col, cc, v) {
   if (/^(price|qty|channel|upc)$/.test(cc.k)) return 'step 3';
   if (ffBasicOf(col)) return 'step 2';
   if (ffDefaultOf(col) === v) return 'our default';
+  const pf = typeof cpfFor === 'function' ? cpfFor(col) : null;             // (5 Dec 2026) the category profile
+  if (pf && pf.v === v) return pf.src;
   return 'our SKU (Amazon)';
 }
 // A one-click value Sellora may offer for a missing column (never put in by itself): fulfilment as most of our listings
@@ -1593,7 +1660,8 @@ function ffFillCols(tpl, rows) {
       const asked = !care && (reds.has(c.i) || ffAskRed(tpl, c.i, vals));
       // (2 Dec 2026) Special Features / Occasion: every value column, each its own control; Care Instructions (#1): always there, empty, never red
       const ours = !r.parent && (ffMultiOf(c) || (care && (ffConcept(c.name).first || 1) === 1));
-      if (!asked && !ours && !ffDefaultOf(c) && !(ffSmartAll(c) && !r.parent) && !(ffBySize(c) && !r.parent)) return;   // package / weight: always, per size
+      const prof = !r.parent && typeof cpfFill === 'function' && !!cpfFill(c);                       // (5 Dec 2026) filled from the category profile
+      if (!asked && !ours && !prof && !ffDefaultOf(c) && !(ffSmartAll(c) && !r.parent) && !(ffBySize(c) && !r.parent)) return;   // package / weight: always, per size
       const e = out.get(c.i) || { col: c, bySize: ffBySize(c), vals: new Set(), empty: 0, sizes: {}, per: new Map() };
       e.vals.add(cells[j]);
       // (3 Dec 2026) each child's value by its size — shown as "120 / 60 / 60" where the rows differ
@@ -1712,7 +1780,10 @@ function ffFillAllHtml(tpl, rows, F) {
     const c = e.col, sug = e.suggest ? ` <button type="button" class="ghost im-b ff-fa-sug" data-ff="usev" data-ff-c="${ffEsc(c.name)}" data-ff-v="${ffEsc(e.suggest)}" title="A suggestion from our own words — check it">Use “${ffEsc(e.suggest)}”?</button>` : '';
     const care = ffCareCol(c), pkgW = ffIsPkgW(e);
     const odd = !auto && ffFaOdd(e) ? ` <small class="err" data-ff-odd>not in Amazon's list — choose one</small>` : '';
-    const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(ffFillLabel(c))}${care ? ' <small class="muted">by hand</small>' : c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}${odd}</span>`;
+    // (5 Dec 2026) where an automatic value comes from: "from 12 of 21 Ridhi tote bag listings", "our standard", "template default"
+    const pf = auto && typeof cpfFor === 'function' && !(s.fills[c.name] != null && s.fills[c.name] !== '') ? cpfFor(c) : null;
+    const src = pf && [...e.vals].includes(pf.v) ? pf.src : auto && ffDefaultOf(c) && [...e.vals].includes(ffDefaultOf(c)) ? (c.valid && c.valid.length === 1 ? 'template default' : 'our standard') : '';
+    const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(ffFillLabel(c))}${care && !pf ? ' <small class="muted">by hand</small>' : c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}${odd}${src ? ` <small class="muted ff-fa-src" data-ff-src>${ffEsc(src)}</small>` : ''}</span>`;
     if (e.bySize) return `<div class="ff-fa-i ff-fa-size${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}<span class="ff-fa-sz">${Object.entries(e.sizes).map(([z, x]) => `<label><small>${dot(x.red)}${ffEsc(x.label)}</small><input data-ff-fz="${ffEsc(c.name + '|' + z)}" value="${ffEsc((s.bySize[c.name] || {})[z] || x.v || '')}" placeholder="${pkgW ? 'type the Item Weight' : 'fill this'}"${!pkgW && !(s.bySize[c.name] || {})[z] && x.v && x.v === ffSizeMemOf(c.name, z) ? ' title="Remembered from last time for this size" data-ff-mem' : ''}></label>`).join('')}</span><small class="muted">${pkgW ? 'the same as the Item Weight of the size (number and unit) — type one here only if the package weighs more' : 'one value per size — every colour of it; remembered for this size next time'}</small></div>`;
     const mixed = [...e.vals].filter(v => v !== '').length > 1;
     const per = mixed ? ffFaPer(e) : null;
@@ -1829,6 +1900,8 @@ function ffCheck() {
     if (!r.parent && !r.asin && tpl && tpl.cols.some(cl => ffConcept(cl.name).k === 'img' && ffConcept(cl.name).n === 0)) W(r, 'Image', 'Main image needed — add it in the Image Manager once the listing exists (Amazon hides a listing without one)');
     if (r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title')) return;          // Amazon's title is kept: not ours to judge here
     if ((c.title || '').length > FF_TITLE_MAX) E(r, 'Title', `${c.title.length} characters — Amazon's limit is ${FF_TITLE_MAX}`);
+    // (5 Dec 2026) a title that stays under 60 after our true words were added (listing-copy.js cpyTitleRowLong): said, not blocking
+    else if (!r.parent && c.title && c.title.length < 60) W(r, 'Title', `${c.title.length} characters — under 60: no more true words of ours to add (material, print, pattern, our ${String(CL.pt || '').toLowerCase().replace(/_/g, ' ')} title words) — add one by hand`);
     // (4 Dec 2026) the title's shape word is the one its own size says; one shape word; never another row's size (listing-copy.js)
     if (!r.parent && ffTextile() && c.title && typeof cpyTitleShapeProblems === 'function') cpyTitleShapeProblems(c.title, r.size, { shape: ffRowOval(r) }).forEach(m => E(r, 'Title', `Shape: ${m}`));
     // (4 Dec 2026) Item Highlights never repeat a word of the title (typed by hand, or kept from an old text)

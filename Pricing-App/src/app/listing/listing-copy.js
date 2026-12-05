@@ -650,12 +650,69 @@ function cpyTitleLong(t, f, o) {
     () => before(printAt, f.kind ? cpyCap(f.kind) : ''),
     () => before(f.kind && has(f.kind) ? cpyCap(f.kind) : printAt, f.design),
   ];
+  // (5 Dec 2026) every product type: then the words our titles of the brand + type use ("Reusable", "Shoulder", "Grocery" for a tote bag;
+  // "Zipper" when the copied / family title says it, or most of ours do) — before the product word, while the title is under 60
+  if (f.pt) cpyTitleWordsOf(f.brand || cpyHsBrand(), f.pt, { src: o.src, f }).forEach(w => tries.push(() => before(f.prod, w.w)));
   for (const t1 of tries) {
     if (title.length >= min) break;
     const x = t1();
     if (x && x.length <= max) title = x;
   }
   return title;
+}
+/* (5 Dec 2026) A CATEGORY'S TITLE WORDS — the words our titles of a brand + product type use (25 %+ of them, 2+ listings) that describe the
+ * type: "Reusable", "Shoulder", "Grocery" for a tote bag. Never a colour, a size or number, a shape, a season, a brand, the product word, a
+ * print word, a material or pattern we were not given, an audience ("Women"), a gift word; a feature (zipper, pockets, lined, quilted …) only
+ * when the copied / family title says it or most of ours (50 %+) do. → [{ w (as most write it), n, of }] most used first. */
+const CPY_TW_CLAIM = /^(?:zip|zipper|zippered|pockets?|lined|lining|waterproof|insulated|magnetic|padded|quilted|embroider(?:ed|y)|scallops?|leather|drawstring|foldable|adjustable|large|small|xl|mini|big|oversized|heavy|thick|durable|ruffled?|ruffles|sham|shams|tassels?|fringe|lace|pom|poms|pompom|fringed|tufted)$/i;
+const CPY_TW_NOT = /^(?:women|womens|men|mens|kids|girls|boys|her|him|ladies|teens?|baby|unisex|adults?|gifts?|gifting|present|set|sets|pack|packs|pcs|piece|pieces|inch|inches|in|cm|hand|block|print|printed|prints|handmade|made|india|indian|new|best|premium|quality|perfect|ideal|great|cute|beautiful|pretty|lovely|decorative|decor|home|style|design|designs|collection|front|back|side|top|bottom|outer|inner)$/i;
+function cpyTitleWordsOf(brand, pt, o) {
+  o = o || {};
+  const P = String(pt || '').toUpperCase(), acct = cpyHsAcct(brand), f = o.f || {};
+  const k = ['tw', brand, P, typeof lmVersion === 'function' ? lmVersion() : 0].join('|');
+  let base = CPY_HS.memo.get(k);
+  if (!base) {
+    const cnt = new Map(), colours = new Set();
+    let n = 0;
+    try {
+      const list = typeof LM !== 'undefined' && LM.list && LM.list[acct];
+      if (P && list && typeof lmGet === 'function') list.forEach((raw, sku) => {
+        const m = lmGet(sku, acct);
+        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || !m.t || !cpyHsOfBrand(m, brand, acct)) return;
+        n++;
+        cpyWordList(cpyVal((m.va || {}).color)).forEach(w => colours.add(cpyStem(w)));
+        new Set(cpyWordList(m.t).filter(w => /^\p{L}{3,}$/u.test(w)).map(w => cpyStem(w))).forEach(s => { const e = cnt.get(s) || { n: 0, forms: new Map() }; e.n++; cnt.set(s, e); });
+        cpyWordList(m.t).forEach(w => { const e = cnt.get(cpyStem(w)); if (e) e.forms.set(w, (e.forms.get(w) || 0) + 1); });
+      });
+    } catch (e) { /* nothing learned */ }
+    base = { n, list: [...cnt.entries()].map(([s, e]) => ({ s, n: e.n, w: [...e.forms.entries()].sort((a, z) => z[1] - a[1])[0][0] })).filter(x => !colours.has(x.s)).sort((a, z) => z.n - a.n) };
+    CPY_HS.memo.set(k, base);
+  }
+  if (!base.n) return [];
+  const prodS = new Set(cpyWordList(f.prod || cpyVocName(P)).map(cpyStem).concat(cpyWordList(cpyVocName(P)).map(cpyStem))), names = cpyVocStats().names;
+  const mats = typeof KW_MATERIALS !== 'undefined' ? KW_MATERIALS : ['cotton', 'linen', 'polyester', 'canvas', 'jute', 'silk', 'velvet', 'wool'];
+  const pats = typeof KW_PATTERNS !== 'undefined' ? KW_PATTERNS : ['floral', 'paisley', 'striped', 'plaid', 'geometric', 'solid'];
+  const mine = [f.mat, f.design, f.kind, f.print, f.colour].join(' ').toLowerCase(), src = String(o.src || '');
+  return base.list.filter(x => {
+    const lw = x.w.toLowerCase();
+    if (x.n < 2 || x.n / base.n < 0.25 || CPY_SMALL.has(lw) || CPY_TW_NOT.test(lw) || prodS.has(x.s) || names.has(cpyVKey(lw)) || CPY_VOC_SHAPES.includes(lw)) return false;
+    if (cpySeasonHits(x.w).length || CPY_OCC_YEAR.test(lw)) return false;
+    if ((mats.includes(lw) || pats.includes(lw)) && !cpyHas(mine, lw)) return false;
+    if (CPY_TW_CLAIM.test(lw) && !cpyHas(src, x.w) && x.n / base.n < 0.5) return false;
+    return true;
+  }).slice(0, 6).map(x => ({ w: cpyCap(x.w.toLowerCase()).replace(/^\p{L}/u, c => c.toUpperCase()), n: x.n, of: base.n }));
+}
+/** (5 Dec 2026) A row's title (any product type) under 60: made 60–75 the same way, with the row's own facts. */
+function cpyTitleRowLong(title, row) {
+  const t = cpyLine(title);
+  let lim = {};
+  try { lim = typeof ttLimits === 'function' ? ttLimits() || {} : {}; } catch (e) { lim = {}; }
+  const min = lim.min || 60, max = lim.max || 75;
+  if (!t || t.length >= min || !row) return t;
+  const cl = typeof CL !== 'undefined' && CL ? CL : {}, wb = cl.wb || {};
+  const f = cpyFacts({ pt: cl.pt, product: wb.product || (typeof cnProductOf === 'function' ? cnProductOf(cl.pt) : ''), colour: row.colour, size: row.size, material: wb.material || (cl.fields || {}).material || '',
+    design: wb.design, print: wb.print, brand: cl.brandName || cpyHsBrand(), textile: typeof cnTextile === 'function' ? cnTextile(cl.pt) : true });
+  try { return cpyTitleLong(t, f, { min, max, src: cl.srcTitle || '' }); } catch (e) { return t; }
 }
 
 /* ----- THE CHECKS (an AI answer passes them or is replaced by the rules) and THE SCORE ----- */
@@ -912,8 +969,8 @@ function cpyHsLearn(brand, pt) {
   const acct = cpyHsAcct(brand), P = String(pt || '').toUpperCase();
   const k = [brand, P, typeof lmVersion === 'function' ? lmVersion() : 0].join('|');
   if (CPY_HS.memo.has(k)) return CPY_HS.memo.get(k);
-  const res = { heads: [], n: 0, total: 0, skipped: 0, fmt: null };
-  const docs = [];
+  const res = { heads: [], pos: [], n: 0, total: 0, skipped: 0, fmt: null };
+  const docs = [], all = [];
   try {
     const list = typeof LM !== 'undefined' && LM.list && LM.list[acct];
     if (P && list && typeof lmGet === 'function' && (typeof lmOk !== 'function' || lmOk(acct))) {
@@ -926,14 +983,32 @@ function cpyHsLearn(brand, pt) {
         if (typeof fyWrongOf === 'function' && fyWrongOf({ title: m.t, bullets: bl, desc: m.d, kw: m.kw }, P).length) { res.skipped++; return; }
         res.total++;
         docs.push(cpyFmtOf(m, brand, P));                     // (4 Dec 2026, format) its count, lengths, description, title order
-        const heads = bl.map(b => (typeof fyHead === 'function' ? (fyHead(b) || { raw: '' }).raw : '')).filter(Boolean);
-        if (!heads.length) return;
+        // (5 Dec 2026) each heading at its own position (a bullet without one stays a gap — the rest never move up)
+        const heads = bl.map(b => (typeof fyHead === 'function' ? (fyHead(b) || { raw: '' }).raw : ''));
+        if (!heads.some(Boolean)) return;
+        all.push({ heads, at: Number(m.upd || m.cr || m.readAt || 0) || 0 });
         const sig = heads.join('\u0001'), g = groups.get(sig) || { heads, n: 0 };
         g.n++;
         groups.set(sig, g);
       });
-      const best = [...groups.values()].sort((a, z) => z.n - a.n || z.heads.length - a.heads.length)[0];
-      if (best) Object.assign(res, { heads: best.heads.slice(), n: best.n });
+      // the majority vote (the most listings writing exactly these headings); a gap where our listings DO have a heading at that position →
+      // the most used heading there (plurality), a tie → the most recent listing's
+      const best = [...groups.values()].sort((a, z) => z.n - a.n || z.heads.filter(Boolean).length - a.heads.filter(Boolean).length || z.heads.length - a.heads.length)[0];
+      if (best) {
+        const pos = best.heads.map((h, i) => {
+          const cnt = new Map();
+          let M = 0;
+          all.forEach(r => { if (i >= r.heads.length) return; M++; const x = r.heads[i]; if (!x) return; const e = cnt.get(x) || { n: 0, at: 0 }; e.n++; e.at = Math.max(e.at, r.at); cnt.set(x, e); });
+          const top = [...cnt.entries()].sort((a, z) => z[1].n - a[1].n || z[1].at - a[1].at)[0];
+          const head = h || (top ? top[0] : '');
+          return { head, n: head && cnt.get(head) ? cnt.get(head).n : 0, of: M, filled: !h && !!head };
+        });
+        while (pos.length && !pos[pos.length - 1].head) pos.pop();
+        Object.assign(res, { heads: pos.map(p => p.head), pos, n: best.n });
+      }
+      // every position's headings and how many of our listings use each (the style card: "used by N of M")
+      const maxN = all.reduce((a, r) => Math.max(a, r.heads.length), 0);
+      res.byPos = Array.from({ length: maxN }, (x, i) => { const cnt = new Map(); let M = 0; all.forEach(r => { if (i >= r.heads.length) return; M++; if (r.heads[i]) cnt.set(r.heads[i], (cnt.get(r.heads[i]) || 0) + 1); }); return { cnt, M }; });
       res.fmt = cpyFmtAgg(docs);
     }
   } catch (e) { /* nothing learned */ }
@@ -1037,7 +1112,9 @@ function cpyHsCardHtml() {
     : `${hs.brand} has no ${cat} listing yet — the first one created becomes the style`;
   const full = fm.heads ? fm.heads : fm.noHeads ? [] : Object.values(CPY_HOUSE_HEADS).slice(0, fm.count).map(w => `${w} -`);
   const own = fm.heads && (isRef || fm.from !== 'default') ? Math.min(fm.own, full.length) : 0;
-  const list = full.length ? `<ol class="cpy-hs-list" data-cpy-hs-list>${full.map((h, i) => `<li><b>${cpyEsc(h || '(no heading)')}</b>${i >= own && (isRef || fm.from !== 'default') ? ' <small class="muted">added — ours, in the same style</small>' : ''}</li>`).join('')}</ol>`
+  // (5 Dec 2026) each position: its heading and how many of our listings use it there ("used by 9 of 21")
+  const usedAt = (h, i) => { const u = !isRef && fm.L && fm.L.byPos && fm.L.byPos[i]; return u && h && u.M ? ` <small class="muted" data-cpy-hs-used>used by ${u.cnt.get(h) || 0} of ${u.M}</small>` : isRef && h ? ' <small class="muted" data-cpy-hs-used>the reference\'s own</small>' : ''; };
+  const list = full.length ? `<ol class="cpy-hs-list" data-cpy-hs-list>${full.map((h, i) => `<li><b>${cpyEsc(h || '(no heading)')}</b>${usedAt(h, i)}${i >= own && (isRef || fm.from !== 'default') ? ' <small class="muted">added — ours, in the same style</small>' : ''}</li>`).join('')}</ol>`
     : `<div class="muted" data-cpy-hs-list>${fm.count} bullets without headings, as our ${cat}s are written</div>`;
   const edit = CPY_HS.edit || hs.heads.concat(['', '', '', '', '', '', '']).slice(0, Math.max(7, hs.heads.length));
   const editor = `<details class="fy-cmpbox" data-cpy-hs-edit${CPY_HS.edit ? ' open' : ''}><summary>Change the team's heading style</summary>`
