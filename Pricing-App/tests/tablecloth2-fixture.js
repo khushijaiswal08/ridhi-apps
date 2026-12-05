@@ -18,7 +18,7 @@ const SETTINGS = [SETTINGS1, 'settings2=' + Buffer.from(JSON.stringify({ version
 
 /** o: { pt (another product type — the same columns and rules, as Amazon's templates share them), brands (the account's brand list),
  *  valid ({ field code: [allowed values] } — a list of its own, e.g. TOTE_BAG's Size words), addCols ([[group, label, code, example,
- *  Required?]] — columns another type's template has, e.g. TOTE_BAG's item_length_width_height) } */
+ *  Required?]] — columns another type's template has, e.g. TOTE_BAG's item_length_width_height), browse ([[node, path]] — its Browse Data) } */
 function tablecloth2(o) {
   o = o || {};
   const pt = o.pt || T2.ptB1;
@@ -45,7 +45,7 @@ function tablecloth2(o) {
     'Data Definitions': simple([['How to complete your inventory template'], ['Group Name', 'Field Name', 'Local Label Name', 'Accepted Values', 'Example', 'Required?']].concat(dd.slice(1).map(r => [r[0], r[1], r[2], '', '', r[3]]))),
     // what Excel shows red: each column's conditional-formatting rules, in their priority, style 0 (red border) or 1 (grey) — as the real file
     Template: sheet(tplRows, Object.entries(T2.cf || {}).map(([code, rules]) => { const c = col(codes.indexOf(code)); return `<conditionalFormatting sqref="${c}7:${c}1048576">${rules.map(([p, fm, red, stop]) => `<cfRule type="expression" dxfId="${red ? 0 : 1}" priority="${p}"${stop ? ' stopIfTrue="1"' : ''}><formula>${xesc(ptIn(fm))}</formula></cfRule>`).join('')}</conditionalFormatting>`; }).join('')
-      + `<dataValidations count="${dv.length}">${dv.join('')}</dataValidations>`),'Browse Data': simple([['Browse Node', 'Browse Path'], ['tablecloths', 'Home & Kitchen > Kitchen & Dining > Kitchen & Table Linens > Tablecloths']]),
+      + `<dataValidations count="${dv.length}">${dv.join('')}</dataValidations>`),'Browse Data': simple([['Browse Node', 'Browse Path']].concat(o.browse || [['tablecloths', 'Home & Kitchen > Kitchen & Dining > Kitchen & Table Linens > Tablecloths']])),
     // the Conditions List as Amazon wrote it (the values the rules count in), at its own row numbers
     'Conditions List': sheet(T2.conditions.map(([r, cells]) => rowXml(r, cells)).join('')), 'Valid Values': simple([['Listing Identity']]), 'Dropdown Lists': simple(dl), AttributePTDMAP: simple([['', pt]]),
   };

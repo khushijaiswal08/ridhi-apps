@@ -57,10 +57,10 @@ function cpfListings(brand, pt) {
   const live = x => (/BUYABLE/.test(String(x.m.as || '')) ? 1 : 0);
   return out.sort((a, z) => live(z) - live(a) || (Number(z.m.upd || z.m.cr || z.m.readAt) || 0) - (Number(a.m.upd || a.m.cr || a.m.readAt) || 0));
 }
-// counts → the most common value: { v, n, of }
-function cpfTop(cnt, of) {
+// counts → the most common value: { v, n (listings giving it), of (listings that state the attribute at all), tot (listings looked at) }
+function cpfTop(cnt, tot) {
   const top = [...cnt.entries()].sort((a, z) => z[1] - a[1])[0];
-  return top ? { v: top[0], n: top[1], of } : null;
+  return top ? { v: top[0], n: top[1], of: [...cnt.values()].reduce((a, b) => a + b, 0), tot } : null;
 }
 /** The profile of a brand + type: { key, brand, pt, n (cache listings), read (read from Amazon), at, fields: { bare: { v, n, of, from } } }.
  *  from: cache (the listing cache) | amazon (our listings read from Amazon) | team (set for the team — the browse node asked once). */
@@ -165,7 +165,7 @@ function cpfFor(col, P) {
   if (/^(?:number_of_items|unit_count|item_package_quantity)#1\.value$/.test(bare) && cpfPack()) f = { v: String(cpfPack()), n: 1, of: 1, from: 'step2' };
   if (!f || !f.v) return null;
   if (f.from !== 'team' && f.from !== 'step2') {
-    if (f.of > 1 && f.n < 2) return null;                                              // one listing of several: not "the most common"
+    if ((f.tot || f.of) > 1 && f.n < 2) return null;                                   // one listing of several: not "the most common"
     if (/^(?:pattern|style|theme)$/.test(base) && f.n / f.of < 0.5) return null;      // a design word: only when most of ours say it
     if (typeof cpySeasonHits === 'function' && cpySeasonHits(f.v).some(h => h.state !== 'in')) return null;   // never an out-of-season name
   }

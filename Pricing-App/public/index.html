@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ================================================================================================
-     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 111 files of src/ joined into one page.
+     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the 112 files of src/ joined into one page.
      The real, grouped source: Pricing-App/src/   (map and workflow: src/README.md)
        src/index.html   page markup        src/styles.css   stylesheet        src/app/ORDER   join order
        src/app/<group>/ the code, by group: core, research, sales, inventory, reimb, listing, ads
@@ -47862,7 +47862,7 @@ function clFix(field, text, c, F) {
       // (3 Dec 2026) never an under-60 title shown: made longer in our format with true words (listing-copy.js cpyTitleLong)
       const lim = typeof ttLimits === 'function' ? ttLimits(c && c.cfg) || {} : {}, min = lim.min || 60, max = lim.max || 75;
       if (s.text.length < min && typeof cpyTitleLong === 'function' && typeof cpyCtxClone === 'function') {
-        try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
+        try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max, src: CL.srcTitle || '' }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
       }
       // (4 Dec 2026) the shape word the new size says — also when the title is a family / model SKU's of another shape (listing-copy.js)
       if (typeof cpyTitleShape === 'function' && (typeof cnTextile !== 'function' || cnTextile(CL.pt))) { const sh = cpyTitleShape(s.text, (F && F.fmt) || CL.size); s.text = sh.text; s.fixed = s.fixed.concat(sh.fixed); }
@@ -49358,7 +49358,17 @@ async function ffParseTemplate(bytes, name) {
   Object.values(cf).forEach(l => l.sort((a, b) => a.p - b.p));
   const fnames = {};
   Object.keys(book.names).forEach(n => { if (/PTList\d|^CONDITION_LIST_\d+$/.test(n)) fnames[n] = book.names[n]; });
-  return { ok: true, sheet: sh.name, path: sh.path, attrRow: attrR, labelRow: labelR, dataStart, settings: !!set, cols, head, version: String(rowAt(1)[0] || '').slice(0, 160),
+  // (5 Dec 2026) Browse Data: the browse nodes Amazon offers this category — [{ node, path }] (category-profile.js suggests one)
+  const browse = [];
+  const bsh = book.sheets.find(s => /^browse\s*data$/i.test(s.name.trim()));
+  if (bsh) {
+    const br = sheetRows(bsh), h = br.find(r => r.cells.some(c => /browse\s*node|node\s*id/i.test(String(c))));
+    if (h) {
+      const ni = h.cells.findIndex(c => /browse\s*node|node\s*id/i.test(String(c))), pi = h.cells.findIndex(c => /path/i.test(String(c)));
+      br.filter(r => r.r > h.r).forEach(r => { const node = String(r.cells[ni] || '').trim(); if (node) browse.push({ node, path: pi >= 0 ? String(r.cells[pi] || '').trim() : '' }); });
+    }
+  }
+  return { ok: true, sheet: sh.name, path: sh.path, attrRow: attrR, labelRow: labelR, dataStart, settings: !!set, cols, head, version: String(rowAt(1)[0] || '').slice(0, 160), browse,
     rules: Object.keys(rules).length ? rules : null, clists, cf: Object.keys(cf).length && redDxf.size ? cf : null, fnames,
     pt: src[0] ? String(src[0]).toUpperCase() : '', ptFrom: src[1], nReq: cols.filter(c => c.req === 'required').length, nValid: cols.filter(c => c.valid).length,
     xlsm: !!files['xl/vbaProject.bin'] || /macroEnabled/.test(ffText(files['[Content_Types].xml'])) };
@@ -49710,9 +49720,58 @@ function ffAutoSku(prefix, c, size) {
   const code = ffLine((c && c.code) || '');
   if (c && c.colour && !code) return '';
   const rc = ffRoundCodeOf(size || '');
-  const sz = rc || ffNums(size).slice().sort((a, b) => a - b).map(v => String(v).replace(/\.0+$/, '').replace('.', '')).join('');
+  const sz = rc || ffSizeCode(size, ffPt());
   return [ffLine(prefix), code, sz].filter(Boolean).join('-').replace(/\s+/g, '');
 }
+/* (5 Dec 2026) THE SIZE IN A SKU, learned from our SKUs of the type (both brands, the listing cache): which numbers (all, or the two biggest
+ * of three — the depth never: 16.5x17.5x6.5 is a 16.5x17.5 bag), their order and how a decimal is written ("drop" 16.5 → 165, "whole" 16.5 →
+ * 16, "round" 16.5 → 17). A listing's size (its "(Pack of 2)" left out) and its SKU vote for the way that gives a code the SKU holds;
+ * none: the two biggest, smaller first, the dot dropped (16.5x17.5 → 165175; 60x90 → 6090 as before). */
+const FF_SIZE_RULE_DEF = { sel: 'two', ord: 'asc', dec: 'drop' };
+const FF_SIZE_RULE_MEMO = new Map();
+const ffSizeNums = z => ffNums(String(z || '').replace(/\((?:pack|set)[^)]*\)|\b(?:pack|set)\s+of\s+\d+/gi, ' '));
+function ffSizeCodeBy(nums, r) {
+  let n = nums.slice();
+  if (r.sel === 'two' && n.length > 2) n = n.slice().sort((a, b) => b - a).slice(0, 2);
+  n.sort((a, b) => (r.ord === 'desc' ? b - a : a - b));
+  const one = v => (Number.isInteger(v) ? String(v) : r.dec === 'whole' ? String(Math.floor(v)) : r.dec === 'round' ? String(Math.round(v)) : String(v).replace(/\.0+$/, '').replace('.', ''));
+  return n.map(one).join('');
+}
+/** The way our SKUs of a product type write a size → { sel, ord, dec, n (listings that agree), of (listings with a size code) }. */
+function ffSizeRule(pt) {
+  const P = String(pt || '').toUpperCase(), k = P + '|' + (typeof lmVersion === 'function' ? lmVersion() : 0);
+  if (FF_SIZE_RULE_MEMO.has(k)) return FF_SIZE_RULE_MEMO.get(k);
+  const votes = new Map();
+  let of = 0;
+  try {
+    if (typeof LM !== 'undefined' && LM.list && typeof lmGet === 'function') ['SP', 'CPC'].forEach(acct => {
+      const list = LM.list[acct];
+      if (!list || !list.forEach) return;
+      list.forEach((raw, sku) => {
+        const m = lmGet(sku, acct);
+        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P) return;
+        const nums = ffSizeNums(ffValOf(m.va && m.va.size));
+        if (nums.length < 2) return;
+        const has = code => code && new RegExp(`(^|\\D)${code}(\\D|$)`).test(String(sku));
+        const ways = [];
+        ['two', 'all'].forEach(sel => ['asc', 'desc'].forEach(ord => ['drop', 'whole', 'round'].forEach(dec => { const r = { sel, ord, dec }; if (has(ffSizeCodeBy(nums, r))) ways.push(r); })));
+        if (!ways.length) return;
+        of++;
+        // each way that fits votes; a decimal size says how its dot is written, a three-number size which numbers count
+        ways.forEach(r => { const key = `${r.sel}|${r.ord}|${r.dec}`; votes.set(key, (votes.get(key) || 0) + 1 + (nums.some(v => !Number.isInteger(v)) ? 1 : 0) + (nums.length > 2 ? 1 : 0)); });
+      });
+    });
+  } catch (e) { /* the default */ }
+  const pref = k2 => { const [sel, ord, dec] = k2.split('|'); return (sel === FF_SIZE_RULE_DEF.sel) + (ord === FF_SIZE_RULE_DEF.ord) + (dec === FF_SIZE_RULE_DEF.dec); };
+  const top = [...votes.entries()].sort((a, z) => z[1] - a[1] || pref(z[0]) - pref(a[0]))[0];
+  const res = top ? Object.assign(Object.fromEntries(['sel', 'ord', 'dec'].map((x, i) => [x, top[0].split('|')[i]])), { n: top[1], of }) : Object.assign({}, FF_SIZE_RULE_DEF, { n: 0, of: 0 });
+  FF_SIZE_RULE_MEMO.set(k, res);
+  if (FF_SIZE_RULE_MEMO.size > 40) FF_SIZE_RULE_MEMO.delete(FF_SIZE_RULE_MEMO.keys().next().value);
+  return res;
+}
+const ffValOf = v => { const x = Array.isArray(v) ? v[0] : v; return String(x && typeof x === 'object' ? x.value : x == null ? '' : x); };
+/** A typed size's code in a SKU, the way our SKUs of the type write it (ffSizeRule). */
+const ffSizeCode = (size, pt) => ffSizeCodeBy(ffSizeNums(size), ffSizeRule(pt));
 /* (2 Dec 2026, the team) CHILD SKUs AS TYPED — one per line, line N = the Nth child row (colours × sizes, the table's order); a blank line
  * keeps its place (that row has no SKU yet). A line pasted from a spreadsheet with more cells: its first cell. Nothing else is changed. */
 const ffSkuLines = text => String(text || '').replace(/\r/g, '').split('\n').map(l => ffLine(l.split('\t').map(x => x.trim()).find(Boolean) || '')).reduce((a, l, i, all) => (i === all.length - 1 && !l ? a : a.concat([l])), []);
@@ -49866,6 +49925,8 @@ function ffContent(row) {
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
+    // (5 Dec 2026) every product type: a row's title under 60 → 60–75 in our format with true words (listing-copy.js cpyTitleRowLong)
+    if (!row.parent && typeof cpyTitleRowLong === 'function') { const t2 = cpyTitleRowLong(base.title, row); if (t2 && t2 !== base.title) base = Object.assign({}, base, { title: t2, fixed: [...new Set((base.fixed || []).concat([`made longer: ${String(base.title).length} → ${t2.length} characters`]))] }); }
     // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
     if (!row.parent && row.shape && ffTextile() && typeof cpyKwShape === 'function') { try { base = Object.assign({}, base, { kw: cpyKwShape(base.kw, row.shape, base.title) }); } catch (e) { /* as it is */ } }
     FF.cmemo.set(k, base);
@@ -50040,7 +50101,8 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'desc') v = row.parent && !ffParentFills(tpl, col, cc) ? '' : t.desc;
     else if (cc.k === 'kw') v = row.parent ? '' : t.kw;
     else if (cc.k === 'hl') v = row.parent ? '' : t.hl;
-    else if (cc.k === 'itk') v = ffPick(col, [(CL.fields || {}).item_type_keyword || plain.item_type_keyword || '']);
+    // (5 Dec 2026) none chosen / copied: the category profile's (our listings' most used browse node, or the one the team confirmed)
+    else if (cc.k === 'itk') v = ffPick(col, [(CL.fields || {}).item_type_keyword || plain.item_type_keyword || '']) || (typeof cpfFill === 'function' ? cpfFill(col) : '');
     else if (cc.k === 'img') v = '';                                   // pictures: never invented (stock-import.js writes Amazon's own back)
     // a new listing is a full create / update: "Update" (older templates), "Create or Replace (Full Update)" (newer ones) — the template's own words
     else if (cc.k === 'action') v = col.valid ? (col.valid.find(x => /^(update|full[_ ]?update)$/i.test(x)) || col.valid.find(x => /full update|create or replace/i.test(x)) || ffPick(col, ['Update', 'full_update', 'update'])) : '';
@@ -50557,14 +50619,17 @@ function ffBasicOf(col) {
 function ffOtherVal(col, cc, plain) {
   const basic = ffBasicOf(col);
   if (basic) return basic;
-  if (ffCareCol(col)) return '';                                            // Care Instructions: by hand only (2 Dec 2026)
-  if (ffPatternCol(col)) return '';                                         // Pattern: asked, with a suggestion from our words (3 Dec 2026)
+  // (5 Dec 2026) the category profile (category-profile.js): our listings' most common value — Care Instructions only when our listings
+  // state it, Pattern only when most of them agree (never the copied SKU's own design — the "Ghost" rule stays)
+  const prof = typeof cpfFill === 'function' ? cpfFill(col) : '';
+  if (ffCareCol(col)) return prof;                                          // Care Instructions: by hand only (2 Dec 2026) — or our listings'
+  if (ffPatternCol(col)) return prof;                                       // Pattern: asked, with a suggestion from our words (3 Dec 2026)
   const multi = ffMultiOf(col);                                             // Special Features / Occasion: ours, every value apart
   if (multi) return multi.v;
   const own = (cc.first || 1) > 1 ? '' : plain[cc.base];
   const ownV = own ? ffPick(col, [own]) : '';
   if (ownV && (!col.valid || col.valid.includes(ownV))) return ownV;        // our SKU's value, as the template writes it
-  return ffDefaultOf(col) || ownV || '';                                     // else our default; else ours as it is (Check rows says so)
+  return ffDefaultOf(col) || prof || ownV || '';                             // else our default; else our listings'; else ours as it is
 }
 /** The closest allowed value (never put in by itself — offered): same letters, then a value that starts with / holds it, then 1–2 letters off. */
 function ffClosest(list, v) {
@@ -50593,6 +50658,8 @@ function ffSrcOf(row, col, cc, v) {
   if (/^(price|qty|channel|upc)$/.test(cc.k)) return 'step 3';
   if (ffBasicOf(col)) return 'step 2';
   if (ffDefaultOf(col) === v) return 'our default';
+  const pf = typeof cpfFor === 'function' ? cpfFor(col) : null;             // (5 Dec 2026) the category profile
+  if (pf && pf.v === v) return pf.src;
   return 'our SKU (Amazon)';
 }
 // A one-click value Sellora may offer for a missing column (never put in by itself): fulfilment as most of our listings
@@ -50649,7 +50716,8 @@ function ffFillCols(tpl, rows) {
       const asked = !care && (reds.has(c.i) || ffAskRed(tpl, c.i, vals));
       // (2 Dec 2026) Special Features / Occasion: every value column, each its own control; Care Instructions (#1): always there, empty, never red
       const ours = !r.parent && (ffMultiOf(c) || (care && (ffConcept(c.name).first || 1) === 1));
-      if (!asked && !ours && !ffDefaultOf(c) && !(ffSmartAll(c) && !r.parent) && !(ffBySize(c) && !r.parent)) return;   // package / weight: always, per size
+      const prof = !r.parent && typeof cpfFill === 'function' && !!cpfFill(c);                       // (5 Dec 2026) filled from the category profile
+      if (!asked && !ours && !prof && !ffDefaultOf(c) && !(ffSmartAll(c) && !r.parent) && !(ffBySize(c) && !r.parent)) return;   // package / weight: always, per size
       const e = out.get(c.i) || { col: c, bySize: ffBySize(c), vals: new Set(), empty: 0, sizes: {}, per: new Map() };
       e.vals.add(cells[j]);
       // (3 Dec 2026) each child's value by its size — shown as "120 / 60 / 60" where the rows differ
@@ -50768,7 +50836,10 @@ function ffFillAllHtml(tpl, rows, F) {
     const c = e.col, sug = e.suggest ? ` <button type="button" class="ghost im-b ff-fa-sug" data-ff="usev" data-ff-c="${ffEsc(c.name)}" data-ff-v="${ffEsc(e.suggest)}" title="A suggestion from our own words — check it">Use “${ffEsc(e.suggest)}”?</button>` : '';
     const care = ffCareCol(c), pkgW = ffIsPkgW(e);
     const odd = !auto && ffFaOdd(e) ? ` <small class="err" data-ff-odd>not in Amazon's list — choose one</small>` : '';
-    const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(ffFillLabel(c))}${care ? ' <small class="muted">by hand</small>' : c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}${odd}</span>`;
+    // (5 Dec 2026) where an automatic value comes from: "from 12 of 21 Ridhi tote bag listings", "our standard", "template default"
+    const pf = auto && typeof cpfFor === 'function' && !(s.fills[c.name] != null && s.fills[c.name] !== '') ? cpfFor(c) : null;
+    const src = pf && [...e.vals].includes(pf.v) ? pf.src : auto && ffDefaultOf(c) && [...e.vals].includes(ffDefaultOf(c)) ? (c.valid && c.valid.length === 1 ? 'template default' : 'our standard') : '';
+    const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(ffFillLabel(c))}${care && !pf ? ' <small class="muted">by hand</small>' : c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}${odd}${src ? ` <small class="muted ff-fa-src" data-ff-src>${ffEsc(src)}</small>` : ''}</span>`;
     if (e.bySize) return `<div class="ff-fa-i ff-fa-size${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}<span class="ff-fa-sz">${Object.entries(e.sizes).map(([z, x]) => `<label><small>${dot(x.red)}${ffEsc(x.label)}</small><input data-ff-fz="${ffEsc(c.name + '|' + z)}" value="${ffEsc((s.bySize[c.name] || {})[z] || x.v || '')}" placeholder="${pkgW ? 'type the Item Weight' : 'fill this'}"${!pkgW && !(s.bySize[c.name] || {})[z] && x.v && x.v === ffSizeMemOf(c.name, z) ? ' title="Remembered from last time for this size" data-ff-mem' : ''}></label>`).join('')}</span><small class="muted">${pkgW ? 'the same as the Item Weight of the size (number and unit) — type one here only if the package weighs more' : 'one value per size — every colour of it; remembered for this size next time'}</small></div>`;
     const mixed = [...e.vals].filter(v => v !== '').length > 1;
     const per = mixed ? ffFaPer(e) : null;
@@ -50885,6 +50956,8 @@ function ffCheck() {
     if (!r.parent && !r.asin && tpl && tpl.cols.some(cl => ffConcept(cl.name).k === 'img' && ffConcept(cl.name).n === 0)) W(r, 'Image', 'Main image needed — add it in the Image Manager once the listing exists (Amazon hides a listing without one)');
     if (r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title')) return;          // Amazon's title is kept: not ours to judge here
     if ((c.title || '').length > FF_TITLE_MAX) E(r, 'Title', `${c.title.length} characters — Amazon's limit is ${FF_TITLE_MAX}`);
+    // (5 Dec 2026) a title that stays under 60 after our true words were added (listing-copy.js cpyTitleRowLong): said, not blocking
+    else if (!r.parent && c.title && c.title.length < 60) W(r, 'Title', `${c.title.length} characters — under 60: no more true words of ours to add (material, print, pattern, our ${String(CL.pt || '').toLowerCase().replace(/_/g, ' ')} title words) — add one by hand`);
     // (4 Dec 2026) the title's shape word is the one its own size says; one shape word; never another row's size (listing-copy.js)
     if (!r.parent && ffTextile() && c.title && typeof cpyTitleShapeProblems === 'function') cpyTitleShapeProblems(c.title, r.size, { shape: ffRowOval(r) }).forEach(m => E(r, 'Title', `Shape: ${m}`));
     // (4 Dec 2026) Item Highlights never repeat a word of the title (typed by hand, or kept from an old text)
@@ -52046,8 +52119,12 @@ const fyBl = bl => (Array.isArray(bl) ? bl : []).map(x => String(x == null ? '' 
 const fyHlOf = m => (Array.isArray(m && m.hl) ? m.hl.join(' ') : String((m && m.hl) || '')).trim();
 
 /* ----- 1. A BULLET'S HEADING: "SIZE:", "Size –", "📏 SIZE |", "Hand block printed:" — its exact text, style and the sentence after it ----- */
-// [symbols / emoji] WORDS [: | – — -] body — at most 5 words, a dash only as " – " / "—"
-const FY_HEAD_RE = /^([^\p{L}\p{N}]*?)(\p{L}[\p{L}\p{N}&'’/+.]*(?: [\p{L}\p{N}&'’/+.]+){0,4}?)(\s*[:|]\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u;
+// [symbols / emoji] WORDS [: | – — -] body — a dash only as " – " / "—" / "--"
+// (5 Dec 2026) up to 7 words ("Great Value Multipurpose Tote Bags Set :", "Ideal for Birthdays & Special Occasions –"), a hyphen inside a word
+// ("Spacious & Multi-Purpose Tote Bag –"), a number first ("100% Cotton Canvas:"), "--" ("CONVENIENT AND PORTABLE--"); 6–7 words only
+// when written as a heading (Title Case / CAPS)
+const FY_HEAD_RE = /^([^\p{L}\p{N}]*?)((?:\p{N}+(?:\.\p{N}+)?%?\s+)?\p{L}[\p{L}\p{N}&'’/+.-]*(?: [\p{L}\p{N}&'’/+.-]+){0,6}?)(\s*[:|]\s*|\s*-{2,}\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u;
+const FY_HEAD_SMALL = /^(?:for|and|&|of|the|a|an|with|in|to|or|on|at|by)$/i;
 /** → { raw (the heading as written: "SIZE:"), word ("SIZE"), key ("size"), style: CAPS | Title | text, body } or null (no heading). */
 function fyHead(b) {
   const s = String(b == null ? '' : b).replace(/^\s+/, '');
@@ -52055,6 +52132,8 @@ function fyHead(b) {
   if (!m) return null;
   const word = m[2], body = s.slice(m[0].length);
   if (body.length < 3) return null;
+  const ws = word.split(' ').filter(Boolean);
+  if (ws.length > 5 && !ws.every(w => FY_HEAD_SMALL.test(w) || /^[\p{Lu}\p{N}]/u.test(w))) return null;
   const caps = word === word.toUpperCase() && /\p{Lu}/u.test(word);
   return { raw: (m[1] + word + m[3]).replace(/\s+$/, ''), word, key: word.toLowerCase().replace(/\s+/g, ' '), style: caps ? 'CAPS' : /^\p{Lu}/u.test(word) ? 'Title' : 'text', body };
 }
@@ -53558,12 +53637,69 @@ function cpyTitleLong(t, f, o) {
     () => before(printAt, f.kind ? cpyCap(f.kind) : ''),
     () => before(f.kind && has(f.kind) ? cpyCap(f.kind) : printAt, f.design),
   ];
+  // (5 Dec 2026) every product type: then the words our titles of the brand + type use ("Reusable", "Shoulder", "Grocery" for a tote bag;
+  // "Zipper" when the copied / family title says it, or most of ours do) — before the product word, while the title is under 60
+  if (f.pt) cpyTitleWordsOf(f.brand || cpyHsBrand(), f.pt, { src: o.src, f }).forEach(w => tries.push(() => before(f.prod, w.w)));
   for (const t1 of tries) {
     if (title.length >= min) break;
     const x = t1();
     if (x && x.length <= max) title = x;
   }
   return title;
+}
+/* (5 Dec 2026) A CATEGORY'S TITLE WORDS — the words our titles of a brand + product type use (25 %+ of them, 2+ listings) that describe the
+ * type: "Reusable", "Shoulder", "Grocery" for a tote bag. Never a colour, a size or number, a shape, a season, a brand, the product word, a
+ * print word, a material or pattern we were not given, an audience ("Women"), a gift word; a feature (zipper, pockets, lined, quilted …) only
+ * when the copied / family title says it or most of ours (50 %+) do. → [{ w (as most write it), n, of }] most used first. */
+const CPY_TW_CLAIM = /^(?:zip|zipper|zippered|pockets?|lined|lining|waterproof|insulated|magnetic|padded|quilted|embroider(?:ed|y)|scallops?|leather|drawstring|foldable|adjustable|large|small|xl|mini|big|oversized|heavy|thick|durable|ruffled?|ruffles|sham|shams|tassels?|fringe|lace|pom|poms|pompom|fringed|tufted)$/i;
+const CPY_TW_NOT = /^(?:women|womens|men|mens|kids|girls|boys|her|him|ladies|teens?|baby|unisex|adults?|gifts?|gifting|present|set|sets|pack|packs|pcs|piece|pieces|inch|inches|in|cm|hand|block|print|printed|prints|handmade|made|india|indian|new|best|premium|quality|perfect|ideal|great|cute|beautiful|pretty|lovely|decorative|decor|home|style|design|designs|collection|front|back|side|top|bottom|outer|inner)$/i;
+function cpyTitleWordsOf(brand, pt, o) {
+  o = o || {};
+  const P = String(pt || '').toUpperCase(), acct = cpyHsAcct(brand), f = o.f || {};
+  const k = ['tw', brand, P, typeof lmVersion === 'function' ? lmVersion() : 0].join('|');
+  let base = CPY_HS.memo.get(k);
+  if (!base) {
+    const cnt = new Map(), colours = new Set();
+    let n = 0;
+    try {
+      const list = typeof LM !== 'undefined' && LM.list && LM.list[acct];
+      if (P && list && typeof lmGet === 'function') list.forEach((raw, sku) => {
+        const m = lmGet(sku, acct);
+        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || !m.t || !cpyHsOfBrand(m, brand, acct)) return;
+        n++;
+        cpyWordList(cpyVal((m.va || {}).color)).forEach(w => colours.add(cpyStem(w)));
+        new Set(cpyWordList(m.t).filter(w => /^\p{L}{3,}$/u.test(w)).map(w => cpyStem(w))).forEach(s => { const e = cnt.get(s) || { n: 0, forms: new Map() }; e.n++; cnt.set(s, e); });
+        cpyWordList(m.t).forEach(w => { const e = cnt.get(cpyStem(w)); if (e) e.forms.set(w, (e.forms.get(w) || 0) + 1); });
+      });
+    } catch (e) { /* nothing learned */ }
+    base = { n, list: [...cnt.entries()].map(([s, e]) => ({ s, n: e.n, w: [...e.forms.entries()].sort((a, z) => z[1] - a[1])[0][0] })).filter(x => !colours.has(x.s)).sort((a, z) => z.n - a.n) };
+    CPY_HS.memo.set(k, base);
+  }
+  if (!base.n) return [];
+  const prodS = new Set(cpyWordList(f.prod || cpyVocName(P)).map(cpyStem).concat(cpyWordList(cpyVocName(P)).map(cpyStem))), names = cpyVocStats().names;
+  const mats = typeof KW_MATERIALS !== 'undefined' ? KW_MATERIALS : ['cotton', 'linen', 'polyester', 'canvas', 'jute', 'silk', 'velvet', 'wool'];
+  const pats = typeof KW_PATTERNS !== 'undefined' ? KW_PATTERNS : ['floral', 'paisley', 'striped', 'plaid', 'geometric', 'solid'];
+  const mine = [f.mat, f.design, f.kind, f.print, f.colour].join(' ').toLowerCase(), src = String(o.src || '');
+  return base.list.filter(x => {
+    const lw = x.w.toLowerCase();
+    if (x.n < 2 || x.n / base.n < 0.25 || CPY_SMALL.has(lw) || CPY_TW_NOT.test(lw) || prodS.has(x.s) || names.has(cpyVKey(lw)) || CPY_VOC_SHAPES.includes(lw)) return false;
+    if (cpySeasonHits(x.w).length || CPY_OCC_YEAR.test(lw)) return false;
+    if ((mats.includes(lw) || pats.includes(lw)) && !cpyHas(mine, lw)) return false;
+    if (CPY_TW_CLAIM.test(lw) && !cpyHas(src, x.w) && x.n / base.n < 0.5) return false;
+    return true;
+  }).slice(0, 6).map(x => ({ w: cpyCap(x.w.toLowerCase()).replace(/^\p{L}/u, c => c.toUpperCase()), n: x.n, of: base.n }));
+}
+/** (5 Dec 2026) A row's title (any product type) under 60: made 60–75 the same way, with the row's own facts. */
+function cpyTitleRowLong(title, row) {
+  const t = cpyLine(title);
+  let lim = {};
+  try { lim = typeof ttLimits === 'function' ? ttLimits() || {} : {}; } catch (e) { lim = {}; }
+  const min = lim.min || 60, max = lim.max || 75;
+  if (!t || t.length >= min || !row) return t;
+  const cl = typeof CL !== 'undefined' && CL ? CL : {}, wb = cl.wb || {};
+  const f = cpyFacts({ pt: cl.pt, product: wb.product || (typeof cnProductOf === 'function' ? cnProductOf(cl.pt) : ''), colour: row.colour, size: row.size, material: wb.material || (cl.fields || {}).material || '',
+    design: wb.design, print: wb.print, brand: cl.brandName || cpyHsBrand(), textile: typeof cnTextile === 'function' ? cnTextile(cl.pt) : true });
+  try { return cpyTitleLong(t, f, { min, max, src: cl.srcTitle || '' }); } catch (e) { return t; }
 }
 
 /* ----- THE CHECKS (an AI answer passes them or is replaced by the rules) and THE SCORE ----- */
@@ -53820,8 +53956,8 @@ function cpyHsLearn(brand, pt) {
   const acct = cpyHsAcct(brand), P = String(pt || '').toUpperCase();
   const k = [brand, P, typeof lmVersion === 'function' ? lmVersion() : 0].join('|');
   if (CPY_HS.memo.has(k)) return CPY_HS.memo.get(k);
-  const res = { heads: [], n: 0, total: 0, skipped: 0, fmt: null };
-  const docs = [];
+  const res = { heads: [], pos: [], n: 0, total: 0, skipped: 0, fmt: null };
+  const docs = [], all = [];
   try {
     const list = typeof LM !== 'undefined' && LM.list && LM.list[acct];
     if (P && list && typeof lmGet === 'function' && (typeof lmOk !== 'function' || lmOk(acct))) {
@@ -53834,14 +53970,32 @@ function cpyHsLearn(brand, pt) {
         if (typeof fyWrongOf === 'function' && fyWrongOf({ title: m.t, bullets: bl, desc: m.d, kw: m.kw }, P).length) { res.skipped++; return; }
         res.total++;
         docs.push(cpyFmtOf(m, brand, P));                     // (4 Dec 2026, format) its count, lengths, description, title order
-        const heads = bl.map(b => (typeof fyHead === 'function' ? (fyHead(b) || { raw: '' }).raw : '')).filter(Boolean);
-        if (!heads.length) return;
+        // (5 Dec 2026) each heading at its own position (a bullet without one stays a gap — the rest never move up)
+        const heads = bl.map(b => (typeof fyHead === 'function' ? (fyHead(b) || { raw: '' }).raw : ''));
+        if (!heads.some(Boolean)) return;
+        all.push({ heads, at: Number(m.upd || m.cr || m.readAt || 0) || 0 });
         const sig = heads.join('\u0001'), g = groups.get(sig) || { heads, n: 0 };
         g.n++;
         groups.set(sig, g);
       });
-      const best = [...groups.values()].sort((a, z) => z.n - a.n || z.heads.length - a.heads.length)[0];
-      if (best) Object.assign(res, { heads: best.heads.slice(), n: best.n });
+      // the majority vote (the most listings writing exactly these headings); a gap where our listings DO have a heading at that position →
+      // the most used heading there (plurality), a tie → the most recent listing's
+      const best = [...groups.values()].sort((a, z) => z.n - a.n || z.heads.filter(Boolean).length - a.heads.filter(Boolean).length || z.heads.length - a.heads.length)[0];
+      if (best) {
+        const pos = best.heads.map((h, i) => {
+          const cnt = new Map();
+          let M = 0;
+          all.forEach(r => { if (i >= r.heads.length) return; M++; const x = r.heads[i]; if (!x) return; const e = cnt.get(x) || { n: 0, at: 0 }; e.n++; e.at = Math.max(e.at, r.at); cnt.set(x, e); });
+          const top = [...cnt.entries()].sort((a, z) => z[1].n - a[1].n || z[1].at - a[1].at)[0];
+          const head = h || (top ? top[0] : '');
+          return { head, n: head && cnt.get(head) ? cnt.get(head).n : 0, of: M, filled: !h && !!head };
+        });
+        while (pos.length && !pos[pos.length - 1].head) pos.pop();
+        Object.assign(res, { heads: pos.map(p => p.head), pos, n: best.n });
+      }
+      // every position's headings and how many of our listings use each (the style card: "used by N of M")
+      const maxN = all.reduce((a, r) => Math.max(a, r.heads.length), 0);
+      res.byPos = Array.from({ length: maxN }, (x, i) => { const cnt = new Map(); let M = 0; all.forEach(r => { if (i >= r.heads.length) return; M++; if (r.heads[i]) cnt.set(r.heads[i], (cnt.get(r.heads[i]) || 0) + 1); }); return { cnt, M }; });
       res.fmt = cpyFmtAgg(docs);
     }
   } catch (e) { /* nothing learned */ }
@@ -53945,7 +54099,9 @@ function cpyHsCardHtml() {
     : `${hs.brand} has no ${cat} listing yet — the first one created becomes the style`;
   const full = fm.heads ? fm.heads : fm.noHeads ? [] : Object.values(CPY_HOUSE_HEADS).slice(0, fm.count).map(w => `${w} -`);
   const own = fm.heads && (isRef || fm.from !== 'default') ? Math.min(fm.own, full.length) : 0;
-  const list = full.length ? `<ol class="cpy-hs-list" data-cpy-hs-list>${full.map((h, i) => `<li><b>${cpyEsc(h || '(no heading)')}</b>${i >= own && (isRef || fm.from !== 'default') ? ' <small class="muted">added — ours, in the same style</small>' : ''}</li>`).join('')}</ol>`
+  // (5 Dec 2026) each position: its heading and how many of our listings use it there ("used by 9 of 21")
+  const usedAt = (h, i) => { const u = !isRef && fm.L && fm.L.byPos && fm.L.byPos[i]; return u && h && u.M ? ` <small class="muted" data-cpy-hs-used>used by ${u.cnt.get(h) || 0} of ${u.M}</small>` : isRef && h ? ' <small class="muted" data-cpy-hs-used>the reference\'s own</small>' : ''; };
+  const list = full.length ? `<ol class="cpy-hs-list" data-cpy-hs-list>${full.map((h, i) => `<li><b>${cpyEsc(h || '(no heading)')}</b>${usedAt(h, i)}${i >= own && (isRef || fm.from !== 'default') ? ' <small class="muted">added — ours, in the same style</small>' : ''}</li>`).join('')}</ol>`
     : `<div class="muted" data-cpy-hs-list>${fm.count} bullets without headings, as our ${cat}s are written</div>`;
   const edit = CPY_HS.edit || hs.heads.concat(['', '', '', '', '', '', '']).slice(0, Math.max(7, hs.heads.length));
   const editor = `<details class="fy-cmpbox" data-cpy-hs-edit${CPY_HS.edit ? ' open' : ''}><summary>Change the team's heading style</summary>`
@@ -54882,6 +55038,307 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.cpyHsIn !== undefined) cpyHsInput(t); if (t && t.dataset && t.dataset.cpyRefIn !== undefined) CPY_HS.refIn = t.value; if (t && t.dataset && t.dataset.cpyVocIn !== undefined) CPY_VOC.in = t.value; });
   document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t && t.dataset && t.dataset.cpyRefIn !== undefined) { CPY_HS.refIn = t.value; cpyClick({ dataset: { cpy: 'refuse' } }); } });
 }
+/* ============================== FILE: src/app/listing/category-profile.js ============================== */
+/* ============================================================================================
+ * CATEGORY PROFILE (5 Dec 2026) — every template, automatic. For a brand + product type (TABLECLOTH, TABLE_RUNNER, NAPKIN, PLACEMAT,
+ * TOTE_BAG, PILLOW / CUSHION COVER, APRON, any new template):
+ *   a) the template: its Required / Conditionally Required columns, its Valid Values, its Browse Data (browse nodes — flat-file.js);
+ *   b) our listings of that brand + type: the listing cache (style, pattern, material, number of items, unit count, Item Type Keyword — the
+ *      browse node) and up to CPF_LIVE_N of them read from Amazon (?lfix=get, read-only: department, target gender, age range, closure, care,
+ *      lining, theme, occasion, included components, shipping template, tax code …) — the MOST COMMON value of each attribute.
+ * Step 3 fills every such column by itself (flat-file.js ffOtherVal → cpfFor), only with a value of the template's own list, editable,
+ * shown under "Filled automatically" with its source ("from 12 of 21 Ridhi tote bag listings"). What cannot be learned (Item Weight and the
+ * package per size, the price …) is all that is asked. The browse node: our listings' most used Item Type Keyword (newer templates hold the
+ * node in brackets — "… > Totes (tote-handbags)") or recommended_browse_nodes; none → the template's Browse Data entry closest to the product
+ * type, asked ONCE ("Use it" — saved for the team).
+ * Step 1 (create-wizard.js) shows the profile (cpfViewHtml): every required / important field → value → source (template / our listings /
+ * typed / missing). Saved per brand + type for the team (history/catprof); "Refresh from our listings" reads them again.
+ * Never learned: a listing's own facts (title, text, colour, size, shape, SKU, ids, pictures, price, offer, parentage) and what is per size
+ * (weights, dimensions, package) — those come from step 2 / 3. Design words (pattern, style, theme) only when most of ours agree (50 %+).
+ * ============================================================================================ */
+const CPF = { saved: {}, read: false, live: {}, busy: '', msg: '', memo: new Map(), auto: new Set() };
+const CPF_DOC = 'catprof';
+const CPF_LIVE_N = 6;                                               // our listings read from Amazon per brand + type (read-only)
+// attributes never learned: the listing's own facts, ids, text, pictures, offer, family — and what changes per size
+const CPF_SKIP = /^(?:item_name|bullet_point|product_description|generic_keywords?|title_differentiation|color|color_name|size|size_name|item_shape|externally_assigned_product_identifier|merchant_suggested_asin|amzn1\..*|list_price|purchasable_offer|fulfillment_availability|main_product_image_locator|other_product_image_locator_\d+|swatch_product_image_locator|main_offer_image_locator|other_offer_image_locator_\d+|model_number|part_number|model_name|child_parent_sku_relationship|parentage_level|variation_theme|size_info|contribution_sku|item_sku|sku|brand|brand_name|manufacturer|product_type|feed_product_type|condition_type|condition_note|max_order_quantity|skip_offer|package_contains_sku|business_price|quantity_price|uvp_list_price|item_type_name|supplier_declared_has_product_identifier_exemption|product_site_launch_date|merchant_release_date|release_date|map_price|gift_options|is_expiration_dated_product|update_delete|record_action|item_package_quantity_type|seasons)$/;
+const CPF_PER_SIZE = /weight|dimension|length|width|height|depth|diameter|capacity|volume/;
+// the listing cache's own attributes (lmGet va / itk) → the template's column (bare, lower case)
+const CPF_CACHE = { style: 'style#1.value', pattern: 'pattern#1.value', material: 'material#1.value', number_of_items: 'number_of_items#1.value', unit_count: 'unit_count#1.value', item_package_quantity: 'item_package_quantity#1.value' };
+const cpfEsc = s => String(s == null ? '' : s).replace(/[<>&"']/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch]));
+const cpfKey = (brand, pt) => `${brand}|${String(pt || '').toUpperCase()}`;
+const cpfBrand = () => (typeof CL !== 'undefined' && CL && CL.brandName) || (typeof cpyHsBrand === 'function' ? cpyHsBrand() : '') || '';
+const cpfPt = () => String((typeof CL !== 'undefined' && CL && CL.pt) || '').toUpperCase();
+const cpfVal = v => { const x = Array.isArray(v) ? v[0] : v; return String(x && typeof x === 'object' ? (x.value != null ? x.value : '') : x == null ? '' : x).trim(); };
+const cpfCat = pt => (typeof cpyHsCat === 'function' ? cpyHsCat(pt) : String(pt || '').toLowerCase().replace(/_/g, ' ')).toLowerCase();
+
+/** Amazon's attribute JSON → { "closure#1.type#1.value": "Zipper", "item_type_keyword#1.value": "tote-handbags", … } (the template's own names). */
+function cpfFlat(attrs) {
+  const out = {};
+  const walk = (v, path) => {
+    if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}#${i + 1}`));
+    else if (v && typeof v === 'object') Object.keys(v).forEach(k => { if (k !== 'marketplace_id' && k !== 'language_tag' && k !== 'audience') walk(v[k], `${path}.${k}`); });
+    else if (v != null && String(v).trim() !== '') out[path.toLowerCase()] = String(v).trim();
+  };
+  Object.keys(attrs || {}).forEach(a => { if (!CPF_SKIP.test(a) && !CPF_PER_SIZE.test(a)) walk(attrs[a], a); });
+  return out;
+}
+// our listings (children) of a brand + type in the listing cache, the most recent first: [{ sku, acct, m }]
+function cpfListings(brand, pt) {
+  const P = String(pt || '').toUpperCase(), out = [];
+  if (!P || typeof LM === 'undefined' || !LM.list || typeof lmGet !== 'function' || typeof cpyHsAcct !== 'function') return out;
+  const acct = cpyHsAcct(brand), list = LM.list[acct];
+  if (!list || !list.forEach) return out;
+  try {
+    list.forEach((raw, sku) => {
+      const m = lmGet(sku, acct);
+      if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || (typeof cpyHsOfBrand === 'function' && !cpyHsOfBrand(m, brand, acct))) return;
+      out.push({ sku, acct, m });
+    });
+  } catch (e) { /* what was read */ }
+  const live = x => (/BUYABLE/.test(String(x.m.as || '')) ? 1 : 0);
+  return out.sort((a, z) => live(z) - live(a) || (Number(z.m.upd || z.m.cr || z.m.readAt) || 0) - (Number(a.m.upd || a.m.cr || a.m.readAt) || 0));
+}
+// counts → the most common value: { v, n (listings giving it), of (listings that state the attribute at all), tot (listings looked at) }
+function cpfTop(cnt, tot) {
+  const top = [...cnt.entries()].sort((a, z) => z[1] - a[1])[0];
+  return top ? { v: top[0], n: top[1], of: [...cnt.values()].reduce((a, b) => a + b, 0), tot } : null;
+}
+/** The profile of a brand + type: { key, brand, pt, n (cache listings), read (read from Amazon), at, fields: { bare: { v, n, of, from } } }.
+ *  from: cache (the listing cache) | amazon (our listings read from Amazon) | team (set for the team — the browse node asked once). */
+function cpfProfile(brand, pt) {
+  brand = brand || cpfBrand(); pt = String(pt || cpfPt()).toUpperCase();
+  if (!pt) return null;
+  if (!CPF.read) cpfLoad();
+  const key = cpfKey(brand, pt), saved = CPF.saved[key] || null, live = CPF.live[key] || null;
+  const mk = [key, typeof lmVersion === 'function' ? lmVersion() : 0, saved ? saved.at : 0, live ? live.at : 0].join('|');
+  if (CPF.memo.has(mk)) return CPF.memo.get(mk);
+  const L = cpfListings(brand, pt), fields = {};
+  // a) the listing cache: its own attributes, over every listing of ours
+  const cnt = {};
+  const add = (bare, v) => { v = String(v || '').trim(); if (!v) return; (cnt[bare] = cnt[bare] || new Map()).set(v, (cnt[bare].get(v) || 0) + 1); };
+  L.forEach(({ m }) => {
+    const va = m.va || {};
+    Object.keys(CPF_CACHE).forEach(k => add(CPF_CACHE[k], cpfVal(va[k]).replace(/^(\d+)\.0+$/, '$1')));
+    add('item_type_keyword#1.value', m.itk);
+  });
+  Object.keys(cnt).forEach(b => { const t = cpfTop(cnt[b], L.length); if (t) fields[b] = Object.assign(t, { from: 'cache' }); });
+  // b) our listings read from Amazon (this session's read, else the team's saved one)
+  const rd = live || saved;
+  if (rd && rd.fields) Object.keys(rd.fields).forEach(b => { const x = rd.fields[b]; if (x && x.v && (!fields[b] || x.from === 'team')) fields[b] = Object.assign({}, x); });
+  const P = { key, brand, pt, n: L.length, read: rd ? rd.read || 0 : 0, at: rd ? rd.at || 0 : 0, by: saved ? saved.by || '' : '', fields };
+  CPF.memo.set(mk, P);
+  if (CPF.memo.size > 40) CPF.memo.delete(CPF.memo.keys().next().value);
+  return P;
+}
+/** Read up to CPF_LIVE_N of our listings of a brand + type from Amazon (read-only) → the most common value of every attribute; saved for the
+ *  team (the test site: this page only). → the profile. */
+async function cpfRefresh(brand, pt) {
+  brand = brand || cpfBrand(); pt = String(pt || cpfPt()).toUpperCase();
+  const key = cpfKey(brand, pt);
+  if (!pt || typeof baCall !== 'function' || CPF.busy === key) return cpfProfile(brand, pt);
+  const L = cpfListings(brand, pt).slice(0, CPF_LIVE_N);
+  CPF.busy = key; CPF.msg = L.length ? `Reading ${L.length} of our ${brand} ${cpfCat(pt)} listings from Amazon (read-only)…` : '';
+  const cnt = {}, skus = [];
+  for (const x of L) {
+    let r = null;
+    try { r = await baCall({ lfix: 'get', brand: x.acct, sku: x.sku }); } catch (e) { r = null; }
+    if (!r || !r.ok || !r.attributes) continue;
+    skus.push(x.sku);
+    const flat = cpfFlat(r.attributes);
+    Object.keys(flat).forEach(b => { (cnt[b] = cnt[b] || new Map()).set(flat[b], (cnt[b].get(flat[b]) || 0) + 1); });
+  }
+  const fields = {};
+  Object.keys(cnt).forEach(b => { const t = cpfTop(cnt[b], skus.length); if (t) fields[b] = Object.assign(t, { from: 'amazon' }); });
+  // what the team set (the browse node asked once) stays
+  const was = CPF.saved[key];
+  if (was && was.fields) Object.keys(was.fields).forEach(b => { if (was.fields[b] && was.fields[b].from === 'team') fields[b] = was.fields[b]; });
+  const rec = { read: skus.length, skus, at: Date.now(), by: String((typeof ME !== 'undefined' && ME && ME.email) || '').toLowerCase(), fields };
+  CPF.live[key] = rec;
+  CPF.busy = '';
+  CPF.msg = skus.length ? `Read ${skus.length} of our ${brand} ${cpfCat(pt)} listings from Amazon — the profile is up to date.` : L.length ? `Could not read our ${brand} ${cpfCat(pt)} listings from Amazon just now — the profile uses the listing cache.` : '';
+  if (skus.length) await cpfSave(key, rec);
+  cpfChanged();
+  return cpfProfile(brand, pt);
+}
+// the first time a brand + type is shown with no profile saved: read it by itself (once per page)
+function cpfEnsure(brand, pt) {
+  brand = brand || cpfBrand(); pt = String(pt || cpfPt()).toUpperCase();
+  const key = cpfKey(brand, pt);
+  if (!brand || !pt || CPF.saved[key] || CPF.live[key] || CPF.auto.has(key) || !CPF.read) return null;
+  CPF.auto.add(key);
+  return cpfRefresh(brand, pt).then(() => { if (typeof clDraw === 'function') clDraw(); });
+}
+async function cpfLoad() {
+  if (CPF.read || typeof getDoc !== 'function' || typeof doc !== 'function' || typeof db === 'undefined') return null;
+  CPF.read = true;
+  try {
+    const d = await getDoc(doc(db, 'history', CPF_DOC));
+    const v = d && d.exists && d.exists() ? d.data() : null;
+    if (v && v.profiles && typeof v.profiles === 'object') { CPF.saved = Object.assign({}, v.profiles, CPF.saved); cpfChanged(); }
+    return v;
+  } catch (e) { return null; }
+}
+async function cpfSave(key, rec) {
+  CPF.saved = Object.assign({}, CPF.saved, { [key]: rec });
+  if (typeof sqIsTest === 'function' && sqIsTest()) return false;                     // the test site saves nothing shared
+  if (typeof setDoc !== 'function' || typeof doc !== 'function' || typeof db === 'undefined') return false;
+  try { await setDoc(doc(db, 'history', CPF_DOC), { kind: 'catprof', profiles: CPF.saved, at: Date.now() }); return true; } catch (e) { return false; }
+}
+function cpfChanged() {
+  CPF.memo.clear();
+  if (typeof FF !== 'undefined' && FF) { if (FF.cmemo) FF.cmemo.clear(); if (FF.memo) FF.memo.k = ''; FF.checked = null; }
+}
+// the pack typed in step 2 ("Pack of 4" → 4) — it beats our listings' Number of Items / Unit Count
+const cpfPack = () => { const p = typeof cwWb === 'function' && typeof CL !== 'undefined' && CL && CL.wb ? cwWb().pack : ''; const n = Number((String(p || '').match(/\d+/) || [])[0]); return n > 0 ? n : 0; };
+const cpfSrcText = (P, f) => (f.from === 'team' ? `set for the team${f.by ? ` by ${f.by}` : ''}` : f.from === 'step2' ? 'Step 2 (pack)'
+  : `from ${f.n} of ${f.of} ${P.brand} ${cpfCat(P.pt)} listing${f.of === 1 ? '' : 's'}${f.from === 'amazon' ? ' read from Amazon' : ''}`);
+/** A template column's value from the profile → { v (exactly as the template's list writes it), src } or null. */
+function cpfFor(col, P) {
+  if (!col || typeof ffConcept !== 'function') return null;
+  const cc = ffConcept(col.name);
+  if (cc.other || (cc.k && cc.k !== 'itk')) return null;                              // the browse node (Item Type Keyword) is ours to learn
+  const bare = ffBare(col.name).toLowerCase(), base = bare.split(/[#.]/)[0];
+  if (CPF_SKIP.test(base) || CPF_PER_SIZE.test(base)) return null;
+  P = P || cpfProfile();
+  if (!P) return null;
+  // older templates name a column plainly ("item_type", "style_name"): the same attribute's value
+  let f = P.fields[bare] || (!bare.includes('#') ? P.fields[`${bare.replace(/_name$/, '')}#1.value`] || (/^item_type$/.test(bare) ? P.fields['item_type_keyword#1.value'] : null) : null);
+  if (/^(?:number_of_items|unit_count|item_package_quantity)#1\.value$/.test(bare) && cpfPack()) f = { v: String(cpfPack()), n: 1, of: 1, from: 'step2' };
+  if (!f || !f.v) return null;
+  if (f.from !== 'team' && f.from !== 'step2') {
+    if ((f.tot || f.of) > 1 && f.n < 2) return null;                                   // one listing of several: not "the most common"
+    if (/^(?:pattern|style|theme)$/.test(base) && f.n / f.of < 0.5) return null;      // a design word: only when most of ours say it
+    if (typeof cpySeasonHits === 'function' && cpySeasonHits(f.v).some(h => h.state !== 'in')) return null;   // never an out-of-season name
+  }
+  let v = f.v;
+  if (col.valid && col.valid.length) { v = ffPick(col, [f.v]); if (!col.valid.includes(v)) return null; }   // only the template's own value
+  return { v, src: cpfSrcText(P, f), f };
+}
+const cpfFill = col => { const r = cpfFor(col); return r ? r.v : ''; };
+/** The browse node: our listings' (Item Type Keyword / recommended browse node), else the template's Browse Data entry closest to the
+ *  product type → { col, v, src, ask (a suggestion to confirm once) } or null. */
+function cpfBrowse(tpl, P) {
+  tpl = tpl || (typeof FF !== 'undefined' && FF.tpl ? FF.tpl[cpfPt()] : null);
+  if (!tpl) return null;
+  P = P || cpfProfile();
+  const col = tpl.cols.find(c => /^(?:item_type_keyword|recommended_browse_nodes)#1\.value$|^(?:item_type|item_type_keyword|recommended_browse_nodes\d?)$/.test(ffBare(c.name).toLowerCase()) && !ffConcept(c.name).other);
+  if (!col) return null;
+  const got = cpfFor(col, P);
+  if (got) return { col, v: got.v, src: got.src };
+  // the template's Browse Data: the entry whose path ends closest to the product type ("Tote Bag" → "… > Totes")
+  const prod = (typeof cnProductOf === 'function' ? cnProductOf(P ? P.pt : cpfPt()) : '') + ' ' + String(P ? P.pt : cpfPt()).replace(/_/g, ' ');
+  const stems = new Set(String(prod).toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2).map(w => w.replace(/(?:es|s)$/, '')));
+  const score = b => { const last = String(b.path || b.node).split('>').pop().toLowerCase(); return last.split(/[^a-z]+/).filter(Boolean).map(w => w.replace(/(?:es|s)$/, '')).filter(w => stems.has(w)).length * 2 + String(b.node).toLowerCase().split(/[^a-z]+/).filter(w => stems.has(w.replace(/(?:es|s)$/, ''))).length; };
+  const best = (tpl.browse || []).map(b => [b, score(b)]).sort((a, z) => z[1] - a[1])[0];
+  if (!best) return { col, v: '', src: 'missing', ask: true };
+  const v = col.valid && col.valid.length ? ffPick(col, [best[0].node]) : best[0].node;
+  return { col, v: col.valid && col.valid.length && !col.valid.includes(v) ? '' : v, node: best[0].node, path: best[0].path, src: "the template's Browse Data — please confirm", ask: true };
+}
+/** "Use it" (asked once): the suggested browse node set for the team. */
+async function cpfUseBrowse() {
+  const brand = cpfBrand(), pt = cpfPt(), key = cpfKey(brand, pt), B = cpfBrowse();
+  if (!B || !B.v) return false;
+  const was = CPF.saved[key] || CPF.live[key] || { read: 0, skus: [], at: Date.now(), fields: {} };
+  const rec = Object.assign({}, was, { at: Date.now(), fields: Object.assign({}, was.fields, { [ffBare(B.col.name).toLowerCase()]: { v: B.v, n: 1, of: 1, from: 'team', by: String((typeof ME !== 'undefined' && ME && ME.email) || '').toLowerCase() } }) });
+  if (CPF.live[key]) CPF.live[key] = rec;
+  const ok = await cpfSave(key, rec);
+  cpfChanged();
+  return ok;
+}
+// a child row to show the profile on: the draft's first child, else a made-up one (step 1: nothing typed yet) → { row, ps (its parent SKU) }
+function cpfSample() {
+  let rows = [];
+  try { rows = typeof ffRows === 'function' ? ffRows() : []; } catch (e) { rows = []; }
+  const r = rows.find(x => !x.parent && !x.imp);
+  return { row: r || { key: 'cpf-sample', colour: 'Sample', size: '10x10', sku: 'SAMPLE-1', price: '1', qty: '', sample: true }, ps: rows[0] && rows[0].parent ? rows[0].sku : 'SAMPLE-P' };
+}
+/** Where a child's value comes from → { src, kind: typed | listings | template | rule | step2 | row | size | missing | other }. */
+function cpfSrcOf(col, v, row) {
+  const s = typeof ffS === 'function' ? ffS() : { fills: {} }, cc = ffConcept(col.name), bare = ffBare(col.name).toLowerCase();
+  if (s.fills && s.fills[col.name] != null && s.fills[col.name] !== '') return { src: 'typed for the file', kind: 'typed' };
+  const bySize = typeof ffBySize === 'function' && ffBySize(col);
+  if (!v) return bySize ? { src: 'asked per size (Step 3)', kind: 'size' } : { src: 'missing — asked in Step 3', kind: 'missing' };
+  if (bySize) return { src: 'typed per size', kind: 'typed' };
+  const pf = cpfFor(col);
+  if (pf && pf.v === v) return { src: pf.src, kind: 'listings' };
+  const multi = typeof ffMultiOf === 'function' ? ffMultiOf(col) : null;
+  if (multi && multi.v === v) return { src: 'our rule (Special Features / Occasion)', kind: 'rule' };
+  if (typeof ffDefaultOf === 'function' && ffDefaultOf(col) === v) return { src: col.valid && col.valid.length === 1 ? 'template default' : 'our standard', kind: 'template' };
+  if (typeof ffBasicOf === 'function' && ffBasicOf(col) === v) return { src: 'Step 2', kind: 'step2' };
+  if (col.valid && col.valid.length === 1 && col.valid[0] === v) return { src: 'template default (its only value)', kind: 'template' };
+  if (/^(?:size_info#1\.display_name|item_length_width_height|item_dimensions)/.test(bare)) return { src: 'from the typed size', kind: 'row' };
+  if ((typeof ffModelPart === 'function' && ffModelPart(col)) || (typeof ffSmartAll === 'function' && ffSmartAll(col))) return { src: 'Sellora, per row', kind: 'row' };
+  if (cc.k) return { src: /^(?:material|fabric|brand)$/.test(cc.k) ? 'Step 2' : 'each row (Step 2 / 3)', kind: 'row' };
+  return { src: typeof ffSrcOf === 'function' ? ffSrcOf(row, col, cc, v) : 'Sellora', kind: 'other' };
+}
+/** The profile's rows, by Step 3's own rule on a child row: every Required column, every column Amazon asks of it (red in Excel / its
+ *  condition met), the browse node and every column our listings fill → [{ label, name, req, v, src, kind }]; a row's own facts (SKU, title,
+ *  colour, size, price …) are listed apart (cpfRows.perRow). */
+function cpfRows(tpl) {
+  tpl = tpl || (typeof FF !== 'undefined' && FF.tpl ? FF.tpl[cpfPt()] : null);
+  cpfRows.perRow = [];
+  if (!tpl || typeof ffCells !== 'function') return [];
+  const P = cpfProfile(), B = cpfBrowse(tpl, P), seen = new Set(), out = [], per = new Set();
+  const { row, ps } = cpfSample();
+  let cells = [];
+  try { cells = ffCells(row, tpl, typeof ffAttrPlain === 'function' ? ffAttrPlain() : {}, ps); } catch (e) { cells = []; }
+  const vals = {};
+  tpl.cols.forEach((c, j) => { vals[c.i] = cells[j]; });
+  let reds = null, x = null;
+  try { if (tpl.cf && typeof ffRedUs === 'function') reds = new Set(ffRedUs(tpl, vals).us.map(r => r.i)); } catch (e) { reds = null; }
+  try { x = typeof ffNeedX === 'function' ? ffNeedX(row, ps, tpl, cells) : null; } catch (e) { x = null; }
+  tpl.cols.forEach((c, j) => {
+    const cc = ffConcept(c.name);
+    if (cc.other || (cc.first || 1) > 1 || cc.k === 'img') return;
+    const bare = ffBare(c.name).toLowerCase();
+    if (!/#1(?:\.|$)|^[a-z_0-9]+$/.test(bare) || /#[2-9]/.test(bare)) return;
+    const label = typeof ffFillLabel === 'function' ? ffFillLabel(c) : c.label || c.name;
+    const browse = !!(B && B.col === c);
+    if (cc.k && !browse && !/^(?:material|fabric)$/.test(cc.k)) { if (c.req === 'required' || (reds && reds.has(c.i))) per.add(label); return; }
+    let asked = reds ? reds.has(c.i) : false;
+    if (!reds && x && typeof ffNeed === 'function') { try { asked = !!ffNeed(row, c, cc, x); } catch (e) { asked = false; } }
+    const pf = cpfFor(c, P);
+    if (!(c.req === 'required' || asked || browse || pf)) return;
+    if (seen.has(label.toLowerCase())) return;
+    seen.add(label.toLowerCase());
+    const v = cells[j] || '';
+    let s = cpfSrcOf(c, v, row);
+    if (browse && !v) s = B.v ? { src: B.src, kind: B.ask ? 'suggest' : 'listings' } : { src: 'missing — no listing of ours, no Browse Data', kind: 'missing' };
+    out.push({ label, name: c.name, req: c.req || 'optional', browse, v: v || (browse && B.v) || '', src: s.src, kind: s.kind });
+  });
+  cpfRows.perRow = [...per];
+  return out;
+}
+/** What is still asked for a product type (the Step 1 card's last line, Step 3's top line follows the same rule). */
+const cpfAsked = rows => rows.filter(r => r.kind === 'missing' || r.kind === 'size' || r.kind === 'suggest').map(r => r.label);
+/** Step 1: the "Category profile" card — every required / important field → value → source; Refresh; the browse node asked once. */
+function cpfViewHtml() {
+  const pt = cpfPt(), tpl = typeof FF !== 'undefined' && FF.tpl ? FF.tpl[pt] : null;
+  if (!pt || !tpl) return '';
+  const brand = cpfBrand();
+  if (brand) cpfEnsure(brand, pt);
+  const P = cpfProfile(brand, pt), rows = cpfRows(tpl);
+  const busy = CPF.busy === cpfKey(brand, pt);
+  const kindCls = k => (k === 'missing' ? 'err' : k === 'suggest' || k === 'size' ? 'ff-warn' : 'muted');
+  const tr = r => `<tr data-cpf-row="${cpfEsc(r.name)}"><td>${cpfEsc(r.label)}${r.req === 'required' ? '' : r.req === 'conditional' ? ' <small class="muted">cond.</small>' : ' <small class="muted">opt.</small>'}</td>`
+    + `<td>${r.v ? `<b>${cpfEsc(r.v)}</b>` : '—'}${r.kind === 'suggest' && r.v ? ` <button type="button" class="ghost im-b" data-cpf="browse">Use it for the team</button>` : ''}</td><td class="${kindCls(r.kind)}" data-cpf-src>${cpfEsc(r.src)}</td></tr>`;
+  const asked = cpfAsked(rows);
+  const head = P && P.n ? `learned from ${P.n} ${brand} ${cpfCat(pt)} listing${P.n === 1 ? '' : 's'}${P.read ? ` (${P.read} read from Amazon${P.at ? ' on ' + new Date(P.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''})` : ''}` : `${brand || 'This brand'} has no ${cpfCat(pt)} listing yet — the template's own values only`;
+  return `<details class="cw-card cpf-card" data-cpf-card open><summary class="cw-h">Category profile · ${cpfEsc(brand)} · ${cpfEsc(cpfCat(pt))} <small class="muted">${cpfEsc(head)}</small></summary>`
+    + `<div class="cn-row"><button type="button" class="ghost im-b" data-cpf="refresh"${busy ? ' disabled' : ''}>${busy ? '<span class="spin"></span> Reading…' : 'Refresh from our listings'}</button> <small class="muted" data-cpf-msg>${cpfEsc(CPF.msg)}</small></div>`
+    + `<div style="overflow:auto;max-height:420px"><table class="tbl cpf-tbl" data-cpf-tbl><thead><tr><th>Field</th><th>Value</th><th>Source</th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table></div>`
+    + (cpfRows.perRow && cpfRows.perRow.length ? `<div class="muted" style="font-size:12px" data-cpf-perrow>Each row's own (Step 2 / 3): ${cpfEsc(cpfRows.perRow.join(', '))}</div>` : '')
+    + `<div class="${asked.length ? 'ff-warn' : 'ff-ok'}" data-cpf-asked style="font-size:12px;margin-top:4px">${asked.length ? `Still asked: ${cpfEsc(asked.join(', '))}` : '✓ Nothing asked beyond each row\'s own facts (price, stock)'}</div></details>`;
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', e => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-cpf]') : null;
+    if (!el || el.disabled) return;
+    const act = el.dataset.cpf;
+    if (act === 'refresh') { cpfRefresh().then(() => { if (typeof clDraw === 'function') clDraw(); }); if (typeof clDraw === 'function') clDraw(); }
+    if (act === 'browse') cpfUseBrowse().then(() => { if (typeof clDraw === 'function') clDraw(); });
+  });
+}
 /* ============================== FILE: src/app/listing/create-wizard.js ============================== */
 /* ================= LISTING · CREATE LISTING — THE 3-STEP WIZARD (redesign, 30 Nov 2026) =================
  * The Create Listing screen, re-arranged (every working part is the same code as before — the clone, Fetch, Generate, the SKU generator,
@@ -55068,7 +55525,7 @@ function cwStep1Html() {
   const missHtml = miss ? `<div class="cw-need" data-cw-miss>Download <b>${cwEsc(miss.pt)}</b> from <b>${cwEsc(miss.brand)}</b>'s Seller Central (Catalog → Add Products via Upload) and upload it here — the saved one is ${cwEsc(miss.have.join(' / '))}'s, and Amazon takes a brand only from its own account's template.</div>` : '';
   return missHtml + `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
     + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`
-    + pend + found + loading + cards
+    + pend + found + loading + (tpl && typeof cpfViewHtml === 'function' ? cpfViewHtml() : '') + cards
     + (CL.mode === 'clone' ? '<div class="cw-help muted">Existing listing: once you pick the SKU in step 2, the saved template of its product type is chosen by itself.</div>' : '');
 }
 

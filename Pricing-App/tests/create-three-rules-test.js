@@ -113,7 +113,7 @@ const OPTS = { items };
     C.getCL().step = 2; C.clDraw();
     let h = strip(C.el('clPane').innerHTML);
     ok('Step 2: "Headings: CPC · Tablecloth (from 7 listings)" and "used by 7 of 10 CPC tablecloths"', /Headings: CPC · Tablecloth \(from 7 listings\)/.test(h) && /used by 7 of 10 CPC tablecloths · 8 left out \(another product's text\)/.test(h), (h.match(/Heading style[^]*?Change the team/) || [''])[0].slice(0, 400));
-    ok('…the 7 headings listed, ours marked "added — ours, in the same style"', /PACKAGE INCLUDES - UNIQUE DESIGN - PREMIUM MATERIAL - EASY CARE - PERFECT GIFT -/.test(h) && (h.match(/added — ours, in the same style/g) || []).length === 2, h.slice(h.indexOf('Heading style'), h.indexOf('Heading style') + 500));
+    ok('…the 7 headings listed, ours marked "added — ours, in the same style"', /PACKAGE INCLUDES -(?: used by \d+ of \d+)? UNIQUE DESIGN -(?: used by \d+ of \d+)? PREMIUM MATERIAL -(?: used by \d+ of \d+)? EASY CARE -(?: used by \d+ of \d+)? PERFECT GIFT -/.test(h) && (h.match(/added — ours, in the same style/g) || []).length === 2, h.slice(h.indexOf('Heading style'), h.indexOf('Heading style') + 500));
 
     // the team's own: saved for everyone, then Back to learned
     C.cpyHsInput({ dataset: { cpyHsIn: '0' }, value: 'WHAT IS INCLUDED -' });
