@@ -44,7 +44,7 @@ const HUB_SHOPIFY_WRITES = false;
  * when the test link has an ERP data project of its own. */
 const TEST_SAVES = false;
 /* Supabase calls that only READ (the doors the test link loads through); any other write to Supabase is stopped */
-const SB_READ_DOORS = ['rt_get', 'rt_get_text', 'rt_get_json', 'rt_changes', 'rt_list_upto', 'rt_live_upto', 'fs_get', 'fs_list'];
+const SB_READ_DOORS = ['rt_get', 'rt_get_text', 'rt_get_json', 'rt_changes', 'rt_list_upto', 'rt_live_upto', 'fs_get', 'fs_get_many', 'fs_list'];
 /* THE FACTORY ERP LOADS FROM SUPABASE (Ravi, 14 Nov: "the test link loads from ERP data … remove these badges"). Its data
  * comes from ERP data (Supabase project R-one MAIN), not Firebase: every read of the factory registers is answered by the
  * door core.rt_get, every Firestore document by core.fs_get / fs_list — the same data in the same shape (proven record for
@@ -683,7 +683,33 @@ async function __sbRpc(fn, body) {
   window.__TEST_ERP.sbReads++; return t ? JSON.parse(t) : null;
 }
 const __sbIsKeyDoc = ref => String(ref && ref.path || '').split('/')[0] === 'config';
-${raw ? `const __sbGetDocRaw = async ref => __sbIsKeyDoc(ref) ? (typeof __real_getDoc === 'function' ? __real_getDoc(ref) : __sbDoc(ref, null)) : __sbDoc(ref, await __sbRpc('fs_get', { p_coll: ref.parent.id, p_id: ref.id }));` : ''}
+/* 5 Dec (DRAFT): documents asked for in the same instant go in ONE request (fs_get_many) — see shared/erp-data/build.js. A single
+ * document = plain fs_get; if the batch door is missing or fails, one by one and batching stays off. Read only. */
+const __sbQ = { q: [], t: null, off: false };
+const __sbGetOne = (coll, id) => __sbRpc('fs_get', { p_coll: coll, p_id: id });
+function __sbFsGet(coll, id) {
+  if (__sbQ.off) return __sbGetOne(coll, id);
+  return new Promise((res, rej) => { __sbQ.q.push({ c: coll, i: id, res, rej }); if (!__sbQ.t) __sbQ.t = setTimeout(__sbFlush, 15); });
+}
+async function __sbFlush() {
+  const all = __sbQ.q; __sbQ.q = []; __sbQ.t = null;
+  const one = x => __sbGetOne(x.c, x.i).then(x.res, x.rej);
+  if (all.length < 2) { all.forEach(one); return; }
+  const chunks = []; for (let k = 0; k < all.length; k += 50) chunks.push(all.slice(k, k + 50));
+  await Promise.all(chunks.map(async chunk => {
+    try {
+      const rows = await __sbRpc('fs_get_many', { p_refs: chunk.map(x => ({ c: x.c, i: x.i })) });
+      if (!Array.isArray(rows) || rows.length !== chunk.length) throw new Error('fs_get_many: unexpected answer');
+      chunk.forEach((x, k) => { const row = rows[k];
+        if (row && row.ok) x.res(row.v);
+        else { const e = new Error('ERP data: ' + (row && row.e)); if (/permission denied|not an ERP sign-in/.test(String(row && row.e))) e.code = 'permission-denied'; x.rej(e); } });
+    } catch (e) {
+      if (e && e.code === 'permission-denied') { chunk.forEach(x => x.rej(e)); return; }
+      __sbQ.off = true; chunk.forEach(one);
+    }
+  }));
+}
+${raw ? `const __sbGetDocRaw = async ref => __sbIsKeyDoc(ref) ? (typeof __real_getDoc === 'function' ? __real_getDoc(ref) : __sbDoc(ref, null)) : __sbDoc(ref, await __sbFsGet(ref.parent.id, ref.id));` : ''}
 ${has('getDoc') ? (overlay ? 'const getDoc = async ref => { const s = await __sbGetDocRaw(ref); await window.__UAT.ready; return window.__UAT.fsDoc(ref, s); };' : 'const getDoc = __sbGetDocRaw;') : ''}
 ${has('query') ? 'const query = (col, ...cs) => ({ __sbq: true, col, cs, type: "query" });' : ''}
 ${has('orderBy') ? 'const orderBy = (f, dir) => ({ __ob: String(f), dir: dir === "desc" ? -1 : 1 });' : ''}
