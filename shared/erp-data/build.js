@@ -62,12 +62,39 @@ const __r1Doc = (ref, v) => { const out = v == null ? undefined : JSON.parse(JSO
   return { id: ref.id, ref, exists: () => v != null, data: () => out, get: f => (out || {})[f] }; };
 const __r1Field = (o, f) => String(f).split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
 const __r1Cmp = (a, b) => { const v = x => (x && typeof x.toMillis === 'function') ? x.toMillis() : x; a = v(a); b = v(b); return a === b ? 0 : a === undefined || a === null ? -1 : b === undefined || b === null ? 1 : a < b ? -1 : 1; };
-const __r1NewRef = col => { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 12); return { id, path: String(col.path || col.id) + '/' + id, parent: col }; };`;
+const __r1NewRef = col => { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 12); return { id, path: String(col.path || col.id) + '/' + id, parent: col }; };
+/* 5 Dec (DRAFT): documents asked for in the same instant go in ONE request (core.fs_get_many, ERP-DB/changes/013) instead of one each —
+ * signing in asked for ~79 one by one (17 s). The same rights apply (it calls fs_get). Safe: one document asked alone = plain fs_get as
+ * before; if the batch door is missing or fails for any reason, every document is asked one by one and batching stays off. */
+const __r1Q = { q: [], t: null, off: false };
+const __r1GetOne = (coll, id) => __r1Rpc('fs_get', { p_coll: coll, p_id: id });
+function __r1FsGet(coll, id) {
+  if (__r1Q.off) return __r1GetOne(coll, id);
+  return new Promise((res, rej) => { __r1Q.q.push({ c: coll, i: id, res, rej }); if (!__r1Q.t) __r1Q.t = setTimeout(__r1Flush, 15); });
+}
+async function __r1Flush() {
+  const all = __r1Q.q; __r1Q.q = []; __r1Q.t = null;
+  const one = x => __r1GetOne(x.c, x.i).then(x.res, x.rej);
+  if (all.length < 2) { all.forEach(one); return; }
+  const chunks = []; for (let k = 0; k < all.length; k += 50) chunks.push(all.slice(k, k + 50));
+  await Promise.all(chunks.map(async chunk => {
+    try {
+      const rows = await __r1Rpc('fs_get_many', { p_refs: chunk.map(x => ({ c: x.c, i: x.i })) });
+      if (!Array.isArray(rows) || rows.length !== chunk.length) throw new Error('fs_get_many: unexpected answer');
+      chunk.forEach((x, k) => { const row = rows[k];
+        if (row && row.ok) x.res(row.v);
+        else { const e = new Error('ERP data: ' + (row && row.e)); if (/permission denied|not an ERP sign-in/.test(String(row && row.e))) e.code = 'permission-denied'; x.rej(e); } });
+    } catch (e) {
+      if (e && e.code === 'permission-denied') { chunk.forEach(x => x.rej(e)); return; }
+      __r1Q.off = true; chunk.forEach(one);   /* the batch door is not there or failed: one by one, as before */
+    }
+  }));
+}`;
 
 function fsShim(names) {
   const has = n => names.includes(n), now = 'new Date().toISOString()';
   const L = [FS_HELPERS];
-  if (has('getDoc')) L.push(`const getDoc = async ref => __r1IsKeyDoc(ref) ? __real_getDoc(ref) : __r1Doc(ref, await __r1Rpc('fs_get', { p_coll: ref.parent.id, p_id: ref.id }));`);
+  if (has('getDoc')) L.push(`const getDoc = async ref => __r1IsKeyDoc(ref) ? __real_getDoc(ref) : __r1Doc(ref, await __r1FsGet(ref.parent.id, ref.id));`);
   if (has('query')) L.push('const query = (col, ...cs) => ({ __sbq: true, col, cs, type: "query" });');
   if (has('orderBy')) L.push('const orderBy = (f, dir) => ({ __ob: String(f), dir: dir === "desc" ? -1 : 1 });');
   if (has('limit')) L.push('const limit = n => ({ __lim: Number(n) });');
