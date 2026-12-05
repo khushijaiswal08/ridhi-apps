@@ -302,6 +302,13 @@ async function fyPrepare() {
     s.text = Array.isArray(s.text) ? s.text.map(b => cpyXsellDrop(b, CL.pt)) : cpyXsellDrop(s.text, CL.pt);
     if (JSON.stringify(s.text) !== was) s.fixed = [...new Set((s.fixed || []).concat(['a cross-sell sentence left out — our tote bags never cross-sell']))];
   });
+  // (5 Dec 2026) the family's (or the AI's) seasons: none in a use sentence, no out-of-season name (listing-copy.js cpySeasonFix)
+  if (typeof cpySeasonFixField === 'function') ['title', 'bullets', 'desc', 'hl'].forEach(f => {
+    const s = CL.ai[f];
+    if (!s || s.err || s.text == null) return;
+    const r = cpySeasonFixField(s.text, f === 'title' ? { title: true } : {});
+    if (r.fixed.length) { s.text = r.value; s.fixed = [...new Set((s.fixed || []).concat(r.fixed))]; }
+  });
   // another child's colour or size left in the text: flagged on its field (said with its checks)
   const me = { colour: CL.colour, size: CL.size };
   const others = fyOthers(me, []);

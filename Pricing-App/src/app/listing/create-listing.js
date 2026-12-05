@@ -662,6 +662,8 @@ function clFix(field, text, c, F) {
       s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || []; s.fixed = cl.fixed || [];
       s.diff = typeof aiKwDiff === 'function' ? aiKwDiff(c, now, s.text, cl.removed, F) : null;
     }
+    // (5 Dec 2026) seasons (listing-copy.js): none in a use sentence, no out-of-season name — a copied title: out-of-season names only
+    if (/^(?:title|bullets|desc|hl)$/.test(field) && typeof cpySeasonFixField === 'function') { const sf = cpySeasonFixField(s.text, field === 'title' ? { title: true } : {}); s.text = sf.value; s.fixed = (s.fixed || []).concat(sf.fixed); }
   } catch (e) { /* shown as written; the checks still run */ }
   return s;
 }

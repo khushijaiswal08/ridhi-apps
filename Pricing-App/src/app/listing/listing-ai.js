@@ -234,6 +234,48 @@ const aiRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const aiWordRe = (w, flags) => new RegExp(`(^|[^\\p{L}\\p{N}])(${String(w).trim().split(/\s+/).map(aiRx).join('\\s+')})(?=$|[^\\p{L}\\p{N}])`, (flags || 'i') + 'u');
 const aiHasPhrase = (t, w) => !!w && aiWordRe(w).test(String(t || ''));
 const aiCapW = s => (typeof lrCaps === 'function' ? lrCaps(s) : String(s || '').replace(/\b[a-z]/g, ch => ch.toUpperCase()));
+/* (5 Dec 2026) THE OLD COLOUR AS A TEXT WRITES IT — every product type. A listing's colour attribute and its title often differ ("Light
+ * Steel Blue" in the attribute, "Steel Blue" in the title), so the old colour is looked for as written: the whole name, then its shorter
+ * forms (two words or more, longest first: "Steel Blue", "Light Steel"); a single word ("Blue", "Sage") only where our title format puts
+ * the colour — right after the brand (o.brand). A form the new colour itself holds is never the old one. */
+const AI_COLOUR_MOD = /^(?:light|dark|pale|deep|bright|soft|warm|cool|dusty|muted|pastel|rich|true|mid|medium|vivid|classic|natural|off|hot|neon)$/i;
+/** The shorter forms of a colour name (two words or more), longest first: "Light Steel Blue" → ["Light Steel Blue", "Light Steel", "Steel Blue"]. */
+function aiColourForms(colour, now) {
+  const w = aiLine(colour).split(' ').filter(Boolean), out = [];
+  for (let n = w.length; n >= 2; n--) for (let i = 0; i + n <= w.length; i++) {
+    const p = w.slice(i, i + n).join(' ');
+    if (n < w.length && w.slice(i, i + n).every(x => AI_COLOUR_MOD.test(x))) continue;
+    if (now && n < w.length && aiHasPhrase(now, p)) continue;               // the new colour's own words ("Steel Blue" in "Steel Blue Grey")
+    if (!out.includes(p)) out.push(p);
+  }
+  if (w.length === 1) out.push(w[0]);
+  return out;
+}
+/** The brand a title starts with, as written: the given one, else one of ours (Ridhi, CPC, Cotton Print Club, (The) Whimsical Corner) —
+ *  never only the brand Sellora guessed (lrBrandName can name another of our brands). '' when the title starts with none. */
+function aiTitleBrand(t, brand) {
+  const s = String(t || '');
+  const own = s.match(/^\s*((?:the\s+)?(?:ridhi|cpc(?:\s+cotton\s+print\s+club)?|cotton\s+print\s+club|whimsical\s+corner))(?=$|[^\p{L}\p{N}])/iu);
+  if (own) return own[1];
+  const b = aiLine(brand);
+  return b && aiHasPhrase(s, b) ? s.match(aiWordRe(b))[2] : '';
+}
+/** The old colour as this text writes it ('' when it is not there): o { now (the new colour), brand (a title: a single word right after it) }. */
+function aiColourAt(text, colour, o) {
+  o = o || {};
+  const t = String(text || ''), c = aiLine(colour);
+  if (!t || !c || (o.now && aiLine(o.now).toLowerCase() === c.toLowerCase())) return '';
+  for (const p of aiColourForms(c, o.now)) { const m = t.match(aiWordRe(p)); if (m) return m[2]; }
+  const brand = o.brand != null && o.brand !== false ? aiTitleBrand(t, o.brand) : '';
+  if (brand) {
+    for (const w of c.split(' ').filter(x => x && !AI_COLOUR_MOD.test(x) && x.length > 2)) {
+      if (o.now && aiHasPhrase(o.now, w) && aiHasPhrase(t, o.now)) continue;
+      const m = t.match(new RegExp(`(^|[^\\p{L}\\p{N}])${brand.trim().split(/\s+/).map(aiRx).join('\\s+')}\\s*[-–|,:]?\\s*(${aiRx(w)})(?=$|[^\\p{L}\\p{N}])`, 'iu'));
+      if (m) return m[2];
+    }
+  }
+  return '';
+}
 const aiSameNums = (a, b) => a.length === b.length && a.slice().sort((x, y) => x - y).every((n, i) => n === b.slice().sort((x, y) => x - y)[i]);
 /** The family's word for a shape that is not square or round: the old title's, else a sibling's (Oblong / Rectangular / Oval), else Rectangle. */
 function aiFamilyLong(c, title) {
@@ -287,8 +329,10 @@ function aiTitleFacts(c, o) {
   };
   // our title in the family's order: the old title with only its colour, shape and size changed (Brand · Colour · Print · Shape · Product · Size)
   let order = title0;
+  // (5 Dec 2026) the old colour as the copied title writes it ("Steel Blue" for "Light Steel Blue")
+  old.at = old.colour ? aiColourAt(title0, old.colour, { now: colour, brand }) : '';
   if (order) {
-    if (old.colour && aiHasPhrase(order, old.colour)) order = order.replace(aiWordRe(old.colour), (m, p) => p + aiCapW(colour));
+    if (old.at) order = order.replace(aiWordRe(old.at), (m, p) => p + aiCapW(colour));
     else if (colour && !aiHasPhrase(order, colour) && brand && aiHasPhrase(order, brand)) order = order.replace(aiWordRe(brand), (m, p, b) => `${p}${b} ${aiCapW(colour)}`);
     if (shape) { const sm = order.match(AI_SHAPE_RE); if (sm) order = order.replace(sm[0], shape); }
     if (srcSz && fmt && !aiSameNums(aiNums(srcSz.text), nums)) order = order.replace(srcSz.text, fmt);     // the same size: as written
@@ -320,10 +364,11 @@ function aiTitleAutoFix(text, F, c) {
   [F.old.colour, F.old.size, F.old.shape].filter(Boolean).forEach(v => {
     t = t.replace(new RegExp(`\\s*[-–,]?\\s*\\b(?:was|previously|formerly)\\s+${aiRx(v)}`, 'gi'), m => { fixed.push(`Removed "${aiLine(m).replace(/^[-–,]\s*/, '')}"`); return ''; });
   });
-  // 2 the old colour: → the new one (or out when the new one is there too)
-  if (F.old.colour && aiHasPhrase(t, F.old.colour)) {
-    if (F.colour && !aiHasPhrase(t, F.colour)) { t = t.replace(aiWordRe(F.old.colour), (m, p) => p + aiCapW(F.colour)); fixed.push(`${F.old.colour} → ${aiCapW(F.colour)}`); }
-    t = t.replace(aiWordRe(F.old.colour, 'gi'), (m, p) => { fixed.push(`Removed old colour "${F.old.colour}"`); return p; });
+  // 2 the old colour, as this title writes it (its shorter forms, a single word right after the brand — aiColourAt): → the new one (or out
+  // when the new one is there too); never two colours
+  for (let guard = 0, at; F.old.colour && guard < 4 && (at = aiColourAt(t, F.old.colour, { now: F.colour, brand: F.brand })); guard++) {
+    if (F.colour && !aiHasPhrase(t, F.colour)) { t = t.replace(aiWordRe(at), (m, p) => p + aiCapW(F.colour)); fixed.push(`${at} → ${aiCapW(F.colour)}`); }
+    else t = t.replace(aiWordRe(at, 'gi'), (m, p) => { fixed.push(`Removed old colour "${at}"`); return p; });
   }
   // 3 the shape word: the one the size says (one of them; a second one out); none while the family writes one → put in before the product
   if (F.shape) {
@@ -364,7 +409,7 @@ function aiTitleAutoFix(text, F, c) {
   }
   // 5 the colour missing: after the brand (the family's place), else first
   if (F.colour && !aiHasPhrase(t, F.colour)) {
-    const m = F.brand ? t.match(aiWordRe(F.brand)) : null;
+    const tb = aiTitleBrand(t, F.brand), m = tb ? t.match(aiWordRe(tb)) : null;                   // (5 Dec 2026) the brand the title writes
     t = m ? t.slice(0, m.index + m[1].length + m[2].length) + ' ' + aiCapW(F.colour) + t.slice(m.index + m[1].length + m[2].length) : aiCapW(F.colour) + ' ' + t;
     fixed.push(`Added colour: ${aiCapW(F.colour)}`);
   }
@@ -389,8 +434,10 @@ function aiTextSwap(value, F, what) {
   const out = list.map((s0, i) => {
     let s = String(s0 || '');
     const where = Array.isArray(value) ? `bullet ${i + 1}` : what || 'the description';
-    if (F.old.colour && F.colour && aiHasPhrase(s, F.old.colour)) {
-      s = s.replace(aiWordRe(F.old.colour, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.colour.toLowerCase() : aiCapW(F.colour)));
+    // (5 Dec 2026) the old colour as this text writes it (the whole name, else a shorter form: "Steel Blue" for "Light Steel Blue")
+    const oldAt = F.old.colour && F.colour ? aiColourAt(s, F.old.colour, { now: F.colour }) : '';
+    if (oldAt) {
+      s = s.replace(aiWordRe(oldAt, 'gi'), (m, p, w) => p + (w === w.toLowerCase() ? F.colour.toLowerCase() : aiCapW(F.colour)));
       // "An Indigo …" → "A Natural …" (and back): the article before the colour follows its first letter
       const vowel = /^[aeiou]/i.test(F.colour);
       s = s.replace(new RegExp(`\\b(an?)(\\s+)(${aiRx(F.colour)})`, 'gi'), (m, a, sp, w) => (vowel ? (a[0] === 'A' ? 'An' : 'an') : (a[0] === 'A' ? 'A' : 'a')) + sp + w);

@@ -780,8 +780,12 @@ function ffContent(row) {
         const c = typeof clCtx === 'function' ? clCtx() : null;
         // (3 Dec 2026) the row's OWN shape from its size (ffShapeOf: 60x60 Square, 90x60 Rectangle, 90 Round) decides its text's shape
         const F = aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.colour, srcSize: CL.size, round: row.shape ? /^round$/i.test(row.shape) : undefined });
-        const t = aiTitleAutoFix(CL.title, F, c);
-        const sw = (v, what) => aiTextSwap(v, F, what);
+        // (5 Dec 2026) the copied listing's colour too, while the chosen text still holds it ("Steel Blue") — never two colours
+        const lc = x => String(x || '').toLowerCase();
+        const F2 = CL.src && CL.srcColour && ![row.colour, CL.colour].some(x => lc(x) === lc(CL.srcColour)) ? aiTitleFacts(c, { colour: row.colour, size: row.size, srcTitle: CL.title, srcColour: CL.srcColour, srcSize: CL.size, round: row.shape ? /^round$/i.test(row.shape) : undefined }) : null;
+        const t1 = aiTitleAutoFix(CL.title, F, c), t2 = F2 ? aiTitleAutoFix(t1.text, F2, c) : null;
+        const t = t2 ? { text: t2.text, fixed: t1.fixed.concat(t2.fixed) } : t1;
+        const sw = (v, what) => { const a = aiTextSwap(v, F, what); if (!F2) return a; const b2 = aiTextSwap(a.value, F2, what); return { value: b2.value, fixed: a.fixed.concat(b2.fixed), left: a.left.concat(b2.left) }; };
         const b = sw(base.bullets), d = sw(base.desc), w = sw(base.kw, 'the search terms'), h = sw(base.hl, 'Item Highlights');
         base = { title: t.text, bullets: b.value, desc: d.value, kw: w.value, hl: h.value, fixed: [...new Set(t.fixed.concat(b.fixed, d.fixed, w.fixed, h.fixed))], left: [...new Set(b.left.concat(d.left, w.left, h.left))] };
       } catch (e) { /* the chosen text as it is; the checks say so */ }
@@ -1752,6 +1756,35 @@ function ffExtraBase(tpl) {
  * 5. CHECK ROWS — errors block the download, warnings do not
  * ============================================================================================ */
 const FF_CORE_PARENT = ['sku', 'pt', 'brand', 'title', 'parentage', 'theme'];
+/* (5 Dec 2026) ANOTHER COLOUR IN A ROW'S TEXT — every product type. The colours that are not this row's: the other rows' (step 2), the
+ * copied listing's (Existing listing: its colour attribute, found the way its title writes it — "Steel Blue" for "Light Steel Blue") and
+ * the family's children's. The title: the whole name or a shorter form anywhere, a single word right after the brand (never two colours
+ * in a title); the bullets, description and Item Highlights: the whole name or a shorter form (a one-word colour as it is capitalised).
+ * Never the row's own colour, its design name or the product's words. → [{ col, msg }] */
+function ffColourProblems(r, c, rows) {
+  if (!r || r.parent || !r.colour || !c || typeof aiColourAt !== 'function') return [];
+  const mine = ffLine(r.colour), others = new Map();
+  const add = (name, whose) => { const n = ffLine(name); if (!n || /\d/.test(n) || n.toLowerCase() === mine.toLowerCase() || aiHasPhrase(mine, n) || others.has(n.toLowerCase())) return; others.set(n.toLowerCase(), { n, whose }); };
+  rows.filter(x => !x.parent && x.colour).forEach(x => add(x.colour, `row ${x.sku || x.colour}'s`));
+  if (CL.src && CL.srcColour) add(CL.srcColour, `the copied listing ${CL.src}'s`);
+  try { if (CL.src && typeof fyKids === 'function') fyKids().forEach(m => add((m.va || {}).color, `the family's ${m.sku}`)); } catch (e) { /* the rows' and the copied one's */ }
+  const not = String([CL.wb && CL.wb.design, CL.wb && CL.wb.product, typeof ffProductWord === 'function' ? ffProductWord() : ''].filter(Boolean).join(' '));
+  const out = [];
+  const look = (col, where, text, title) => {
+    if (!text) return;
+    others.forEach(o => {
+      const one = !o.n.includes(' ');
+      const at = one && !title ? ((String(text).match(aiWordRe(o.n, 'g')) || [])[0] ? o.n : '') : aiColourAt(text, o.n, { now: mine, brand: title ? CL.brandName || '' : false });
+      if (!at || (not && aiHasPhrase(not, at))) return;
+      out.push({ col, msg: `${where}: "${at}" is another colour (${o.whose} ${o.n}) — this row is ${mine}${title ? '; never two colours in a title' : ''}` });
+    });
+  };
+  look('Title', 'The title', c.title, true);
+  (Array.isArray(c.bullets) ? c.bullets : []).forEach((b, i) => look('Bullets', `Bullet ${i + 1}`, b));
+  look('Description', 'The description', c.desc);
+  look('Item Highlights', 'Item Highlights', c.hl);
+  return out;
+}
 function ffCheck() {
   const tpl = FF.tpl[ffPt()];
   const rows = ffRows();
@@ -1809,6 +1842,11 @@ function ffCheck() {
     if (!r.parent && typeof cpyXsellOf === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))) {
       (c.bullets || []).forEach((b, i) => cpyXsellOf(b, CL.pt).forEach(x => E(r, 'Bullets', `Bullet ${i + 1}: a cross-sell sentence ("${x}") — our tote bags never cross-sell; remove it`)));
       cpyXsellOf(c.desc, CL.pt).forEach(x => E(r, 'Description', `The description: a cross-sell sentence ("${x}") — our tote bags never cross-sell; remove it`));
+    }
+    // (5 Dec 2026) every product type: no season in a use sentence, no out-of-season name (listing-copy.js); no colour but this row's own
+    if (!r.parent && !r.imp) {
+      if (typeof cpySeasonProblems === 'function') { try { cpySeasonProblems(c).forEach(p => E(r, p.col, p.msg)); } catch (e) { /* not judged */ } }
+      ffColourProblems(r, c, rows).forEach(p => E(r, p.col, p.msg));
     }
     (c.left || []).forEach(x => W(r, 'Text', x));
   });

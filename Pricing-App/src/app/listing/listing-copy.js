@@ -250,8 +250,11 @@ function cpyHl(f, W, themes, o) {
   const ownProd = !prodHit && last && ownT ? [...ownT.df.entries()].filter(([k]) => k.includes(' ') && k.split(' ')[1] === cpyVKey(last)).sort((a, z) => z[1] - a[1])
     .map(([k]) => (ownT.word.get(k) || '').replace(/\b\p{L}/gu, ch => ch.toUpperCase())).filter(Boolean) : [];
   // the uses our highlights of this type name after "for" ("Groceries, Beach and Errands")
-  const ownUses = ownT ? (() => { const n = new Map(); ownT.hls.forEach(h => { const m = h.match(/\bfor\s+(.+)$/i); if (m) m[1].split(/,|\band\b|&/i).map(cpyLine).filter(x => x && x.split(' ').length <= 2 && !/\d/.test(x)).forEach(x => { const k = cpyCap(x.toLowerCase()).replace(/\b\p{L}/gu, ch => ch.toUpperCase()); n.set(k, (n.get(k) || 0) + 1); }); });
+  const ownAll = ownT ? (() => { const n = new Map(); ownT.hls.forEach(h => { const m = h.match(/\bfor\s+(.+)$/i); if (m) m[1].split(/,|\band\b|&/i).map(cpyLine).filter(x => x && x.split(' ').length <= 2 && !/\d/.test(x)).forEach(x => { const k = cpyCap(x.toLowerCase()).replace(/\b\p{L}/gu, ch => ch.toUpperCase()); n.set(k, (n.get(k) || 0) + 1); }); });
     return [...n.entries()].sort((a, z) => z[1] - a[1]).map(([k]) => k); })() : [];
+  // (5 Dec 2026) uses apart from occasions: "Christmas Gift" is an occasion (in season: "Christmas"), never a use
+  const ownUses = ownAll.filter(x => !cpyOccKind(x));
+  const seasonOcc = ((o.tw && o.tw.occ) || []).concat(ownAll.map(x => { const k = cpyOccKind(x); return k && k.k === 'season' && k.state === 'in' ? k.name : ''; })).filter(Boolean).map(w => w.replace(/\b\p{L}/gu, ch => ch.toUpperCase()));
   const learnt = !prodHit && last ? ownProd.concat([...new Set((W.ppc || []).concat(W.scout || []).map(x => cpyLine(x.term || x.w)).filter(t => t.split(' ').length > 1 && cpyStem(cpyToks(t).pop()) === cpyStem(last)).map(t => t.replace(/\b\p{L}/gu, ch => ch.toUpperCase())))]) : [];
   const prod = (prodHit ? prodHit[1] : learnt.concat([f.prod])).find(fresh) || '';
   // (the learnt list above: our listings' phrases, then PPC / scout terms)
@@ -259,7 +262,7 @@ function cpyHl(f, W, themes, o) {
   const uses = f.table ? uniq(['Dining', 'Kitchen'].concat(K.rooms.concat(C.rooms).map(r => CPY_HL_ROOM[r]))) : uniq(twUses.concat(ownUses)).filter(w => !CPY_HL_TABLE_OCC.test(w)).slice(0, 7);
   const occWord = x => CPY_HL_OCC[x] || cpyCap((Object.keys(CPY_OCC_ONE).find(k => CPY_OCC_ONE[k] === x) || ''));
   const occ = !f.textile ? [] : f.table ? uniq(K.occ.concat(C.occ).map(occWord).concat(['Party', 'Holiday', 'Birthday', 'Picnic', 'Buffet', 'Everyday']))
-    : uniq(K.occ.concat(C.occ).map(occWord).filter(w => !CPY_HL_TABLE_OCC.test(w)).concat(['Everyday', 'Holiday', 'Birthday', 'Weekend'])).filter(w => !uses.some(x => cpyHas(x, w)));
+    : uniq(seasonOcc.concat(K.occ.concat(C.occ).map(occWord)).filter(w => !CPY_HL_TABLE_OCC.test(w)).concat(['Everyday', 'Holiday', 'Birthday', 'Weekend'])).filter(w => !uses.some(x => cpyHas(x, w)));
   const keep = w => (fresh(w) ? w : '');
   // what is in: [kind, words…] per part; the first of each part always, the rest added while the phrase fits
   const sel = { pre1: [keep('Decorative'), styles[0]], pre2: [], kind: f.kind ? keep(cpyCap(f.kind)) : '', print: keep(print), mat: keep(matWord), reuse: f.table ? keep('Reusable') : '',
@@ -315,7 +318,8 @@ function cpyPieces(purpose, f, K, used) {
     // a small reassurance — with the type's OWN uses and themes (learned: our listings, the reference, PPC, scout, competitors), never a
     // copied sentence, never another type's word, never a claim about a part we know nothing of
     const U = (K.uses || []).slice(0, 8), u = (a, b) => cpyList(U.slice(a, b));
-    const occN = occ.filter(x => !/\btables?\b/i.test(x));
+    // (5 Dec 2026) the occasions learned for the type (in-season seasons, year-round days) join the PPC ones — only here and in the gift bullet
+    const occN = [...new Set(occ.filter(x => !/\btables?\b/i.test(x)).concat(K.twOcc || []))];
     const designOf = f.design ? `the ${f.design}${f.kind && !cpyHas(f.design, f.kind) ? ' ' + f.kind : ''} pattern` : '';
     switch (purpose) {
       case 'fit': return [
@@ -464,7 +468,7 @@ function cpyPurposes(f, max) {
  *  purpose is not one we write), max, house (true: our headings) } → { bullets, purposes, used: Set of PPC / scout words woven in } */
 function cpyBullets(f, W, themes, o) {
   o = o || {};
-  const K = Object.assign(cpyKinds(W), { compStyles: cpyCompWords(o.comps).styles, uses: (o.tw && o.tw.uses) || [], reuse: !!(o.tw && o.tw.reuse), carry: !!(o.tw && o.tw.carry) }), used = new Set(), out = [], purposes = [];
+  const K = Object.assign(cpyKinds(W), { compStyles: cpyCompWords(o.comps).styles, uses: (o.tw && o.tw.uses) || [], twOcc: (o.tw && o.tw.occ) || [], reuse: !!(o.tw && o.tw.reuse), carry: !!(o.tw && o.tw.carry) }), used = new Set(), out = [], purposes = [];
   const heads = o.heads && o.heads.length ? o.heads : null;
   const fit = (h, pieces) => cpyFit(h, pieces, o.bmin, o.bmax);
   if (heads) {
@@ -846,13 +850,15 @@ function cpyWrite(ctx, o) {
 }
 /** The best option of an AI answer for a field (the first that passes cpyCheck), else the rules' text: { text, by }. */
 function cpyPick(field, options, rules, ctx) {
-  const list = (Array.isArray(options) ? options : [options]).filter(x => (Array.isArray(x) ? x.length : cpyLine(x)));
+  // (5 Dec 2026) the AI's text: season words out of use sentences, out-of-season names out (cpySeasonFix) before it is judged
+  const sf = v => (/^(?:bullets|desc|hl)$/.test(field) ? cpySeasonFixField(v).value : v);
+  const list = (Array.isArray(options) ? options : [options]).map(sf).filter(x => (Array.isArray(x) ? x.length : cpyLine(x)));
   for (const v of list) if (!cpyCheck(field, v, ctx).length) return { text: v, by: 'ai' };
   return { text: rules, by: 'rules', why: list.length ? `✨ the AI's ${CPY_LABEL[field]} did not pass our checks (${cpyCheck(field, list[0], ctx)[0]}) — written by our rules` : '' };
 }
 /** The AI's bullets, option by option: each bullet the first of its options that passes, else the rules' bullet of the same place. */
 function cpyPickBullets(options, rules, ctx) {
-  const opts = (options || []).map(x => (Array.isArray(x) ? x : [x]).map(cpyLine).filter(Boolean));
+  const opts = (options || []).map(x => (Array.isArray(x) ? x : [x]).map(b => cpyLine(cpySeasonFix(b).text)).filter(Boolean));   // (5 Dec 2026) seasons as cpyPick
   let ai = 0;
   const one = (b, i) => { const one1 = Object.assign({}, ctx, { heads: ctx.heads ? [ctx.heads[i]] : null }); return !cpyCheck('bullets', [b], one1).length; };
   const n = ctx.heads && ctx.heads.length ? ctx.heads.length : Math.max(opts.length, rules.length);
@@ -1699,10 +1705,12 @@ const CPY_USE_LEAD =/^(?:your|a|an|all|any|every|daily|everyday|both|use|carryin
 function cpyUsesOf(text) {
   const out = [];
   String(text || '').replace(CPY_USE_RE, (m, tail) => {
-    tail.split(/\s+(?:with|so|while|that|which|because|when|without)\s+|\s[-–—]\s/i)[0].split(/,|\band\b|\bor\b|&|\//i).forEach(p => {
-      let x = cpyLine(p).toLowerCase().replace(CPY_USE_LEAD, '').replace(CPY_USE_LEAD, '');
+    // (5 Dec 2026) what follows "like / such as / including" is what it holds ("quick access items like phone or keys"), not a use
+    tail.split(/\s+(?:with|so|while|that|which|because|when|without|like|such as|including)\s+|\s[-–—]\s/i)[0].split(/,|\band\b|\bor\b|&|\//i).forEach(p => {
+      // (5 Dec 2026) "DIY" stays as written; a leading "for" ("…, for the market") goes
+      let x = cpyLine(p).split(' ').map(w => (/^[A-Z]{2,4}$/.test(w) ? w : w.toLowerCase())).join(' ').replace(/^for\s+/i, '').replace(CPY_USE_LEAD, '').replace(CPY_USE_LEAD, '');
       const ws = x.split(' ').filter(Boolean);
-      if (!x || ws.length > 3 || /\d/.test(x) || ws.every(w => CPY_VOC_STOP.has(w) || CPY_SMALL.has(w)) || CPY_USE_JUNK.test(x)) return;
+      if (!x || ws.length > 3 || /\d/.test(x) || ws.every(w => CPY_VOC_STOP.has(w.toLowerCase()) || CPY_SMALL.has(w.toLowerCase())) || CPY_USE_JUNK.test(x) || /\b(?:items?|access|essentials|things|stuff|belongings|safety|protection|security)\b/i.test(x)) return;
       out.push(x);
     });
     return m;
@@ -1727,13 +1735,151 @@ function cpyTypeWords(pt, o) {
   const V = o.V || cpyVocFor(pt);
   // one use per idea: "weekend errands" and "errands" share a word — the more used one stays
   const keys = u => cpyWordList(u).map(cpyVKey).filter(k => !CPY_VOC_STOP.has(k) && !CPY_SMALL.has(k) && k !== 'th');
-  const uses = [];
+  const uses = [], occ = [];
   // (5 Dec 2026) a use that names another product ("pillow covers") is never this type's, whatever our listings say (fyWrongIn)
   const other = u => typeof fyWrongIn === 'function' && !!fyWrongIn(`for ${u}.`, cpyVocGroup(pt));
+  // (5 Dec 2026) an OCCASION is not a use: a season (Easter, Halloween, Summer …) goes to the occasions only while it is in season, under
+  // its calendar name; a year-round one (birthdays, weddings, parties …) as written — never in a use sentence
+  const addOcc = x => { const k = cpyOccKind(x.u); if (!k) return false; const w = k.k === 'season' ? (k.state === 'in' ? k.name : '') : x.u; if (w && occ.length < 6 && !occ.some(y => y.toLowerCase() === w.toLowerCase())) occ.push(w); return true; };
   [...n.values()].filter(x => !cpyVocHits(x.u, V).length && !other(x.u) && !cpyWordList(x.u).some(w => prod.has(cpyVKey(w))))
-    .sort((a, z) => z.c - a.c || a.u.length - z.u.length).forEach(x => { if (uses.length < 8 && !uses.some(y => keys(y).some(k => keys(x.u).includes(k)))) uses.push(x.u); });
+    .sort((a, z) => z.c - a.c || a.u.length - z.u.length).forEach(x => { if (addOcc(x)) return; if (uses.length < 8 && !uses.some(y => keys(y).some(k => keys(x.u).includes(k)))) uses.push(x.u); });
   const own = k => V.own.has(cpyVKey(k));
-  return { uses, reuse: own('reusable') || own('plastic'), carry: own('carry') && cpyVocGroup(pt) === 'bag' };
+  return { uses, occ, reuse: own('reusable') || own('plastic'), carry: own('carry') && cpyVocGroup(pt) === 'bag' };
+}
+/* (5 Dec 2026) USES vs OCCASIONS / SEASONS — every product type.
+ * A USE is where / what the product is used for (beach, work, groceries, dining, the sofa …). An OCCASION is a day it is used or given on:
+ * a SEASON (Listing Rules' calendar — Easter, Halloween, Christmas, Mother's Day …; the four plain seasons; other festivals) or a year-round
+ * one (birthday, wedding, party, housewarming, holiday …). Learned uses keep them apart (cpyTypeWords → uses / occ). A use sentence
+ * ("Use it for …", "ready for …", "perfect for …") names only uses; occasions go in the occasion / gift bullet, the description's occasion
+ * line and Item Highlights — a season only while it is in season (lrSeasonState: active, or just past), year-round words any day.
+ * AI and copied text (and a copied title): cpySeasonFix takes season words out of use sentences and out-of-season names out of every
+ * sentence; Check rows says what is left (cpySeasonProblems). A season word that describes the product ("Christmas print") is never one. */
+const CPY_SEASON = { today: null };                                      // the day the season rule judges (tests set one); null = today
+const cpySeasonToday = () => CPY_SEASON.today || new Date();
+const CPY_SEASON_PLAIN = [
+  { id: 'sp_spring', name: 'Spring', words: 'Spring', when: { type: 'fixed', m: 5, d: 31 }, lead: 91, lag: 0 }, { id: 'sp_summer', name: 'Summer', words: 'Summer', when: { type: 'fixed', m: 8, d: 31 }, lead: 91, lag: 0 },
+  { id: 'sp_fall', name: 'Fall', words: 'Fall, Autumn', when: { type: 'fixed', m: 10, d: 31 }, lead: 60, lag: 0 }, { id: 'sp_winter', name: 'Winter', words: 'Winter', when: { type: 'fixed', m: 2, d: 28 }, lead: 89, lag: 0 }];
+// festivals the calendar has no dates for: seasons all the same (never written by our rules; in a copied / AI text left to the person)
+const CPY_SEASON_MORE = { id: 'cpy_more', name: '', words: 'Hanukkah, Chanukah, Diwali, Deepavali, Eid, Ramadan, Passover, Kwanzaa, Lunar New Year, Chinese New Year, Mardi Gras, Holi, Rakhi, Raksha Bandhan, Navratri, Onam, Pongal, Lohri, Spring Break', unknown: true };
+const CPY_OCC_YEAR = /\b(?:holidays?|birthdays?|weddings?|part(?:y|ies)|housewarmings?|anniversar(?:y|ies)|graduations?|showers?|receptions?|celebrations?|occasions?|gifts?|gifting|hostess|engagements?|retirements?|baptisms?|christenings?)\b/i;
+function cpySeasonEvents() {
+  const cal = (typeof LR !== 'undefined' && LR && Array.isArray(LR.events) ? LR.events : typeof LR_DEFAULT !== 'undefined' && LR_DEFAULT ? LR_DEFAULT.events : []) || [];
+  return { cal, all: cal.concat(typeof SP_SEASONS !== 'undefined' && Array.isArray(SP_SEASONS) ? SP_SEASONS : CPY_SEASON_PLAIN, [CPY_SEASON_MORE]) };
+}
+/** The season names a text holds: [{ said, name, ev, state: in | out | unknown, s, e }] (the longest where two overlap: "Lunar New Year"). */
+function cpySeasonHits(text) {
+  const t = String(text || ''), E = cpySeasonEvents(), today = cpySeasonToday(), all = [];
+  E.all.forEach(ev => String(ev.words || '').split(',').map(x => x.trim()).filter(Boolean).forEach(w => {
+    const fall = /^fall$/i.test(w);                                       // "a graceful fall at the corners" is not the season
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${w.split(/\s+/).map(cpyRx).join('[\\s-]+')})(?=['’]s|s\\b|$|[^\\p{L}\\p{N}])`, fall ? 'gu' : 'giu');
+    let m;
+    while ((m = re.exec(t))) {
+      const s = m.index + m[1].length;
+      if (fall && (!t.slice(0, s).trim() || /[.!?:;]\s*$/.test(t.slice(0, s)))) continue;
+      let state = 'unknown';
+      if (!ev.unknown && typeof lrSeasonState === 'function') { try { const st = lrSeasonState(ev, today, E.cal); state = st.active || st.keep ? 'in' : 'out'; } catch (e) { state = 'unknown'; } }
+      all.push({ said: m[2], name: ev.name || cpyCap(m[2]), ev, state, s, e: s + m[2].length });
+    }
+  }));
+  // a season word inside one of our names is not a season: a colour ("Natural Spring", "Winter White"), the design, the print words
+  const names = [];
+  cpySeasonNames().forEach(n => { const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${n.split(/\s+/).map(cpyRx).join('\\s+')})(?=$|[^\\p{L}\\p{N}])`, 'giu'); let m; while ((m = re.exec(t))) names.push([m.index + m[1].length, m.index + m[1].length + m[2].length]); });
+  return all.filter(h => !names.some(([s, e]) => h.s >= s && h.e <= e))
+    .sort((a, z) => (z.e - z.s) - (a.e - a.s)).filter((h, i, l) => !l.slice(0, i).some(x => h.s < x.e && x.s < h.e)).sort((a, z) => a.s - z.s);
+}
+// our names that may hold a season word: this listing's colours (step 2, the copied one), its design / print words, the family's colours
+function cpySeasonNames() {
+  const cl = typeof CL !== 'undefined' && CL ? CL : {}, wb = cl.wb || {}, out = [cl.colour, cl.srcColour, wb.design, wb.print];
+  try { if (typeof ffS === 'function' && typeof ffColours === 'function') ffColours(ffS().colours).forEach(c => out.push(c.colour)); } catch (e) { /* the rest */ }
+  try { if (cl.src && typeof fyKids === 'function') fyKids().forEach(m => out.push((m.va || {}).color, (m.va || {}).pattern)); } catch (e) { /* the rest */ }
+  return [...new Set(out.map(x => cpyLine(x)).filter(Boolean))];
+}
+/** A learned phrase's kind: { k: 'season', name, state } | { k: 'occ' } (year-round) | null (a use). */
+function cpyOccKind(u) {
+  const h = cpySeasonHits(u)[0];
+  if (h) return { k: 'season', name: h.name, state: h.state };
+  return CPY_OCC_YEAR.test(String(u || '')) ? { k: 'occ' } : null;
+}
+// a use sentence: a use lead ("use it for", "ready for", "perfect for" …) and no gift / occasion words (that is the occasion line)
+const CPY_USE_LEADS = /\b(?:use (?:it|them|this|one) (?:for|at|on|in)|useful for|ready for|handy for|perfect for|great for|ideal for|made for|good for|suitable for|works? (?:\w+ )?(?:for|at|on)|used (?:for|at|on)|take (?:it|them) (?:to|on)|carry (?:it|them) (?:to|on))\b/i;
+const CPY_OCC_SENT = /\b(?:gifts?|gifting|gifted|presents?|occasions?|celebrat\w*|festive|festivit\w*)\b/i;
+const cpyUseSentence = s => CPY_USE_LEADS.test(s) && !CPY_OCC_SENT.test(s);
+// a season word that describes the product: the word after it is the print / design / the product itself ("Christmas print", "Halloween
+// Tablecloth", "Summer dress") — never after "for" ("for Christmas dinners" is an occasion)
+const CPY_SEASON_PROD = /^(?:prints?|printed|patterns?|patterned|designs?|motifs?|themed?|colou?rs?|collection|edition|tree|ornaments?|tablecloths?|table|runners?|napkins?|placemats?|pillows?|cushions?|covers?|bags?|totes?|aprons?|dress(?:es)?|quilts?|throws?|blankets?|stockings?|skirts?)$/i;
+function cpySeasonProduct(s, h) {
+  const nx = (String(s).slice(h.e).replace(/^['’]s\b/, '').match(/^\s+(\p{L}+)/u) || [])[1] || '', pv = (String(s).slice(0, h.s).match(/(\p{L}+)\s*$/u) || [])[1] || '';
+  return !!nx && CPY_SEASON_PROD.test(nx) && !/^(?:for|this|perfect)$/i.test(pv);
+}
+const CPY_LIST_SEP = /^(?:\s*,\s*|\s+(?:and|or|&)\s+|\s*\/\s*|\s+[—–-]\s+(?:or\s+|and\s+)?)/i;
+/** A sentence without the season words given: each one's list item goes (with its separator); a list left empty → '' (the sentence goes),
+ *  or in a title the list and its "for" / "Gifts For" go. */
+function cpyDropItems(sen, hits, title, kept) {
+  let s = sen;
+  [...hits].sort((a, z) => z.s - a.s).forEach(h => {
+    // the item: from the separator / lead before the word to the separator / end after it
+    const before = s.slice(0, h.s), after = s.slice(h.e);
+    let lm = null;
+    for (const m of before.matchAll(/\s*,\s*|\s+(?:and|or|&)\s+|\s*\/\s*|\s+[—–-]\s+(?:or\s+|and\s+)?|\b(?:for|like)\s+|:\s*/gi)) lm = m;   // the nearest one
+    const rm = after.match(/^([^,/—–.!?;:]*?)(?=\s*,|\s+(?:and|or|&)\s+|\s*\/|\s+[—–-]\s|[.!?;:]|$)/i);
+    if (!rm) return;
+    const left = lm ? lm[0] : '', iS = lm ? lm.index + left.length : 0, iE = h.e + rm[1].length;
+    // the item holds a name that stays ("Thanksgiving Christmas Gift"): only the word goes
+    if ((kept || []).some(k => k.s >= iS && k.e <= iE)) { s = s.slice(0, h.s) + s.slice(h.e).replace(/^\s+/, ''); return; }
+    const rest = s.slice(iE), lead = !CPY_LIST_SEP.test(left) && left !== '';
+    const sepR = rest.match(CPY_LIST_SEP);
+    if (!lead && left) s = s.slice(0, iS - left.length) + rest;                            // ", Easter" / " and Easter" out
+    else if (sepR) s = s.slice(0, iS) + rest.slice(sepR[0].length);                       // "for Easter, …" → "for …"
+    else if (title && !left) s = s.slice(0, h.s) + s.slice(h.e).replace(/^\s+/, '');      // a title: never more than the word without a list
+    else if (title) { const g = s.slice(0, iS - left.length).match(/(\s*[-–,|]?\s*(?:gifts?\s+)?)$/i); s = s.slice(0, iS - left.length - (g ? g[1].length : 0)) + rest; }
+    else s = '';
+  });
+  s = s.replace(/^\s*[,—–-]?\s*(?:(?:and|or)\s+)?/i, '');
+  return cpyCap(s).replace(/\s+([,.;:!?])/g, '$1').replace(/\b(for|and|or)\s*([,.;:!?]|$)/gi, '$2').replace(/\s{2,}/g, ' ').replace(/[,\s—–-]+([.!?;])$/, '$1').trim();
+}
+/** A text (a bullet keeps its heading) without season words in use sentences and without out-of-season names → { text, removed: [{ word, why }] }.
+ *  o: { title: true (the text IS a title: only out-of-season names, the list's "for" goes with them) } */
+function cpySeasonFix(text, o) {
+  o = o || {};
+  const t0 = String(text == null ? '' : text), removed = [];
+  if (!t0.trim()) return { text: t0, removed };
+  const h = !o.title && typeof fyHead === 'function' ? fyHead(t0) : null, body = h ? h.body : t0;
+  const sents = o.title ? [body] : (typeof fySentences === 'function' ? fySentences(body) : [body]);
+  let changed = false;
+  const out = sents.map(sen => {
+    const hits = cpySeasonHits(sen).filter(x => !cpySeasonProduct(sen, x));
+    if (!hits.length) return sen;
+    const use = !o.title && cpyUseSentence(sen);
+    // a title: only a season named as an occasion — after "for" ("Gifts For Spring, Easter"), or before gift / decor / party words
+    const occ = x => /\bfor\s/i.test(sen.slice(0, x.s)) || /^\s+(?:gifts?|gifting|decor|decorations?|party|parties|celebrations?|dinners?|table)\b/i.test(sen.slice(x.e));
+    const drop = hits.filter(x => (use || x.state === 'out') && (!o.title || occ(x)));
+    if (!drop.length) return sen;
+    drop.forEach(x => removed.push({ word: x.said, why: use ? 'a season in a use sentence' : `${x.name} is out of season` }));
+    changed = true;
+    const lead = (sen.match(/^\s*/) || [''])[0], sh = l => l.map(x => Object.assign({}, x, { s: x.s - lead.length, e: x.e - lead.length }));
+    const s2 = cpyDropItems(sen.trim(), sh(drop), o.title, sh(hits.filter(x => !drop.includes(x))));
+    return s2 ? lead + s2 : '';
+  });
+  if (!changed) return { text: t0, removed };
+  const nb = out.join('').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  return { text: h && nb ? `${h.raw} ${nb}` : nb, removed };
+}
+/** A field's text through cpySeasonFix (a list of bullets each on its own) → { value, fixed: ['"Easter" out — Easter is out of season'] }. */
+function cpySeasonFixField(value, o) {
+  const list = Array.isArray(value), fixed = [];
+  const one = v => { const r = cpySeasonFix(v, o); r.removed.forEach(x => fixed.push(`"${x.word}" out — ${x.why}`)); return r.text; };
+  return { value: list ? value.map(one) : one(value), fixed: [...new Set(fixed)] };
+}
+/** Check rows: what cpySeasonFix would take out of a row's text → [{ col, msg }] (title: out-of-season names only). */
+function cpySeasonProblems(c) {
+  const out = [];
+  if (!c) return out;
+  const say = (col, where, t, o) => cpySeasonFix(t, o).removed.forEach(x => out.push({ col, msg: `${where}: "${x.word}" — ${x.why === 'a season in a use sentence' ? 'a season in a use sentence (seasons go in the occasion / gift bullet, the description\'s occasion line or Item Highlights)' : x.why + ' (only in-season names; party, wedding, birthday, housewarming any day)'}` }));
+  say('Title', 'The title', c.title, { title: true });
+  (Array.isArray(c.bullets) ? c.bullets : []).forEach((b, i) => say('Bullets', `Bullet ${i + 1}`, b));
+  say('Description', 'The description', c.desc);
+  say('Item Highlights', 'Item Highlights', c.hl);
+  return out;
 }
 // a heading about the type's own part (handles, closure, pockets, lining, capacity) with no fact known: a sentence that claims nothing
 const CPY_TOPIC = [[/handle|strap|carry/i, 'Easy to pick up and take along, so it goes wherever the day takes you.'],
