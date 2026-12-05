@@ -180,7 +180,8 @@ const sizeErrs = chk => chk.errs.filter(e => /^size\[/.test(e.col) || /^Size\b/.
     C.ffS().over[rows[0].key] = Object.assign({}, C.ffS().over[rows[0].key], { bullets: C.ffContent(rows[0]).bullets.slice(0, 4).concat([XS]) });
     C.ffChanged(); await wait(10);
     const chk = C.ffCheck();
-    ok('typed by hand: an error in Check rows naming the sentence', chk.errs.some(e => e.col === 'Bullets' && /Bullet 5: a cross-sell sentence \("Pairs beautifully with our matching pillow covers\."\) — our tote bags never cross-sell/.test(e.msg)), chk.errs.filter(e => e.col === 'Bullets').map(e => e.msg).join(' | '));
+    // (5 Dec 2026, no false errors) a warning naming the sentence, with "Take it out"
+    ok('typed by hand: a warning in Check rows naming the sentence, with "Take it out"', chk.warns.some(e => e.col === 'Bullets' && /Bullet 5: a cross-sell sentence \("Pairs beautifully with our matching pillow covers\."\) — our tote bags never cross-sell/.test(e.msg) && e.act && e.act.drop) && !chk.errs.some(e => /cross-sell/.test(e.msg)), chk.warns.filter(e => e.col === 'Bullets').map(e => e.msg).join(' | '));
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

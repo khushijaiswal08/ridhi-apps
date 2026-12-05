@@ -249,7 +249,7 @@ function fyLeaks(c, me, others) {
       if (typeof aiSizeIsTip === 'function' && aiSizeIsTip(s, z)) return;     // (3 Dec 2026) "a 6 to 12 inch drop": a tip, not a size
       const zn = fyNumsOf(z);
       if (fySameSize(zn, myN)) return;
-      if (others.sizes.some(n => fySameSize(zn, n))) out.push(`${where} names ${z.text} (another child's size)`);
+      if (others.sizes.some(n => fySameSize(zn, n)) && !(typeof cqSizeListOk === 'function' && cqSizeListOk(t, z.text))) out.push(`${where} names ${z.text} (another child's size)`);
     });
   });
   return [...new Set(out)];

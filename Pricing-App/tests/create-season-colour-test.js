@@ -125,8 +125,9 @@ const textOf = g => ({ bullets: g.bullets.filter((b, i) => g.on[i]).map(b => b.t
     C.ffS().over[r.key] = Object.assign({}, C.ffS().over[r.key], { bullets: C.ffContent(r).bullets.slice(0, 3).concat(['Fits Most: Perfect for baking, Easter and grilling.']), desc: 'A gift for Halloween parties.' });
     C.ffChanged(); await wait(10);
     chk = C.ffCheck();
-    ok('typed by hand: "Bullet 4: "Easter" — a season in a use sentence" and "The description: "Halloween" — Halloween is out of season"',
-      chk.errs.some(e => e.col === 'Bullets' && /Bullet \d: "Easter" — a season in a use sentence/.test(e.msg)) && chk.errs.some(e => e.col === 'Description' && /"Halloween" — Halloween is out of season/.test(e.msg)), chk.errs.filter(e => /season/.test(e.msg)).map(e => e.msg).join(' | '));
+    // (5 Dec 2026, no false errors) a warning with its one-click Fix, never blocking
+    ok('typed by hand: "Bullet 4: "Easter" — a season in a use sentence" and "The description: "Halloween" — Halloween is out of season" — warnings with Fix',
+      chk.warns.some(e => e.col === 'Bullets' && /Bullet \d: "Easter" — a season in a use sentence/.test(e.msg) && e.act && e.act.season) && chk.warns.some(e => e.col === 'Description' && /"Halloween" — Halloween is out of season/.test(e.msg)) && !chk.errs.some(e => /season/.test(e.msg)), chk.warns.filter(e => /season/.test(e.msg)).map(e => e.msg).join(' | '));
   }
 
   console.log('== 4 · the old colour in a copied title — every product type ==');
@@ -166,7 +167,9 @@ const textOf = g => ({ bullets: g.bullets.filter((b, i) => g.on[i]).map(b => b.t
     chk = C.ffCheck();
     const ce = chk.errs.filter(e => /another colour/.test(e.msg)).map(e => e.msg);
     ok('Check rows: the title naming another row\'s colour → error ("never two colours in a title")', ce.some(m => /^The title: "Rust Orange" is another colour \(row RTB-211-1516's Rust Orange\) — this row is Indigo; never two colours in a title/.test(m)), ce.join(' | '));
-    ok('…a bullet with the copied listing\'s colour as its title wrote it ("Steel Blue") → error', ce.some(m => /^Bullet 1: "Steel Blue" is another colour \(the copied listing RTBZ-327's Light Steel Blue\)/.test(m)), ce.join(' | '));
+    // (5 Dec 2026, no false errors) only the TITLE's colour is an error; a bullet's: a warning
+    const cw = chk.warns.filter(e => /another colour/.test(e.msg)).map(e => e.msg);
+    ok('…a bullet with the copied listing\'s colour as its title wrote it ("Steel Blue") → a warning', cw.some(m => /^Bullet 1: "Steel Blue" is another colour \(the copied listing RTBZ-327's Light Steel Blue\)/.test(m)) && !ce.some(m => /^Bullet 1/.test(m)), cw.join(' | '));
     ok('forms of a colour: "Light Steel Blue" → Light Steel Blue, Light Steel, Steel Blue; a single word only after the brand', C.aiColourForms('Light Steel Blue').join('|') === 'Light Steel Blue|Light Steel|Steel Blue'
       && C.aiColourAt('Ridhi Blue Tote Bag', 'Light Steel Blue', { brand: 'Ridhi' }) === 'Blue' && C.aiColourAt('A blue sky tote', 'Light Steel Blue', {}) === '');
   }

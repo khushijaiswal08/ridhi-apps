@@ -478,6 +478,7 @@ function aiTextSwap(value, F, what) {
       hTitleSizes(s, F.round).forEach(sz => {
         const n = sz.one ? [sz.a] : sz.c == null ? [sz.a, sz.b] : [sz.a, sz.b, sz.c];
         if (aiSizeIsTip(s, sz)) return;            // (3 Dec 2026) "a 6 to 12 inch drop", "12 inch overhang", "allow 6–8 inches": a tip, not a size
+        if (typeof cqSizeListOk === 'function' && cqSizeListOk(s, sz.text)) return;   // (5 Dec 2026) "AVAILABLE IN 40, 60 & 70 INCH SIZES": the family's sizes, ours
         if (!aiSameNums(n, F.nums) && !(F.round && n.length === 2 && n[0] === F.nums[0] && n[1] === F.nums[0])) left.push(`${where} still names another size: ${sz.text}`);
       });
     }

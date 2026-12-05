@@ -413,7 +413,7 @@ function cnAiFacts(fx) {
         ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: x.heads || Object.values(CPY_HOUSE_HEADS) });   // (4 Dec 2026) the brand + category heading style
       // (4 Dec 2026, format) the format the answer must follow: the bullet count, the headings, the title's order, the source
       // (4 Dec 2026, part B) the type's words: its own (from our listings of it), and the words of other types it must never use
-      if (x.voc) d.vocab = { productType: x.voc.pt, own: [...x.voc.own].filter(k => !k.includes(' ')).slice(0, 30), never: [...x.voc.never.values()].filter(v => v.sev === 'err').map(v => v.w).slice(0, 40) };
+      if (x.voc) d.vocab = { productType: x.voc.pt, own: [...x.voc.own].filter(k => !k.includes(' ')).slice(0, 30), never: [...x.voc.never.values()].sort((p, q) => (p.sev === q.sev ? (q.share || 0) - (p.share || 0) : p.sev === 'err' ? -1 : 1)).map(v => v.w).slice(0, 40) };   // (5 Dec 2026) the learned words too (warnings now): the AI avoids them
       if (x.fmt) { const w = x.fmt.write || {}; d.format = { from: x.fmt.from === 'ref' ? 'reference ' + x.fmt.label : x.fmt.from, productType: x.fmt.pt, bullets: x.fmt.count, heads: x.heads || [], noHeads: !!x.fmt.noHeads,
         bulletChars: w.bmax ? [w.bmin, w.bmax] : null, titleOrder: w.title ? w.title.order.map(k => CPY_TK_NAME[k]).join(' · ') : '', titleSeps: w.title ? w.title.seps : {}, shapeWord: !!x.fmt.shapeOk, descParas: w.paras || 0 }; }
     } catch (e) { /* asked without them */ }
@@ -560,7 +560,7 @@ async function cnGenerate() {
   s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' || picked.bullets ? bcount : Math.min(bcount, CN_BMAX_DEF))),
     hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
   // (5 Dec 2026) THE QUALITY GATE (create-quality.js): what falls short made up from the next source, then "Quality 100/100" or what is missing
-  try { if (typeof cqGate === 'function') cqGate(s.gen, { f: tctx && tctx.f, count: bcount, heads: !!(tctx && tctx.heads && tctx.heads.length) }); } catch (e) { /* shown as written */ }
+  try { if (typeof cqGate === 'function') cqGate(s.gen, { f: tctx && tctx.f, ctx: tctx, count: bcount, heads: !!(tctx && tctx.heads && tctx.heads.length) }); } catch (e) { /* shown as written */ }
   s.bmax = bmax;
   CN_MEMO.clear();
   CL.busy = '';
