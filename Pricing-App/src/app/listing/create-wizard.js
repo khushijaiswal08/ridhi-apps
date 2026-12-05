@@ -76,7 +76,7 @@ function cwPtChange(pt) {
   Object.assign(CL, { colour: '', size: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '', ai: {}, amz: null, schema: null, theme: '', kwNote: null });
   CL.fields = {};
   if (CL.cn) { CL.cn.gen = null; CL.cn.used = false; Object.assign(CL.cn.basics, { colour: '', size: '', material: '', design: '', print: '', product: '', pack: '' }); }
-  if (CL.ff) Object.assign(CL.ff, { colours: '', sizes: '', price: {}, fills: {}, over: {}, imp: null, impParent: {} });
+  if (CL.ff) Object.assign(CL.ff, { colours: '', sizes: '', price: {}, fills: {}, sizeWord: {}, over: {}, imp: null, impParent: {} });
   if (typeof FF !== 'undefined') { FF.memo.k = ''; FF.cmemo.clear(); FF.checked = null; FF.sel = ''; }
   if (typeof CN_MEMO !== 'undefined') CN_MEMO.clear();
   CL.msg = `Product type is now ${pt} — the old colour, size, material and text were cleared.`;
@@ -183,7 +183,7 @@ function cwStep1Html() {
   const missHtml = miss ? `<div class="cw-need" data-cw-miss>Download <b>${cwEsc(miss.pt)}</b> from <b>${cwEsc(miss.brand)}</b>'s Seller Central (Catalog → Add Products via Upload) and upload it here — the saved one is ${cwEsc(miss.have.join(' / '))}'s, and Amazon takes a brand only from its own account's template.</div>` : '';
   return missHtml + `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
     + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`
-    + pend + found + loading + cards
+    + pend + found + loading + (tpl && typeof cpfViewHtml === 'function' ? cpfViewHtml() : '') + cards
     + (CL.mode === 'clone' ? '<div class="cw-help muted">Existing listing: once you pick the SKU in step 2, the saved template of its product type is chosen by itself.</div>' : '');
 }
 
@@ -210,7 +210,7 @@ function cwBasicsHtml() {
     + box('product', 'Product name', textile ? 'e.g. Tablecloth' : 'e.g. Moisture Absorber', { need: true })
     + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
     + box('colours', 'Colour(s)', 'one per line (add "= 305" for its own SKU code)', { area: true, need: textile, opt: !textile, sug: cwCodeMiss() })
-    + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) + (textile ? cwRoundHint(wb.sizes) : '') })
+    + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) + (textile ? cwRoundHint(wb.sizes) : '') + (typeof ffSwHtml === 'function' ? ffSwHtml() : '') })
     + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
     + box('price', 'Price (US $)', '0.00')
     + (textile ? box('print', 'Print words', 'Hand Block Print', { opt: true }) + box('design', 'Pattern / design name', 'e.g. Marigold', { opt: true })
@@ -326,7 +326,8 @@ function cwDraw() {
   let body = '';
   if (n === 1) body = cwStep1Html();
   else if (n === 2) body = (typeof sfHtml === 'function' ? sfHtml() : '') + (CL.mode === 'new' ? cwCompHtml() : cwSkuHtml()) + cwBasicsHtml()
-    + (CL.mode !== 'new' && typeof fyCardHtml === 'function' ? fyCardHtml() : '') + cwWriteHtml();       // Follow the family (family-format.js)
+    + (CL.mode !== 'new' && typeof fyCardHtml === 'function' ? fyCardHtml() : '')        // Follow the family (family-format.js)
+    + (typeof cpyHsCardHtml === 'function' ? cpyHsCardHtml() : '') + cwWriteHtml();     // (4 Dec 2026) the brand + category heading style (listing-copy.js)
   else body = cwStep3Html();
   const how = CW_HOW[n] ? `<details class="cw-howto" data-cw-howto><summary>How it works — step ${n}</summary><ol>${CW_HOW[n].map(l => `<li>${cwEsc(l)}</li>`).join('')}</ol></details>` : '';
   // why Next is disabled — under it in words, each with its button; the same words when Next is hovered (a disabled button shows no title in

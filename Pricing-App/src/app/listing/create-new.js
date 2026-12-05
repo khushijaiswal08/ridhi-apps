@@ -320,6 +320,8 @@ function cnFacts() {
     F.textile = cnTextile(b.pt || CL.pt);
     if (F.textile) {
       F.print = cnLine(b.print) || CN_PRINT_DEF;
+      // (4 Dec 2026, format) a type whose listings / template use no shape (a tote bag): no shape word (listing-copy.js cpyFmtFor)
+      try { if (typeof cpyFmtFor === 'function' && !cpyFmtFor({ pt: b.pt || CL.pt }).shapeOk) F.shape = ''; } catch (e) { /* as before */ }
       F.order = [F.brand, cnCaps(F.colour), F.print, F.shape, product, F.fmt || cnLine(CL.size)].filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
       F.famShape = !!F.shape;                     // our format always writes the shape: a missing one is put back before the product
     } else {
@@ -377,6 +379,7 @@ async function cnBulletMax(pt) {
     const r = await baCall({ lfix: 'schema', brand: CL.brand, pt, attrs: 'bullet_point' });
     const bp = r && r.attrs && r.attrs.bullet_point;
     s.bmax = Math.max(1, Math.min(10, Number(bp && bp.maxItems) || def));
+    s.bmaxSchema = Number(bp && bp.maxItems) || 0;           // (4 Dec 2026, format) Amazon's own maximum, when it was read
   } catch (e) { s.bmax = def; }
   s.bmaxPt = pt;
   return s.bmax;
@@ -397,7 +400,12 @@ function cnAiFacts(fx) {
     try {
       const x = cpyCtxNew(fx), f = x.f;
       Object.assign(d, { facts: { care: f.care, seats: f.seats, handBlock: f.block, madeInIndia: f.india, pattern: f.kind, brandName: f.brandFull },
-        ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: Object.values(CPY_HOUSE_HEADS) });
+        ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: x.heads || Object.values(CPY_HOUSE_HEADS) });   // (4 Dec 2026) the brand + category heading style
+      // (4 Dec 2026, format) the format the answer must follow: the bullet count, the headings, the title's order, the source
+      // (4 Dec 2026, part B) the type's words: its own (from our listings of it), and the words of other types it must never use
+      if (x.voc) d.vocab = { productType: x.voc.pt, own: [...x.voc.own].filter(k => !k.includes(' ')).slice(0, 30), never: [...x.voc.never.values()].filter(v => v.sev === 'err').map(v => v.w).slice(0, 40) };
+      if (x.fmt) { const w = x.fmt.write || {}; d.format = { from: x.fmt.from === 'ref' ? 'reference ' + x.fmt.label : x.fmt.from, productType: x.fmt.pt, bullets: x.fmt.count, heads: x.heads || [], noHeads: !!x.fmt.noHeads,
+        bulletChars: w.bmax ? [w.bmin, w.bmax] : null, titleOrder: w.title ? w.title.order.map(k => CPY_TK_NAME[k]).join(' · ') : '', titleSeps: w.title ? w.title.seps : {}, shapeWord: !!x.fmt.shapeOk, descParas: w.paras || 0 }; }
     } catch (e) { /* asked without them */ }
   }
   for (const c of s.comps) {
@@ -432,7 +440,12 @@ function cnRulesDraft(fx) {
   // (3 Dec 2026) the writing (listing-copy.js): Item Highlights, bullets, description and search keywords like a top copywriter — from the
   // facts, our PPC / scout words and the competitors' themes; the titles above unchanged. The old plain text only if that cannot run.
   if (typeof cpyWrite === 'function') {
-    try { const w = cpyWrite(cpyCtxNew(fx), { max: cnS().bmax || CN_BMAX_DEF }); if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw }; } catch (e) { console.error('Create Listing: the writing could not run', e); }
+    // (4 Dec 2026) Item Highlights never repeat a word of ANY of the title options (the one picked may add the material or the design)
+    try {
+      const cx = cpyCtxNew(fx), lim = typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {};
+      const w = cpyWrite(Object.assign(cx, { hlTitle: cpyHlTitleOf(titles, cx.f, lim) }), { max: cnS().bmax || CN_BMAX_DEF });
+      if (w.bullets.length) return { titles, bullets: w.bullets, hl: w.hl, desc: w.desc, kw: w.kw };
+    } catch (e) { console.error('Create Listing: the writing could not run', e); }
   }
   const desc = cnRulesDesc(fx, { colour, prod, design, print, size: inches, shape: F.shape, mat, care });
   // the search words: use / occasion / style first, never a word the title has (the colour, print, shape, product, size are all in it)
@@ -463,7 +476,13 @@ function cnRulesOther(fx) {
 function cnFix(field, text, fx) {
   const out = { text, fixed: [], left: [] };
   try {
-    if (field === 'title') { if (typeof aiTitleAutoFix === 'function') { const a = aiTitleAutoFix(text, fx.F, fx.c); out.text = a.text; out.fixed = a.fixed; } }
+    if (field === 'title') {
+      if (typeof aiTitleAutoFix === 'function') { const a = aiTitleAutoFix(text, fx.F, fx.c); out.text = a.text; out.fixed = a.fixed; }
+      // (4 Dec 2026) the shape word the size says (60x60 Square, 120x80 Rectangle, 90 Round; Oval only when typed) — one shape word only
+      if (fx.F.textile && typeof cpyTitleShape === 'function') { const sh = cpyTitleShape(out.text, fx.F.fmt || cnS().basics.size, { shape: cnS().basics.shape }); out.text = sh.text; out.fixed = out.fixed.concat(sh.fixed); }
+      // (4 Dec 2026, format) the order and separators of the Reference ASIN's title / of our listings of this type; no shape where none is used
+      if (typeof cpyFmtFor === 'function') { const fm = cpyFmtFor({ pt: cnS().basics.pt || CL.pt }), tf = cpyTitleFmt(out.text, fm, fx.F); out.text = tf.text; out.fixed = out.fixed.concat(tf.fixed); }
+    }
     else if (field === 'kw' && typeof aiKwClean === 'function') { const k = aiKwClean(fx.c, text, '', { F: fx.F }); out.text = k.text; out.fixed = k.fixed || []; out.removed = k.removed || []; }
     else if (typeof aiTextSwap === 'function') { const w = aiTextSwap(text, fx.F, field === 'hl' ? 'Item Highlights' : field === 'bullet' ? 'this bullet' : undefined); out.text = w.value; out.fixed = w.fixed; out.left = w.left; }
     // another product: "Hand Block Print" out of the title (unless typed) — any other textile word is flagged (cnLeaks), never guessed away
@@ -478,8 +497,11 @@ async function cnGenerate() {
   const miss = cnTextile(b.pt) ? [!b.pt && 'product type', !cnLine(b.colour) && 'colour', !cnLine(b.size) && 'size'].filter(Boolean) : [!b.pt && 'product type', !cnLine(b.product) && 'product name'].filter(Boolean);
   if (miss.length) { CL.msg = `Type the ${miss.join(', ')} first.`; clDraw(); return null; }
   CL.busy = 'cngen'; CL.msg = ''; clDraw();
-  const bmax = await cnBulletMax(String(b.pt).toUpperCase());
-  s.bmax = bmax;                                    // (3 Dec 2026) the rules write exactly the category maximum
+  let bmax = await cnBulletMax(String(b.pt).toUpperCase()), bcount = bmax;
+  // (4 Dec 2026, format) the format's own count is written and ticked: 7 for a table linen, the Reference ASIN's / our listings' count for
+  // any other type ("N of M allowed" stays Amazon's maximum; when the schema was not read, at least the format's count)
+  try { const fc = typeof cpyFmtFor === 'function' && cnTextile(b.pt) ? cpyFmtFor({ pt: String(b.pt).toUpperCase(), max: s.bmaxSchema || 0 }).count : 0; if (fc) { bcount = fc; if (!s.bmaxSchema) bmax = Math.max(bmax, fc); } } catch (e) { /* the schema's */ }
+  s.bmax = bmax; s.bcount = bcount;                                    // (3 Dec 2026) the rules write exactly the category maximum
   const fx = cnFacts();
   const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
   let raw = null, by = 'rules', why = '', cost = 0;
@@ -499,6 +521,7 @@ async function cnGenerate() {
   if (raw && typeof cpyPick === 'function') {
     try {
       const rules = cnRulesDraft(fx), ctx = cpyCtxNew(fx);
+      ctx.hlTitle = cpyHlTitleOf((raw.titles || []).concat(rules.titles || []), ctx.f, typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {});
       const B = cpyPickBullets(raw.bullets, rules.bullets, ctx);
       const H = cpyPick('hl', raw.hl, rules.hl, ctx), D = cpyPick('desc', raw.desc, rules.desc, Object.assign({}, ctx, { bullets: B.text })), K = cpyPick('kw', raw.kw, rules.kw, ctx);
       raw = { titles: raw.titles, bullets: B.text, hl: H.text, desc: D.text, kw: K.text };
@@ -524,7 +547,7 @@ async function cnGenerate() {
   // the best passing title picked (the longest that passes every title rule), never a short one
   let pick = 0;
   try { const ok = titles.map((o, i) => [i, cnJudge('title', o.text).pass, o.text.length]); const best = ok.filter(x => x[1]).sort((a, z) => z[2] - a[2])[0] || ok.sort((a, z) => z[2] - a[2])[0]; pick = best ? best[0] : 0; } catch (e) { pick = 0; }
-  s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' ? bmax : Math.min(bmax, CN_BMAX_DEF))),
+  s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' || picked.bullets ? bcount : Math.min(bcount, CN_BMAX_DEF))),
     hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
   s.bmax = bmax;
   CN_MEMO.clear();

@@ -642,7 +642,15 @@ function clFix(field, text, c, F) {
       // (3 Dec 2026) never an under-60 title shown: made longer in our format with true words (listing-copy.js cpyTitleLong)
       const lim = typeof ttLimits === 'function' ? ttLimits(c && c.cfg) || {} : {}, min = lim.min || 60, max = lim.max || 75;
       if (s.text.length < min && typeof cpyTitleLong === 'function' && typeof cpyCtxClone === 'function') {
-        try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
+        try { const t2 = cpyTitleLong(s.text, cpyCtxClone(c, F).f, { min, max, src: CL.srcTitle || '' }); if (t2 !== s.text) { const a2 = aiTitleAutoFix(t2, F, c); s.fixed = s.fixed.concat([`made longer: ${s.text.length} → ${a2.text.length} characters (${min}–${max})`]); s.text = a2.text; } } catch (e) { /* as it is */ }
+      }
+      // (4 Dec 2026) the shape word the new size says — also when the title is a family / model SKU's of another shape (listing-copy.js)
+      if (typeof cpyTitleShape === 'function' && (typeof cnTextile !== 'function' || cnTextile(CL.pt))) { const sh = cpyTitleShape(s.text, (F && F.fmt) || CL.size); s.text = sh.text; s.fixed = s.fixed.concat(sh.fixed); }
+      // (4 Dec 2026, format) the Reference ASIN's / our listings' title order and separators; no shape word where the type uses none
+      // (the family's own title when Follow the family is on)
+      if (typeof cpyFmtFor === 'function' && !(typeof fyActive === 'function' && fyActive())) {
+        const fm = cpyFmtFor({ pt: CL.pt });
+        if (fm.from !== 'default') { const tf = cpyTitleFmt(s.text, fm, F); s.text = tf.text; s.fixed = s.fixed.concat(tf.fixed); }
       }
     }
     else if ((field === 'bullets' || field === 'desc') && typeof aiTextSwap === 'function') { const sw = aiTextSwap(s.text, F); s.text = sw.value; s.fixed = sw.fixed; s.left = sw.left; }
@@ -654,6 +662,8 @@ function clFix(field, text, c, F) {
       s.text = cl.text; s.cleaned = cl.removed; s.putBack = cl.putBack || []; s.fixed = cl.fixed || [];
       s.diff = typeof aiKwDiff === 'function' ? aiKwDiff(c, now, s.text, cl.removed, F) : null;
     }
+    // (5 Dec 2026) seasons (listing-copy.js): none in a use sentence, no out-of-season name — a copied title: out-of-season names only
+    if (/^(?:title|bullets|desc|hl)$/.test(field) && typeof cpySeasonFixField === 'function') { const sf = cpySeasonFixField(s.text, field === 'title' ? { title: true } : {}); s.text = sf.value; s.fixed = (s.fixed || []).concat(sf.fixed); }
   } catch (e) { /* shown as written; the checks still run */ }
   return s;
 }
@@ -666,7 +676,9 @@ async function clAiWrite(o) {
   clDraw();
   const c = clWithCat(() => clCtx());
   const words = clKeep(c).map(p => p.text);
-  const avoid = typeof aiAvoid === 'function' ? aiAvoid(c) : [];
+  let avoid = typeof aiAvoid === 'function' ? aiAvoid(c) : [];
+  // (4 Dec 2026, part B) never another product type's words (the type's learned list + the starter list) — said with the question
+  try { if (typeof cpyVocFor === 'function') avoid = avoid.concat([...cpyVocFor(CL.pt).never.values()].filter(v => v.sev === 'err').map(v => v.w).slice(0, 30)); } catch (e) { /* as before */ }
   const style = typeof aiStyleParam === 'function' ? aiStyleParam(CL.pt) : '';
   // the facts first (30 Nov 2026): the shape the new size says, the family's size format, our title order, the old values never to copy
   const F = clWithCat(() => clTitleFacts(c));
@@ -677,8 +689,8 @@ async function clAiWrite(o) {
   CL.ai = {};
   // (3 Dec 2026) our rules' writing (listing-copy.js): bullets, description, search keywords and Item Highlights written from the new
   // child's facts and our proven words, in the copied SKU's (or the family's) bullet format; the title stays the copied SKU's, fixed
-  let cw = null;
-  if (o.prep && typeof cpyWrite === 'function') { try { cw = cpyWrite(cpyCtxClone(c, F)); } catch (e) { console.error('Create Listing: the writing could not run', e); cw = null; } }
+  let cw = null, cwx = null;
+  if (o.prep && typeof cpyWrite === 'function') { try { cwx = cpyCtxClone(c, F); cw = cpyWrite(cwx); } catch (e) { console.error('Create Listing: the writing could not run', e); cw = null; } }
   let off = !ai;
   // (2 Dec 2026) only the tasks the backend lists are asked; an answer later than 25 s is not waited for — our rules write the rest
   CL.aiNote = '';
@@ -705,6 +717,17 @@ async function clAiWrite(o) {
         : field === 'kw' ? clKwRules(c, cw.kw, F) : clFix(field, cw[field], c, F);
       CL.ai[field] = Object.assign(fx, { by: 'rules', written: !!mine, why: r && r.reason ? r.reason : '' });
     } else CL.ai[field] = { err: (r && r.reason) || 'AI not set up yet' };
+  }
+  // (4 Dec 2026) the AI's bullets with other headings than the brand + category style (no family followed): our rules' bullets, said why
+  const bAi = CL.ai.bullets;
+  if (cw && cwx && cwx.hs && cwx.heads && bAi && !bAi.err && bAi.by === 'ai' && typeof fyHeadsOf === 'function') {
+    const got = fyHeadsOf(bAi.text), at = cwx.heads.findIndex((h, k) => got[k] !== h);
+    // (4 Dec 2026, format) the Reference ASIN's headings — and its bullet count — the same way
+    const what = cwx.fmt && cwx.fmt.from === 'ref' ? `the reference ${cwx.fmt.label}` : `the ${cwx.hs.label} style`;
+    if (at >= 0) CL.ai.bullets = Object.assign(clFix('bullets', cw.bullets, c, F), { by: 'rules', written: true,
+      why: `✨ The AI's bullets were not used: bullet ${at + 1} heading "${got[at] || '(none)'}" — ${what} says "${cwx.heads[at]}" (written by our rules).` });
+    else if (got.length !== cwx.heads.length) CL.ai.bullets = Object.assign(clFix('bullets', cw.bullets, c, F), { by: 'rules', written: true,
+      why: `✨ The AI's bullets were not used: ${got.length} bullets — ${what} has ${cwx.heads.length} (written by our rules).` });
   }
   // Item Highlights: our rules' (Use all puts it in the box; never the title again)
   if (cw && cw.hl) CL.ai.hl = { text: cw.hl, by: 'rules', written: true, fixed: [], left: [] };

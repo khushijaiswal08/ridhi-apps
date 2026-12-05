@@ -42,8 +42,12 @@ const fyBl = bl => (Array.isArray(bl) ? bl : []).map(x => String(x == null ? '' 
 const fyHlOf = m => (Array.isArray(m && m.hl) ? m.hl.join(' ') : String((m && m.hl) || '')).trim();
 
 /* ----- 1. A BULLET'S HEADING: "SIZE:", "Size –", "📏 SIZE |", "Hand block printed:" — its exact text, style and the sentence after it ----- */
-// [symbols / emoji] WORDS [: | – — -] body — at most 5 words, a dash only as " – " / "—"
-const FY_HEAD_RE = /^([^\p{L}\p{N}]*?)(\p{L}[\p{L}\p{N}&'’/+.]*(?: [\p{L}\p{N}&'’/+.]+){0,4}?)(\s*[:|]\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u;
+// [symbols / emoji] WORDS [: | – — -] body — a dash only as " – " / "—" / "--"
+// (5 Dec 2026) up to 7 words ("Great Value Multipurpose Tote Bags Set :", "Ideal for Birthdays & Special Occasions –"), a hyphen inside a word
+// ("Spacious & Multi-Purpose Tote Bag –"), a number first ("100% Cotton Canvas:"), "--" ("CONVENIENT AND PORTABLE--"); 6–7 words only
+// when written as a heading (Title Case / CAPS)
+const FY_HEAD_RE = /^([^\p{L}\p{N}]*?)((?:\p{N}+(?:\.\p{N}+)?%?\s+)?\p{L}[\p{L}\p{N}&'’/+.-]*(?: [\p{L}\p{N}&'’/+.-]+){0,6}?)(\s*[:|]\s*|\s*-{2,}\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u;
+const FY_HEAD_SMALL = /^(?:for|and|&|of|the|a|an|with|in|to|or|on|at|by)$/i;
 /** → { raw (the heading as written: "SIZE:"), word ("SIZE"), key ("size"), style: CAPS | Title | text, body } or null (no heading). */
 function fyHead(b) {
   const s = String(b == null ? '' : b).replace(/^\s+/, '');
@@ -51,6 +55,8 @@ function fyHead(b) {
   if (!m) return null;
   const word = m[2], body = s.slice(m[0].length);
   if (body.length < 3) return null;
+  const ws = word.split(' ').filter(Boolean);
+  if (ws.length > 5 && !ws.every(w => FY_HEAD_SMALL.test(w) || /^[\p{Lu}\p{N}]/u.test(w))) return null;
   const caps = word === word.toUpperCase() && /\p{Lu}/u.test(word);
   return { raw: (m[1] + word + m[3]).replace(/\s+$/, ''), word, key: word.toLowerCase().replace(/\s+/g, ' '), style: caps ? 'CAPS' : /^\p{Lu}/u.test(word) ? 'Title' : 'text', body };
 }
@@ -182,7 +188,8 @@ function fyOn() {
   return fyLiveN(fyFamily()) > 0;
 }
 // the family's format is followed (Existing listing, the switch ON, a sibling with bullets)
-const fyActive = () => { if (CL.mode === 'new') return false; const sk = fyFamily(); return !!(sk && sk.model && sk.model.bl.length) && fyOn(); };
+// (4 Dec 2026, format) a Reference ASIN comes first: while one is set the family's format steps aside (listing-copy.js cpyRefOn)
+const fyActive = () => { if (CL.mode === 'new') return false; if (typeof cpyRefOn === 'function' && cpyRefOn()) return false; const sk = fyFamily(); return !!(sk && sk.model && sk.model.bl.length) && fyOn(); };
 
 /* ----- 3. WRITE THE NEW CHILD: the model sibling's text, only the facts swapped; the headings exactly; another child's fact flagged ----- */
 /** The family's headings back on a list of bullets (a fix or the AI may change one): → { value, fixed: [] }. */
@@ -293,6 +300,21 @@ async function fyPrepare() {
     const s = CL.ai[w.f];
     if (s && !s.err) s.left = [...new Set((s.left || []).concat([w.msg]))];
   });
+  // (5 Dec 2026) our tote bags never cross-sell: the family's (or the AI's) cross-sell sentences are left out, said on the field
+  if (typeof cpyNoXsellPt === 'function' && cpyNoXsellPt(CL.pt)) ['bullets', 'desc'].forEach(f => {
+    const s = CL.ai[f];
+    if (!s || s.err) return;
+    const was = JSON.stringify(s.text);
+    s.text = Array.isArray(s.text) ? s.text.map(b => cpyXsellDrop(b, CL.pt)) : cpyXsellDrop(s.text, CL.pt);
+    if (JSON.stringify(s.text) !== was) s.fixed = [...new Set((s.fixed || []).concat(['a cross-sell sentence left out — our tote bags never cross-sell']))];
+  });
+  // (5 Dec 2026) the family's (or the AI's) seasons: none in a use sentence, no out-of-season name (listing-copy.js cpySeasonFix)
+  if (typeof cpySeasonFixField === 'function') ['title', 'bullets', 'desc', 'hl'].forEach(f => {
+    const s = CL.ai[f];
+    if (!s || s.err || s.text == null) return;
+    const r = cpySeasonFixField(s.text, f === 'title' ? { title: true } : {});
+    if (r.fixed.length) { s.text = r.value; s.fixed = [...new Set((s.fixed || []).concat(r.fixed))]; }
+  });
   // another child's colour or size left in the text: flagged on its field (said with its checks)
   const me = { colour: CL.colour, size: CL.size };
   const others = fyOthers(me, []);
@@ -309,6 +331,8 @@ async function fyPrepare() {
   if (CL.ai && CL.ai.hl && CL.ai.hl.text) CL.fyHl = CL.ai.hl.text;
   else if (CL.ai && rules.hl && rules.hl.text) { CL.ai.hl = rules.hl; CL.fyHl = rules.hl.text; }
   else if (hl0) { try { const F = typeof clF === 'function' ? clF() : null; CL.fyHl = F && typeof aiTextSwap === 'function' ? aiTextSwap(hl0, F, 'Item Highlights').value : hl0; } catch (e) { CL.fyHl = hl0; } }
+  // (4 Dec 2026) Item Highlights never repeat a word of the title: the model's own (the last fallback) is not used when it does
+  if (CL.fyHl && !(CL.ai && CL.ai.hl && CL.ai.hl.text) && typeof cpyHlRepeats === 'function' && cpyHlRepeats(CL.fyHl, (CL.ai && CL.ai.title && CL.ai.title.text) || CL.title).length) CL.fyHl = '';
   if (CL.fyHlAi && CL.ai && CL.ai.hl && CL.ai.hl.by !== 'ai') CL.fyHlAi = '';      // an AI highlight that failed the checks is never put in
   CL.fy = Object.assign(info, { at: Date.now(), heads });
   CL.busy = '';
@@ -528,6 +552,7 @@ function fyCardHtml() {
   if (!sk) return CL.parentSku || CL.parentAsin ? `<div class="cw-card fy-card" data-fy-card><div class="cw-h">Follow the family <small class="muted">no other child of ${fyEsc(CL.parentSku || CL.parentAsin)} in our data — the text follows ${fyEsc(CL.src)}</small></div>${busy}</div>` : '';
   // THE SWITCH: ON by default only when the parent has live children; OFF = the old way (the copied SKU's own text, no family checks)
   const live = fyLiveN(sk), on = fyOn();
+  if (on && typeof cpyRefOn === 'function' && cpyRefOn()) return `<div class="cw-card fy-card" data-fy-card><div class="cw-h">Follow the family <small class="muted">${sk.n} children of ${fyEsc(CL.parentSku || CL.parentAsin)}</small></div><div class="ff-warn" data-fy-ref>A Reference ASIN is set (${fyEsc(CL.ref.asin || CL.ref.sku)}) — its format comes first. The family's format is used again when the reference is cleared.</div></div>`;
   const sw = `<label class="fy-switch"><input type="checkbox" data-fy-on${on ? ' checked' : ''}> <b>Follow the family format</b> <small class="muted">${live ? `${live} live child${live === 1 ? '' : 'ren'} — on by default` : 'no live child — off by default'}${CL.fyOn != null ? ' · set by you' : ''}</small></label>`;
   const head = `<div class="cw-h">Follow the family <small class="muted">${sk.n} children of ${fyEsc(CL.parentSku || CL.parentAsin)}${on ? ' — the new child is written in their format: the same headings, order and sentences; only its own colour, size and shape change' : ''}</small></div>`;
   if (!on) return `<div class="cw-card fy-card" data-fy-card>${head}${sw}<div class="muted" data-fy-off style="font-size:12px">Off — the text is ${fyEsc(CL.src)}'s own, as before; step 3 does not check the family's format.</div>${busy}</div>`;
@@ -700,7 +725,11 @@ const FY_WRONG = [
   ['zip closure', 'pillow covers', 'bed'], ['hidden zip', 'pillow covers', 'bed'], ['concealed zip', 'pillow covers', 'bed'], ['duvet cover', 'duvet covers', 'bed'], ['duvet', 'duvet covers', 'bed'],
   ['comforter', 'duvet covers', 'bed'], ['quilt', 'quilts', 'bed'], ['bedspread', 'quilts', 'bed'], ['coverlet', 'quilts', 'bed'], ['curtain', 'curtains', 'bed'],
   ['tote bag', 'bags', 'bag'], ['tote', 'bags', 'bag'], ['kaftan', 'kaftans', 'wear'], ['caftan', 'kaftans', 'wear'],
-].map(([w, product, group]) => ({ w, product, group, re: new RegExp(`(^|[^\\p{L}])(${w.split(' ').join('[\\s-]+')}(?:s|es)?)(?![\\p{L}])`, 'iu') }));
+// (5 Dec 2026) own: the groups a word also belongs to — a zipper is a bag's own part ("Secure Zipper Closure" on our zipper tote bags) and
+// a dress's, never a pillow cover there; it stays a pillow cover's word in a table linen
+].map(([w, product, group]) => ({ w, product, group, own: /\bzip/.test(w) ? ['bag', 'wear'] : [], re: new RegExp(`(^|[^\\p{L}])(${w.split(' ').join('[\\s-]+')}(?:s|es)?)(?![\\p{L}])`, 'iu') }));
+// a word of another product for this group (not the group's own, not one it shares)
+const fyOtherOf = (e, group) => e.group !== group && !e.own.includes(group);
 /** The group of a product type: table linen, bedding / home, bags, clothes — '' for anything else (never judged). */
 function fyGroupOf(pt) {
   const p = String(pt || '').toUpperCase();
@@ -725,7 +754,7 @@ function fyWrongIn(text, group) {
   if (!group || !text) return null;
   for (const sen of fySentences(text)) {
     for (const e of FY_WRONG) {
-      if (e.group === group) continue;
+      if (!fyOtherOf(e, group)) continue;
       const m = sen.match(e.re);
       if (!m) continue;
       if (FY_XSELL.test(sen.slice(0, m.index + m[1].length))) continue;            // after a cross-sell phrase: a companion
@@ -795,7 +824,7 @@ function fyFixWrong(text, f) {
   if (!group || !fyWrongIn(s, group)) return s;
   if (f === 'kw') {
     let k = s;
-    FY_WRONG.filter(e => e.group !== group).forEach(e => { k = k.replace(new RegExp(e.re.source, 'giu'), '$1'); });
+    FY_WRONG.filter(e => fyOtherOf(e, group)).forEach(e => { k = k.replace(new RegExp(e.re.source, 'giu'), '$1'); });
     return k.replace(/\s{2,}/g, ' ').trim();
   }
   const h = f === 'bullets' ? fyHead(s) : null;

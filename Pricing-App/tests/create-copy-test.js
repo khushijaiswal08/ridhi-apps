@@ -61,8 +61,9 @@ const COMPS = [
   ok('generic: no colour (Natural Sage), no size or number, no seats, no brand (Ridhi), no gift line', !/natural|sage|\d|seats?\b|people|ridhi|gift/i.test(hl), hl);
   ok('100–125 characters (most of the space used)', hl.length >= 100 && hl.length <= 125, hl.length);
   ok('Title Case ("for" as the only small word)', hl.split(' ').every(w => w === 'for' || /^[A-Z&]/.test(w)), hl);
-  ok('the pattern: Decorative + style / pattern / print / material words + "Table Cloth" + "for" + uses, occasions + "Decor"', /^Decorative /.test(hl) && / Table Cloth for Dining, Kitchen, /.test(hl) && / Decor$/.test(hl), hl);
-  ok('…its words from our sources, only true ones: Farmhouse (PPC), Floral (the pattern), Hand Block Printed, Cotton, Wedding (PPC)', ['Farmhouse', 'Floral', 'Hand Block Printed', 'Cotton', 'Wedding'].every(w => hl.includes(w)) && !C.cpyCheck('hl', hl, ctx).length, C.cpyCheck('hl', hl, ctx).join(' | '));
+  ok('the pattern: Decorative + style / pattern / material words + the product in OTHER words ("Table Cover" — the title says Tablecloth) + "for" + uses, occasions + "Decor"', /^Decorative /.test(hl) && / Table Cover for Dining, Kitchen, /.test(hl) && / Decor$/.test(hl) && !/table cloth|tablecloth/i.test(hl), hl);
+  ok('…its words from our sources, only true ones: Farmhouse (PPC), Floral (the pattern), Cotton, Washable (the care is given), Wedding (PPC)', ['Farmhouse', 'Floral', 'Cotton', 'Washable', 'Wedding'].every(w => hl.includes(w)) && !C.cpyCheck('hl', hl, ctx).length, C.cpyCheck('hl', hl, ctx).join(' | '));
+  ok('(4 Dec 2026) never a word of the title: not hand, block, print(ed), rectangle, tablecloth / table cloth, the colour or the brand', !C.cpyHlRepeats(hl, title).length && !/\b(?:hand|block|print(?:ed)?|rectangle|natural|sage|ridhi)\b/i.test(hl), C.cpyHlRepeats(hl, title).join(', '));
   const ctxNoCare = Object.assign({}, ctx, { f: C.cpyFacts(Object.assign({}, { pt: 'TABLECLOTH', product: 'Tablecloth', colour: 'Natural Sage', size: '90x60 Inch', shape: 'Rectangle', material: '100% Cotton', print: 'Hand Block Print', brand: 'Ridhi' })) });
   ok('refused: "|" phrases, a colour, a size, seats, the brand, a gift line, an untrue word (Machine Washable with no care known, Linen)', ['Hand Block Printed | Soft Cotton | Seats 4–6', 'Natural Sage Boho Table Cloth for Dining Decor', 'Boho 90x60 Table Cloth for Dining Decor', 'Ridhi Boho Table Cloth for Dining Decor', 'Boho Table Cloth for Dining, Lovely Hostess Gift', 'Machine Washable Boho Table Cloth for Dining Decor', 'Boho Linen Table Cloth for Dining Decor'].every(t => C.cpyCheck('hl', t, ctxNoCare).length));
   ok('the old one (the title\'s words) is refused: "repeats the title"', C.cpyCheck('hl', 'Natural Sage Hand Block Print Rectangle Tablecloth 90x60 Inch', ctx).includes('repeats the title'));
@@ -111,8 +112,9 @@ const COMPS = [
 
   console.log('== the AI: an option that fails our checks goes back to the rules ==');
   const rules = { hl, bullets: bl, desc, kw };
-  const H = C.cpyPick('hl', [title, 'Best Hand Block Printed | #1 Gift | Soft Cotton', 'Decorative Boho Farmhouse Floral Hand Block Printed Cotton Table Cloth for Dining, Kitchen, Wedding Party Picnic Decor'], rules.hl, ctx);
-  ok('Item Highlights: the 1st option (the title) and the 2nd ("Best", "#1") are refused, the 3rd taken', H.by === 'ai' && /^Decorative Boho Farmhouse Floral/.test(H.text), JSON.stringify(H));
+  const H = C.cpyPick('hl', [title, 'Best Hand Block Printed | #1 Gift | Soft Cotton', 'Decorative Boho Farmhouse Floral Hand Block Printed Cotton Table Cloth for Dining, Kitchen, Wedding Party Picnic Decor', 'Decorative Boho Farmhouse Floral Cotton Washable Reusable Table Cover for Dining, Kitchen, Wedding Party Picnic Brunch Decor'], rules.hl, ctx);
+  ok('Item Highlights: the 1st option (the title), the 2nd ("Best", "#1") and the 3rd (title words: hand block printed, table cloth) are refused, the 4th taken', H.by === 'ai' && /^Decorative Boho Farmhouse Floral Cotton/.test(H.text), JSON.stringify(H));
+  ok('…the 3rd is refused for its title words, named', C.cpyCheck('hl', 'Decorative Boho Farmhouse Floral Hand Block Printed Cotton Table Cloth for Dining, Kitchen, Wedding Party Picnic Decor', ctx).includes('repeats title words: hand, block, printed, table cloth'), C.cpyCheck('hl', 'Decorative Boho Farmhouse Floral Hand Block Printed Cotton Table Cloth for Dining, Kitchen, Wedding Party Picnic Decor', ctx).join(' | '));
   const H2 = C.cpyPick('hl', [title], rules.hl, ctx);
   ok('…no option passes → our rules\' highlights, with the reason', H2.by === 'rules' && H2.text === hl && /repeats the title/.test(H2.why), JSON.stringify(H2));
   const longB = 'SIZE & FIT - ' + 'x'.repeat(600);

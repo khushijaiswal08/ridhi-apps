@@ -222,7 +222,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
 
   console.log('== 3 · ✨ AI: follow_family — a changed heading is rejected; an older backend\'s bullets kept to the family ==');
   {
-    const good = q => { const d = JSON.parse(q.d); return { title: 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch', bullets: d.model.bullets.map((b, i) => i === 4 ? 'DESIGN: Marigold print in Rust Orange — a warm colour for autumn tables.' : b.replace(/120x80|90x60/g, '90x60').replace(/\b70 Inch Round\b/, '90x60 Inch Rectangle').replace(/Natural Sage|Indigo Blue|Sage Garden/g, 'Rust Orange')),
+    const good = q => { const d = JSON.parse(q.d); return { title: 'Ridhi Rust Orange Hand Block Print Rectangle Tablecloth 90x60 Inch', bullets: d.model.bullets.map((b, i) => i === 4 ? 'DESIGN: Marigold print in Rust Orange — a warm colour for cosy tables.' : b.replace(/120x80|90x60/g, '90x60').replace(/\b70 Inch Round\b/, '90x60 Inch Rectangle').replace(/Natural Sage|Indigo Blue|Sage Garden/g, 'Rust Orange')),
       description: 'A Rust Orange tablecloth, 90x60 inches, printed by hand.\n\nMachine wash cold.\n\nFrom Ridhi.', kw: 'rectangle tablecloth rust orange hand block print table cover cotton', highlights: 'Rust Orange · 90x60 Inch' }; };
     AIR.status = 'ready'; AIR.tasks = ['title', 'bullets', 'description', 'kw', 'follow_family'];
     AIR.answer.follow_family = q => { const g = good(q); g.bullets[2] = g.bullets[2].replace('INCLUDES:', 'Includes:'); return g; };
@@ -234,11 +234,11 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     const d = q ? JSON.parse(q.d) : {};
     ok('ONE AI question, follow_family, with the skeleton\'s headings, the model\'s text and this child\'s facts (Rust Orange, 90x60 Inch, Rectangle) and the model\'s (was)', AIR.calls.length === 1 && d.heads.join(' ') === FAM.join(' ') && d.model.bullets.length === 5 && d.ours.colour === 'Rust Orange' && d.ours.size === '90x60 Inch' && d.ours.shape === 'Rectangle' && d.was.colour === 'Natural Sage', JSON.stringify(d).slice(0, 400));
     // (3 Dec 2026) the answer is judged bullet by bullet: the one with the wrong heading is written by our rules, the other 4 kept; said
-    ok('an answer with bullet 3 "Includes:" (not "INCLUDES:") → THAT bullet written by our rules (the family\'s "INCLUDES:"), the other 4 the AI\'s; said', /1 of the AI's 5 bullets did not pass our checks/.test(L.fy.note) && /^INCLUDES: /.test(L.ai.bullets.text[2]) && C.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' ') && /a warm colour for autumn/.test(L.ai.bullets.text[4]), L.fy.note);
+    ok('an answer with bullet 3 "Includes:" (not "INCLUDES:") → THAT bullet written by our rules (the family\'s "INCLUDES:"), the other 4 the AI\'s; said', /1 of the AI's 5 bullets did not pass our checks/.test(L.fy.note) && /^INCLUDES: /.test(L.ai.bullets.text[2]) && C.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' ') && /a warm colour for cosy/.test(L.ai.bullets.text[4]), L.fy.note);
     AIR.answer.follow_family = good;
     D = await setup();
     L = await newChild(D, 'RTC305-12080', 'Rust Orange', '90x60');
-    ok('a good answer (the same headings, its own facts) → kept: ✨ AI, the family\'s headings', !L.fy.note && L.fy.by === 'ai' && L.ai.bullets.by === 'ai' && D.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' ') && /a warm colour for autumn/.test(L.ai.bullets.text[4]) && /✨ AI/.test(L.msg), L.fy.note || L.msg);
+    ok('a good answer (the same headings, its own facts) → kept: ✨ AI, the family\'s headings', !L.fy.note && L.fy.by === 'ai' && L.ai.bullets.by === 'ai' && D.fyHeadsOf(L.ai.bullets.text).join(' ') === FAM.join(' ') && /a warm colour for cosy/.test(L.ai.bullets.text[4]) && /✨ AI/.test(L.msg), L.fy.note || L.msg);
     AIR.answer.follow_family = q => { const g = good(q); g.bullets[0] = g.bullets[0].replace('90x60', '120x80'); return g; };
     D = await setup();
     L = await newChild(D, 'RTC305-12080', 'Rust Orange', '90x60');
@@ -325,7 +325,8 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     await E.clClone('RTC308-12080');
     Object.assign(E.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
     await E.clAiWrite({ prep: true });
-    ok('OFF: Prepare is the old one — no family: the copied SKU\'s own format ("Size – …"), the same as Prepare without a family gives; no family note', !L.fy && JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => L.ai[f].text)) === JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => E.getCL().ai[f].text)) && /^Size – A generous 90x60 inch rectangle/.test(L.ai.bullets.text[0]) && /^Prepared: 4 of 4 texts suggested/.test(L.msg), L.ai.bullets.text.join(' | '));
+    // (4 Dec 2026) no family followed → the brand + category heading style (Ridhi's tablecloths: "SIZE:" …), never the copied SKU's own "Size –"
+    ok('OFF: Prepare as without a family — the brand + category heading style ("SIZE: …", learned from our Ridhi tablecloths, not the copied SKU\'s "Size – …"), the same as Prepare without a family gives; no family note', !L.fy && JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => L.ai[f].text)) === JSON.stringify(['title', 'bullets', 'desc', 'kw'].map(f => E.getCL().ai[f].text)) && /^SIZE: A generous 90x60 inch rectangle/.test(L.ai.bullets.text[0]) && /^Prepared: 4 of 4 texts suggested/.test(L.msg), L.ai.bullets.text.join(' | '));
     Object.assign(D.ffS(), { colours: 'Rust Orange', sizes: '90x60\n120x80', prefix: 'RTC', design: '309', parentSku: 'RTC309-P' }); D.ffMakeSkus();
     ok('OFF: step 3 has no family checks (no line, no mark, no warning) and the rows\' text is not changed by seating', D.fyRowsLine(D.ffRows()) === '' && D.ffRows().filter(r => !r.parent).every(r => D.fyRowCheck(r, D.ffRows()) === null) && D.fyBase() === null);
     D.fySetOn(true);

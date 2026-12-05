@@ -194,7 +194,8 @@ if (require.main === module) (async () => {
     ok('title: Indigo, 90x60 Inch, Rectangle — in our order', c.title === 'Ridhi Indigo Hand Block Print Rectangle Tablecloth 90x60 Inch', c.title);
     ok('…bullets / description / keywords / Item Highlights: colour and size swapped (120 x 80 inches → 90 x 60 inches)', /every Indigo tablecloth/.test(c.bullets[0]) && /90 x 60 inches/.test(c.bullets[1]) && /Indigo tablecloth, 90 x 60 inches/.test(c.desc) && /90x60/.test(c.kw) && /^Indigo Hand Block Print Tablecloth 90x60 Inch$/.test(c.hl), JSON.stringify(c).slice(0, 600));
     const sq = C.ffContent(rows.find(x => x.colour === 'Teal' && x.size === '54x54'));
-    ok('a square size: "Square" in the title and bullets', /Teal Hand Block Print Square Tablecloth 54x54 Inch/.test(sq.title) && /this square tablecloth measures 54 x 54 inches/.test(sq.bullets[1]), sq.title + ' | ' + sq.bullets[1]);
+    // (5 Dec 2026) a row's title under 60 is made 60–75 in our format with true words (here its material)
+    ok('a square size: "Square" in the title and bullets', /Teal Hand Block Print Square 100% Cotton Tablecloth 54x54 Inch/.test(sq.title) && sq.title.length >= 60 && /this square tablecloth measures 54 x 54 inches/.test(sq.bullets[1]), sq.title + ' | ' + sq.bullets[1]);
     const p = C.ffContent(rows[0]);
     ok('the parent: no colour, size, shape or Inch in its title', p.title === 'Ridhi Hand Block Print Tablecloth', p.title);
     s.over[r.key] = { title: 'Ridhi Indigo Hand Block Print Rectangle Tablecloth 90x60 Inch Set' };

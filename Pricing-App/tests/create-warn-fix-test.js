@@ -101,7 +101,8 @@ const has = (t, w) => new RegExp(`\\b${w}\\b`, 'i').test(t);
       const c = R.ffContent(by(z)), all = [c.title, c.bullets.join(' '), c.desc, c.hl, c.kw].join(' \n ');
       const own = z.replace(/ Round$/, '');
       ok(`${z}: the title names ${shape} and ends with ITS size only ("… ${shape} … Tablecloth ${own} Inch", one "Inch", no other row's size)`, has(c.title, shape) && new RegExp(`\\b${shape}\\b.*Tablecloth ${own} Inch$`).test(c.title) && (c.title.match(/\bInch\b/g) || []).length === 1, c.title);
-      ok(`${z}: bullet 1, the description and Item Highlights name ${shape}`, has(c.bullets[0], shape) && has(c.desc, shape) && has(c.hl, shape), [c.bullets[0].slice(0, 90), (c.desc.match(/It measures[^.]*\./) || [''])[0], c.hl].join(' | '));
+      // (4 Dec 2026) Item Highlights never repeat a word of the title — the shape is the title's, so the highlights name none
+      ok(`${z}: bullet 1 and the description name ${shape}; Item Highlights name no shape (the title says it)`, has(c.bullets[0], shape) && has(c.desc, shape) && !Object.values(SH).flat().some(w => has(c.hl, w)), [c.bullets[0].slice(0, 90), (c.desc.match(/It measures[^.]*\./) || [''])[0], c.hl].join(' | '));
       ok(`${z}: NO other shape's word in the title, bullets, description, Item Highlights or keywords`, !other(all, shape).length, other(all, shape).join(', ') + ' — ' + (c.kw || ''));
       ok(`${z}: no "another shape" / "another size" warning on the row`, !(c.left || []).some(x => /still says|another size/.test(x)), (c.left || []).join(' | '));
     }
