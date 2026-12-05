@@ -46,7 +46,8 @@ const fyHlOf = m => (Array.isArray(m && m.hl) ? m.hl.join(' ') : String((m && m.
 // (5 Dec 2026) up to 7 words ("Great Value Multipurpose Tote Bags Set :", "Ideal for Birthdays & Special Occasions –"), a hyphen inside a word
 // ("Spacious & Multi-Purpose Tote Bag –"), a number first ("100% Cotton Canvas:"), "--" ("CONVENIENT AND PORTABLE--"); 6–7 words only
 // when written as a heading (Title Case / CAPS)
-const FY_HEAD_RE = /^([^\p{L}\p{N}]*?)((?:\p{N}+(?:\.\p{N}+)?%?\s+)?\p{L}[\p{L}\p{N}&'’/+.-]*(?: [\p{L}\p{N}&'’/+.-]+){0,6}?)(\s*[:|]\s*|\s*-{2,}\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u;
+// (5 Dec 2026) up to 9 words, and a comma inside a CAPS heading ("AVAILABLE IN 40, 60 & 70 INCH SIZES –", our tree skirts' bullet 2)
+const FY_HEAD_RE = /^([^\p{L}\p{N}]*?)((?:\p{N}+(?:\.\p{N}+)?%?\s+)?\p{L}[\p{L}\p{N}&'’/+.-]*(?: [\p{L}\p{N}&'’/+.,%-]+){0,8}?)(\s*[:|]\s*|\s*-{2,}\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u;
 const FY_HEAD_SMALL = /^(?:for|and|&|of|the|a|an|with|in|to|or|on|at|by)$/i;
 /** → { raw (the heading as written: "SIZE:"), word ("SIZE"), key ("size"), style: CAPS | Title | text, body } or null (no heading). */
 function fyHead(b) {
@@ -55,12 +56,30 @@ function fyHead(b) {
   if (!m) return null;
   const word = m[2], body = s.slice(m[0].length);
   if (body.length < 3) return null;
-  const ws = word.split(' ').filter(Boolean);
+  const ws = word.split(' ').filter(Boolean), allCaps = word === word.toUpperCase() && /\p{Lu}/u.test(word);
   if (ws.length > 5 && !ws.every(w => FY_HEAD_SMALL.test(w) || /^[\p{Lu}\p{N}]/u.test(w))) return null;
+  if (ws.length > 7 && !allCaps) return null;                            // 8–9 words: a CAPS heading only
+  if (/,/.test(word) && !allCaps) return null;                          // a comma: only inside a CAPS heading
+  if (/,$/.test(word)) return null;
   const caps = word === word.toUpperCase() && /\p{Lu}/u.test(word);
   return { raw: (m[1] + word + m[3]).replace(/\s+$/, ''), word, key: word.toLowerCase().replace(/\s+/g, ' '), style: caps ? 'CAPS' : /^\p{Lu}/u.test(word) ? 'Title' : 'text', body };
 }
 const fyHeadsOf = bl => fyBl(bl).map(b => (fyHead(b) || { raw: '' }).raw);
+/** (5 Dec 2026) Why a bullet's opening is not read as a heading ('' = it is one, or it has none): "11 words before ' – ' (at most 9)" … */
+function fyHeadWhy(b) {
+  const s = String(b == null ? '' : b).replace(/^\s+/, '');
+  if (!s || fyHead(s)) return '';
+  const m = s.match(/^(.{2,140}?)(\s*[:|]\s*|\s*-{2,}\s*|\s+[-–—]\s+|\s*[–—]\s*)(?=\S)/u);
+  if (!m) return 'no ":" / " – " / "|" after its first words — the bullet has no heading';
+  const word = m[1].replace(/^[^\p{L}\p{N}]+/u, ''), ws = word.split(/\s+/).filter(Boolean), caps = word === word.toUpperCase() && /\p{Lu}/u.test(word), sep = m[2].trim() || ' ';
+  if (ws.length > 9) return `${ws.length} words before "${sep}" (a heading has at most 9) — read as a sentence`;
+  if (ws.length > 7 && !caps) return `${ws.length} words before "${sep}" — 8–9 words only in CAPS`;
+  if (ws.length > 5 && !ws.every(w => FY_HEAD_SMALL.test(w) || /^[\p{Lu}\p{N}]/u.test(w))) return `${ws.length} words before "${sep}" not in Title Case — read as a sentence`;
+  if (/,/.test(word) && !caps) return `a comma before "${sep}" — only a CAPS heading may hold one`;
+  if (!/^\p{L}|^\p{N}+(?:\.\p{N}+)?%?\s+\p{L}/u.test(word)) return `"${word.slice(0, 20)}" does not start with a word`;
+  if (s.slice(m[0].length).length < 3) return 'nothing after it';
+  return `"${word.slice(0, 40)}" holds a sign a heading never has`;
+}
 // the same heading put on another sentence ("Includes: …" → "INCLUDES: …")
 function fyReHead(b, head) { const h = fyHead(b); return `${head} ${(h ? h.body : String(b || '')).replace(/^\s+/, '')}`; }
 

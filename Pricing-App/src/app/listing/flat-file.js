@@ -869,6 +869,8 @@ function ffContent(row) {
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
+    // (5 Dec 2026) a row's own set size in its title ("Set of 6" for a size typed "18x18 Set of 6")
+    if (!row.parent && typeof cqRowSetN === 'function') { const sn = cqRowSetN(row); if (sn > 1 && /\b(?:set|pack)\s+of\s+\d+\b/i.test(base.title)) base = Object.assign({}, base, { title: base.title.replace(/\b(set|pack)\s+of\s+\d+\b/i, (m, w) => `${w} of ${sn}`) }); }
     // (5 Dec 2026) every product type: a row's title under 60 → 60–75 in our format with true words (listing-copy.js cpyTitleRowLong)
     if (!row.parent && typeof cpyTitleRowLong === 'function') { const t2 = cpyTitleRowLong(base.title, row); if (t2 && t2 !== base.title) base = Object.assign({}, base, { title: t2, fixed: [...new Set((base.fixed || []).concat([`made longer: ${String(base.title).length} → ${t2.length} characters`]))] }); }
     // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
@@ -1029,9 +1031,10 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'parentSku') v = row.parent ? '' : pSku;
     else if (cc.k === 'relType') v = row.parent || !pSku ? '' : ffPick(col, ['Variation', 'variation']);
     else if (cc.k === 'theme') v = row.parent || pSku ? (row.imp && typeof sfThemeOf === 'function' && sfThemeOf(row) ? ffPick(col, [sfThemeOf(row)]) : ffTheme(col)) : '';
-    else if (cc.k === 'colour') v = row.colour;
+    // (5 Dec 2026) an assorted product: the template's own value for it (Assorted / Multicolor), never the typed word
+    else if (cc.k === 'colour') v = typeof cqIsMix === 'function' && cqIsMix(row.colour) ? (col.valid ? ffPick(col, ['Assorted', 'Multicolor', 'Multicolour', 'Multi']) : 'Assorted') : row.colour;
     // (5 Dec 2026) a Size that takes only words (Large, One Size …): the word chosen for this size, never the measurement
-    else if (cc.k === 'size') v = row.parent ? '' : ffSwCol(col) ? ffSwOf(row.size, col.valid) : ffSizeText(row.size);
+    else if (cc.k === 'size') v = row.parent ? '' : ffSwCol(col) ? ffSwOf(row.size, col.valid) : ffSizeText(row.size) + (typeof cqRowSetN === 'function' && cqRowSetN(row) > 1 && cqSetStyle().sizeForm ? ` (${cqSetStyle().word} of ${cqRowSetN(row)})` : '');
     else if (cc.k === 'shape') v = row.parent ? '' : ffPick(col, [row.shape]);
     else if (cc.k === 'material') v = row.parent ? '' : ffWordsPick(col, ffMaterial(plain, col));
     else if (cc.k === 'fabric') v = !ffTextile() || (row.parent && !ffParentFills(tpl, col, cc)) ? '' : ffMaterial(plain, col);
@@ -1063,6 +1066,16 @@ function ffCells(row, tpl, plain, parentSku) {
     if (row.imp && !(own != null && own !== '')) v = ffImpCell(row, cc, col, v, now, pSku, t);
     out.push(v == null ? '' : String(v));
   });
+  // (5 Dec 2026) a set: its own count in Number of Items / Unit Count / Package Quantity; an assorted one: Color Map "Multicolor"
+  if (!row.parent && typeof cqRowSetN === 'function') {
+    const sn = cqRowSetN(row), mix = typeof cqIsMix === 'function' && cqIsMix(row.colour);
+    tpl.cols.forEach((c, j) => {
+      if (ffConcept(c.name).other || ffTypedHere(row, c.name)) return;
+      const bare = ffBare(c.name).toLowerCase();
+      if (sn > 1 && /^(?:number_of_items|unit_count|item_package_quantity)#1\.value$/.test(bare)) out[j] = String(sn);
+      if (mix && /^color_map#1\.value$/.test(bare) && !String(out[j] || '').trim()) out[j] = ffPick(c, ['Multicolor', 'Multicolour', 'Multi', 'Assorted']);
+    });
+  }
   // (5 Dec 2026) a Size of words only: the typed measurement goes into the dimension columns and Size Display Name instead
   if (!row.parent && row.size && ffSwList(tpl) && !(row.imp && typeof sfPartial === 'function' && sfPartial(row))) ffSwFill(row, tpl, out);
   // (2 Dec 2026) an item weight typed for this size: its unit too (Pounds) — only where the weight is there (an empty unit would be red)
@@ -1851,6 +1864,13 @@ function ffColourProblems(r, c, rows) {
     });
   };
   look('Title', 'The title', c.title, true);
+  // (5 Dec 2026) the title names THIS row's colour — or the mix phrase of an assorted one — where our titles of the type show the colour
+  if (c.title && typeof cqColourShows === 'function') {
+    const S = cqColourShows(), mix = cqIsMix(r.colour), ph = mix ? cqMixPhrase().phrase : '';
+    if (S.show && mix && !CQ_MIX_TITLE.test(c.title)) out.push({ col: 'Title', msg: `The title does not say the set is assorted — our titles write “${ph}” (${cqMixPhrase().from})` });
+    else if (S.show && !mix && !aiHasPhrase(c.title, mine)) out.push({ col: 'Title', msg: `The title does not name ${mine} — our ${String(CL.pt || '').toLowerCase().replace(/_/g, ' ')} titles name the colour (${S.from})` });
+    if (!mix && CQ_MIX_TITLE.test(c.title) && !/\bmix(?:ed)?\b/i.test(mine)) out.push({ col: 'Title', msg: `The title says “${(c.title.match(CQ_MIX_TITLE) || [''])[0]}” — this row is ${mine}, not assorted` });
+  }
   (Array.isArray(c.bullets) ? c.bullets : []).forEach((b, i) => look('Bullets', `Bullet ${i + 1}`, b));
   look('Description', 'The description', c.desc);
   look('Item Highlights', 'Item Highlights', c.hl);
@@ -1881,6 +1901,12 @@ function ffCheck() {
     else if (/^[-_./]|[-_./]$/.test(r.sku)) E(r, 'SKU', `"${r.sku}" starts or ends with a dash — check the SKU`);
     else if (typeof CL_SKU_RE !== 'undefined' && !CL_SKU_RE.test(r.sku)) E(r, 'SKU', `"${r.sku}": letters, numbers, . _ - / only, at most 40`);
     if (r.dup) E(r, 'SKU', `${r.sku} is in the file more than once`);
+    // (5 Dec 2026) an assorted set: how many are in it (Step 2, "What's in the set?") — never guessed; a set type typed as one item: said
+    if (!r.parent && !r.imp && typeof cqIsMix === 'function') {
+      const sn = cqRowSetN(r);
+      if (cqIsMix(r.colour) && sn < 2) E(r, 'Colour', `Assorted: type how many are in the set — Step 2, "What's in the set?" (the title, Number of Items and the text say it)`);
+      else if (sn < 2 && cqSetStyle().set) W(r, 'Size', `Our ${String(CL.pt || '').toLowerCase().replace(/_/g, ' ')}s are sold as sets (${cqSetStyle().from}) — type the set size in Step 2, or this is listed as one item`);
+    }
     if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
     if (r.imp) ffImpCheck(r, E, W);
     if (!r.parent) {

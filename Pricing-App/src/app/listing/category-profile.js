@@ -50,7 +50,7 @@ function cpfListings(brand, pt) {
   try {
     list.forEach((raw, sku) => {
       const m = lmGet(sku, acct);
-      if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || (typeof cpyHsOfBrand === 'function' && !cpyHsOfBrand(m, brand, acct))) return;
+      if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || (typeof cpyHsOfBrand === 'function' && !cpyHsOfBrand(m, brand, acct)) || (typeof cpyBundle === 'function' && cpyBundle(m))) return;
       out.push({ sku, acct, m });
     });
   } catch (e) { /* what was read */ }
@@ -148,7 +148,8 @@ function cpfChanged() {
   if (typeof FF !== 'undefined' && FF) { if (FF.cmemo) FF.cmemo.clear(); if (FF.memo) FF.memo.k = ''; FF.checked = null; }
 }
 // the pack typed in step 2 ("Pack of 4" → 4) — it beats our listings' Number of Items / Unit Count
-const cpfPack = () => { const p = typeof cwWb === 'function' && typeof CL !== 'undefined' && CL && CL.wb ? cwWb().pack : ''; const n = Number((String(p || '').match(/\d+/) || [])[0]); return n > 0 ? n : 0; };
+// (5 Dec 2026) the set size of the new listing (create-quality.js cqSetN: "What's in the set?", the pack, a size line's set) — a single item: 0
+const cpfPack = () => { if (typeof cqSetN === 'function') { const n = cqSetN(); return n > 1 ? n : 0; } const p = typeof cwWb === 'function' && typeof CL !== 'undefined' && CL && CL.wb ? cwWb().pack : ''; const n = Number((String(p || '').match(/\d+/) || [])[0]); return n > 1 ? n : 0; };
 const cpfSrcText = (P, f) => (f.from === 'team' ? `set for the team${f.by ? ` by ${f.by}` : ''}` : f.from === 'step2' ? 'Step 2 (pack)'
   : `from ${f.n} of ${f.of} ${P.brand} ${cpfCat(P.pt)} listing${f.of === 1 ? '' : 's'}${f.from === 'amazon' ? ' read from Amazon' : ''}`);
 /** A template column's value from the profile → { v (exactly as the template's list writes it), src } or null. */

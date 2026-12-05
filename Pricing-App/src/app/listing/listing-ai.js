@@ -408,7 +408,8 @@ function aiTitleAutoFix(text, F, c) {
     }
   }
   // 5 the colour missing: after the brand (the family's place), else first
-  if (F.colour && !aiHasPhrase(t, F.colour)) {
+  // (5 Dec 2026) never forced in where our titles of the type show no colour, nor beside an assorted one's mix phrase (create-quality.js)
+  if (F.colour && !aiHasPhrase(t, F.colour) && !(typeof cqTitleColourOk === 'function' && cqTitleColourOk(t, F.colour))) {
     const tb = aiTitleBrand(t, F.brand), m = tb ? t.match(aiWordRe(tb)) : null;                   // (5 Dec 2026) the brand the title writes
     t = m ? t.slice(0, m.index + m[1].length + m[2].length) + ' ' + aiCapW(F.colour) + t.slice(m.index + m[1].length + m[2].length) : aiCapW(F.colour) + ' ' + t;
     fixed.push(`Added colour: ${aiCapW(F.colour)}`);

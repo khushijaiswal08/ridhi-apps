@@ -60,7 +60,12 @@ console.log('== 108×70 is kept as written ==');
   C.getCL().pt = 'TABLECLOTH';                    // one of our textiles ("Inch" when the size names no unit)
   C.cwWb().sizes = '80x120\n108×70\n72x140Inch\n120x80';
   C.cwSync();
-  ok('Create Listing: the typed sizes stay as typed ("80x120", "108×70", "72x140Inch"); "120x80" after "80x120" is the same size, once', C.ffSizes(C.ffS().sizes).join(' | ') === '80x120 | 108×70 | 72x140Inch' && C.getCL().size === '80x120', C.ffSizes(C.ffS().sizes).join(' | '));
+  // (5 Dec 2026) the order and the unit as typed; "×" in our style ("108×70" → 108x70) with a "did you mean" note — Undo keeps it as typed
+  ok('Create Listing: the typed sizes keep their order ("80x120", "108x70" — "×" in our style, said; "72x140Inch"); "120x80" after "80x120" is the same size, once', C.ffSizes(C.ffS().sizes).join(' | ') === '80x120 | 108x70 | 72x140Inch' && C.getCL().size === '80x120'
+    && C.cqNorm(C.cwWb()).notes.some(n => n.k === 'sizes' && n.from === '108×70' && n.to === '108x70'), C.ffSizes(C.ffS().sizes).join(' | '));
+  C.cwWb().asTyped = { sizes: true }; C.cwSync();
+  ok('…Undo: kept exactly as typed ("108×70")', C.ffSizes(C.ffS().sizes).join(' | ') === '80x120 | 108×70 | 72x140Inch', C.ffSizes(C.ffS().sizes).join(' | '));
+  C.cwWb().asTyped = {}; C.cwSync();
   ok('…the Size column: "80x120 Inch", "108×70 Inch", "72x140Inch" (only a missing unit added)', ['80x120', '108×70', '72x140Inch'].map(C.ffSizeText).join(' | ') === '80x120 Inch | 108×70 Inch | 72x140Inch', ['80x120', '108×70', '72x140Inch'].map(C.ffSizeText).join(' | '));
   const sku = z => C.ffSku('{PREFIX}{DESIGN}-{L}{B}', { prefix: 'RTC', design: '305', colour: 'Blue', size: z });
   ok('…SKU patterns unchanged: {L}{B} still length × breadth, bigger first (80x120 → RTC305-12080, 108×70 → RTC305-10870)', sku('80x120') === 'RTC305-12080' && sku('108×70') === 'RTC305-10870', [sku('80x120'), sku('108×70')].join());

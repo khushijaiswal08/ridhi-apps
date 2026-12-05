@@ -269,8 +269,13 @@ const cnSize = s => cnLine(s);
  * "Hand Block Print", the shape from the size, "Inch" and pattern names are OUR TEXTILES' style (tablecloth, runner, napkin, placemat,
  * cushion / pillow cover, quilt, bedding, bag…). Any other product (a moisture absorber — DEHUMIDIFIER) gets only its own facts: what the
  * person typed, with the competitors' real facts offered (size in oz / ml, pack count, material) — never invented, never a textile word. */
-const CN_TEXTILE_RE = /(TABLECLOTH|TABLE_?RUNNER|RUNNER|NAPKIN|PLACE_?MAT|PILLOW|CUSHION|SHAM|QUILT|BEDDING|BEDSPREAD|COVERLET|BLANKET|THROW|COMFORTER|DUVET|BED_?SHEET|SHEET_SET|CURTAIN|TOWEL|APRON|TOTE|HANDBAG|BAG|POUCH|TEXTILE|TABLE_COVER|COASTER)/;
+// (5 Dec 2026) + our seasonal / home textiles: TREE_SKIRT (99 Ridhi listings fell to the facts-only writer), STOCKING, the tissue box cover,
+// basket liners, tea cosies, pot holders, oven mitts, table mats, doilies
+const CN_TEXTILE_RE = /(TABLECLOTH|TABLE_?RUNNER|RUNNER|NAPKIN|PLACE_?MAT|PILLOW|CUSHION|SHAM|QUILT|BEDDING|BEDSPREAD|COVERLET|BLANKET|THROW|COMFORTER|DUVET|BED_?SHEET|SHEET_SET|CURTAIN|TOWEL|APRON|TOTE|HANDBAG|BAG|POUCH|TEXTILE|TABLE_COVER|COASTER|TREE_?SKIRT|STOCKING|TISSUE|BASKET_?LINER|LINER|TEA_?CO[SZ]Y|POT_?HOLDER|OVEN_?MITT|TABLE_?MAT|DOILY|DOILIES|BUNTING|BANNER)/;
 const cnTextile = pt => CN_TEXTILE_RE.test(String(pt || '').toUpperCase());
+/* (5 Dec 2026) THE RICH WRITER (listing-copy.js) for every type we have listed (either account) or a Reference ASIN is set for — the plain
+ * facts-only writer (cnRulesOther) only for a product that is not ours to style: never listed, not a home textile, no reference. */
+const cnRich = pt => cnTextile(pt) || (typeof cpyRefOn === 'function' && cpyRefOn()) || (typeof cqOwnN === 'function' && cqOwnN(pt) > 0);
 // "10" → "Pack of 10"; anything else as typed.
 const cnPackText = p => { const t = cnLine(p); return /^\d+$/.test(t) ? `Pack of ${t}` : t; };
 const CN_UNIT_RE = /(\d+(?:\.\d+)?)\s*(fl\.?\s?oz|oz|ounces?|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|lbs?|pounds?|kg|g|grams?|gallons?|gal)\b/i;
@@ -316,13 +321,18 @@ function cnFacts() {
     F = F || { brand: '', colour: CL.colour, size: CL.size, nums: [], shape: '', round: false, fmt: '', sep: 'x', order: '', old: { colour: '', size: '', shape: '' }, famShape: false };
     if (CL.brandName) F.brand = CL.brandName;     // the brand chosen in the basics (Ridhi / Whimsical Corner / CPC)
     if (!F.brand) { try { F.brand = typeof lrBrandName === 'function' ? lrBrandName({ brand: CL.brand }, c.cfg) : ''; } catch (e) { F.brand = ''; } }
-    const product = cnLine(b.product) || cnProductOf(b.pt);
-    F.textile = cnTextile(b.pt || CL.pt);
+    // (5 Dec 2026) the product as our listings of the type write it ("Christmas Tree Skirt", "Cloth Napkins"), create-quality.js
+    const product = (typeof cqProductFor === 'function' ? cqProductFor(b.pt || CL.pt, cnLine(b.product)) : '') || cnLine(b.product) || cnProductOf(b.pt);
+    F.textile = cnRich(b.pt || CL.pt);
     if (F.textile) {
-      F.print = cnLine(b.print) || CN_PRINT_DEF;
+      // "Hand Block Print" by itself only where it is ours: one of our textiles, or our listings of the type say it
+      F.print = cnLine(b.print) || (cnTextile(b.pt || CL.pt) || (typeof cqPrintOurs === 'function' && cqPrintOurs(b.pt || CL.pt)) ? CN_PRINT_DEF : '');
+      // (5 Dec 2026) the colour as our listings / the reference write it: a name, the mix phrase ("Mix Random"), or none at all; a set "Set of 8"
+      if (typeof cqTitleColour === 'function') F.colour = cqTitleColour(b.pt || CL.pt, F.colour);
+      F.pack = typeof cqTitleSet === 'function' ? cqTitleSet(b.pt || CL.pt) : '';
       // (4 Dec 2026, format) a type whose listings / template use no shape (a tote bag): no shape word (listing-copy.js cpyFmtFor)
       try { if (typeof cpyFmtFor === 'function' && !cpyFmtFor({ pt: b.pt || CL.pt }).shapeOk) F.shape = ''; } catch (e) { /* as before */ }
-      F.order = [F.brand, cnCaps(F.colour), F.print, F.shape, product, F.fmt || cnLine(CL.size)].filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
+      F.order = [F.brand, cnCaps(F.colour), F.print, F.shape, product, F.fmt || cnLine(CL.size), F.pack].filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
       F.famShape = !!F.shape;                     // our format always writes the shape: a missing one is put back before the product
     } else {
       // any other product: Brand · key facts · Product · Size (its own unit), Pack — no shape, no Inch, no print unless typed
@@ -500,7 +510,7 @@ async function cnGenerate() {
   let bmax = await cnBulletMax(String(b.pt).toUpperCase()), bcount = bmax;
   // (4 Dec 2026, format) the format's own count is written and ticked: 7 for a table linen, the Reference ASIN's / our listings' count for
   // any other type ("N of M allowed" stays Amazon's maximum; when the schema was not read, at least the format's count)
-  try { const fc = typeof cpyFmtFor === 'function' && cnTextile(b.pt) ? cpyFmtFor({ pt: String(b.pt).toUpperCase(), max: s.bmaxSchema || 0 }).count : 0; if (fc) { bcount = fc; if (!s.bmaxSchema) bmax = Math.max(bmax, fc); } } catch (e) { /* the schema's */ }
+  try { const fc = typeof cpyFmtFor === 'function' && cnRich(b.pt) ? cpyFmtFor({ pt: String(b.pt).toUpperCase(), max: s.bmaxSchema || 0 }).count : 0; if (fc) { bcount = fc; if (!s.bmaxSchema) bmax = Math.max(bmax, fc); } } catch (e) { /* the schema's */ }
   s.bmax = bmax; s.bcount = bcount;                                    // (3 Dec 2026) the rules write exactly the category maximum
   const fx = cnFacts();
   const ai = typeof aiAsk === 'function' && typeof aiOn === 'function' && aiOn();
@@ -549,6 +559,8 @@ async function cnGenerate() {
   try { const ok = titles.map((o, i) => [i, cnJudge('title', o.text).pass, o.text.length]); const best = ok.filter(x => x[1]).sort((a, z) => z[2] - a[2])[0] || ok.sort((a, z) => z[2] - a[2])[0]; pick = best ? best[0] : 0; } catch (e) { pick = 0; }
   s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' || picked.bullets ? bcount : Math.min(bcount, CN_BMAX_DEF))),
     hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
+  // (5 Dec 2026) THE QUALITY GATE (create-quality.js): what falls short made up from the next source, then "Quality 100/100" or what is missing
+  try { if (typeof cqGate === 'function') cqGate(s.gen, { f: tctx && tctx.f, count: bcount, heads: !!(tctx && tctx.heads && tctx.heads.length) }); } catch (e) { /* shown as written */ }
   s.bmax = bmax;
   CN_MEMO.clear();
   CL.busy = '';
@@ -674,7 +686,7 @@ function cnGenHtml() {
   const one = (label, key, o, extra) => `<div class="cn-sec"><b>${label}</b> ${extra || ''}<div class="tt-new ai-txt">${cnEsc(o.text || '—')}</div>${cnFixed(o)}${cnChk(cnJudge(key, o.text || ''), key)}${score(key, o.text || '')}${fell(key)}</div>`;
   const kwBytes = typeof lrKwBytes === 'function' ? lrKwBytes(g.kw.text || '') : (g.kw.text || '').length;
   const kwMax = typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249;
-  return `<div class="cn-gen" id="cnGen"><div class="cn-sec"><b>Title</b> <span class="muted">pick one</span>${titles || '<div class="muted">No title written.</div>'}</div>`
+  return `<div class="cn-gen" id="cnGen">${typeof cqQualityHtml === 'function' ? cqQualityHtml(g.quality) : ''}<div class="cn-sec"><b>Title</b> <span class="muted">pick one</span>${titles || '<div class="muted">No title written.</div>'}</div>`
     + `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${score('bullets', cnPicked(g))}${fell('bullets')}${bullets}</div>`
     + one('Item Highlights', 'hl', g.hl, `<span class="muted">${(g.hl.text || '').length} of ${CN_HL_MAX} characters</span>`)
     + one('Description', 'desc', g.desc, `<span class="muted">${(g.desc.text || '').length} characters</span>`)
