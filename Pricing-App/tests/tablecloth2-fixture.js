@@ -16,18 +16,22 @@ const sheet = (rowsXml, extra) => '<?xml version="1.0" encoding="UTF-8" standalo
 const simple = rows => sheet(rows.map((cells, r) => rowXml(r + 1, cells)).join(''));
 const SETTINGS = [SETTINGS1, 'settings2=' + Buffer.from(JSON.stringify({ version: '2026.1130', productTypes: ['TABLECLOTH'] })).toString('base64'), 'settings3=' + Buffer.from('{"locale":"en_US"}').toString('base64')];
 
-/** o: { pt (another product type — the same columns and rules, as Amazon's templates share them), brands (the account's brand list) } */
+/** o: { pt (another product type — the same columns and rules, as Amazon's templates share them), brands (the account's brand list),
+ *  valid ({ field code: [allowed values] } — a list of its own, e.g. TOTE_BAG's Size words), addCols ([[group, label, code, example,
+ *  Required?]] — columns another type's template has, e.g. TOTE_BAG's item_length_width_height) } */
 function tablecloth2(o) {
   o = o || {};
   const pt = o.pt || T2.ptB1;
   // another product type: its own name where the rules test the product type (PTList0 … Template!$B1="TABLECLOTH")
   const ptIn = v => (o.pt ? String(v).split('"' + T2.ptB1 + '"').join('"' + pt + '"') : v);
-  const valid = Object.assign({}, T2.valid);
+  const valid = Object.assign({}, T2.valid, o.valid || {});
   Object.keys(valid).forEach(k => { if (/^product_type#1\.value$/.test(k)) valid[k] = [pt]; if (o.brands && /^brand\[/.test(k)) valid[k] = o.brands; });
-  const codes = T2.cols.map(c => c[2]);
+  const cols = T2.cols.concat((o.addCols || []).map(c => c.slice(0, 4)));
+  const dd = T2.dd.concat((o.addCols || []).map(c => [c[0], c[2], c[1], c[4] || 'Optional']));
+  const codes = cols.map(c => c[2]);
   const tplRows = rowXml(1, SETTINGS, ' ht="0" hidden="1" customHeight="1"')
     + rowXml(2, ['     Use ENGLISH to fill this template. DO NOT modify or delete the rows above the data.'])
-    + rowXml(3, T2.cols.map(c => c[0])) + rowXml(4, T2.cols.map(c => c[1])) + rowXml(5, codes) + rowXml(6, T2.cols.map(c => c[3]))
+    + rowXml(3, cols.map(c => c[0])) + rowXml(4, cols.map(c => c[1])) + rowXml(5, codes) + rowXml(6, cols.map(c => c[3]))
     + Array.from({ length: 10 }, (x, k) => `<row r="${7 + k}" s="3" customFormat="1"/>`).join('');
   // the lists: one "Dropdown Lists" column per field (values from row 4; rows 1–3 hold no field name), tied to its Template column by a
   // list validation — as the real file; the dependent ones (INDIRECT) as the real file writes them
@@ -38,7 +42,7 @@ function tablecloth2(o) {
     .concat(T2.dep.map(k => { const c = col(codes.indexOf(k)); return `<dataValidation type="list" allowBlank="1" sqref="${c}7:${c}2000"><formula1>INDIRECT(SUBSTITUTE($B7," ","_"))</formula1></dataValidation>`; }));
   const parts = {
     'Changes to the template': simple([['⚠️ Important! This Product spreadsheet has changed.']]), Instructions: simple([['Using your Inventory File Template']]), Images: simple([['Image Standards']]),
-    'Data Definitions': simple([['How to complete your inventory template'], ['Group Name', 'Field Name', 'Local Label Name', 'Accepted Values', 'Example', 'Required?']].concat(T2.dd.slice(1).map(r => [r[0], r[1], r[2], '', '', r[3]]))),
+    'Data Definitions': simple([['How to complete your inventory template'], ['Group Name', 'Field Name', 'Local Label Name', 'Accepted Values', 'Example', 'Required?']].concat(dd.slice(1).map(r => [r[0], r[1], r[2], '', '', r[3]]))),
     // what Excel shows red: each column's conditional-formatting rules, in their priority, style 0 (red border) or 1 (grey) — as the real file
     Template: sheet(tplRows, Object.entries(T2.cf || {}).map(([code, rules]) => { const c = col(codes.indexOf(code)); return `<conditionalFormatting sqref="${c}7:${c}1048576">${rules.map(([p, fm, red, stop]) => `<cfRule type="expression" dxfId="${red ? 0 : 1}" priority="${p}"${stop ? ' stopIfTrue="1"' : ''}><formula>${xesc(ptIn(fm))}</formula></cfRule>`).join('')}</conditionalFormatting>`; }).join('')
       + `<dataValidations count="${dv.length}">${dv.join('')}</dataValidations>`),'Browse Data': simple([['Browse Node', 'Browse Path'], ['tablecloths', 'Home & Kitchen > Kitchen & Dining > Kitchen & Table Linens > Tablecloths']]),

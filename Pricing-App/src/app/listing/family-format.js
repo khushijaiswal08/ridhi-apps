@@ -294,6 +294,14 @@ async function fyPrepare() {
     const s = CL.ai[w.f];
     if (s && !s.err) s.left = [...new Set((s.left || []).concat([w.msg]))];
   });
+  // (5 Dec 2026) our tote bags never cross-sell: the family's (or the AI's) cross-sell sentences are left out, said on the field
+  if (typeof cpyNoXsellPt === 'function' && cpyNoXsellPt(CL.pt)) ['bullets', 'desc'].forEach(f => {
+    const s = CL.ai[f];
+    if (!s || s.err) return;
+    const was = JSON.stringify(s.text);
+    s.text = Array.isArray(s.text) ? s.text.map(b => cpyXsellDrop(b, CL.pt)) : cpyXsellDrop(s.text, CL.pt);
+    if (JSON.stringify(s.text) !== was) s.fixed = [...new Set((s.fixed || []).concat(['a cross-sell sentence left out — our tote bags never cross-sell']))];
+  });
   // another child's colour or size left in the text: flagged on its field (said with its checks)
   const me = { colour: CL.colour, size: CL.size };
   const others = fyOthers(me, []);
@@ -704,7 +712,11 @@ const FY_WRONG = [
   ['zip closure', 'pillow covers', 'bed'], ['hidden zip', 'pillow covers', 'bed'], ['concealed zip', 'pillow covers', 'bed'], ['duvet cover', 'duvet covers', 'bed'], ['duvet', 'duvet covers', 'bed'],
   ['comforter', 'duvet covers', 'bed'], ['quilt', 'quilts', 'bed'], ['bedspread', 'quilts', 'bed'], ['coverlet', 'quilts', 'bed'], ['curtain', 'curtains', 'bed'],
   ['tote bag', 'bags', 'bag'], ['tote', 'bags', 'bag'], ['kaftan', 'kaftans', 'wear'], ['caftan', 'kaftans', 'wear'],
-].map(([w, product, group]) => ({ w, product, group, re: new RegExp(`(^|[^\\p{L}])(${w.split(' ').join('[\\s-]+')}(?:s|es)?)(?![\\p{L}])`, 'iu') }));
+// (5 Dec 2026) own: the groups a word also belongs to — a zipper is a bag's own part ("Secure Zipper Closure" on our zipper tote bags) and
+// a dress's, never a pillow cover there; it stays a pillow cover's word in a table linen
+].map(([w, product, group]) => ({ w, product, group, own: /\bzip/.test(w) ? ['bag', 'wear'] : [], re: new RegExp(`(^|[^\\p{L}])(${w.split(' ').join('[\\s-]+')}(?:s|es)?)(?![\\p{L}])`, 'iu') }));
+// a word of another product for this group (not the group's own, not one it shares)
+const fyOtherOf = (e, group) => e.group !== group && !e.own.includes(group);
 /** The group of a product type: table linen, bedding / home, bags, clothes — '' for anything else (never judged). */
 function fyGroupOf(pt) {
   const p = String(pt || '').toUpperCase();
@@ -729,7 +741,7 @@ function fyWrongIn(text, group) {
   if (!group || !text) return null;
   for (const sen of fySentences(text)) {
     for (const e of FY_WRONG) {
-      if (e.group === group) continue;
+      if (!fyOtherOf(e, group)) continue;
       const m = sen.match(e.re);
       if (!m) continue;
       if (FY_XSELL.test(sen.slice(0, m.index + m[1].length))) continue;            // after a cross-sell phrase: a companion
@@ -799,7 +811,7 @@ function fyFixWrong(text, f) {
   if (!group || !fyWrongIn(s, group)) return s;
   if (f === 'kw') {
     let k = s;
-    FY_WRONG.filter(e => e.group !== group).forEach(e => { k = k.replace(new RegExp(e.re.source, 'giu'), '$1'); });
+    FY_WRONG.filter(e => fyOtherOf(e, group)).forEach(e => { k = k.replace(new RegExp(e.re.source, 'giu'), '$1'); });
     return k.replace(/\s{2,}/g, ' ').trim();
   }
   const h = f === 'bullets' ? fyHead(s) : null;

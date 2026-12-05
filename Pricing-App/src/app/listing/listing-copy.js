@@ -490,7 +490,7 @@ function cpyBullets(f, W, themes, o) {
     });
     heads.forEach((h, i) => {
       const p = pick[i], model = (o.bodies || [])[i] || '';
-      if (!p) { out.push(model); purposes.push(''); return; }        // a heading we do not write for: the family's own sentence stays
+      if (!p) { out.push(cpyXsellDrop(model, f.pt)); purposes.push(''); return; }        // a heading we do not write for: the family's own sentence stays (a tote bag's: never a cross-sell one)
       const anyCare = p === 'care' && o.fill && !f.care;
       // (4 Dec 2026, writing) a heading about the type's own part with no fact known ("Sturdy Handles:", no handle attributes): kept, with
       // a sentence that claims nothing about it, then the purpose it was given — never a material, stitching, strength or measurement
@@ -695,6 +695,7 @@ function cpyCheck(field, value, ctx) {
       if (b.length > CPY_B_HARD) add(`bullet ${i + 1}: ${b.length} characters, over ${CPY_B_HARD}`);
       cpyUntrue(b, f).forEach(x => add(`bullet ${i + 1} ${x}`));
       cpyVocHits(b, ctx.voc).filter(h => h.sev === 'err').forEach(h => add(`bullet ${i + 1} another product type's word: "${h.said}" (${h.shape ? 'a shape word' : h.of + "'s"})`));
+      if (cpyXsellOf(b, f.pt).length) add(`bullet ${i + 1} a cross-sell sentence — our tote bags never cross-sell`);   // (5 Dec 2026)
     });
     if (ctx.heads && ctx.heads.length && typeof fyHeadsDiffer === 'function') { const d = fyHeadsDiffer(bl, ctx.heads); if (d) add(d); }
   } else if (field === 'desc') {
@@ -703,6 +704,7 @@ function cpyCheck(field, value, ctx) {
     if (t.length > 2000) add(`${t.length} characters, over Amazon's 2,000`);
     cpyUntrue(t, f).forEach(add);
     cpyVocHits(t, ctx.voc).filter(h => h.sev === 'err').forEach(h => add(`another product type's word: "${h.said}" (${h.shape ? 'a shape word' : h.of + "'s"})`));
+    if (cpyXsellOf(t, f.pt).length) add('a cross-sell sentence — our tote bags never cross-sell');                      // (5 Dec 2026)
     if (ctx.bullets && typeof cnCopied === 'function') { const cp = cnCopied(t, [{ asin: 'the bullets', title: '', bullets: ctx.bullets, desc: '' }]); if (cp.length) add(`repeats a bullet word for word (“${cp[0].phrase.slice(0, 60)}”)`); }
   } else if (field === 'kw') {
     const t = cpyLine(value);
@@ -1486,9 +1488,38 @@ const CPY_VOC_START = [
   { on: pt => !cpyIsLinen(pt), of: 'a table linen', words: ['table', 'drape', 'place setting', 'seats', 'seating', 'seater', 'plates', 'dining', 'over the edges'] },
   { on: pt => cpyIsLinen(pt), of: 'a pillow cover', words: ['zipper', 'zip', 'insert'] },
   { on: pt => /PILLOW|CUSHION|SHAM/.test(pt), of: 'a bag', words: ['handle', 'shoulder', 'strap'] },
+  // (5 Dec 2026) a table linen, a bag, a dress is never a pillow cover — whatever our listings or the competitors say (a cross-sell
+  // companion after "pairs with our …" is not one: cpyVocHits)
+  { on: pt => /^(?:table|bag|wear)$/.test(cpyVocGroup(pt)), of: 'a pillow cover', words: ['pillow', 'pillowcase', 'pillow cover', 'cushion cover', 'pillow sham', 'pillow insert'] },
 ];
 const cpyVocName = pt => (typeof cnProductOf === 'function' ? cnProductOf(pt) : cpyCap(String(pt || '').toLowerCase().replace(/_/g, ' '))).toLowerCase();
 const cpyVocGroup = pt => (typeof fyGroupOf === 'function' ? fyGroupOf(pt) : '');
+/* (5 Dec 2026) CROSS-SELL — a sentence naming other products as companions after "pairs with / matching / coordinating / our collection …"
+ * (family-format.js FY_XSELL). Never counted as what a listing of the type is or is for (its own words, its uses). Our tote bags never
+ * cross-sell: such a sentence is left out of every text written for one (the family's, the AI's) and is an error in Check rows. */
+const CPY_NO_XSELL = /TOTE/;
+const cpyNoXsellPt = pt => CPY_NO_XSELL.test(String(pt || '').toUpperCase());
+/** A cross-sell sentence: FY_XSELL, then a product word after it — another type's (any: also the type's own, "our matching tote bags"). */
+function cpyXsellIn(sen, pt, any) {
+  if (typeof FY_XSELL === 'undefined' || typeof FY_WRONG === 'undefined') return false;
+  const t = String(sen || ''), m = t.match(FY_XSELL);
+  if (!m) return false;
+  const g = cpyVocGroup(pt), rest = t.slice(m.index);
+  return FY_WRONG.some(e => (any || !g || fyOtherOf(e, g)) && e.re.test(rest));
+}
+// a text without its cross-sell sentences (what our listings, the reference and the competitors teach about a type)
+const cpyNoXsell = (text, pt) => String(text || '').split(/(?<=[.!?;])\s+|\n+/).filter(s => !cpyXsellIn(s, pt)).join('\n');
+/** A tote bag's text without its cross-sell sentences (a bullet keeps its heading; '' when nothing else is left); any other type: as it is. */
+function cpyXsellDrop(text, pt) {
+  const s = String(text || '');
+  if (!cpyNoXsellPt(pt) || typeof fySentences !== 'function') return s;
+  const h = typeof fyHead === 'function' ? fyHead(s) : null, parts = fySentences(h ? h.body : s), keep = parts.filter(x => !cpyXsellIn(x, pt, true));
+  if (keep.length === parts.length) return s;
+  const nb = keep.join('').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  return h && nb ? `${h.raw} ${nb}` : nb;
+}
+// the cross-sell sentences of a tote bag's text (Check rows, the AI's options)
+const cpyXsellOf = (text, pt) => (cpyNoXsellPt(pt) && typeof fySentences === 'function' ? fySentences(String(text || '')).filter(x => cpyXsellIn(x, pt, true)).map(x => x.trim()) : []);
 /** A text's words and neighbour pairs: Map(key → the word as written) — small words, numbers and 2-letter words left out. */
 function cpyVocKeysOf(text) {
   const out = new Map();
@@ -1525,8 +1556,10 @@ function cpyVocStats() {
         const hl = typeof fyHlOf === 'function' ? fyHlOf(m) : '';
         if (hl && e.hls.length < 60) e.hls.push(hl);
         e.uses = e.uses || new Map();
-        new Set(cpyUsesOf([m.t].concat(bl, [m.d, hl]).join('\n'))).forEach(u => e.uses.set(u, (e.uses.get(u) || 0) + 1));
-        cpyVocKeysOf([m.t].concat(bl, [m.d, typeof fyHlOf === 'function' ? fyHlOf(m) : '']).join('\n')).forEach((w, k) => { e.df.set(k, (e.df.get(k) || 0) + 1); if (!e.word.has(k)) e.word.set(k, w); });
+        // (5 Dec 2026) a cross-sell sentence ("pairs with our pillow covers") is not what this type is or is for
+        const txt = cpyNoXsell([m.t].concat(bl, [m.d, hl]).join('\n'), pt);
+        new Set(cpyUsesOf(txt)).forEach(u => e.uses.set(u, (e.uses.get(u) || 0) + 1));
+        cpyVocKeysOf(txt).forEach((w, k) => { e.df.set(k, (e.df.get(k) || 0) + 1); if (!e.word.has(k)) e.word.set(k, w); });
         by.set(pt, e);
       });
     });
@@ -1574,14 +1607,14 @@ function cpyVocFor(pt, o) {
   const own = new Set(me.df.keys());
   const addOwn = t => cpyVocKeysOf(t).forEach((w, key) => own.add(key));
   if (tpl) (tpl.cols || []).forEach(c => { addOwn(c.label || ''); const v = c.valid; addOwn(Array.isArray(v) ? v.join('. ') : v && typeof v === 'object' ? Object.values(v).flat().join('. ') : ''); });
-  if (ref && ref.m) addOwn([ref.m.t].concat(ref.m.bl, [ref.m.d, ref.m.hl]).join('\n'));
+  if (ref && ref.m) addOwn(cpyNoXsell([ref.m.t].concat(ref.m.bl, [ref.m.d, ref.m.hl]).join('\n'), pt));
   addOwn(words);
   // its product's own synonyms and phrases ("Table Cover" for a tablecloth, "Cushion Cover" for a pillow)
   const prodName = cpyVocName(pt);
   CPY_HL_PROD.concat(CPY_SYN.map(([re, fn]) => [re, (() => { try { return fn(cpyFacts({ pt })).filter(Boolean); } catch (e) { return []; } })()])).forEach(([re, l]) => { if (re.test(prodName) || re.test(pt.replace(/_/g, ' '))) addOwn(l.join('. ')); });
   if (typeof cnUseOf === 'function') addOwn(cnUseOf(prodName).words.join('. ') + '. ' + cnUseOf(prodName).says);
   addOwn(prodName);
-  (o.comps || []).forEach(cp => addOwn([cp.title].concat(cp.bullets || [], [cp.desc || '']).join('\n')));
+  (o.comps || []).forEach(cp => addOwn(cpyNoXsell([cp.title].concat(cp.bullets || [], [cp.desc || '']).join('\n'), pt)));
   const gen = cpyVocGeneric(), allow = cpyVocAllowOf(brand, pt), never = new Map(), group = cpyVocGroup(pt);
   S.by.forEach((e, u) => {
     if (u === pt || e.n < 2 || (group && cpyVocGroup(u) === group)) return;
@@ -1685,8 +1718,8 @@ function cpyTypeWords(pt, o) {
   const add = (u, w) => { const k = cpyVocPhrase(u); if (!k) return; const x = n.get(k) || { u, c: 0 }; x.c += w; n.set(k, x); };
   if (e && e.uses) e.uses.forEach((c, u) => add(u, c));
   const ref = cpyRefOn() ? cl.ref : null;
-  if (ref && ref.m) cpyUsesOf([ref.m.t].concat(ref.m.bl, [ref.m.d, ref.m.hl]).join('\n')).forEach(u => add(u, 2));
-  (o.comps || []).forEach(cp => cpyUsesOf([cp.title].concat(cp.bullets || [], [cp.desc || '']).join('\n')).forEach(u => add(u, 1)));
+  if (ref && ref.m) cpyUsesOf(cpyNoXsell([ref.m.t].concat(ref.m.bl, [ref.m.d, ref.m.hl]).join('\n'), pt)).forEach(u => add(u, 2));
+  (o.comps || []).forEach(cp => cpyUsesOf(cpyNoXsell([cp.title].concat(cp.bullets || [], [cp.desc || '']).join('\n'), pt)).forEach(u => add(u, 1)));
   // PPC / scout words: a single word that is a use (not the product, a colour, a material or a common word)
   const prod = new Set(cpyWordList(cpyVocName(pt)).map(cpyVKey).concat(cpyWordList((o.f && o.f.colour) || '').map(cpyVKey)));
   const common = new Set(CPY_VOC_COMMON.map(cpyVKey));
@@ -1695,7 +1728,9 @@ function cpyTypeWords(pt, o) {
   // one use per idea: "weekend errands" and "errands" share a word — the more used one stays
   const keys = u => cpyWordList(u).map(cpyVKey).filter(k => !CPY_VOC_STOP.has(k) && !CPY_SMALL.has(k) && k !== 'th');
   const uses = [];
-  [...n.values()].filter(x => !cpyVocHits(x.u, V).length && !cpyWordList(x.u).some(w => prod.has(cpyVKey(w))))
+  // (5 Dec 2026) a use that names another product ("pillow covers") is never this type's, whatever our listings say (fyWrongIn)
+  const other = u => typeof fyWrongIn === 'function' && !!fyWrongIn(`for ${u}.`, cpyVocGroup(pt));
+  [...n.values()].filter(x => !cpyVocHits(x.u, V).length && !other(x.u) && !cpyWordList(x.u).some(w => prod.has(cpyVKey(w))))
     .sort((a, z) => z.c - a.c || a.u.length - z.u.length).forEach(x => { if (uses.length < 8 && !uses.some(y => keys(y).some(k => keys(x.u).includes(k)))) uses.push(x.u); });
   const own = k => V.own.has(cpyVKey(k));
   return { uses, reuse: own('reusable') || own('plastic'), carry: own('carry') && cpyVocGroup(pt) === 'bag' };

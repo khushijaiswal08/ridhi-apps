@@ -37,7 +37,8 @@ const ffTest = () => typeof sqIsTest === 'function' && sqIsTest();
 // imp: the rows imported from the stock file (stock-import.js — their own SKUs, ASINs); impParent: a parent SKU typed per Parent ASIN
 // (2 Dec 2026, the team) parentSku: the parent's SKU EXACTLY as typed; skus: the children's SKUs as typed, one per line in the rows' order;
 // b2bPct: the Business (B2B) discount, % below Your Price ('' = FF_B2B_PCT)
-const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, parentSku: '', skus: '', b2bPct: '', price: {}, qty: '', exempt: false, fulfil: '', fills: {}, bySize: {}, over: {}, imp: null, impParent: {}, savedAt: 0 });
+// sizeWord: (5 Dec 2026) the template's Size word chosen for each typed size, by the size in lower case ({ '15x16': 'Medium' }) — ffSwOf
+const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, parentSku: '', skus: '', b2bPct: '', price: {}, qty: '', exempt: false, fulfil: '', fills: {}, bySize: {}, sizeWord: {}, over: {}, imp: null, impParent: {}, savedAt: 0 });
 // The bulk state, the SAME object every time (missing keys filled in place — a held reference never goes stale).
 const ffS = () => { if (!CL.ff) CL.ff = ffBlank(); const b = ffBlank(); Object.keys(b).forEach(k => { if (CL.ff[k] == null) CL.ff[k] = b[k]; }); return CL.ff; };
 const ffPt = () => String(CL.pt || '').toUpperCase();
@@ -470,6 +471,78 @@ function ffSizeText(z) {
   if (!ffNums(t).length || /(inch(?:es)?|\bin\.?|"|”|″)/i.test(t)) return t;
   return /\bround\b/i.test(t) ? t.replace(/\s*\bround\b/i, ' Inch Round') : t + ' Inch';
 }
+/* (5 Dec 2026) SIZE WORDS — a template whose Size column only allows words (TOTE_BAG: Large, Medium, One Size, Small, X-Large, X-Small,
+ * XX-Large, XXX-Large): the typed measurement is never written there. Each typed size gets one of the template's words, chosen in step 2
+ * ("Size word for Amazon"): One Size by itself when only one size is typed, else asked — never a guess between Small / Medium / Large.
+ * The measurement goes into the template's dimension columns and Size Display Name (ffSwFill); the title, bullets, description and the
+ * SKU keep the size as typed (15x16 Inch, RCTB-305-1516). Any product type whose Size list has no number in it. */
+const ffSwCol = col => !!(col && Array.isArray(col.valid) && col.valid.length && col.valid.every(v => !/\d/.test(v)));
+// the template's Size words (its first US Size column with a word-only list), else null
+function ffSwList(tpl) {
+  const t = tpl || (typeof FF !== 'undefined' && FF.tpl ? FF.tpl[ffPt()] : null);
+  if (!t || !t.cols) return null;
+  const col = t.cols.find(c => { const cc = ffConcept(c.name); return cc.k === 'size' && !cc.other; });
+  return ffSwCol(col) ? col.valid : null;
+}
+const ffSwKey = z => ffLine(z).toLowerCase();
+// the sizes typed in step 2, each once (as the rows have them: our textiles by ffSizes, any other product as typed)
+const ffSwSizes = () => { const s = ffS(); return ffTextile() ? ffSizes(s.sizes) : [...new Set(String(s.sizes || '').split(/\n|;/).map(x => ffLine(x)).filter(Boolean))]; };
+/** A typed size's word for Amazon's Size: the one chosen (when the list has it), else One Size when only one size is typed (not for rows
+ *  imported from the stock file), else '' — asked in step 2. */
+function ffSwOf(size, list) {
+  const L = list || ffSwList();
+  if (!L) return '';
+  const s = ffS(), got = (s.sizeWord || {})[ffSwKey(size)];
+  if (got && L.includes(got)) return got;
+  if (!s.imp && ffSwSizes().length <= 1) return L.find(v => /^one\s*size$/i.test(v)) || '';
+  return '';
+}
+/** The measurement of a typed size, the way our tote bags write theirs (15"W x 16"H): two numbers → width the first, height and length
+ *  the second; three → length × height × width (our 17.7x14.6x6.7); one number or a weight / volume → null (not guessed). Inches unless
+ *  the size names cm / mm / feet. */
+function ffSwDims(size) {
+  const t = String(size || ''), n = ffNums(t);
+  if (/\b(oz|ml|l|lb|lbs|kg|g)\b/i.test(t)) return null;
+  const unit = /\bcm\b/i.test(t) ? 'Centimeters' : /\bmm\b/i.test(t) ? 'Millimeters' : /\b(ft|feet)\b/i.test(t) ? 'Feet' : 'Inches';
+  if (n.length === 2) return { width: n[0], height: n[1], length: n[1], unit };
+  if (n.length >= 3) return { length: n[0], height: n[1], width: n[2], unit };
+  return null;
+}
+/** A child's empty dimension columns (Length / Width / Height of item_length_width_height and item_dimensions, with their units) and Size
+ *  Display Name, from its typed size — only for a template whose Size takes words; anything typed for the file wins. out: the row's cells. */
+function ffSwFill(row, tpl, out) {
+  const d = ffSwDims(row.size);
+  tpl.cols.forEach((c, j) => {
+    if (String(out[j] || '').trim() || ffConcept(c.name).other) return;
+    const bare = ffBare(c.name).toLowerCase();
+    if (/^size_info#1\.display_name#1\.value$/.test(bare)) { out[j] = ffSizeText(row.size); return; }
+    const m = d && bare.match(/^(?:item_length_width_height|item_dimensions)#1\.(length|width|height)\.(value|unit)$/);
+    if (!m || d[m[1]] == null) return;
+    out[j] = m[2] === 'value' ? ffNum(d[m[1]]) : ffPick(c, [d.unit, d.unit.toLowerCase()]);
+  });
+}
+/** Step 2, beside the sizes: "15x16 Inch — Size word for Amazon: [the template's words]" for each typed size. */
+function ffSwHtml() {
+  const L = ffSwList(), sizes = L ? ffSwSizes() : [];
+  if (!sizes.length) return '';
+  const row = z => { const v = ffSwOf(z, L); return `<span class="ff-sw-row" style="display:block;font-size:12px">${ffEsc(ffSizeText(z))} — Size word for Amazon: <select data-ff-sw-z="${ffEsc(ffSwKey(z))}" aria-label="Size word for Amazon for ${ffEsc(ffSizeText(z))}"><option value="">— choose —</option>`
+    + `${L.map(x => `<option${x === v ? ' selected' : ''}>${ffEsc(x)}</option>`).join('')}</select>${v ? '' : ' <span class="cw-fill">choose</span>'}</span>`; };
+  return `<span class="ff-sw" data-ff-sw style="display:block">${sizes.map(row).join('')}<small class="muted">Amazon's Size for ${ffEsc(ffPt())} takes only these words — the measurement goes in the dimension columns; the title and text keep the size as typed.</small></span>`;
+}
+/** Check rows: a child whose Size word is not chosen, or that shares its word with another size of the same colour → [{ r, msg }]. */
+function ffSwProblems(rows, tpl) {
+  const L = ffSwList(tpl);
+  if (!L) return [];
+  const out = [], seen = new Map();
+  rows.filter(r => !r.parent && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))).forEach(r => {
+    const w = ffSwOf(r.size, L), z = ffSizeText(r.size);
+    if (!w) { out.push({ r, msg: `Size: choose the size word for ${z || 'this size'} — Step 2, "Size word for Amazon" (the template's Size takes only ${L.join(', ')})` }); return; }
+    const k = String(r.colour).toLowerCase() + '|' + w, was = seen.get(k);
+    if (was && ffSwKey(was) !== ffSwKey(r.size)) out.push({ r, msg: `Size: "${w}" is also ${ffSizeText(was)}'s word — each size needs its own (Step 2, "Size word for Amazon")` });
+    else seen.set(k, r.size);
+  });
+  return out;
+}
 // A value as the template's list words it, by whole words: "100% Cotton" → "Cotton" (Amazon's Material list), never "Cotton Blend"; the longest
 // list value whose every word is in ours. None: ours as it is (Check rows says so).
 function ffWordsPick(col, v) {
@@ -624,7 +697,7 @@ function ffSkuTyped(key, v) {
 /** The rows: the parent first, then every colour × size. → [{ key, parent, sku, colour, code, size, shape, price, qty, upc, n, over }] */
 function ffRows() {
   const s = ffS();
-  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.parentSku, s.skus, s.b2bPct, s.round, s.price, s.qty, s.exempt, s.over, s.fills, s.bySize, s.fulfil, CL.price, CL.title, CL.colour, CL.size, CL.parentSku, CL.pt, CL.brand, CL.wb && CL.wb.product, s.imp && s.imp.at, s.impParent]);
+  const k = JSON.stringify([s.colours, s.sizes, s.prefix, s.design, s.pattern, s.parentPattern, s.parentSku, s.skus, s.b2bPct, s.round, s.price, s.qty, s.exempt, s.over, s.fills, s.bySize, s.sizeWord, s.fulfil, CL.price, CL.title, CL.colour, CL.size, CL.parentSku, CL.pt, CL.brand, CL.wb && CL.wb.product, s.imp && s.imp.at, s.impParent]);
   if (FF.memo.k === k && FF.memo.rows) return FF.memo.rows;
   // a product without colours (or without sizes) still has its rows: the list that is missing counts as one blank value
   const textile = ffTextile();
@@ -892,7 +965,8 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'relType') v = row.parent || !pSku ? '' : ffPick(col, ['Variation', 'variation']);
     else if (cc.k === 'theme') v = row.parent || pSku ? (row.imp && typeof sfThemeOf === 'function' && sfThemeOf(row) ? ffPick(col, [sfThemeOf(row)]) : ffTheme(col)) : '';
     else if (cc.k === 'colour') v = row.colour;
-    else if (cc.k === 'size') v = row.parent ? '' : ffSizeText(row.size);
+    // (5 Dec 2026) a Size that takes only words (Large, One Size …): the word chosen for this size, never the measurement
+    else if (cc.k === 'size') v = row.parent ? '' : ffSwCol(col) ? ffSwOf(row.size, col.valid) : ffSizeText(row.size);
     else if (cc.k === 'shape') v = row.parent ? '' : ffPick(col, [row.shape]);
     else if (cc.k === 'material') v = row.parent ? '' : ffWordsPick(col, ffMaterial(plain, col));
     else if (cc.k === 'fabric') v = !ffTextile() || (row.parent && !ffParentFills(tpl, col, cc)) ? '' : ffMaterial(plain, col);
@@ -923,6 +997,8 @@ function ffCells(row, tpl, plain, parentSku) {
     if (row.imp && !(own != null && own !== '')) v = ffImpCell(row, cc, col, v, now, pSku, t);
     out.push(v == null ? '' : String(v));
   });
+  // (5 Dec 2026) a Size of words only: the typed measurement goes into the dimension columns and Size Display Name instead
+  if (!row.parent && row.size && ffSwList(tpl) && !(row.imp && typeof sfPartial === 'function' && sfPartial(row))) ffSwFill(row, tpl, out);
   // (2 Dec 2026) an item weight typed for this size: its unit too (Pounds) — only where the weight is there (an empty unit would be red)
   if (!row.parent) tpl.cols.forEach((c, j) => {
     if (ffBare(c.name).toLowerCase() !== 'item_weight#1.unit' || String(out[j] || '').trim()) return;
@@ -1596,6 +1672,8 @@ function ffYouNeed(rows, F) {
   const noPrice = new Set(kids.filter(r => !(Number(r.price) > 0) && !(r.imp && r.amzPrice)).map(r => String(r.size).toLowerCase()));
   if (noPrice.size) out.push(`Price (${plural(noPrice.size, 'size')})`);
   if (!ffFulfil() && kids.some(r => !part(r))) out.push('Fulfilment (FBA / FBM)');
+  const swL = ffSwList(), swMiss = swL ? ffSwSizes().filter(z => !ffSwOf(z, swL)).length : 0;          // (5 Dec 2026)
+  if (swMiss) out.push(`Size word for Amazon (${plural(swMiss, 'size')}, Step 2)`);
   if (F) ffFaSplit(F).need.forEach(e => {
     const l = ffFillLabel(e.col);
     if (e.bySize) { const n = Object.values(e.sizes).filter(x => x.red || !String(x.v || '').trim()).length; out.push(`${l} (${plural(n || Object.keys(e.sizes).length, 'size')})`); }
@@ -1727,6 +1805,11 @@ function ffCheck() {
     // (4 Dec 2026, part B) another product type's words in a bullet, the description or Item Highlights: an error (a warning when too few
     // listings of ours say it for sure) — the team can allow a word for the brand + type in step 2
     if (!r.parent && typeof cpyVocProblems === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))) { try { cpyVocProblems(c, CL.pt).forEach(p => (p.sev === 'err' ? E : W)(r, p.col, p.msg)); } catch (e) { /* not judged */ } }
+    // (5 Dec 2026) our tote bags never cross-sell ("pairs with our pillow covers"): an error, sentence by sentence
+    if (!r.parent && typeof cpyXsellOf === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))) {
+      (c.bullets || []).forEach((b, i) => cpyXsellOf(b, CL.pt).forEach(x => E(r, 'Bullets', `Bullet ${i + 1}: a cross-sell sentence ("${x}") — our tote bags never cross-sell; remove it`)));
+      cpyXsellOf(c.desc, CL.pt).forEach(x => E(r, 'Description', `The description: a cross-sell sentence ("${x}") — our tote bags never cross-sell; remove it`));
+    }
     (c.left || []).forEach(x => W(r, 'Text', x));
   });
   // house style (warnings): every child title by the same title rules as a single listing
@@ -1740,6 +1823,9 @@ function ffCheck() {
   if (typeof fyRowCheck === 'function') rows.forEach(r => { const f = fyRowCheck(r, rows); if (f) { f.msgs.forEach(m => W(r, 'Family', 'Family format: ' + m)); f.leaks.forEach(m => W(r, 'Family', "Another child's fact: " + m)); (f.wrong || []).forEach(m => W(r, 'Family', 'Wrong product: ' + m)); } });
   if (!tpl) errs.push({ key: '', sku: '', col: '', msg: `Upload Amazon's template for ${ffPt() || 'this product type'} first.` });
   else {
+    // (5 Dec 2026) a Size of words only: each size's word chosen in step 2, and a different word per size (said once, here)
+    const swCol = (tpl.cols.find(c => ffConcept(c.name).k === 'size' && !ffConcept(c.name).other) || {}).name || 'Size';
+    ffSwProblems(rows, tpl).forEach(p => E(p.r, swCol, p.msg));
     rows.forEach(r => {
       const cells = ffCells(r, tpl, plain, parentSku), x = ffNeedX(r, parentSku, tpl, cells);
       // Excel's red cells: every one is an error (0 before download), said by its kind; a Partial update keeps Amazon's own values for its
@@ -1752,6 +1838,7 @@ function ffCheck() {
         else reds.forEach(rd => {
           red++;
           const col = tpl.cols.find(c => c.i === rd.i), cc = ffConcept(col.name), label = col.label || col.name;
+          if (cc.k === 'size' && ffSwCol(col)) return;                              // said above: "choose the size word"
           if (cc.k === 'channel') E(r, col.name, 'Fulfilment: choose FBA or FBM (step 3, Prices and stock)');
           else if (cc.k === 'qty') E(r, col.name, `Red in Excel: ${label} — type the stock (step 3, Prices and stock: Quantity)`);
           else if (cc.k === 'upcType' || cc.k === 'upc') E(r, 'UPC', `UPC or GTIN exemption needed (${label}) — type the UPC, or tick No UPC (GTIN-exempt)`);
@@ -1766,7 +1853,7 @@ function ffCheck() {
         if (!v) {
           // asked of this row? Required, or Conditionally Required with its condition met (a Partial Update: only SKU / product type / action)
           const need = ffNeed(r, col, cc, x);
-          if (!need) return;
+          if (!need || (cc.k === 'size' && ffSwCol(col))) return;                  // a size word: said above
           if (need === 'cond') { if (cc.k === 'channel') E(r, col.name, 'Fulfilment: choose FBA or FBM (step 3, Prices and stock)'); else if (cc.k !== 'upc') E(r, col.name, `Conditionally required: ${label}`); return; }
           // the id type follows the UPC: said once, there (the newer templates ask the type and make the id itself "conditional")
           if (cc.k === 'upcType') { if (!r.parent && !ffS().exempt && !r.upc && !tpl.cols.some(c => ffConcept(c.name).k === 'upc' && c.req === 'required')) E(r, 'UPC', `UPC or GTIN exemption needed (${label}) — type the UPC, or tick No UPC (GTIN-exempt)`); return; }
@@ -2201,6 +2288,8 @@ function ffInput(el) {
   if (d.ffFill !== undefined) { (d.ffFills ? String(d.ffFills).split('|') : [d.ffFill]).forEach(n => { s.fills[n] = el.value; }); return ffChanged(el.tagName === 'SELECT'); }   // one control, every column of that name
   if (d.ffFz !== undefined) { const [c, z] = String(d.ffFz).split('|'); s.bySize = s.bySize || {}; (s.bySize[c] = s.bySize[c] || {})[z] = el.value.trim(); ffSizeMemPut(c, z, el.value.trim()); return ffChanged(); }
   if (d.ffPar !== undefined) { s.impParent = s.impParent || {}; s.impParent[d.ffPar] = el.value.trim(); return ffChanged(); }
+  // (5 Dec 2026) step 2: the Size word for Amazon of one typed size
+  if (d.ffSwZ !== undefined) { s.sizeWord = Object.assign({}, s.sizeWord, { [d.ffSwZ]: el.value }); return ffChanged(true); }
   if (d.ffCell !== undefined) {
     // (2 Dec 2026) a row's SKU: into Parent SKU / its line of Child SKUs (one place per SKU)
     if (d.ffF === 'sku' && ffSkuTyped(d.ffCell, el.value)) { FF.memo.k = ''; ffDraftSoon(); return null; }
