@@ -60,6 +60,8 @@ const CPY_HEAD_PURPOSE = [[/handle|strap|closure|zip|pocket|lining|capacity|carr
   [/occasion|versatil|perfect for|\buse|decor|style|home|party|dining|everyday|ideal|table/i, 'occasion'], [/brand|promise|about|why|\bour\b|from|made in|made with/i, 'brand']];
 
 const cpyLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+// (5 Dec 2026) a product word in the singular for a sentence ("Cloth Napkins" → "Cloth Napkin"; "Glass", "Christmas Tree Skirt" as they are)
+const cpySing = p => String(p || '').replace(/(\p{L}{3,}?)(?<![su])s$/u, '$1');
 const cpyCap = s => { const t = cpyLine(s); return t.charAt(0).toUpperCase() + t.slice(1); };
 const cpyEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 const cpyRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -77,7 +79,7 @@ function cpyFacts(b) {
   const f = { pt: String(b.pt || '').toUpperCase(), prod: cpyLine(b.product) || (typeof cnProductOf === 'function' ? cnProductOf(b.pt) : '') || 'Product', colour: cpyLine(b.colour),
     size: cpyLine(b.size), shape: cpyLine(b.shape), mat: cpyLine(b.material), design: typeof cnName === 'function' ? cnName(b.design || '') : cpyLine(b.design), print: cpyLine(b.print),
     pack: cpyLine(b.pack), care: cpyLine(b.care).replace(/\.$/, ''), brand: cpyLine(b.brand), country: cpyLine(b.country), textile: b.textile !== false };
-  f.low = f.prod.toLowerCase();
+  f.low = f.prod.split(' ').map(w => (typeof cpySeasonHits === 'function' && cpySeasonHits(w, { raw: true }).length ? w : w.toLowerCase())).join(' ');
   f.matLow = f.mat.replace(/\b(\d+)\s?%/, '$1%').toLowerCase();
   f.natural = /cotton|linen|jute|hemp|bamboo/i.test(f.mat);
   f.block = f.textile && /block/i.test(f.print);
@@ -89,6 +91,8 @@ function cpyFacts(b) {
   f.brandFull = typeof cnBrandFull === 'function' ? cnBrandFull(f.brand) : f.brand;
   const nums = typeof aiNums === 'function' ? aiNums(f.size) : (f.size.match(/\d+(?:\.\d+)?/g) || []).map(Number);
   f.table = /TABLECLOTH|TABLE_?RUNNER|RUNNER|NAPKIN|PLACE_?MAT|TABLE_COVER/.test(f.pt) || /table|napkin|placemat|place mat/i.test(f.prod);
+  // (5 Dec 2026) a cloth that lies over the table (drapes, a drop at the edges): a tablecloth / table cover / runner — never a napkin or placemat
+  f.drape = f.table && (/TABLECLOTH|TABLE_COVER|RUNNER/.test(f.pt) || (!f.pt && /cloth|cover|runner/i.test(f.prod)));
   // (4 Dec 2026) a plain number is a round one's diameter only for a table linen (or a product with no type yet) — never a bag's "18"
   f.round = /round/i.test(f.size) || /round/i.test(f.shape) || (f.textile && nums.length === 1 && (f.table || !f.pt));
   const core = f.size.replace(/\s*(?:inch(?:es)?|"|in\.?)\b/gi, ' ').replace(/\bround\b/i, '').replace(/\s+/g, ' ').trim();
@@ -294,6 +298,11 @@ function cpyHl(f, W, themes, o) {
   // over the limit even so: the optional words go, the last first
   for (const k of ['wash', 'reuse', 'mat', 'kind']) { if (hl.length <= max) break; sel[k] = ''; hl = make(sel); }
   // last guard: two neighbouring words that together make a title word ("Table" + "Cloth") — the second goes
+  return cpyHlStrip(hl, title);
+}
+/** (5 Dec 2026) Item Highlights without the words a title says (a row's title made longer with one): each repeated word / phrase goes. */
+function cpyHlStrip(hl, title) {
+  hl = String(hl || '');
   const rep = cpyHlRepeats(hl, title);
   if (rep.length) rep.forEach(r => { hl = hl.replace(new RegExp(`(^|\\s)${r.split(' ').map(cpyRx).join('\\s+')}(?=\\s|,|$)`, 'gi'), (m, p) => p + (r.includes(' ') ? m.trim().split(/\s+/)[0] : '')); });
   return hl.replace(/\s+,/g, ',').replace(/,\s*,/g, ',').replace(/\s{2,}/g, ' ').replace(/\bfor\s*,\s*/i, 'for ').trim();
@@ -306,7 +315,24 @@ const cpySepOf = texts => { const t = (texts || []).filter(Boolean).join(' '); r
  * styles it pairs with, what is in the pack. PPC / scout words woven in once (each in one bullet only). ----- */
 const CPY_STYLE_DEF = ['boho', 'farmhouse', 'cottage', 'rustic', 'modern'];
 /** The sentences of one purpose, best first (falsy = a fact we do not have: left out). */
+/** (5 Dec 2026) Every true sentence our rules can write for this listing (all purposes; a napkin / placemat never the table cloth's) — what
+ *  the self-check (create-quality.js cqSelfFix) makes a bullet up from after taking a sentence out. ctx: cpyCtxNew / cpyCtxClone's. */
+function cpySentencePool(ctx) {
+  const f = ctx.f, W = ctx.W || { ppc: [], scout: [] }, tw = ctx.tw;
+  const K = Object.assign(cpyKinds(W), { compStyles: cpyCompWords(ctx.comps || []).styles, uses: (tw && tw.uses) || [], twOcc: (tw && tw.occ) || [], reuse: !!(tw && tw.reuse), carry: !!(tw && tw.carry) });
+  const out = [];
+  CPY_ORDER.forEach(p => { if (f.table && !f.drape && /^(?:decor|everyday)$/.test(p)) return; cpyPieces(p, f, K, new Set()).filter(Boolean).forEach(s => { if (!out.includes(s)) out.push(s); }); });
+  return out;
+}
+// (5 Dec 2026) an assorted set, in the facts typed in Step 2 ("What's in the set?") only — never a made-up count
+function cpyAssortedLine(f) {
+  const a = f.assorted, L = f.low;
+  if (!a) return '';
+  const many = /s$/.test(L) ? L : `${L}s`;
+  return `${a.n > 1 ? `A set of ${a.n} ${many}` : `Every ${L}`} in assorted ${f.block ? 'hand block prints' : 'prints'}${a.designs ? `, ${a.designs} different designs` : ''}${a.mix === 'mixed' ? ' in mixed colours' : a.mix === 'same' ? ' in one colour family' : ''}${a.colours ? ` (${a.colours})` : ''}${f.hand ? ' — printed by hand, so no two sets are exactly alike' : ''}.`;
+}
 function cpyPieces(purpose, f, K, used) {
+  if (purpose === 'design' && f.assorted) { const base = cpyPieces(purpose, Object.assign({}, f, { assorted: null }), K, used); return [cpyAssortedLine(f)].concat(base.slice(1)); }
   const L = f.low, col = f.colour, mat = f.matLow || 'fabric', occ = K.occ, rooms = K.rooms;
   const styles = [...new Set(K.styles.concat(K.compStyles || [], CPY_STYLE_DEF))].slice(0, 5);
   const matBase = f.mat ? f.mat.replace(/\d+\s?%/g, '').trim().toLowerCase() : '';
@@ -379,11 +405,13 @@ function cpyPieces(purpose, f, K, used) {
   switch (purpose) {
     case 'type': return cpyTypePieces(f);
     case 'fit': return [
-      f.sizeAdj ? `A generous ${f.sizeAdj}${f.shapeLow ? ' ' + f.shapeLow : ''} ${L} that drapes neatly over the edges and frames every place setting.` : `A ${L} that dresses up the table and frames every place setting.`,
+      // (5 Dec 2026) only a cloth that lies over the table drapes over its edges (a tablecloth, a runner); a napkin / placemat its own words
+      !f.drape ? (f.sizeAdj ? `A generous ${f.sizeAdj}${f.shapeLow ? ' ' + f.shapeLow : ''} ${L}, ${/napkin/i.test(L) ? 'a comfortable size for the lap and for every place at the table' : 'sized for one place setting'}.` : `A ${L} that dresses up every place at the table.`)
+        : f.sizeAdj ? `A generous ${f.sizeAdj}${f.shapeLow ? ' ' + f.shapeLow : ''} ${L} that drapes neatly over the edges and frames every place setting.` : `A ${L} that dresses up the table and frames every place setting.`,
       f.seats && `It seats ${f.seats} people comfortably, with room for plates, glasses and a centerpiece.`,
       `You get ${f.one.charAt(0).toLowerCase() + f.one.slice(1)}${col ? ` in ${col}` : ''}, ready to set the table.`,
-      f.table && 'Measure your table first and allow a 6 to 12 inch drop on each side for a tailored look.',
-      f.table && 'Between two sizes? The larger one gives a fuller, more graceful fall at the corners.',
+      f.drape && 'Measure your table first and allow a 6 to 12 inch drop on each side for a tailored look.',
+      f.drape && 'Between two sizes? The larger one gives a fuller, more graceful fall at the corners.',
     ];
     case 'design': return [
       f.design ? `The ${f.design}${f.kind && !cpyHas(f.design, f.kind) ? ' ' + f.kind : ''} pattern in ${col || 'its colors'} brings real character to your table.`
@@ -394,9 +422,9 @@ function cpyPieces(purpose, f, K, used) {
       f.hand && 'No two pieces are exactly alike, a sign of real handwork rather than a flaw.',
     ];
     case 'material': return f.mat ? [
-      f.natural ? `Soft, breathable ${mat} that drapes beautifully and feels natural to the touch.` : `Smooth ${mat} that lays neatly and is pleasant to the touch.`,
-      'It lays smooth under plates and glasses and gives the table a relaxed, natural texture you can see and feel.',
-      'Light enough to fold into a drawer, yet it hangs nicely at the edges once it is on the table.',
+      f.natural ? `Soft, breathable ${mat} that ${f.drape ? 'drapes beautifully' : 'folds neatly'} and feels natural to the touch.` : `Smooth ${mat} that lays neatly and is pleasant to the touch.`,
+      f.drape ? 'It lays smooth under plates and glasses and gives the table a relaxed, natural texture you can see and feel.' : 'It gives every place at the table a relaxed, natural texture you can see and feel.',
+      f.drape ? 'Light enough to fold into a drawer, yet it hangs nicely at the edges once it is on the table.' : 'Light enough to fold into a drawer, and quick to bring out for guests.',
       'Comfortable for family breakfasts, yet polished enough for guests and special dinners.',
       f.natural && matBase && `${cpyCap(matBase)} is a timeless choice for table linens.`,
     ] : [];
@@ -405,7 +433,7 @@ function cpyPieces(purpose, f, K, used) {
       `${cpyCap(f.care)}.`,
       `After a long dinner, ${f.wash ? 'put it in the washing machine' : 'follow the care label'} and it is ready for the next gathering.`,
       'Fold it away after the meal, or leave it on the table for weekday use.',
-      f.wash ? 'A practical, reusable choice that saves on disposable table covers.' : 'Following the label keeps the colors looking fresh for longer.',
+      f.wash ? `A practical, reusable choice that saves on disposable ${f.drape ? 'table covers' : /napkin/i.test(L) ? 'paper napkins' : 'paper mats'}.` : 'Following the label keeps the colors looking fresh for longer.',
     ] : [];
     case 'occasion': {
       const base = p => p.split(' ')[0].replace(/s$/, '');
@@ -507,6 +535,24 @@ function cpyBullets(f, W, themes, o) {
   }
   // the PPC / scout words the bullets name (woven into the sentences above)
   const named = new Set((W.ppc || []).concat(W.scout || []).map(x => x.w).filter(w => out.some(b => cpyHas(b, w))));
+  // (5 Dec 2026, the quality gate) a bullet of ours under 300 characters (a purpose with few facts — care not known): made up with true
+  // sentences of the purposes no bullet speaks to, never past the maximum, never one sentence twice
+  const minB = o.bmin || CPY_B_MIN, maxB = o.bmax || CPY_B_MAX;
+  const said = () => out.join(' ');
+  out.forEach((b, i) => {
+    if (!b || !purposes[i] || b.length >= minB) return;
+    let x = b;
+    for (const p of CPY_ORDER.filter(q => !purposes.includes(q)).concat(CPY_ORDER.filter(q => purposes.includes(q)))) {
+      if (x.length >= minB) break;
+      if (!f.drape && f.table && /^(?:decor|everyday)$/.test(p)) continue;          // a napkin / placemat: never the table cloth's lines
+      for (const s of cpyPieces(p, f, K, new Set()).filter(Boolean)) {
+        if (x.length >= minB) break;
+        if (said().includes(s) || x.includes(s) || x.length + 1 + s.length > maxB) continue;
+        x = `${x} ${s}`;
+      }
+    }
+    out[i] = x;
+  });
   return { bullets: out.filter(Boolean), purposes, used: named };
 }
 
@@ -538,7 +584,7 @@ function cpyDesc(f, W, o) {
     [f.mat && `Made from ${f.matLow}${f.natural ? ', it is soft and breathable and falls in easy, graceful folds' : ', it lays smooth and neat'}.`,
       f.care && `Care is simple: ${f.care.charAt(0).toLowerCase() + f.care.slice(1)}.`,
       f.sizeText && `It measures ${f.sizeText}${f.round ? ' (round)' : f.shapeLow ? ' (' + f.shapeLow + ')' : ''}${f.seats ? ` and seats ${f.seats} people` : ''}.`,
-      f.table && 'For a balanced look, measure your table and leave a 6 to 12 inch drop on every side.'],
+      f.drape && 'For a balanced look, measure your table and leave a 6 to 12 inch drop on every side.'],
     [`Use it for ${cpyList(['family dinners', 'holiday feasts'].concat(K.occ.length ? K.occ.slice(0, 2) : ['birthday parties', 'bridal showers']))}, or wrap it up as a housewarming or hostess gift.`,
       f.brandFull ? `From ${f.brandFull}${f.block ? ', hand block printed with care' : ''}.` : ''],
   ].filter(Boolean).map(p => p.filter(Boolean));
@@ -642,7 +688,7 @@ function cpyTitleLong(t, f, o) {
   let title = cpyLine(t);
   if (title.length >= min || !f) return title;
   const has = w => cpyHas(title, w);
-  const before = (anchor, word) => { if (!anchor || !word || has(word)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(anchor)})(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${word} ${a}`) : ''; };
+  const before = (anchor, word) => { if (!anchor || !word || has(word) || (o.avoid && cpyHlRepeats(o.avoid, word).length)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(anchor)})(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${word} ${a}`) : ''; };
   const printAt = (title.match(/\b(hand\s+block\s+print(?:ed)?|block\s+print(?:ed)?|hand\s+print(?:ed)?)\b/i) || [])[1] || f.shape || f.prod;
   const matFull = f.mat ? cpyCap(f.mat.replace(/\s+/g, ' ')) : '', matBase = f.mat ? cpyCap(f.mat.replace(/\d+\s?%/g, '').trim()) : '';
   const tries = [
@@ -653,6 +699,9 @@ function cpyTitleLong(t, f, o) {
   // (5 Dec 2026) every product type: then the words our titles of the brand + type use ("Reusable", "Shoulder", "Grocery" for a tote bag;
   // "Zipper" when the copied / family title says it, or most of ours do) — before the product word, while the title is under 60
   if (f.pt) cpyTitleWordsOf(f.brand || cpyHsBrand(), f.pt, { src: o.src, f }).forEach(w => tries.push(() => before(f.prod, w.w)));
+  // (5 Dec 2026) last: our titles' audience after the product ("Kitchen Apron for Women") when most of ours (50 %+) say it
+  const aud = f.pt && typeof cqAudience === 'function' ? cqAudience(f.pt, f.brand) : '';
+  if (aud) tries.push(() => { if (has(aud)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(f.prod)})(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${a} ${aud}`) : ''; });
   for (const t1 of tries) {
     if (title.length >= min) break;
     const x = t1();
@@ -678,7 +727,7 @@ function cpyTitleWordsOf(brand, pt, o) {
       const list = typeof LM !== 'undefined' && LM.list && LM.list[acct];
       if (P && list && typeof lmGet === 'function') list.forEach((raw, sku) => {
         const m = lmGet(sku, acct);
-        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || !m.t || !cpyHsOfBrand(m, brand, acct)) return;
+        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || !m.t || !cpyHsOfBrand(m, brand, acct) || cpyBundle(m)) return;   // (5 Dec 2026) never a bundle's words
         n++;
         cpyWordList(cpyVal((m.va || {}).color)).forEach(w => colours.add(cpyStem(w)));
         new Set(cpyWordList(m.t).filter(w => /^\p{L}{3,}$/u.test(w)).map(w => cpyStem(w))).forEach(s => { const e = cnt.get(s) || { n: 0, forms: new Map() }; e.n++; cnt.set(s, e); });
@@ -693,17 +742,21 @@ function cpyTitleWordsOf(brand, pt, o) {
   const mats = typeof KW_MATERIALS !== 'undefined' ? KW_MATERIALS : ['cotton', 'linen', 'polyester', 'canvas', 'jute', 'silk', 'velvet', 'wool'];
   const pats = typeof KW_PATTERNS !== 'undefined' ? KW_PATTERNS : ['floral', 'paisley', 'striped', 'plaid', 'geometric', 'solid'];
   const mine = [f.mat, f.design, f.kind, f.print, f.colour].join(' ').toLowerCase(), src = String(o.src || '');
+  let FT = null;
   return base.list.filter(x => {
     const lw = x.w.toLowerCase();
-    if (x.n < 2 || x.n / base.n < 0.25 || CPY_SMALL.has(lw) || CPY_TW_NOT.test(lw) || prodS.has(x.s) || names.has(cpyVKey(lw)) || CPY_VOC_SHAPES.includes(lw)) return false;
+    if (x.n < 2 || x.n / base.n < 0.3 || CPY_SMALL.has(lw) || CPY_TW_NOT.test(lw) || prodS.has(x.s) || names.has(cpyVKey(lw)) || CPY_VOC_SHAPES.includes(lw)) return false;
     if (cpySeasonHits(x.w).length || CPY_OCC_YEAR.test(lw)) return false;
     if ((mats.includes(lw) || pats.includes(lw)) && !cpyHas(mine, lw)) return false;
     if (CPY_TW_CLAIM.test(lw) && !cpyHas(src, x.w) && x.n / base.n < 0.5) return false;
+    // (5 Dec 2026) a feature (pocket, zipper, lining …) only when THIS product has it — however many of ours say it
+    const fk = typeof cpyFeatsOf === 'function' ? cpyFeatsOf(x.w) : [];
+    if (fk.length && !cpyHas(src, x.w) && !fk.every(k => (FT || (FT = cpyFeatFacts(f))).has.has(k))) return false;
     return true;
   }).slice(0, 6).map(x => ({ w: cpyCap(x.w.toLowerCase()).replace(/^\p{L}/u, c => c.toUpperCase()), n: x.n, of: base.n }));
 }
 /** (5 Dec 2026) A row's title (any product type) under 60: made 60–75 the same way, with the row's own facts. */
-function cpyTitleRowLong(title, row) {
+function cpyTitleRowLong(title, row, hl) {
   const t = cpyLine(title);
   let lim = {};
   try { lim = typeof ttLimits === 'function' ? ttLimits() || {} : {}; } catch (e) { lim = {}; }
@@ -712,7 +765,8 @@ function cpyTitleRowLong(title, row) {
   const cl = typeof CL !== 'undefined' && CL ? CL : {}, wb = cl.wb || {};
   const f = cpyFacts({ pt: cl.pt, product: wb.product || (typeof cnProductOf === 'function' ? cnProductOf(cl.pt) : ''), colour: row.colour, size: row.size, material: wb.material || (cl.fields || {}).material || '',
     design: wb.design, print: wb.print, brand: cl.brandName || cpyHsBrand(), textile: typeof cnTextile === 'function' ? cnTextile(cl.pt) : true });
-  try { return cpyTitleLong(t, f, { min, max, src: cl.srcTitle || '' }); } catch (e) { return t; }
+  // a word its Item Highlights say is added last (only when the title stays under 60 without it; the highlights then lose it — cpyHlStrip)
+  try { const a = cpyTitleLong(t, f, { min, max, src: cl.srcTitle || '', avoid: hl || '' }); return a.length >= min || !hl ? a : cpyTitleLong(t, f, { min, max, src: cl.srcTitle || '' }); } catch (e) { return t; }
 }
 
 /* ----- THE CHECKS (an AI answer passes them or is replaced by the rules) and THE SCORE ----- */
@@ -836,8 +890,10 @@ function cpyScoreHtml(field, value, ctx) {
 /** "New listing" (create-new.js): the context from the typed basics, the competitors and our words. fx = cnFacts(). */
 function cpyCtxNew(fx) {
   const s = typeof cnS === 'function' ? cnS() : { basics: {}, comps: [] }, b = s.basics, F = fx.F;
-  const f = cpyFacts({ pt: b.pt || CL.pt, product: F.product, colour: typeof cnCaps === 'function' ? cnCaps(b.colour) : b.colour, size: F.fmt || b.size, shape: F.shape, material: b.material,
-    design: b.design, print: F.print || b.print, pack: b.pack, care: typeof cnCareOf === 'function' ? cnCareOf() : '', brand: F.brand, country: cpyCountry(), textile: F.textile, extra: cpyTypeFacts(cpyAttrsNow()) });
+  const SF = typeof cqSetFacts === 'function' ? cqSetFacts() : null;                // (5 Dec 2026) an assorted set / a set of N
+  const f = cpyFacts({ pt: b.pt || CL.pt, product: cpySing(F.product), colour: SF && SF.assorted ? '' : typeof cnCaps === 'function' ? cnCaps(b.colour) : b.colour, size: F.fmt || b.size, shape: F.shape, material: b.material,
+    design: b.design, print: F.print || b.print, pack: SF && SF.n > 1 ? `${SF.word} of ${SF.n}` : b.pack, care: typeof cnCareOf === 'function' ? cnCareOf() : '', brand: F.brand, country: cpyCountry(), textile: F.textile, extra: cpyTypeFacts(cpyAttrsNow()) });
+  if (SF && SF.assorted) f.assorted = SF;
   const W = cpyWords(fx.c, f);
   // (4 Dec 2026) the bullets' headings: the brand + category heading style (learned from our listings, or the team's), always the category
   // maximum; our default headings only when the brand has no listing of this category yet
@@ -981,7 +1037,7 @@ function cpyHsLearn(brand, pt) {
       const groups = new Map();
       list.forEach((raw, sku) => {
         const m = lmGet(sku, acct);
-        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || !cpyHsOfBrand(m, brand, acct)) return;
+        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P || !cpyHsOfBrand(m, brand, acct) || cpyBundle(m)) return;
         const bl = (Array.isArray(m.bl) ? m.bl : []).map(cpyLine).filter(Boolean);
         if (!bl.length) return;
         if (typeof fyWrongOf === 'function' && fyWrongOf({ title: m.t, bullets: bl, desc: m.d, kw: m.kw }, P).length) { res.skipped++; return; }
@@ -1137,6 +1193,23 @@ function cpyHeadsFit(heads, f, L) {
   });
   return { heads: out, log, facts: F };
 }
+/** (5 Dec 2026) A reference's headings with no gap: a bullet whose heading is not read gets our neutral one in the same style →
+ *  { heads, log: [{ i, was: '', now, why (family-format.js fyHeadWhy), how }] } */
+function cpyRefGaps(heads, f, bl) {
+  const out = (heads || []).slice(), log = [];
+  if (!out.some(Boolean) || out.every(Boolean)) return { heads: out, log };
+  const form = cpyHsForm(out.filter(Boolean));
+  const taken = new Set(out.map(x => (CPY_HEAD_PURPOSE.find(([re]) => re.test(String(x || '').replace(/[-–—:|]+\s*$/, ''))) || [])[1]).filter(Boolean));
+  out.forEach((h, i) => {
+    if (h) return;
+    const p = cpyPurposes(f, 99).concat(CPY_ORDER).find(q => CPY_HOUSE_HEADS[q] && !taken.has(q));
+    if (!p) return;
+    taken.add(p);
+    out[i] = cpyHsWord(CPY_HOUSE_HEADS[p], form.caps) + form.sep;
+    log.push({ i, was: '', now: out[i], why: (typeof fyHeadWhy === 'function' && fyHeadWhy(bl[i])) || 'it has none', how: 'ours, in the same style' });
+  });
+  return { heads: out, log };
+}
 /** The features a text claims that this product does not have (the AI's options, Check rows) → ['pockets', …] as written. */
 function cpyFeatClaims(text, F) {
   const t = String(text || '');
@@ -1199,7 +1272,9 @@ function cpyHsCardHtml() {
   // (5 Dec 2026) each position: its heading and how many of our listings use it there ("used by 9 of 21")
   const usedAt = (h, i) => { const u = !isRef && fm.L && fm.L.byPos && fm.L.byPos[i]; return u && h && u.M ? ` <small class="muted" data-cpy-hs-used>used by ${u.cnt.get(h) || 0} of ${u.M}</small>` : isRef && h ? ' <small class="muted" data-cpy-hs-used>the reference\'s own</small>' : ''; };
   // (5 Dec 2026) a learned heading this product does not fit (a feature it has not, a set heading for one item): what took its place, and why
-  const fitAt = i => { const x = (fm.fit || []).find(y => y.i === i); return x ? ` <small class="muted" data-cpy-hs-fit>instead of "${cpyEsc(x.was)}" — ${cpyEsc(x.why)}; ${cpyEsc(x.how)}</small>` : ''; };
+  const refBl = (CL.ref && CL.ref.m && CL.ref.m.bl) || [];
+  const fitAt = i => { const x = (fm.fit || []).find(y => y.i === i); return !x ? '' : x.was ? ` <small class="muted" data-cpy-hs-fit>instead of "${cpyEsc(x.was)}" — ${cpyEsc(x.why)}; ${cpyEsc(x.how)}</small>`
+    : ` <small class="muted" data-cpy-hs-fit>the reference's bullet ${i + 1} (“${cpyEsc(String(refBl[i] || '').slice(0, 60))}…”) has no heading we read — ${cpyEsc(x.why)}; ${cpyEsc(x.how)}</small>`; };
   const list = full.length ? `<ol class="cpy-hs-list" data-cpy-hs-list>${full.map((h, i) => `<li><b>${cpyEsc(h || '(no heading)')}</b>${usedAt(h, i)}${fitAt(i)}${i >= own && (isRef || fm.from !== 'default') ? ' <small class="muted">added — ours, in the same style</small>' : ''}</li>`).join('')}</ol>`
     : `<div class="muted" data-cpy-hs-list>${fm.count} bullets without headings, as our ${cat}s are written</div>`;
   const edit = CPY_HS.edit || hs.heads.concat(['', '', '', '', '', '', '']).slice(0, Math.max(7, hs.heads.length));
@@ -1247,7 +1322,8 @@ function cpyHsRowMsgs(bullets) {
   const hs = cpyHsFor(cpyHsBrand(), CL.pt);
   // (4 Dec 2026, format) the Reference ASIN's headings (its own, in order) when one is set; its bullet count for a type that is not a linen
   const fm = cpyFmtFor({ pt: CL.pt });
-  const want = fm.from === 'ref' ? (fm.heads || []).slice(0, fm.own) : hs.from === 'default' ? [] : hs.heads;
+  // (5 Dec 2026) …the headings Sellora chose for THIS product (cpyHeadsFit: a feature it lacks replaced) — never its own choice flagged
+  const want = fm.from === 'ref' ? (fm.heads || []).slice(0, fm.own) : hs.from === 'default' ? [] : (fm.heads || hs.heads).slice(0, hs.heads.length);
   const label = fm.from === 'ref' ? `reference ${fm.label}` : `${hs.label} style`;
   const bl = (bullets || []).map(cpyLine).filter(Boolean);
   const out = [];
@@ -1338,6 +1414,8 @@ function cpyTitleShapeProblems(title, size, o) {
 const CPY_LINEN_RE = /TABLECLOTH|TABLE_?RUNNER|NAPKIN|PLACE_?MAT|TABLE_COVER/;
 const CPY_LINEN_N = 7, CPY_DEF_N = 5;
 const cpyIsLinen = pt => CPY_LINEN_RE.test(String(pt || '').toUpperCase());
+// (5 Dec 2026) a bundle of two products ("Tree Skirt & … Tissue Box Cover"): never teaches a type its words, headings or format
+const cpyBundle = m => /\b(?:bundle|combo)\b/i.test(String((m && m.t) || ''));
 const cpyVal = v => { const x = Array.isArray(v) ? v[0] : v; return cpyLine(x && typeof x === 'object' ? x.value : x); };
 const cpyParasOf = d => String(d || '').split(/\n\s*\n|(?:<br\s*\/?>\s*){2,}/i).map(s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
 
@@ -1429,7 +1507,9 @@ function cpyTitleReorder(t, P, k, o) {
 // the facts a listing of ours states (to find its title's parts)
 function cpyListingFacts(m, brand, pt) {
   const va = (m && m.va) || {};
-  return { brand: cpyLine(brand), colour: cpyVal(va.color), size: cpyVal(va.size), material: cpyVal(va.material) || cpyVal(va.fabric_type), design: cpyVal(va.pattern) || cpyVal(va.pattern_name),
+  const col = cpyVal(va.color), t = String((m && m.t) || '');
+  const colAt = typeof cqIsMix === 'function' && cqIsMix(col) ? ((t.match(CQ_MIX_TITLE) || [])[0] || col) : (typeof aiColourAt === 'function' && col ? aiColourAt(t, col, { brand: '' }) || col : col);
+  return { brand: cpyLine(brand), colour: colAt, size: cpyVal(va.size), material: cpyVal(va.material) || cpyVal(va.fabric_type), design: cpyVal(va.pattern) || cpyVal(va.pattern_name),
     product: typeof cnProductOf === 'function' ? cnProductOf(pt || (m && m.pt)) : '' };
 }
 // our title's facts (New listing: the typed basics; Existing: the wizard's basics and the new colour / size)
@@ -1437,7 +1517,7 @@ function cpyTitleK(F) {
   const cl = typeof CL !== 'undefined' && CL ? CL : {}, wb = cl.wb || {};
   const b = cl.mode === 'new' && typeof cnS === 'function' ? cnS().basics : {};
   return { brand: (F && F.brand) || cl.brandName || '', colour: (F && F.colour) || cl.colour || b.colour || '', size: (F && F.fmt) || cl.size || b.size || '', product: (F && F.product) || wb.product || (typeof cnProductOf === 'function' ? cnProductOf(cl.pt) : ''),
-    material: b.material || wb.material || '', design: b.design || wb.design || '', print: (F && F.print) || b.print || wb.print || '', pack: b.pack || wb.pack || '' };
+    material: b.material || wb.material || '', design: b.design || wb.design || '', print: (F && F.print) || b.print || wb.print || '', pack: (F && F.pack) || b.pack || wb.pack || '' };
 }
 
 /* ----- one listing's format, and our listings' together ----- */
@@ -1449,7 +1529,7 @@ function cpyFmtOf(m, brand, pt) {
   const title = cpyTitlePattern(m.t, cpyListingFacts(m, brand, pt));
   return { heads: bl.map(b => (typeof fyHead === 'function' ? (fyHead(b) || { raw: '' }).raw : '')), count: bl.length, blen: bl.length ? Math.round(bl.reduce((a, b) => a + b.length, 0) / bl.length) : 0,
     desc: d.trim() ? { paras: cpyParasOf(d).length, len: d.length, br: /<br\s*\/?>/i.test(d) } : null, hl: hl ? { len: hl.length } : null, title,
-    shape: !!(title && title.shape) || !!cpyVal(((m.va || {}).item_shape)) };
+    shape: !!(title && title.shape) };                                   // (5 Dec 2026) a shape word only where our titles write one (never from Item Shape alone)
 }
 /** Our listings of a brand + type together: the most used count / description / title order, the middle lengths. */
 function cpyFmtAgg(docs) {
@@ -1562,10 +1642,16 @@ function cpyFmtFor(o) {
   const cap = o.max > 0 ? o.max : 10;
   let from = ref ? 'ref' : hs.from, heads = null, own = 0, count = 0, noHeads = false;
   let learnedHeads = null, fitLog = [];
+  const sizeHeads = l => (typeof cqSizeHead === 'function' && Array.isArray(l) ? l.map(h => (h ? cqSizeHead(h) : h)) : l);
   if (ref) {
     own = src.heads.filter(Boolean).length;
     if (!own) { noHeads = true; count = linen ? CPY_LINEN_N : Math.min(cap, src.count); }
-    else heads = linen ? cpyHsFull(src.heads, f, CPY_LINEN_N) : src.heads.slice(0, cap);
+    else {
+      // (5 Dec 2026) every heading filled: a reference bullet whose heading cannot be read gets ours in the same style — and why it was not read
+      const gap = cpyRefGaps(src.heads, f, (ref.m && ref.m.bl) || []);
+      heads = sizeHeads(linen ? cpyHsFull(gap.heads, f, CPY_LINEN_N) : gap.heads.slice(0, cap));
+      fitLog = gap.log;
+    }
   } else if (from === 'saved' || from === 'learned') {
     own = hs.heads.length;
     // a table linen: 7 always; any other type: the count our listings use (the saved style: its own count)
@@ -1574,7 +1660,7 @@ function cpyFmtFor(o) {
     // (5 Dec 2026) a heading naming a feature this product does not have (or a set heading for one item): the next one that fits
     learnedHeads = heads.slice();
     const fit = cpyHeadsFit(heads, f, L);
-    heads = fit.heads; fitLog = fit.log;
+    heads = sizeHeads(fit.heads); fitLog = fit.log;
   } else if (!linen && agg && agg.noHeads && agg.count) { from = 'learned'; noHeads = true; count = Math.min(cap, agg.count); }
   else if (!linen) heads = cpyFmtDefault(f, Math.min(cap, CPY_DEF_N));
   count = heads ? heads.length : count || Math.min(cap, linen ? CPY_LINEN_N : CPY_DEF_N);
@@ -1585,14 +1671,16 @@ function cpyFmtFor(o) {
     // (4 Dec 2026, writing) every bullet 300–450 and Item Highlights 100–125, whatever the source's own lengths (the team's rule)
     if (shp.desc) {
       write.paras = shp.desc.paras; write.br = shp.desc.br;
-      if (shp.desc.len >= 200) { write.dmin = Math.max(200, Math.round(shp.desc.len * 0.8)); write.dmax = Math.min(2000, Math.max(300, Math.round(shp.desc.len * 1.2))); }
+      // (5 Dec 2026) never under 800 (the quality gate) — a shorter source keeps its paragraphs, our length
+      if (shp.desc.len >= 200) { write.dmin = Math.max(800, Math.round(shp.desc.len * 0.8)); write.dmax = Math.min(2000, Math.max(1500, Math.round(shp.desc.len * 1.2))); }
     }
     write.title = shp.title || null;
   }
   // a shape word only where the type uses one: a table linen, a shape typed with a size, the source's titles / Item Shape, or (a type never
   // listed) a template that requires Item Shape
   const typed = pt === String(cl.pt || '').toUpperCase() && /\b(?:square|rectangle|rectangular|oblong|round|oval)\b/i.test(String((cl.wb && cl.wb.sizes) || ''));
-  const shapeOk = linen || typed || (src ? src.shape : agg ? agg.shape : cpyTplShape(pt));
+  // (5 Dec 2026) the Reference ASIN decides (its title names a shape or not), then a table linen, our listings' titles, the template
+  const shapeOk = typed || (src ? src.shape : linen || (agg ? agg.shape : cpyTplShape(pt)));
   const cat = cpyHsCat(pt).toLowerCase();
   const label = ref ? `${ref.asin || ref.sku} (our ${ref.what || cat})` : hs.label;
   return { from, label, heads, own, count, noHeads, linen, write, shapeOk, hs, L, brand, pt, cat, fill: true, learnedHeads, fit: fitLog,
@@ -1645,6 +1733,22 @@ async function cpyFmtSaveFirst() {
 const CPY_VOC_DOC = 'cpywords';
 const CPY_VOC = { allow: {}, read: false, stats: null, gen: null, memo: new Map(), in: '' };
 const CPY_VOC_SHARE = 0.3, CPY_VOC_MIN = 5;
+// (5 Dec 2026) common English and marketing words — never "another type's word", whatever our listings of a type say (keys: cpyVKey forms)
+const CPY_VOC_GENERAL = new Set(('use used uses using own make makes made making keep keeps kept great perfect perfectly easy easily every everyday new look looks add adds added home gift gifts '
+  + 'set sets style styles styled design designs quality soft beautiful beautifully choose chosen works work working different difference without overpowering overpower frames frame framed '
+  + 'tailored arrangement arrange together their they them there these those side sides graceful gracefully around balanced balance where once across beside dishes plates becomes become '
+  + 'newlyweds pair pairs hangs hang hanging also just only even still well much many more most less other others another always never often ever really truly simply simple '
+  + 'item items piece pieces product products thing things time times year years day days way ways place places part parts kind kinds type types color colors colour colours shade '
+  + 'size sizes fit fits fitting room rooms space spaces area people person family friends guests anyone everyone someone each both either whether while within through throughout '
+  + 'before after during above below under over between among against along about into onto upon near next last first second third best better good nice fine pretty lovely '
+  + 'classic modern traditional elegant stylish unique special favorite favourite charm charming touch touches feel feels feeling bring brings bringing give gives giving take takes '
+  + 'taking come comes coming go goes going show shows showing see seen find found need needs want wants love loves loved enjoy enjoy enjoys like likes help helps helping '
+  + 'create creates creating offer offers offering provide provides providing include includes including included ensure ensures allow allows allowing perfect ideal versatile '
+  + 'durable sturdy strong lightweight light heavy thick thin large small big little long short wide high low full half whole complete right left top bottom front back inside outside '
+  + 'indoor outdoor daily weekly morning evening night weekend weekends holiday holidays occasion occasions party parties celebration celebrations decor decorative decoration '
+  + 'decorations accent accents finish finished finishing detail details detailed beauty natural naturally fresh clean cleaning care caring wash washing washable machine hand handmade '
+  + 'crafted craft craftsmanship artisan artisans print printed printing pattern patterns floral cotton fabric material materials texture textures colorful vibrant bright rich warm cool '
+  + 'cozy comfortable comfort practical functional useful handy smooth gentle sure quick quickly simply affordable value worth premium luxury luxurious ready instantly instant').split(/\s+/).map(w => cpyStem(w).replace(/e$/, '')));
 const CPY_VOC_STOP = new Set(('a an and or the for with of to in on by at from as is are be this that these those it its your you our we us all any more most very can will into onto than then so such each every '
   + 'other also just only not no nor but if when while about over under up out off per inch inches cm set pack pcs piece pieces one two three four five six seven eight ten size sizes '
   + 'color colors colour colours made make makes use used using look looks has have had was were been get gets give gives keep keeps').split(/\s+/));
@@ -1790,13 +1894,22 @@ function cpyVocFor(pt, o) {
   addOwn(prodName);
   (o.comps || []).forEach(cp => addOwn(cpyNoXsell([cp.title].concat(cp.bullets || [], [cp.desc || '']).join('\n'), pt)));
   const gen = cpyVocGeneric(), allow = cpyVocAllowOf(brand, pt), never = new Map(), group = cpyVocGroup(pt);
+  // (5 Dec 2026) NO FALSE ERRORS: a learned word is a distinctive product word of the other type — never common English or marketing
+  // (CPY_VOC_GENERAL), 4+ letters, in 30 %+ of that type's listings AND under 10 % of all our OTHER types' listings, never this type's own —
+  // and always a WARNING (with "Allow"); only the built-in starter list below is an error
+  let totN = 0;
+  const totDf = new Map();
+  S.by.forEach(e => { totN += e.n; e.df.forEach((c, k) => totDf.set(k, (totDf.get(k) || 0) + c)); });
   S.by.forEach((e, u) => {
     if (u === pt || e.n < 2 || (group && cpyVocGroup(u) === group)) return;
+    const restN = totN - e.n - me.n;
     e.df.forEach((cnt, key) => {
       const share = cnt / e.n;
       if (share < CPY_VOC_SHARE || own.has(key) || gen.has(key) || allow.has(key) || key.split(' ').some(x => S.names.has(x))) return;
       if (key.includes(' ') && key.split(' ').every(x => own.has(x) || gen.has(x))) return;
-      const sev = e.n >= CPY_VOC_MIN && me.n >= CPY_VOC_MIN ? 'err' : 'warn', was = never.get(key);
+      if (key.split(' ').some(x => CPY_VOC_GENERAL.has(x)) || key.replace(/\s/g, '').length < 4 || !/^[a-z ]+$/.test(key)) return;
+      if (restN > 0 && ((totDf.get(key) || 0) - cnt - (me.df.get(key) || 0)) / restN >= 0.1) return;
+      const sev = 'warn', was = never.get(key);
       if (!was || (was.sev === 'warn' && sev === 'err') || (was.sev === sev && share > was.share)) never.set(key, { w: e.word.get(key) || key, of: `a ${cpyVocName(u)}`, sev, share, n: e.n });
     });
   });
@@ -1834,19 +1947,25 @@ function cpyVocHits(text, V) {
 function cpyVocProblems(c, pt, o) {
   if (!c) return [];
   const V = cpyVocFor(pt, o), out = [], what = `our ${V.name}s`;
-  const say = (col, where, t) => {
+  // (5 Dec 2026) each problem says its field, its bullet and its words (Check rows: "Allow" a learned word, "Take it out" — the sentence)
+  const say = (col, where, t, f, i) => {
     const hits = cpyVocHits(t, V);
     ['err', 'warn'].forEach(sev => {
       const hs = hits.filter(h => h.sev === sev);
       if (!hs.length) return;
       const list = hs.slice(0, 4).map(h => `"${h.said}" (${h.shape ? 'a shape word' : h.of + "'s word"})`).join(', ') + (hs.length > 4 ? ` +${hs.length - 4} more` : '');
-      out.push({ col, sev, msg: sev === 'err' ? `${where} has another product type's words: ${list} — ${what} never use them` : `${where} may have another product type's words: ${list} — too few listings to be sure; check it` });
+      out.push({ col, sev, f, i, words: hs.map(h => h.said), sentences: cpyVocSentences(t, V, hs), msg: sev === 'err' ? `${where} has another product type's words: ${list} — ${what} never use them` : `${where} may have another product type's words: ${list} — learned from our listings; check it, take it out or allow the word` });
     });
   };
-  (Array.isArray(c.bullets) ? c.bullets : []).forEach((b, i) => say('Bullets', `Bullet ${i + 1}`, b));
-  say('Description', 'The description', c.desc);
-  say('Item Highlights', 'Item Highlights', c.hl);
+  (Array.isArray(c.bullets) ? c.bullets : []).forEach((b, i) => say('Bullets', `Bullet ${i + 1}`, b, 'bullets', i));
+  say('Description', 'The description', c.desc, 'desc', -1);
+  say('Item Highlights', 'Item Highlights', c.hl, 'hl', -1);
   return out;
+}
+// the sentences of a text that hold these words (the one-click "Take it out")
+function cpyVocSentences(t, V, hs) {
+  const keys = new Set(hs.map(h => cpyVocPhrase(h.said)));
+  return (typeof fySentences === 'function' ? fySentences(String(t || '')) : [String(t || '')]).map(s => s.trim()).filter(s => cpyVocHits(s, V).some(h => keys.has(cpyVocPhrase(h.said))));
 }
 /** The type's facts we may state (only when known from the attributes): handles, their drop, closure, pockets, lining, capacity. */
 const CPY_TYPE_ATTR = [['handle', /^(?:handle_type|strap_type|handle_material|strap_material)$/], ['drop', /^(?:handle_drop|strap_drop|shoulder_strap_drop|handle_height)/], ['closure', /^(?:closure_type|closure)$/],
@@ -1876,7 +1995,9 @@ function cpyUsesOf(text) {
     // (5 Dec 2026) what follows "like / such as / including" is what it holds ("quick access items like phone or keys"), not a use
     tail.split(/\s+(?:with|so|while|that|which|because|when|without|like|such as|including)\s+|\s[-–—]\s/i)[0].split(/,|\band\b|\bor\b|&|\//i).forEach(p => {
       // (5 Dec 2026) "DIY" stays as written; a leading "for" ("…, for the market") goes
-      let x = cpyLine(p).split(' ').map(w => (/^[A-Z]{2,4}$/.test(w) ? w : w.toLowerCase())).join(' ').replace(/^for\s+/i, '').replace(CPY_USE_LEAD, '').replace(CPY_USE_LEAD, '');
+      const capsLine = p === p.toUpperCase() && /[A-Z]{3}/.test(p);
+      let x = cpyLine(p).split(' ').map(w => (!capsLine && /^[A-Z]{2,4}$/.test(w) ? w : w.toLowerCase())).join(' ').replace(/^for\s+/i, '').replace(CPY_USE_LEAD, '').replace(CPY_USE_LEAD, '');
+      if (/\b(?:lovers?|fans?|enthusiasts?|people|anyone|everyone)$/i.test(x)) return;
       const ws = x.split(' ').filter(Boolean);
       if (!x || ws.length > 3 || /\d/.test(x) || ws.every(w => CPY_VOC_STOP.has(w.toLowerCase()) || CPY_SMALL.has(w.toLowerCase())) || CPY_USE_JUNK.test(x) || /\b(?:items?|access|essentials|things|stuff|belongings|safety|protection|security)\b/i.test(x)) return;
       out.push(x);
@@ -1935,10 +2056,12 @@ function cpySeasonEvents() {
   return { cal, all: cal.concat(typeof SP_SEASONS !== 'undefined' && Array.isArray(SP_SEASONS) ? SP_SEASONS : CPY_SEASON_PLAIN, [CPY_SEASON_MORE]) };
 }
 /** The season names a text holds: [{ said, name, ev, state: in | out | unknown, s, e }] (the longest where two overlap: "Lunar New Year"). */
-function cpySeasonHits(text) {
+function cpySeasonHits(text, o) {
   const t = String(text || ''), E = cpySeasonEvents(), today = cpySeasonToday(), all = [];
+  // (5 Dec 2026) an occasion that is part of WHAT this product is ("Christmas Tree Skirt", create-quality.js cqIntrinsic) is never a season word
+  const intr = !(o && o.raw) && typeof cqIntrinsic === 'function' ? cqIntrinsic() : null;
   E.all.forEach(ev => String(ev.words || '').split(',').map(x => x.trim()).filter(Boolean).forEach(w => {
-    const fall = /^fall$/i.test(w);                                       // "a graceful fall at the corners" is not the season
+    const fall = /^fall$/i.test(w) && !(o && o.anyFall);                  // "a graceful fall at the corners" is not the season (a learned use "fall" is)
     const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${w.split(/\s+/).map(cpyRx).join('[\\s-]+')})(?=['’]s|s\\b|$|[^\\p{L}\\p{N}])`, fall ? 'gu' : 'giu');
     let m;
     while ((m = re.exec(t))) {
@@ -1952,7 +2075,7 @@ function cpySeasonHits(text) {
   // a season word inside one of our names is not a season: a colour ("Natural Spring", "Winter White"), the design, the print words
   const names = [];
   cpySeasonNames().forEach(n => { const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${n.split(/\s+/).map(cpyRx).join('\\s+')})(?=$|[^\\p{L}\\p{N}])`, 'giu'); let m; while ((m = re.exec(t))) names.push([m.index + m[1].length, m.index + m[1].length + m[2].length]); });
-  return all.filter(h => !names.some(([s, e]) => h.s >= s && h.e <= e))
+  return all.filter(h => !names.some(([s, e]) => h.s >= s && h.e <= e) && !(intr && intr.has(h.said.toLowerCase())))
     .sort((a, z) => (z.e - z.s) - (a.e - a.s)).filter((h, i, l) => !l.slice(0, i).some(x => h.s < x.e && x.s < h.e)).sort((a, z) => a.s - z.s);
 }
 // our names that may hold a season word: this listing's colours (step 2, the copied one), its design / print words, the family's colours
@@ -1964,7 +2087,7 @@ function cpySeasonNames() {
 }
 /** A learned phrase's kind: { k: 'season', name, state } | { k: 'occ' } (year-round) | null (a use). */
 function cpyOccKind(u) {
-  const h = cpySeasonHits(u)[0];
+  const h = cpySeasonHits(u, { anyFall: true })[0];
   if (h) return { k: 'season', name: h.name, state: h.state };
   return CPY_OCC_YEAR.test(String(u || '')) ? { k: 'occ' } : null;
 }
@@ -2105,11 +2228,13 @@ function cpyVocHtml(fm) {
   const V = cpyVocFor(fm.pt, { brand: fm.brand, shapeOk: fm.shapeOk });
   const nev = [...V.never.values()].sort((a, z) => (a.sev === z.sev ? z.share - a.share : a.sev === 'err' ? -1 : 1));
   const err = nev.filter(x => x.sev === 'err' && !x.shape), warn = nev.filter(x => x.sev === 'warn');
-  const chips = l => l.slice(0, 14).map(x => `<span class="cn-chip" title="${cpyEsc(x.of)}'s word">${cpyEsc(x.w)}</span>`).join(' ') + (l.length > 14 ? ` <small class="muted">+${l.length - 14} more</small>` : '');
+  const chips = (l, max) => l.slice(0, max || 14).map(x => `<span class="cn-chip" title="${cpyEsc(x.of)}'s word">${cpyEsc(x.w)}</span>`).join(' ') + (l.length > (max || 14) ? ` <small class="muted">+${l.length - (max || 14)} more</small>` : '');
+  // (5 Dec 2026) the learned words, each with its own Allow (a warning in Check rows, never an error)
+  const learned = l => l.slice(0, 40).map(x => `<span class="cn-chip" title="${cpyEsc(x.of)}'s word — in ${Math.round((x.share || 0) * 100)} % of our ${cpyEsc(String(x.of).replace(/^an? /, ''))} listings">${cpyEsc(x.w)} <button type="button" class="ghost im-b" data-cpy="vocadd" data-cpy-w="${cpyEsc(x.w)}" aria-label="allow ${cpyEsc(x.w)}">Allow</button></span>`).join(' ') + (l.length > 40 ? ` <small class="muted">+${l.length - 40} more</small>` : '');
   const allowed = V.allow.map(w => `<span class="cn-chip">${cpyEsc(w)} <button type="button" class="ghost im-b" data-cpy="vocdel" data-cpy-w="${cpyEsc(w)}" aria-label="stop allowing ${cpyEsc(w)}">✕</button></span>`).join(' ');
   return `<details class="fy-cmpbox cpy-voc" data-cpy-voc><summary>Words of ${cpyEsc(fm.brand)} · ${cpyEsc(cpyHsCat(fm.pt))} <small class="muted">${V.n ? `learned from ${V.n} listing${V.n === 1 ? '' : 's'} of ours` : 'no listing of ours yet — only the starter list is sure'}${!fm.shapeOk ? ' · no shape words' : ''}</small></summary>`
     + (err.length ? `<div class="cw-sub">Never in a ${cpyEsc(V.name)} (an error in Check rows)</div><div class="cn-row" data-cpy-voc-err>${chips(err)}</div>` : '')
-    + (warn.length ? `<div class="cw-sub">Probably another type's (a warning — few listings)</div><div class="cn-row" data-cpy-voc-warn>${chips(warn)}</div>` : '')
+    + (warn.length ? `<div class="cw-sub">Learned: another type's words (a warning in Check rows) — a product word in 30 %+ of that type's listings of ours, under 10 % of our other types', never in ours of this type; common English words never count</div><div class="cn-row" data-cpy-voc-warn>${learned(warn)}</div>` : '')
     + `<div class="cw-sub">Allowed by the team for ${cpyEsc(fm.brand)} · ${cpyEsc(cpyHsCat(fm.pt))}</div><div class="cn-row" data-cpy-voc-allow>${allowed || '<span class="muted">none</span>'}</div>`
     + `<div class="cn-row"><input data-cpy-voc-in placeholder="a word to allow, e.g. table" style="max-width:200px"><button type="button" class="ghost im-b" data-cpy="vocadd">Allow this word</button></div></details>`;
 }
@@ -2122,7 +2247,7 @@ function cpyClick(el) {
   if (act === 'hsback') return cpyHsSave(hs.brand, hs.pt, null).then(ok => done(ok, `Heading style · ${hs.label} is the learned one again`));
   // (4 Dec 2026, part B) the team's allowed words for the brand + type
   if (act === 'vocadd' || act === 'vocdel') {
-    const w = act === 'vocadd' ? CPY_VOC.in : el.dataset.cpyW;
+    const w = act === 'vocadd' ? el.dataset.cpyW || CPY_VOC.in : el.dataset.cpyW;
     if (!cpyLine(w)) return null;
     return cpyVocAllow(hs.brand, hs.pt, w, act === 'vocdel').then(ok => { CPY_VOC.in = ''; done(ok, `"${cpyLine(w).toLowerCase()}" ${act === 'vocadd' ? 'is allowed' : 'is no longer allowed'} for ${hs.label}`); return ok; });
   }

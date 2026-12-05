@@ -594,13 +594,49 @@ function ffRoundText() {
 // One diameter's SKU code: from the Round pattern, else the number (dots dropped, as every SKU number).
 const ffRoundCode = d => { const n = String(Number(d)); return ffRoundMap(ffRoundText()).get(n) || n.replace('.', ''); };
 // A round size's SKU code, '' when the size is not round: "120 Round", "120 Inch Round", "Ø 90", "120x120 Round", a lone "60" (no other unit).
-function ffRoundCodeOf(size) {
+// (5 Dec 2026) the Round sizes codes (60 = 4R …) are the TABLECLOTHS' only: another product type (a 60 Inch tree skirt, a 15 Inch round
+// placemat) writes its one number the way our SKUs of that type do (ffOneRule: RCTS-001-60 → "60"). pt: the product type (default the draft's).
+const FF_ROUND_PT = /^(?:TABLECLOTH|TABLE_COVER)$/;
+function ffRoundCodeOf(size, pt) {
   const z = String(size || ''), n = ffNums(z);
   if (!n.length || n.length > 2 || (n.length === 2 && n[0] !== n[1])) return '';
   const said = /\b(?:round|dia(?:meter)?)\b|Ø/i.test(z);
   const bare = n.length === 1 && !/[a-z]{2,}/i.test(z.replace(/\b(?:inch(?:es)?|in)\b/ig, ''));
-  return said || bare ? ffRoundCode(n[0]) : '';
+  if (!said && !bare) return '';
+  const P = String(pt == null ? (typeof CL !== 'undefined' && CL ? CL.pt || '' : '') : pt).toUpperCase();
+  return !P || FF_ROUND_PT.test(P) ? ffRoundCode(n[0]) : ffOneCode(n[0], P);
 }
+/* (5 Dec 2026) A ONE-NUMBER SIZE IN A SKU for a type that is not a tablecloth, learned from our SKUs of the type (both brands, the listing
+ * cache): the number as it is ("40"), the dot dropped ("16.5" → "165"), with the letters our SKUs put after it ("60IN") when most do.
+ * None of ours carries it: the number. → { suf, n (SKUs that agree), of (SKUs with a one-number size) } */
+const FF_ONE_RULE_MEMO = new Map();
+function ffOneRule(pt) {
+  const P = String(pt || '').toUpperCase(), k = P + '|' + (typeof lmVersion === 'function' ? lmVersion() : 0);
+  if (FF_ONE_RULE_MEMO.has(k)) return FF_ONE_RULE_MEMO.get(k);
+  const votes = new Map();
+  let of = 0;
+  try {
+    if (typeof LM !== 'undefined' && LM.list && typeof lmGet === 'function') ['SP', 'CPC'].forEach(acct => {
+      const list = LM.list[acct];
+      if (!list || !list.forEach) return;
+      list.forEach((raw, sku) => {
+        const m = lmGet(sku, acct);
+        if (!m || m.lvl === 'parent' || String(m.pt || '').toUpperCase() !== P) return;
+        const nums = ffSizeNums(ffValOf(m.va && m.va.size));
+        if (nums.length !== 1) return;
+        of++;
+        const code = String(nums[0]).replace('.', ''), hit = String(sku).toUpperCase().match(new RegExp(`(?:^|[^0-9])${code}([A-Z]{0,3})(?=[^A-Z0-9]|$)`));
+        if (hit) votes.set(hit[1], (votes.get(hit[1]) || 0) + 1);
+      });
+    });
+  } catch (e) { /* the number */ }
+  const top = [...votes.entries()].sort((a, z) => z[1] - a[1] || a[0].length - z[0].length)[0];
+  const res = { suf: top && top[1] * 2 > of ? top[0] : '', n: top ? top[1] : 0, of };
+  FF_ONE_RULE_MEMO.set(k, res);
+  if (FF_ONE_RULE_MEMO.size > 40) FF_ONE_RULE_MEMO.delete(FF_ONE_RULE_MEMO.keys().next().value);
+  return res;
+}
+const ffOneCode = (v, pt) => String(Number(v)).replace('.', '') + ffOneRule(pt).suf;
 const ffColourCode = c => { const w = String(c || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean); return w.length > 1 ? w.map(x => x[0]).join('') : (w[0] || '').slice(0, 3); };
 /** One SKU from the pattern. o: { prefix, design, colour, code, size, n } */
 function ffSku(pattern, o) {
@@ -869,8 +905,12 @@ function ffContent(row) {
     }
     // its seating follows its own size when the family's format is followed (family-format.js)
     if (typeof fySeatRow === 'function') { try { base = fySeatRow(base, row); } catch (e) { /* as it is */ } }
+    // (5 Dec 2026) a row's own set size in its title ("Set of 6" for a size typed "18x18 Set of 6")
+    if (!row.parent && typeof cqRowSetN === 'function') { const sn = cqRowSetN(row); if (sn > 1 && /\b(?:set|pack)\s+of\s+\d+\b/i.test(base.title)) base = Object.assign({}, base, { title: base.title.replace(/\b(set|pack)\s+of\s+\d+\b/i, (m, w) => `${w} of ${sn}`) }); }
+    // (5 Dec 2026) a row's title over 75 (a longer colour / size than the first row's): shortened our way (create-quality.js cqShortenTitle)
+    if (!row.parent && typeof cqShortenTitle === 'function' && String(base.title || '').length > 75) { const sh = cqShortenTitle(base.title); if (sh.text !== base.title) base = Object.assign({}, base, { title: sh.text, fixed: [...new Set((base.fixed || []).concat(sh.fixed))] }); }
     // (5 Dec 2026) every product type: a row's title under 60 → 60–75 in our format with true words (listing-copy.js cpyTitleRowLong)
-    if (!row.parent && typeof cpyTitleRowLong === 'function') { const t2 = cpyTitleRowLong(base.title, row); if (t2 && t2 !== base.title) base = Object.assign({}, base, { title: t2, fixed: [...new Set((base.fixed || []).concat([`made longer: ${String(base.title).length} → ${t2.length} characters`]))] }); }
+    if (!row.parent && typeof cpyTitleRowLong === 'function') { const t2 = cpyTitleRowLong(base.title, row, base.hl); if (t2 && t2 !== base.title) base = Object.assign({}, base, { title: t2, hl: base.hl && typeof cpyHlStrip === 'function' ? cpyHlStrip(base.hl, t2) : base.hl, fixed: [...new Set((base.fixed || []).concat([`made longer: ${String(base.title).length} → ${t2.length} characters`]))] }); }
     // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
     if (!row.parent && row.shape && ffTextile() && typeof cpyKwShape === 'function') { try { base = Object.assign({}, base, { kw: cpyKwShape(base.kw, row.shape, base.title) }); } catch (e) { /* as it is */ } }
     FF.cmemo.set(k, base);
@@ -1029,9 +1069,10 @@ function ffCells(row, tpl, plain, parentSku) {
     else if (cc.k === 'parentSku') v = row.parent ? '' : pSku;
     else if (cc.k === 'relType') v = row.parent || !pSku ? '' : ffPick(col, ['Variation', 'variation']);
     else if (cc.k === 'theme') v = row.parent || pSku ? (row.imp && typeof sfThemeOf === 'function' && sfThemeOf(row) ? ffPick(col, [sfThemeOf(row)]) : ffTheme(col)) : '';
-    else if (cc.k === 'colour') v = row.colour;
+    // (5 Dec 2026) an assorted product: the template's own value for it (Assorted / Multicolor), never the typed word
+    else if (cc.k === 'colour') v = typeof cqIsMix === 'function' && cqIsMix(row.colour) ? (col.valid ? ffPick(col, ['Assorted', 'Multicolor', 'Multicolour', 'Multi']) : 'Assorted') : row.colour;
     // (5 Dec 2026) a Size that takes only words (Large, One Size …): the word chosen for this size, never the measurement
-    else if (cc.k === 'size') v = row.parent ? '' : ffSwCol(col) ? ffSwOf(row.size, col.valid) : ffSizeText(row.size);
+    else if (cc.k === 'size') v = row.parent ? '' : ffSwCol(col) ? ffSwOf(row.size, col.valid) : ffSizeText(row.size) + (typeof cqRowSetN === 'function' && cqRowSetN(row) > 1 && cqSetStyle().sizeForm ? ` (${cqSetStyle().word} of ${cqRowSetN(row)})` : '');
     else if (cc.k === 'shape') v = row.parent ? '' : ffPick(col, [row.shape]);
     else if (cc.k === 'material') v = row.parent ? '' : ffWordsPick(col, ffMaterial(plain, col));
     else if (cc.k === 'fabric') v = !ffTextile() || (row.parent && !ffParentFills(tpl, col, cc)) ? '' : ffMaterial(plain, col);
@@ -1063,6 +1104,16 @@ function ffCells(row, tpl, plain, parentSku) {
     if (row.imp && !(own != null && own !== '')) v = ffImpCell(row, cc, col, v, now, pSku, t);
     out.push(v == null ? '' : String(v));
   });
+  // (5 Dec 2026) a set: its own count in Number of Items / Unit Count / Package Quantity; an assorted one: Color Map "Multicolor"
+  if (!row.parent && typeof cqRowSetN === 'function') {
+    const sn = cqRowSetN(row), mix = typeof cqIsMix === 'function' && cqIsMix(row.colour);
+    tpl.cols.forEach((c, j) => {
+      if (ffConcept(c.name).other || ffTypedHere(row, c.name)) return;
+      const bare = ffBare(c.name).toLowerCase();
+      if (sn > 1 && /^(?:number_of_items|unit_count|item_package_quantity)#1\.value$/.test(bare)) out[j] = String(sn);
+      if (mix && /^color_map#1\.value$/.test(bare) && !String(out[j] || '').trim()) out[j] = ffPick(c, ['Multicolor', 'Multicolour', 'Multi', 'Assorted']);
+    });
+  }
   // (5 Dec 2026) a Size of words only: the typed measurement goes into the dimension columns and Size Display Name instead
   if (!row.parent && row.size && ffSwList(tpl) && !(row.imp && typeof sfPartial === 'function' && sfPartial(row))) ffSwFill(row, tpl, out);
   // (2 Dec 2026) an item weight typed for this size: its unit too (Pounds) — only where the weight is there (an empty unit would be red)
@@ -1851,6 +1902,13 @@ function ffColourProblems(r, c, rows) {
     });
   };
   look('Title', 'The title', c.title, true);
+  // (5 Dec 2026) the title names THIS row's colour — or the mix phrase of an assorted one — where our titles of the type show the colour
+  if (c.title && typeof cqColourShows === 'function') {
+    const S = cqColourShows(), mix = cqIsMix(r.colour), ph = mix ? cqMixPhrase().phrase : '';
+    if (S.show && mix && !CQ_MIX_TITLE.test(c.title)) out.push({ col: 'Title', msg: `The title does not say the set is assorted — our titles write “${ph}” (${cqMixPhrase().from})` });
+    else if (S.show && !mix && !aiHasPhrase(c.title, mine)) out.push({ col: 'Title', msg: `The title does not name ${mine} — our ${String(CL.pt || '').toLowerCase().replace(/_/g, ' ')} titles name the colour (${S.from})` });
+    if (!mix && CQ_MIX_TITLE.test(c.title) && !/\bmix(?:ed)?\b/i.test(mine)) out.push({ col: 'Title', msg: `The title says “${(c.title.match(CQ_MIX_TITLE) || [''])[0]}” — this row is ${mine}, not assorted` });
+  }
   (Array.isArray(c.bullets) ? c.bullets : []).forEach((b, i) => look('Bullets', `Bullet ${i + 1}`, b));
   look('Description', 'The description', c.desc);
   look('Item Highlights', 'Item Highlights', c.hl);
@@ -1862,7 +1920,7 @@ function ffCheck() {
   const errs = [], warns = [];
   let featF = null;                                                       // (5 Dec 2026) this product's features, worked out once per check
   const E = (r, col, msg) => errs.push({ key: r.key, sku: r.sku, col, msg });
-  const W = (r, col, msg) => warns.push({ key: r.key, sku: r.sku, col, msg });
+  const W = (r, col, msg, act) => warns.push({ key: r.key, sku: r.sku, col, msg, act: act || null });   // act: a one-click fix (5 Dec 2026)
   if (!rows.length) return { errs: [{ key: '', sku: '', col: '', msg: 'No rows yet — type the colours and sizes.' }], warns, rows: 0, at: Date.now() };
   const hasImp = rows.some(r => r.imp);
   // imported rows: a title is needed only where Amazon has none (said per row below)
@@ -1881,6 +1939,12 @@ function ffCheck() {
     else if (/^[-_./]|[-_./]$/.test(r.sku)) E(r, 'SKU', `"${r.sku}" starts or ends with a dash — check the SKU`);
     else if (typeof CL_SKU_RE !== 'undefined' && !CL_SKU_RE.test(r.sku)) E(r, 'SKU', `"${r.sku}": letters, numbers, . _ - / only, at most 40`);
     if (r.dup) E(r, 'SKU', `${r.sku} is in the file more than once`);
+    // (5 Dec 2026) an assorted set: how many are in it (Step 2, "What's in the set?") — never guessed; a set type typed as one item: said
+    if (!r.parent && !r.imp && typeof cqIsMix === 'function') {
+      const sn = cqRowSetN(r);
+      if (cqIsMix(r.colour) && sn < 2) E(r, 'Colour', `Assorted: type how many are in the set — Step 2, "What's in the set?" (the title, Number of Items and the text say it)`);
+      else if (sn < 2 && cqSetStyle().set) W(r, 'Size', `Our ${String(CL.pt || '').toLowerCase().replace(/_/g, ' ')}s are sold as sets (${cqSetStyle().from}) — type the set size in Step 2, or this is listed as one item`);
+    }
     if (r.taken) E(r, 'SKU', `${r.sku} is already a listing of ours`);
     if (r.imp) ffImpCheck(r, E, W);
     if (!r.parent) {
@@ -1911,16 +1975,17 @@ function ffCheck() {
     if (!r.parent && typeof cpyHsRowMsgs === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r) && !sfWrite(r, 'bullets'))) cpyHsRowMsgs(c.bullets).forEach(m => W(r, 'Bullets', m));
     // (4 Dec 2026, part B) another product type's words in a bullet, the description or Item Highlights: an error (a warning when too few
     // listings of ours say it for sure) — the team can allow a word for the brand + type in step 2
-    if (!r.parent && typeof cpyVocProblems === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))) { try { cpyVocProblems(c, CL.pt).forEach(p => (p.sev === 'err' ? E : W)(r, p.col, p.msg)); } catch (e) { /* not judged */ } }
-    // (5 Dec 2026) our tote bags never cross-sell ("pairs with our pillow covers"): an error, sentence by sentence
+    if (!r.parent && typeof cpyVocProblems === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))) { try { cpyVocProblems(c, CL.pt).forEach(p => (p.sev === 'err' ? E(r, p.col, p.msg) : W(r, p.col, p.msg, { allow: p.words, drop: { f: p.f, i: p.i, s: p.sentences } }))); } catch (e) { /* not judged */ } }
+    // (5 Dec 2026) our tote bags never cross-sell ("pairs with our pillow covers"): a warning with "Take it out", sentence by sentence
     if (!r.parent && typeof cpyXsellOf === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))) {
-      (c.bullets || []).forEach((b, i) => cpyXsellOf(b, CL.pt).forEach(x => E(r, 'Bullets', `Bullet ${i + 1}: a cross-sell sentence ("${x}") — our tote bags never cross-sell; remove it`)));
-      cpyXsellOf(c.desc, CL.pt).forEach(x => E(r, 'Description', `The description: a cross-sell sentence ("${x}") — our tote bags never cross-sell; remove it`));
+      (c.bullets || []).forEach((b, i) => cpyXsellOf(b, CL.pt).forEach(x => W(r, 'Bullets', `Bullet ${i + 1}: a cross-sell sentence ("${x}") — our tote bags never cross-sell; remove it`, { drop: { f: 'bullets', i, s: [x] } })));
+      cpyXsellOf(c.desc, CL.pt).forEach(x => W(r, 'Description', `The description: a cross-sell sentence ("${x}") — our tote bags never cross-sell; remove it`, { drop: { f: 'desc', i: -1, s: [x] } }));
     }
     // (5 Dec 2026) every product type: no season in a use sentence, no out-of-season name (listing-copy.js); no colour but this row's own
     if (!r.parent && !r.imp) {
-      if (typeof cpySeasonProblems === 'function') { try { cpySeasonProblems(c).forEach(p => E(r, p.col, p.msg)); } catch (e) { /* not judged */ } }
-      ffColourProblems(r, c, rows).forEach(p => E(r, p.col, p.msg));
+      if (typeof cpySeasonProblems === 'function') { try { cpySeasonProblems(c).forEach(p => W(r, p.col, p.msg, { season: p.col })); } catch (e) { /* not judged */ } }
+      // (5 Dec 2026) an error only for the title (another row's colour, the mix phrase on a single colour); the rest: warnings
+      ffColourProblems(r, c, rows).forEach(p => (p.col === 'Title' && !/does not (?:name|say)/.test(p.msg) ? E : W)(r, p.col, p.msg));
       // (5 Dec 2026) a feature the text names that this product does not have (pockets, zipper, lining …): said, not blocking
       if (typeof cpyFeatFacts === 'function') {
         const FT = featF || (featF = cpyFeatFacts({ pt: CL.pt }));
@@ -2000,6 +2065,33 @@ function ffCheck() {
 // A list of nothing but commands ("Delete Offer …"): the column takes a typed number
 const ffCmdOnly = col => !!(col && col.valid && col.valid.length && col.valid.every(x => /^delete\b/i.test(x)));
 const ffFreeOk = (col, cc, v) => (/^(price|qty)$/.test(cc.k) && /^\d+(\.\d+)?$/.test(String(v))) || (col.valid.length && col.valid.every(x => /^delete\b/i.test(x)));
+/* (5 Dec 2026) A WARNING'S ONE-CLICK FIX — "Allow" a learned word for the brand + type (listing-copy.js cpyVocAllow), "Take it out" (the
+ * sentence, from every row the warning names: the row's own text), "Fix" (season names out — cpySeasonFix). */
+function ffActHtml(x) {
+  const a = x.first && x.first.act;
+  if (!a) return '';
+  const keys = ffEsc(JSON.stringify(x.keys));                             // a row key holds '|' (colour|size): a JSON list
+  return (a.allow || []).slice(0, 2).map(w => ` <button type="button" class="ghost im-b" data-ff="allow" data-ff-w="${ffEsc(w)}">Allow “${ffEsc(w)}”</button>`).join('')
+    + (a.drop && (a.drop.s || []).length ? ` <button type="button" class="ghost im-b" data-ff="drop" data-ff-keys="${keys}" data-ff-f="${ffEsc(a.drop.f)}" data-ff-i="${a.drop.i}" data-ff-s="${ffEsc(JSON.stringify(a.drop.s))}">Take it out</button>` : '')
+    + (a.season ? ` <button type="button" class="ghost im-b" data-ff="seasonfix" data-ff-keys="${keys}" data-ff-f="${ffEsc(a.season)}">Fix</button>` : '');
+}
+function ffWarnFix(act, d) {
+  const s = ffS(), rows = ffRows();
+  const F = { Bullets: 'bullets', Description: 'desc', 'Item Highlights': 'hl', Title: 'title' };
+  let ks = [];
+  try { ks = JSON.parse(d.ffKeys || '[]'); } catch (e) { ks = [d.ffKeys]; }
+  (Array.isArray(ks) ? ks : [ks]).filter(Boolean).forEach(k => {
+    const r = rows.find(x => x.key === k);
+    if (!r) return;
+    const c = ffContent(r), o = s.over[k] = Object.assign({}, s.over[k]);
+    const f = act === 'drop' ? d.ffF : F[d.ffF] || 'bullets', i = Number(d.ffI);
+    const cut = t => { let x = String(t || ''); JSON.parse(d.ffS || '[]').forEach(sen => { x = x.split(sen).join(''); }); return x.replace(/[ \t]{2,}/g, ' ').replace(/\s+([.,;])/g, '$1').trim(); };
+    const fix = t => (act === 'drop' ? cut(t) : typeof cpySeasonFix === 'function' ? cpySeasonFix(t, f === 'title' ? { title: true } : {}).text : t);
+    if (f === 'bullets') o.bullets = (c.bullets || []).map((b, j) => (act === 'seasonfix' || j === i ? fix(b) : b)).filter(Boolean);
+    else o[f] = fix(c[f]);
+  });
+  FF.memo.k = ''; FF.cmemo.clear(); ffDraftSoon();
+}
 /** An imported row's own checks (stock-import.js): the file's flags (never fixed silently), Full Update on a listing Amazon has, a title
  *  nobody has, a parent SKU not known. */
 function ffImpCheck(r, E, W) {
@@ -2347,8 +2439,8 @@ function ffHtml(o) {
   // the problems grouped (one line per problem, how many rows, a button to the first one)
   const group = (list, cls, mark) => {
     const g = new Map();
-    list.forEach(e => { const k = e.msg.replace(/\b\d+ characters\b/, 'N characters'); const x = g.get(k) || { msg: e.msg, n: 0, first: e, skus: [] }; x.n++; if (x.skus.length < 3) x.skus.push(e.sku); g.set(k, x); });
-    return [...g.values()].map(x => `<li><button type="button" class="ff-go" data-ff="go" data-ff-k="${ffEsc(x.first.key)}">${ffEsc(x.first.sku || 'File')}</button> <span class="${/^Main image needed/.test(x.msg) ? 'err' : cls}">${mark} ${ffEsc(x.n > 1 ? x.msg.replace(/^House style: \d+ characters, (under|over) (\d+)$/, 'House style: title $1 $2 characters') : x.msg)}</span>${x.n > 1 ? ` <span class="muted">— ${x.n} rows (${ffEsc(x.skus.join(', '))}${x.n > 3 ? ', …' : ''})</span>` : ''}${x.first.fix ? ` <button type="button" class="ghost im-b" data-ff="usev" data-ff-c="${ffEsc(x.first.fix.c)}" data-ff-v="${ffEsc(x.first.fix.v)}">Use "${ffEsc(x.first.fix.v)}"</button>` : ''}${/^Main image needed/.test(x.msg) ? ' <button type="button" class="ghost im-b" data-ff="img">Image Manager</button>' : ''}</li>`);
+    list.forEach(e => { const k = e.msg.replace(/\b\d+ characters\b/, 'N characters'); const x = g.get(k) || { msg: e.msg, n: 0, first: e, skus: [], keys: [] }; x.n++; if (x.skus.length < 3) x.skus.push(e.sku); if (e.key) x.keys.push(e.key); g.set(k, x); });
+    return [...g.values()].map(x => `<li><button type="button" class="ff-go" data-ff="go" data-ff-k="${ffEsc(x.first.key)}">${ffEsc(x.first.sku || 'File')}</button> <span class="${/^Main image needed/.test(x.msg) ? 'err' : cls}">${mark} ${ffEsc(x.n > 1 ? x.msg.replace(/^House style: \d+ characters, (under|over) (\d+)$/, 'House style: title $1 $2 characters') : x.msg)}</span>${x.n > 1 ? ` <span class="muted">— ${x.n} rows (${ffEsc(x.skus.join(', '))}${x.n > 3 ? ', …' : ''})</span>` : ''}${x.first.fix ? ` <button type="button" class="ghost im-b" data-ff="usev" data-ff-c="${ffEsc(x.first.fix.c)}" data-ff-v="${ffEsc(x.first.fix.v)}">Use "${ffEsc(x.first.fix.v)}"</button>` : ''}${/^Main image needed/.test(x.msg) ? ' <button type="button" class="ghost im-b" data-ff="img">Image Manager</button>' : ''}${ffActHtml(x)}</li>`);
   };
   const list = chk ? group(errs, 'err', '✕').slice(0, 30).concat(group(warns, 'ff-warn', '⚠').slice(0, 15)).join('') : '';
   const can = chk && !errs.length;
@@ -2429,6 +2521,9 @@ function ffInput(el) {
 }
 function ffClick(el) {
   const act = el.dataset.ff;
+  // (5 Dec 2026) a warning's one-click fix: allow a learned word (the team's list), take the sentence out, take a season name out
+  if (act === 'allow' && typeof cpyVocAllow === 'function') return cpyVocAllow(typeof cpyHsBrand === 'function' ? cpyHsBrand() : CL.brandName, CL.pt, el.dataset.ffW).then(() => { FF.memo.k = ''; FF.cmemo.clear(); ffCheck(); return ffRedraw(); });
+  if (act === 'drop' || act === 'seasonfix') { ffWarnFix(act, el.dataset); ffCheck(); return ffRedraw(); }
   if (act === 'check') { ffCheck(); return ffRedraw(); }
   if (act === 'dl') return ffDownload('xlsx');
   if (act === 'dltxt') return ffDownload('txt');
