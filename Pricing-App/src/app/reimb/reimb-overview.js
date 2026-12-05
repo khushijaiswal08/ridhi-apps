@@ -23,6 +23,11 @@
  *                below zero. The Ad Console's chart look (adx-plot, adx-tip, adx-legend).
  *   most-lost    the products that lost most in the last 12 months, and how much of it Amazon paid back.
  * Each card draws inside its own try: one failing never blanks the page.
+ * PRODUCTS AND EXCEL (3 Dec 2026): every product row shows its ASIN linked to amazon.com/dp (rbAsinHtml, the page kit's
+ * pkAsinLink); the action list has a Parent ASIN filter beside its chips (rbParentOf: the data's own families, else the app's
+ * caches through pkParent). "Download Excel" (the page kit's pkExport, registered as 'reimb'): rbXlSpec. The helpers the
+ * three Reimbursement pages share live here: rbAsinHit (an ASIN or parent ASIN typed in any case), rbParSet / rbParSel,
+ * rbNextStep, rbXlSources, rbXlItemCols.
  * SHARED WITH TO CLAIM (reimb-claim.js): the data (RBD, rbLoadAll), the case records (RBC, rbCaseSave), the case dialog
  * (rbOpen: one item, or a case of several lost / damaged items), Archive / Restore, Upload Amazon reports and How Sellora
  * counts. Their dialogs sit in #rbDialogs, outside both panes, so either page can open them; after a change every page of
@@ -34,11 +39,11 @@
  * this browser with the same note as Search Term Analysis's review list. With the SAMPLE data the records always stay in this
  * browser (reimbCasesSample): sample shipments must never reach the shared list.
  * Main functions: ensureReimb, renderReimb, rbRedrawAll, rbCasesLoad, rbCaseSave, rbOpen, rbDlgHtml, rbProofSave, rbArchOpen,
- * rbCasesOpen, rbFixOpen, rbLegendHtml, rbChartPlot, rbCsv. */
+ * rbCasesOpen, rbFixOpen, rbLegendHtml, rbChartPlot, rbCsv, rbXlSpec, rbParentOf, rbAsinHit. */
 
 // The screen's choices: brand, period (and the custom days), the type chip, the box that filters the list, Expired, Show
-// archived, Show all, the chart's view and the parts its legend switched off.
-const RBS = { brand: 'ALL', period: '30', from: '', to: '', type: '', focus: '', expired: false, arch: false, all: false, chart: 'cases', off: {} };
+// archived, Show all, the chart's view and the parts its legend switched off; par: the action list's Parent ASIN ('' = all).
+const RBS = { brand: 'ALL', period: '30', from: '', to: '', type: '', focus: '', expired: false, arch: false, all: false, chart: 'cases', off: {}, par: '' };
 const RB_PREFS = 'rbPrefs';
 const RB_SHOWN = 10;   // rows of the action list before "Show all"
 let RBD = null, RB_ERR = '', RB_LOADING = null, RB_DLG = null, RB_CH = null, RB_NOTE = '';
@@ -196,6 +201,44 @@ function rbValHtml(v, approx, noCostUnits, rate) {
     + (noCostUnits ? `<span class="rb-tag" title="No cost for these units: left out of every $ total">${staInt(noCostUnits)} no cost</span>` : '');
   return `${v == null ? '<span class="sta-dash">—</span>' : rbM2(v)}${tags ? '<div class="rb-tags">' + tags + '</div>' : ''}`;
 }
+/* ---------- products on every Reimbursement page: the ASIN, its parent, the Parent ASIN filter (3 Dec 2026) ---------- */
+// A bare ASIN in a dense table: linked to amazon.com/dp in a new tab (the page kit's pkAsinLink); "—" when there is none.
+function rbAsinHtml(a) {
+  const s = String(a || '').trim().toUpperCase();
+  if (!s) return '<span class="sta-dash">—</span>';
+  return typeof pkAsinLink === 'function' ? pkAsinLink(s) : rbEsc(s);
+}
+// A product's parent ASIN: the data's own (RBD.parents: the sample's families), else whichever of the app's caches knows it
+// (pkParent: Search Term Analysis's ad groups, PPC & Organic's weeks, Listing Health); '' for a stand-alone listing, or when
+// no cache that knows it has loaded.
+function rbParentOf(asin, brand) {
+  const a = String(asin || '').trim().toUpperCase();
+  if (!a) return '';
+  const own = RBD && RBD.parents ? RBD.parents[a] : '';
+  if (own) return String(own).trim().toUpperCase();
+  try { const p = typeof pkParent === 'function' ? pkParent(a, brand) : ''; return p && p !== a ? p : ''; } catch (e) { return ''; }
+}
+// The ASINs an item is about: an inbound shipment's short SKUs (as its row shows them), else its own.
+const rbAsinsOf = it => [...new Set((it.type === 'inbound' ? (it.skus || []).map(x => x.asin) : [it.asin]).map(a => String(a || '').trim().toUpperCase()).filter(Boolean))];
+// Is v (typed in any case) one of a row's ASINs, or the parent of one? asinsOf: the row's ASINs (an item's by default; a
+// shipment passes its SKUs'). The search boxes and the Parent ASIN filters use it.
+function rbAsinHit(x, v, asinsOf) {
+  const V = String(v || '').trim().toUpperCase();
+  return !!V && (asinsOf || rbAsinsOf)(x).some(a => { const A = String(a || '').trim().toUpperCase(); return !!A && (A === V || rbParentOf(A, x.brand) === V); });
+}
+// Every parent ASIN of the rows' products (a Set).
+function rbParSet(list, asinsOf) {
+  const out = new Set();
+  (list || []).forEach(x => (asinsOf || rbAsinsOf)(x).forEach(a => { const p = rbParentOf(a, x.brand); if (p) out.add(p); }));
+  return out;
+}
+// The Parent ASIN filter, drawn with a page's own chips: All, or one parent. None known: greyed (never hidden), saying why.
+function rbParSel(attr, pars, cur) {
+  const list = [...pars].sort();
+  const tip = list.length ? 'Only the rows of products under this parent ASIN' : 'No parent ASIN known for these products yet: they come from Listing Health (or Search Term Analysis) once it has loaded';
+  return `<label title="${rbEsc(tip)}"><span class="sta-actl">Parent ASIN</span><select ${attr} aria-label="Parent ASIN"${list.length ? '' : ' disabled'}>`
+    + `<option value="">All</option>${list.map(p => `<option value="${rbEsc(p)}"${p === cur ? ' selected' : ''}>${rbEsc(p)}</option>`).join('')}</select></label>`;
+}
 // One card, drawn inside its own try: when it fails, it says so and the rest of the page stays.
 function rbCard(id, fn) {
   try { fn(); } catch (e) {
@@ -240,12 +283,13 @@ function renderReimb() {
   rbCard('rbWeekBody', () => rbDrawWeek(items));
   rbCard('rbChartBody', () => rbDrawChart(today));
   rbCard('rbLostBody', () => rbDrawLost(today));
-  rbCard('rbWeekGo', () => { $('rbWeekGo').innerHTML = `<button type="button" class="sta-linkbtn rb-golink" data-rbgo="1">See all in To Claim →</button>`; });
+  rbCard('rbWeekGo', () => { $('rbWeekGo').innerHTML = `<button type="button" class="sta-linkbtn rb-golink" data-rbgo="1" title="To Claim has every filter: case status, reason code, days left, value…">See all in To Claim →</button>`; });
 }
 // The bar: the chosen brand and period, the data's day, Sample data.
 function rbDrawBar() {
   $('rbBrand').value = RBS.brand;
   $('rbPeriod').querySelectorAll('[data-p]').forEach(b => { const on = b.dataset.p === RBS.period; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  rbChipDays('rbPeriod', k => rbPeriod(k, rbToday(), RBS.from, RBS.to), k => k !== 'custom' || (RBS.from && RBS.to));
   $('rbDates').classList.toggle('hide', RBS.period !== 'custom');
   $('rbFrom').value = RBS.from;
   $('rbTo').value = RBS.to;
@@ -254,6 +298,7 @@ function rbDrawBar() {
     : RBD.source === 'none' ? 'No Amazon data yet'
       : `Amazon data up to ${rbDate(rbDay(RBD.asOf))} · ${RBD.source === 'backend' ? 'read by the backend' : 'from uploaded reports'}`;
   $('rbSampleBadge').classList.toggle('hide', !(RBD && RBD.sample));
+  rbDataLine('rbDataLine', RBS.brand);   // Stage 6: the data line
   $('rbUpBtn').classList.toggle('hide', !!(RBD && RBD.sample));
   rbDemoBtn('rbDemoBtn');
 }
@@ -272,13 +317,58 @@ const RB_IC = {
   cases: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
   lost: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
 };
+/* ---------- the tiles' i, the chips' days, and why the three claimable figures differ (Stage 4) ---------- */
+// A tile's i: its tip on hover; with why (a function → HTML), a click opens the tip and "Why these differ" (pkWhyI).
+const rbInfo = (tip, why, id) => (why && rbKit(() => pkWhyI(id, () => `<p class="rb-whytip">${rbEsc(tip)}</p>` + why(), tip + ' Click: why the claimable figures differ.')))
+  || `<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span>`;
+// A period chip's own days under its name, calendar days (payouts and deadlines by the day they fall on). id: the seg; perOf:
+// key → { from, to } (day ms); has: key → are its days known (Custom before its dates).
+function rbChipDays(id, perOf, has) {
+  const seg = $(id);
+  if (!seg) return;
+  seg.classList.add('pk-dchips');
+  seg.querySelectorAll('[data-p]').forEach(b => {
+    if (b.dataset.n == null) b.dataset.n = b.textContent.trim();
+    const k = b.dataset.p, P = has(k) ? perOf(k) : null;
+    b.innerHTML = rbEsc(b.dataset.n) + (P ? rbKit(() => pkChipDates('calendar', rbIso(P.from), rbIso(P.to))) : '');
+  });
+}
+/* THE THREE CLAIMABLE FIGURES (Stage 4): Overview's Owed now, To Claim's Can claim now and Shipments' Claimable now never
+ * matched and nothing said why. One answer, from the same items and the one claim rule (rbClaimState), for the brand of the
+ * page asking: what each counts, and its figure now. → HTML for pkWhyI. */
+function rbClaimWhyHtml(brand) {
+  if (!RBD) return '<p>The reimbursement data is not read yet.</p>';
+  const today = rbToday(), items = rbItems(RBD, RBC.recs, today);
+  const inB = i => !brand || brand === 'ALL' || i.brand === brand;
+  const claim = items.filter(i => inB(i) && i.status === 'claim');
+  const sumV = l => l.reduce((t, i) => t + (Number(i.value) || 0), 0);
+  const fig = (v, n, unit) => `${rbM0(v)} <span class="pk-dim">(${staInt(n)} ${unit}${n === 1 ? '' : 's'})</span>`;
+  const q = claim.filter(i => RB.CLAIM_TYPES.includes(i.type)), und = claim.filter(i => i.type === 'underpaid'), inb = claim.filter(i => i.type === 'inbound');
+  const rows = [
+    ['Overview · Owed now', fig(sumV(claim), claim.length, 'item'), 'every type owed today: inbound, lost, damaged, reversals and underpaid payouts to re-check.'],
+    ['To Claim · Can claim now', fig(sumV(q), q.length, 'item'), 'what can be filed as a case today: inbound, lost, damaged and reversals'
+      + (und.length ? ` — not the ${staInt(und.length)} underpaid payout${und.length === 1 ? '' : 's'} (${rbM0(sumV(und))}), re-checked from Overview` : '') + '.'],
+  ];
+  if (typeof rbshModel === 'function' && typeof RBSH !== 'undefined') {
+    const L = rbshRows(rbshModel(RBD, RBC.recs, today), { brand: brand || 'ALL', st: [], q: '', par: '' }).filter(sh => sh.claim > 0);
+    rows.push(['Shipments · Claimable now', fig(L.reduce((t, sh) => t + (Number(sh.claimVal) || 0), 0), L.length, 'shipment'),
+      `inbound shortages only, SKU by SKU, of the shipments created in the last ${staInt(RBSH.period)} months (the period picked there); a SKU already in a case is left out.`]);
+  }
+  return pkWhyHtml(rows, `${rbEsc(pkBrandsTxt(brand))} · today. One rule says claimable, waiting or expired on all three pages (a shipment is claimable once Amazon has closed it and ${RB.WAIT.inbound} days have passed since the start), so the gaps are only what each page counts. Inbound today: ${staInt(inb.length)} shipment${inb.length === 1 ? '' : 's'}, ${rbM0(sumV(inb))}, whatever their date.`);
+}
+
 // " · 2 at Amazon's rate": how many of a box's items are valued at what Amazon last paid (they count in its $).
 const rbRateNote = n => (n ? ` · <span title="${rbEsc(RB_RATE_TIP)}">${staInt(n)} at Amazon's rate</span>` : '');
 function rbDrawBoxes(o, P) {
   const per = P.key === 'custom' ? `${rbDate(P.from)} – ${rbDate(P.to)}` : P.key === '365' ? 'the last 12 months' : `the last ${P.days} days`;
+  // Window and scope on each tile (Stage 4): today, or the period's calendar days (Recovered, Lost to deadlines); the brand(s).
+  const sc = { today: rbKit(() => pkScope('today', pkBrandsTxt(RBS.brand))), per: rbKit(() => pkScope(pkWinTxt('calendar', rbIso(P.from), rbIso(P.to)), pkBrandsTxt(RBS.brand))) };
+  const scOf = k => (k === 'rec' || k === 'lost' ? sc.per : sc.today);
+  // Owed now: its i opens why the three claimable figures (this, To Claim's, Shipments') differ.
+  const whyOf = k => (k === 'owed' ? () => rbClaimWhyHtml(RBS.brand) : null);
   const box = (k, c, label, tip, big, q, go, extra) => `
     <button type="button" class="adx-box sta-box rb-box${RBS.focus === k ? ' on' : ''}${extra || ''}" data-box="${k}" style="--c:var(${c})" aria-label="${rbEsc(label + ': ' + big.replace(/<[^>]+>/g, '') + '. ' + tip)}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RB_IC[k]}</svg></span>${label}<span class="rb-i" title="${rbEsc(tip)}" aria-hidden="true">ⓘ</span></div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${RB_IC[k]}</svg></span><span>${label}${scOf(k)}</span>${rbInfo(tip, whyOf(k), 'rb-why-' + k)}</div>
       <div class="sta-big"><b${k === 'lost' ? ' class="rb-red"' : ''}>${big}</b></div>
       <div class="sta-q">${q}</div>
       ${go ? `<div class="sta-go"><span>${go} →</span></div>` : ''}
@@ -324,11 +414,27 @@ const RB_VERB = { inbound: 'Make case', lost: 'Make case', damaged: 'Make case',
 // Why a Wait item is not open yet, in the row.
 const rbWaitWhy = it => (it.type === 'inbound' ? (it.closed ? 'Amazon is still counting' : 'Not closed yet')
   : `Amazon usually pays these itself within ${RB.WAIT.warehouse} days`);
+// What to do next with an item, in words (the exports' "Next step"; the row's Action cell says the same).
+function rbNextStep(it) {
+  if (it.block) return it.block;
+  if (it.status === 'claim') {
+    const miss = it.needsProof ? rbProofMissing(it, it.rec) : [];
+    return `${RB_VERB[it.type]} by ${rbDate(it.deadline)}${miss.length ? ` — first the proof: ${miss.join(' and ')}` : ''}`;
+  }
+  if (it.status === 'wait') return rbWaitWhy(it) + (it.opensIn == null ? ' — opens when closed' : ` — opens ${it.opensIn === 0 ? 'today' : `in ${it.opensIn} day${it.opensIn === 1 ? '' : 's'}`}`);
+  if (it.status === 'expired') return `Past the deadline (${rbDate(it.deadline)}): nothing left to claim`;
+  return '';
+}
 function rbWeekRows(items) {
-  return rbWeekList(items, { brand: RBS.brand, type: RBS.type, focus: RBS.focus, expired: RBS.expired, archived: RBS.arch });
+  const list = rbWeekList(items, { brand: RBS.brand, type: RBS.type, focus: RBS.focus, expired: RBS.expired, archived: RBS.arch });
+  return RBS.par ? list.filter(i => rbAsinHit(i, RBS.par)) : list;
 }
 function rbDrawWeek(items) {
-  const base = rbWeekList(items, { brand: RBS.brand, expired: true, archived: true });
+  const all = rbWeekList(items, { brand: RBS.brand, expired: true, archived: true });
+  // The Parent ASIN filter: the parents of the list's products; one no longer there (another brand picked) goes back to All.
+  const pars = rbParSet(all);
+  if (RBS.par && !pars.has(RBS.par)) RBS.par = '';
+  const base = RBS.par ? all.filter(i => rbAsinHit(i, RBS.par)) : all;
   const rows = rbWeekRows(items);
   // --- the chips: every type present, Expired, and the box that filters the list ---
   const types = RB.LIVE_TYPES.filter(t => base.some(i => i.type === t && i.status !== 'archived' && i.status !== 'expired'));
@@ -341,13 +447,16 @@ function rbDrawWeek(items) {
     + chip('data-type=""', !RBS.type, 'All', types.reduce((t, k) => t + count(k), 0))
     + types.map(t => chip(`data-type="${t}"`, RBS.type === t, rbEsc(RB.TYPES[t].short), count(t), 'rb-tc') .replace('class="sta-chip', `style="--d:var(${RB.TYPES[t].c})" class="sta-chip`)).join('')
     + `<span class="rb-sep"></span>${chip('data-exp="1"', RBS.expired, 'Expired', nExp, 'rb-tc rb-tc-exp')}`
+    + `<span class="rb-sep"></span>${rbParSel('data-rbpar="1"', pars, RBS.par)}`
     + (RBS.focus ? `<span class="rb-focus">Showing: <b>${FOCUS[RBS.focus]}</b><button type="button" class="sta-fx" data-focusx="1" title="Show every row" aria-label="Show every row">✕</button></span>` : '');
   $('rbArch').checked = RBS.arch;
   $('rbWeekN').textContent = staInt(rows.length);
   $('rbWeekSub').textContent = 'Claim now first, the fewest days left first, then the biggest. Wait rows open once Amazon has finished counting.'
     + (RBS.arch ? ' Archived rows are shown at the end.' : '');
   // --- the table ---
-  const shown = RBS.all ? rows : rows.slice(0, RB_SHOWN);
+  // Stage 6: Show all past 500 rows: pages of 500 (the page kit's), back to the first when a choice changes.
+  const PG = rbPg(RBS, JSON.stringify([RBS.brand, RBS.period, RBS.from, RBS.to, RBS.type, RBS.focus, RBS.expired, RBS.arch, RBS.par, rows.length]), rows.length, RBS.all);
+  const shown = PG.on ? rows.slice(PG.from, PG.to) : RBS.all ? rows : rows.slice(0, RB_SHOWN);
   const action = it => {
     const more = it.status === 'archived' ? '' : `<details class="rb-more"><summary title="More" aria-label="More for ${rbEsc(it.itemKey)}">⋯</summary><div class="rb-menu" role="menu"><button type="button" role="menuitem" class="ghost" data-rbarch="${rbEsc(it.key)}">Archive…</button></div></details>`;
     if (it.status === 'archived') return `<div class="rb-why is-bad">${rbEsc(it.block)}</div><button type="button" class="sta-btn dim" data-rbrestore="${rbEsc(it.key)}">Restore</button>`;
@@ -358,20 +467,22 @@ function rbDrawWeek(items) {
   };
   const body = shown.map(it => {
     const isIn = it.type === 'inbound';
-    const sub = isIn ? (it.skus.length === 1 ? `${it.skus[0].asin} · ${it.skus[0].fnsku}` : it.skus.map(x => x.sku).join(', ')) : `${it.asin} · ${it.fnsku}`;
+    // The ASIN linked (amazon.com/dp, a new tab); a shipment of several SKUs names each SKU with its ASIN.
+    const sub = isIn ? (it.skus.length === 1 ? `${rbAsinHtml(it.skus[0].asin)} · ${rbEsc(it.skus[0].fnsku)}` : it.skus.map(x => `${rbEsc(x.sku)} ${rbAsinHtml(x.asin)}`).join(', '))
+      : `${rbAsinHtml(it.asin)} · ${rbEsc(it.fnsku)}`;
     const title = isIn ? (it.skus.length === 1 ? it.skus[0].title : `${it.skus.length} SKUs · ${it.skus[0].title}…`) : it.title;
     const part = it.partPaid || (it.paid > 0 && it.units > 0) ? '<span class="rb-tag" title="Amazon already paid for some units by itself: they are left out of this claim">part paid</span>' : '';
     return `<tr class="rb-row is-${it.status}">
       <td>${rbTypePill(it.type)}</td>
       <td class="rb-item"><div class="sta-term">${rbEsc(isIn ? it.itemKey : it.sku)}${RBS.brand === 'ALL' ? ` ${staBadge(RB_BRANDS[it.brand], 'brand-' + it.brand)}` : ''}</div>
-        <div class="rb-ttl" title="${rbEsc(title)}">${rbEsc(title)}</div><small class="sta-s">${rbEsc(isIn ? sub : (it.type === 'underpaid' ? 'Payout ' : it.type === 'reversal' ? 'Reversal ' : RB.KIND[it.kind].t + ' · ') + it.itemKey + ' · ' + sub)}</small></td>
+        <div class="rb-ttl" title="${rbEsc(title)}">${rbEsc(title)}</div><small class="sta-s">${isIn ? sub : rbEsc((it.type === 'underpaid' ? 'Payout ' : it.type === 'reversal' ? 'Reversal ' : RB.KIND[it.kind].t + ' · ') + it.itemKey + ' · ') + sub}</small></td>
       <td class="num">${staInt(it.units)}</td>
       <td class="num">${rbValHtml(it.value, it.approx, it.noCostUnits, it.rate)}${part ? '<div class="rb-tags">' + part + '</div>' : ''}</td>
       <td>${rbDaysHtml(it)}</td>
       <td>${rbStatusPill(it.status)}</td>
       <td class="rb-actcell">${action(it)}</td></tr>`;
   }).join('');
-  const empty = !rows.length ? `<tr><td colspan="7" class="rb-empty">${RBS.focus || RBS.type || RBS.expired
+  const empty = !rows.length ? `<tr><td colspan="7" class="rb-empty">${RBS.focus || RBS.type || RBS.expired || RBS.par
     ? 'Nothing here with these choices.'
     : '<span class="rb-tick" aria-hidden="true">✓</span><b>No claims right now.</b> Nothing Amazon owes us is waiting for a case.'}</td></tr>` : '';
   $('rbTable').innerHTML = '<thead><tr><th title="What kind of claim">Type</th><th title="The shipment, or the SKU of a payout; the product; its ASIN and FNSKU">Item</th>'
@@ -379,8 +490,9 @@ function rbDrawWeek(items) {
     + `<th title="Days to the deadline (not confirmed yet: check it in Seller Central). Red 7 or fewer, orange 8–14, yellow 15–30">Days left</th><th title="Claim now, Wait (Amazon still counting), Expired or Archived">Status</th><th>Action</th></tr></thead>`
     + `<tbody>${body}${empty}</tbody>`;
   $('rbFoot').innerHTML = rows.length > RB_SHOWN
-    ? `<span>${RBS.all ? `All ${staInt(rows.length)} rows` : `${RB_SHOWN} of ${staInt(rows.length)} rows`}</span><button type="button" class="ghost" data-rball="1">${RBS.all ? 'Show the first ' + RB_SHOWN : `Show all (${staInt(rows.length)})`}</button>`
+    ? `${PG.on ? pkPager(rows.length, PG.page, 'rows') : `<span>${RBS.all ? `All ${staInt(rows.length)} rows` : `Showing ${RB_SHOWN} of ${staInt(rows.length)} rows`}</span>`}<button type="button" class="ghost" data-rball="1">${RBS.all ? 'Show the first ' + RB_SHOWN : `Show all (${staInt(rows.length)})`}</button>`
     : rows.length ? `<span>${staInt(rows.length)} row${rows.length === 1 ? '' : 's'}</span>` : '';
+  if (typeof pkTableKit === 'function') pkTableKit('rbTable', { page: 'reimb', act: ['Item', 'Action'], picker: 'rbCols' });   // Stage 6: the table's frame
 }
 
 /* ---------- the chart: payouts by month ---------- */
@@ -470,7 +582,7 @@ function rbDrawLost(today) {
   $('rbLost').innerHTML = '<thead><tr><th>Product</th><th class="num" title="Units lost, less the units found again">Units lost</th><th class="num" title="Units damaged or destroyed">Units damaged</th>'
     + '<th class="num" title="Lost and damaged units at our sourcing cost (≈ landed when only that is known)">Value</th><th class="num" title="Lost and damaged payouts for this product in the same 12 months">Paid back</th>'
     + '<th class="num" title="Paid back ÷ value: green 90%+, yellow 50–89%, red under 50%">% paid back</th></tr></thead><tbody>'
-    + (rows.map(r => `<tr><td class="rb-item"><div class="rb-ttl"><b>${rbEsc(r.title)}</b>${RBS.brand === 'ALL' ? ' ' + staBadge(RB_BRANDS[r.brand], 'brand-' + r.brand) : ''}</div><small class="sta-s">${rbEsc(r.sku)} · ${rbEsc(r.asin)}</small></td>`
+    + (rows.map(r => `<tr><td class="rb-item"><div class="rb-ttl"><b>${rbEsc(r.title)}</b>${RBS.brand === 'ALL' ? ' ' + staBadge(RB_BRANDS[r.brand], 'brand-' + r.brand) : ''}</div><small class="sta-s">${rbEsc(r.sku)} · ${rbAsinHtml(r.asin)}</small></td>`
       + `<td class="num">${staInt(r.lostNet)}</td><td class="num">${staInt(r.damaged)}</td><td class="num">${rbValHtml(r.value, r.approx, r.noCost ? r.units : 0, r.rate)}</td>`
       + `<td class="num">${rbM2(r.paid)}</td><td class="num">${pct(r)}</td></tr>`).join('')
       || (RBD.have && !RBD.have.ledger
@@ -479,6 +591,7 @@ function rbDrawLost(today) {
     + '</tbody>';
   $('rbLostSub').textContent = 'The last 12 months, from the inventory ledger and the payouts · the top 10 by value'
     + (RBD.costNote ? ` · ${RBD.costNote}: units only` : RBD.sample ? '' : ' · values at Profit & Margin\'s landed cost (≈)');
+  if (typeof pkTableKit === 'function') pkTableKit('rbLost', { page: 'reimb-lost' });   // Stage 6: the frame (a top 10: no picker)
 }
 
 /* ---------- "Connect Amazon's data": nothing read yet ---------- */
@@ -638,7 +751,7 @@ function rbDlgHtml(list, rec, dl) {
       + (it.paidUnits ? fig('Paid by Amazon', staInt(it.paidUnits)) : '')
       + fig('Missing', staInt(it.units)) + fig('Value', it.value == null ? '—' : (it.approx || it.rate ? '≈ ' : '') + rbM2(it.value)) + fig('Days left', staInt(it.daysLeft));
     table = '<table class="xl"><thead><tr><th>SKU</th><th>FNSKU · ASIN</th><th class="num">Shipped</th><th class="num">Received</th><th class="num">Paid by Amazon</th><th class="num">Missing</th><th class="num">Value</th></tr></thead><tbody>'
-      + skus.map(x => `<tr${!(x.missing > 0) ? ' class="is-off"' : ''}><td><div class="sta-dcn">${rbEsc(x.sku)}</div><small>${rbEsc(x.title)}</small></td><td>${rbEsc(x.fnsku)}<small>${rbEsc(x.asin)}</small></td>`
+      + skus.map(x => `<tr${!(x.missing > 0) ? ' class="is-off"' : ''}><td><div class="sta-dcn">${rbEsc(x.sku)}</div><small>${rbEsc(x.title)}</small></td><td>${rbEsc(x.fnsku)}<small>${rbAsinHtml(x.asin)}</small></td>`
         + `<td class="num">${staInt(x.shipped)}</td><td class="num" title="${rbEsc(rbRecvTip(x))}">${x.received == null ? '<span class="sta-dash">not known</span>' : staInt(x.received)}</td>`
         + `<td class="num">${x.paid ? staInt(x.paid) : '<span class="sta-dash">—</span>'}</td><td class="num"><b>${staInt(x.missing || 0)}</b></td>`
         + `<td class="num">${x.missing > 0 ? rbValHtml(x.val.v, x.val.approx, x.val.noCost ? x.missing : 0, x.val.basis === 'amazon') : x.paid ? '<small>paid by Amazon</small>' : '<span class="sta-dash">—</span>'}</td></tr>`).join('')
@@ -652,7 +765,7 @@ function rbDlgHtml(list, rec, dl) {
     // The list Amazon's form takes: FNSKU | units | date (lost), transaction ID | FNSKU | units | date (damaged).
     table = `<table class="xl"><thead><tr>${lost ? '' : '<th>Transaction ID</th>'}<th>FNSKU</th><th class="num">Units</th><th>Date</th><th>Product</th>${lost ? '<th>Transaction ID</th>' : '<th>Event</th>'}</tr></thead><tbody>`
       + list.map(i => `<tr>${lost ? '' : `<td><div class="sta-dcn">${rbEsc(i.txnId || '—')}</div></td>`}<td><div class="sta-dcn">${rbEsc(i.fnsku)}</div></td><td class="num"><b>${staInt(i.units)}</b></td>`
-        + `<td>${rbDate(i.event)}</td><td><small>${rbEsc(i.sku)} · ${rbEsc(i.title)}</small></td><td>${lost ? `<small>${rbEsc(i.txnId || '—')}</small>` : rbKindTag(i.kind)}</td></tr>`).join('')
+        + `<td>${rbDate(i.event)}</td><td><small>${rbEsc(i.sku)} · ${rbAsinHtml(i.asin)} · ${rbEsc(i.title)}</small></td><td>${lost ? `<small>${rbEsc(i.txnId || '—')}</small>` : rbKindTag(i.kind)}</td></tr>`).join('')
       + '</tbody></table>';
     listBtn = `<button type="button" class="sta-btn dim" data-rbcopylist="1" title="${lost ? 'FNSKU, units and date' : 'Transaction ID, FNSKU, units and date'}, one row each, tab-separated">Copy the list</button>`;
     if (list.some(i => i.unrec != null)) warn.push('<div class="rb-note">Units marked by Amazon as still unreconciled (its own "Unreconciled Quantity" in the ledger) are counted as Amazon says.</div>');
@@ -660,13 +773,13 @@ function rbDlgHtml(list, rec, dl) {
     const p = it.payout;
     figs = fig('Units', staInt(it.units)) + fig('Paid per unit', rbM2(it.per)) + fig('Our sourcing cost', rbM2(it.cost)) + fig('Gap', rbM2(it.value)) + fig('Paid', rbM2(Number(p.amount))) + fig('Days left', staInt(it.daysLeft));
     table = '<table class="xl"><thead><tr><th>Reimbursement ID</th><th>Date</th><th>Reason</th><th class="num">Units</th><th class="num">Paid / unit</th><th class="num">Our cost</th><th class="num">Gap</th></tr></thead><tbody>'
-      + `<tr><td><div class="sta-dcn">${rbEsc(p.reimbId)}</div><small>${rbEsc(p.sku)} · ${rbEsc(p.fnsku)}</small></td><td>${rbDate(rbDay(p.date))}</td><td>${rbEsc(p.reason)}</td>`
+      + `<tr><td><div class="sta-dcn">${rbEsc(p.reimbId)}</div><small>${rbEsc(p.sku)} · ${rbEsc(p.fnsku)} · ${rbAsinHtml(p.asin)}</small></td><td>${rbDate(rbDay(p.date))}</td><td>${rbEsc(p.reason)}</td>`
       + `<td class="num">${staInt(it.units)}</td><td class="num">${rbM2(it.per)}</td><td class="num">${rbM2(it.cost)}</td><td class="num"><b>${rbM2(it.value)}</b></td></tr></tbody></table>`
       + '<div class="rb-note">Our sourcing cost only (never the landed cost, never Amazon\'s own rate): it excludes shipping, handling and duties.</div>';
   } else {
     const p = it.payout, o = it.original;
     figs = fig('Units', staInt(it.units)) + fig('Taken back', rbM2(Number(p.amount))) + fig('Original payout', o ? rbM2(Number(o.amount)) : '—') + fig('Days left', staInt(it.daysLeft));
-    const tr = (x, what) => `<tr><td><div class="sta-dcn">${rbEsc(x.reimbId)}</div><small>${what}</small></td><td>${rbDate(rbDay(x.date))}</td><td>${rbEsc(x.reason)}</td><td class="num">${staInt(rbUnits(x))}</td><td class="num"><b>${rbM2(Number(x.amount))}</b></td></tr>`;
+    const tr = (x, what) => `<tr><td><div class="sta-dcn">${rbEsc(x.reimbId)}</div><small>${what} · ${rbEsc(x.sku)} · ${rbAsinHtml(x.asin)}</small></td><td>${rbDate(rbDay(x.date))}</td><td>${rbEsc(x.reason)}</td><td class="num">${staInt(rbUnits(x))}</td><td class="num"><b>${rbM2(Number(x.amount))}</b></td></tr>`;
     table = '<table class="xl"><thead><tr><th>Reimbursement ID</th><th>Date</th><th>Reason</th><th class="num">Units</th><th class="num">Amount</th></tr></thead><tbody>'
       + tr(p, 'the reversal') + (o ? tr(o, 'the original payout') : '') + '</tbody></table>'
       + `<div class="sta-checks"><div class="ck-ok"><i>✓</i><span>The ledger check: no unit of ${rbEsc(p.fnsku)} found between ${rbDate(it.checkFrom)} and ${rbDate(it.checkTo)} (${RB.FOUND_DAYS} days either side).</span></div></div>`;
@@ -796,7 +909,7 @@ function rbCasesOpen() {
   $('rbCasesSub').textContent = `${staInt(recs.length)} open · ≈ ${rbM0(recs.reduce((t, r) => t + (Number(r.estimate) || 0), 0))} estimated` + (recs.length >= RB.MAX_OPEN ? ` · Amazon advises under ${RB.MAX_OPEN} open` : '');
   $('rbCasesBody').innerHTML = recs.length ? '<div class="sta-dcp"><table class="xl"><thead><tr><th>Type</th><th>Item</th><th>Case ID</th><th>Opened</th><th>By</th><th class="num">Estimate</th></tr></thead><tbody>'
     + recs.map(r => { const it = items.get(r.id), e = first(r);
-      return `<tr><td>${rbTypePill(r.type)}</td><td><div class="sta-dcn">${rbEsc(r.itemKey)}</div><small>${rbEsc(it ? it.title : '')}</small></td><td><b>${rbEsc(r.caseId)}</b></td>`
+      return `<tr><td>${rbTypePill(r.type)}</td><td><div class="sta-dcn">${rbEsc(r.itemKey)}</div><small>${rbEsc(it ? it.title : '')}${it && rbAsinsOf(it).length ? ' · ' + rbAsinsOf(it).map(rbAsinHtml).join(', ') : ''}</small></td><td><b>${rbEsc(r.caseId)}</b></td>`
         + `<td>${e.t ? rbDate(rbDay(e.t)) : '—'}</td><td>${rbEsc(e.person || e.email || '—')}<small>${rbEsc(e.dev ? e.dev.name || e.dev.label || '' : '')}</small></td><td class="num">${rbM2(Number(r.estimate) || 0)}</td></tr>`; }).join('')
     + '</tbody></table></div>' : '<p class="rb-empty"><span class="rb-tick" aria-hidden="true">✓</span>No open cases.</p>';
   $('rbCasesDlg').classList.remove('hide');
@@ -808,7 +921,7 @@ function rbFixOpen() {
   $('rbFixBody').innerHTML = '<ol class="rb-steps rb-steps-big">' + RB.FIX_STEPS.map(s => `<li>${rbEsc(s)}</li>`).join('') + '</ol>'
     + '<div class="rb-note">Our sourcing cost is what we paid the supplier for one unit. It excludes shipping, handling and duties.</div>'
     + '<h4 class="rb-h4">The costs to enter</h4><div class="sta-dcp"><table class="xl"><thead><tr><th>SKU</th><th>ASIN</th><th class="num">Seller Cost - New</th><th class="num">Amazon paid per unit</th></tr></thead><tbody>'
-    + [...seen.values()].map(i => `<tr><td><div class="sta-dcn">${rbEsc(i.sku)}</div><small>${rbEsc(i.title)}</small></td><td>${rbEsc(i.asin)}</td><td class="num"><b>${rbM2(i.cost)}</b></td><td class="num">${rbM2(i.per)}</td></tr>`).join('')
+    + [...seen.values()].map(i => `<tr><td><div class="sta-dcn">${rbEsc(i.sku)}</div><small>${rbEsc(i.title)}</small></td><td>${rbAsinHtml(i.asin)}</td><td class="num"><b>${rbM2(i.cost)}</b></td><td class="num">${rbM2(i.per)}</td></tr>`).join('')
     + '</tbody></table></div>'
     + `<div class="rb-row2"><a class="sta-btn dim rb-link" href="${rbEsc(RB_LINKS.sourcing)}" target="_blank" rel="noopener">Open Seller Central ↗</a></div>`
     + '<p class="rb-muted">Sellora will fill this file for you when the Paid page is built.</p>';
@@ -848,6 +961,179 @@ function rbCsv() {
   a.download = `reimbursement-do-this-week-${RBS.brand}${RBD.sample ? '-SAMPLE' : ''}-${rbIso(rbToday())}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+/* ---------- Stage 6 (one page layout): the data line and pages of 500, shared by the three Reimbursement pages ---------- */
+// The data line (the page kit's): each Amazon report, the last day it covers and how it came — read by the backend (red past
+// 24 h from that read), uploaded (the shipment contents and the ledger red past RBSH_OLD days, as Shipments' bar; the payouts
+// not flagged) or not connected (grey). Demo data: one source. The brand picked.
+function rbDataLine(id, brand) {
+  const el = typeof $ === 'function' ? $(id) : null;
+  if (!el || typeof pkDataLine !== 'function') return;
+  if (!RBD) { el.innerHTML = ''; return; }
+  if (RBD.sample) {
+    el.innerHTML = pkDataLine([{ name: 'Demo data', txt: 'as of ' + rbDate(rbDay(RBD.asOf)), note: 'made-up shipments, ledger and payouts to try the pages: no real Amazon data' }]);
+    return;
+  }
+  const inB = x => !brand || brand === 'ALL' || x.brand === brand, H = RBD.have || {}, F = RBD.from || {};
+  const newest = l => l.filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || '';
+  const up = k => Object.values((typeof RBX !== 'undefined' && RBX.uploads) || {}).filter(u => u.report === k && inB(u)).map(u => u.uploadedAt).filter(Boolean).sort().pop() || '';
+  const days = typeof RBSH_OLD !== 'undefined' ? RBSH_OLD : 7;
+  const src = (name, k, list, flag) => {
+    if (!H[k]) return { name, none: true, txt: 'not connected', note: 'not read by the backend and not uploaded: "Upload Amazon reports"' };
+    const last = newest(list), to = last ? 'to ' + rbDate(rbDay(last)) : 'no rows';
+    if (/^backend/.test(F[k] || '')) {
+      const at = String(F[k]).slice(7).trim();
+      return { name, at, txt: `${to} · read ${pkWhen(at) || '—'}`, note: 'read by the backend' };
+    }
+    const at = up(k);
+    const txt = `${to} · uploaded${at ? ' ' + rbDate(rbDay(at)) : ''}`;
+    return flag ? { name, at: at || last, oldH: 24 * days, txt, note: `uploaded by hand: red when over ${days} days old` }
+      : { name, txt, note: 'uploaded by hand: its age is not flagged' };
+  };
+  el.innerHTML = pkDataLine([
+    src('Shipment contents', 'inbound', (RBD.inbound || []).filter(inB).map(s => s.lastRecvAt || s.closedAt || s.createdAt), true),
+    src('Inventory Ledger', 'ledger', (RBD.ledger || []).filter(inB).map(l => l.date), true),
+    src('Reimbursements report', 'payouts', (RBD.payouts || []).filter(inB).map(p => p.date), false),
+  ]);
+}
+// Pages of 500 (the page kit's) for a list past 500 rows when on (Show all, or "Show more" up to 500): st.pgs = { key, pg },
+// back to the first page when the key (the choices, the sort, the count) changes. Without the kit (a test) nothing is paged.
+const rbPgCap = () => (typeof pkPage === 'function' && typeof PK_PAGE_ROWS !== 'undefined' ? PK_PAGE_ROWS : Infinity);
+function rbPg(st, key, n, on) {
+  if (!on || !(n > rbPgCap())) { st.pgs = null; return { on: false }; }
+  if (!st.pgs || st.pgs.key !== key) st.pgs = { key, pg: 0 };
+  const P = pkPage(n, st.pgs.pg);
+  st.pgs.pg = P.page;
+  return P;
+}
+// A page button in a list's foot: that page, redrawn.
+function rbPgClick(e, st, redraw) {
+  const b = e.target && e.target.closest ? e.target.closest('[data-pkpg]') : null;
+  if (!b) return false;
+  if (!b.disabled && st.pgs) { st.pgs.pg = +b.dataset.pkpg; redraw(); }
+  return true;
+}
+
+/* ---------- Download Excel (3 Dec 2026): the page kit's workbook (pkExport), shared by the three Reimbursement pages ---------- */
+// Exports only read: every figure is the page's own (rbItems, rbOverview, rbChart, rbMostLost), money rounded to the cent.
+const rbXlC = v => (v == null || v === '' || !isFinite(v) ? null : Math.round(Number(v) * 100) / 100);
+const rbXlBrand = b => (b === 'SP' || b === 'CPC' ? RB_BRANDS[b] : 'All');
+// Where each part of the data came from and how new it is (the brand picked), for the Summary's "Data as of".
+function rbXlSources(brand) {
+  if (!RBD) return [];
+  const inB = x => !brand || brand === 'ALL' || x.brand === brand, H = RBD.have || {}, F = RBD.from || {};
+  const newest = l => l.filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || '';
+  const how = k => (RBD.sample ? 'demo data (made up)' : /^backend/.test(F[k] || '') ? 'read by the backend' : F[k] ? 'uploaded' : '');
+  const part = (name, k, days) => [name, !H[k] ? 'not connected' : [newest(days) ? 'rows up to ' + newest(days) : 'no rows', how(k)].filter(Boolean).join(' · ')];
+  return [part('Shipment contents', 'inbound', (RBD.inbound || []).filter(inB).map(s => s.lastRecvAt || s.closedAt || s.createdAt)),
+    part('Reimbursements report', 'payouts', (RBD.payouts || []).filter(inB).map(p => p.date)),
+    part('Inventory Ledger', 'ledger', (RBD.ledger || []).filter(inB).map(l => l.date)),
+    ['Case records', RBC.where === 'fs' ? 'the shared case list (reimbCases)' : RBC.where === 'sample' ? 'this browser (demo data)' : 'this browser only']];
+}
+// An item's product for the first four columns (pkProdCols): an inbound shipment's short SKUs, joined, as its row shows them.
+function rbXlProd(it) {
+  if (it.type !== 'inbound') return { asin: it.asin, parent: rbParentOf(it.asin, it.brand), sku: it.sku, title: it.title, brand: it.brand };
+  const sk = it.skus || [], asins = rbAsinsOf(it);
+  return { asin: asins.join(', '), parent: [...new Set(asins.map(a => rbParentOf(a, it.brand)).filter(Boolean))].join(', '), sku: sk.map(x => x.sku),
+    title: sk.length === 1 ? sk[0].title : `${sk.length} SKUs · ${(sk[0] || {}).title || ''}`, brand: it.brand };
+}
+// Every column of an item, the product first, then what to do: type '' every type's (Overview), else one type's (To Claim).
+function rbXlItemCols(type) {
+  const has = ts => !type || [].concat(ts).includes(type);
+  const of = (ts, f) => it => ([].concat(ts).includes(it.type) ? f(it) : null);
+  const yes = v => (v ? 'yes' : '');
+  const START = { delivered: 'delivered', closed: 'closed', checkin: 'first check-in' };
+  const basis = i => (i.value == null ? 'no cost' : i.approx ? 'landed (approx.)' : i.rate ? "Amazon's rate (approx.)" : ['inbound', 'lost', 'damaged'].includes(i.type) ? 'sourcing' : 'amount');
+  const cols = pkProdCols(rbXlProd).concat([
+    ['Type', 'text', i => RB.TYPES[i.type].t], ['Brand', 'text', i => RB_BRANDS[i.brand] || i.brand], ['Item', 'text', i => i.itemKey],
+    ['Status', 'text', i => RB.STATUS[i.status].t], ['Next step', 'text', rbNextStep],
+    ['Units still owed', 'int', i => i.units], ['Value $', 'money', i => rbXlC(i.value)], ['Value basis', 'text', basis], ['Units with no cost', 'int', i => i.noCostUnits || 0],
+    ['Days left', 'int', i => (i.status === 'wait' ? null : i.daysLeft)], ['Opens in (days)', 'int', i => (i.status === 'wait' ? i.opensIn : null)],
+    ['Deadline', 'date', i => rbIso(i.deadline)], ['Deadline rule', 'text', i => `${rbDeadlineOf(i.type).t} (not confirmed yet)`], ['Event date', 'date', i => rbIso(i.event)],
+    ['FNSKU', 'text', i => (i.type === 'inbound' ? (i.skus || []).map(x => x.fnsku).filter(Boolean).join(', ') : i.fnsku)],
+    ['Paid by Amazon (units)', 'int', i => (i.type === 'inbound' ? i.paidUnits : i.type === 'lost' || i.type === 'damaged' ? i.paid : null)],
+    ['Why no case', 'text', i => i.block], ['Case ID', 'text', i => (i.rec && i.rec.caseId) || ''],
+    ['Archived because', 'text', i => (i.status === 'archived' && i.rec ? [i.rec.reason, i.rec.note].filter(Boolean).join(': ') : '')]]);
+  if (has('inbound')) cols.push(['Shipment name', 'text', of('inbound', i => (i.shipment || {}).name)], ['Shipment status', 'text', of('inbound', i => (i.shipment || {}).status)],
+    ['Start from', 'text', of('inbound', i => START[i.startFrom] || '')], ['Shipped', 'int', of('inbound', i => i.shipped)], ['Received', 'int', of('inbound', i => i.received)],
+    ['Part paid', 'text', of('inbound', i => yes(i.partPaid))], ['SKUs in the shipment', 'int', of('inbound', i => (i.allSkus || []).length)],
+    ['SKUs received not known', 'int', of('inbound', i => (i.unknown || []).length)], ['Needs proof', 'text', of('inbound', i => yes(i.needsProof))],
+    ['Invoice', 'text', of('inbound', i => { const p = rbProofOf(i, i.rec); return p.invoiceNo || p.invoiceLink; })], ['Tracking', 'text', of('inbound', i => rbProofOf(i, i.rec).tracking.join(', '))]);
+  if (has(['lost', 'damaged'])) cols.push(['Event', 'text', of(['lost', 'damaged'], i => RB.KIND[i.kind].t)], ['Transaction ID', 'text', of(['lost', 'damaged'], i => i.txnId)],
+    ['Reason code', 'text', of(['lost', 'damaged'], i => i.code)], ['Units in the event', 'int', of(['lost', 'damaged'], i => i.eventUnits)],
+    ['Found again', 'int', of('lost', i => i.found)], ["Amazon's unreconciled", 'int', of(['lost', 'damaged'], i => i.unrec)]);
+  if (has(['underpaid', 'reversal'])) cols.push(['Payout date', 'date', of(['underpaid', 'reversal'], i => (i.payout || {}).date)],
+    ['Payout reason', 'text', of(['underpaid', 'reversal'], i => (i.payout || {}).reason)], ['Payout $', 'money', of(['underpaid', 'reversal'], i => rbXlC(Number((i.payout || {}).amount)))]);
+  if (has('underpaid')) cols.push(['Paid per unit $', 'money', of('underpaid', i => rbXlC(i.per))], ['Our sourcing cost $', 'money', of('underpaid', i => rbXlC(i.cost))]);
+  if (has('reversal')) cols.push(['Original reimbursement', 'text', of('reversal', i => (i.original || {}).reimbId || ((i.payout || {}).original || {}).reimbId)],
+    ['Original $', 'money', of('reversal', i => (i.original ? rbXlC(Number(i.original.amount)) : null))], ['Original date', 'date', of('reversal', i => (i.original || {}).date)],
+    ['Ledger checked from', 'date', of('reversal', i => rbIso(i.checkFrom))], ['Ledger checked to', 'date', of('reversal', i => rbIso(i.checkTo))]);
+  return cols;
+}
+// A payout's columns (the Recovered sheet): the product first.
+function rbXlPayCols() {
+  return pkProdCols(p => ({ asin: p.asin, parent: rbParentOf(p.asin, p.brand), sku: p.sku, title: p.title, brand: p.brand })).concat([
+    ['Date', 'date', p => p.date], ['Brand', 'text', p => RB_BRANDS[p.brand] || p.brand], ['Reimbursement ID', 'text', p => p.reimbId],
+    ['Paid how', 'text', p => (p.caseId ? 'Through our cases' : 'Paid by Amazon itself')], ['Case ID', 'text', p => p.caseId], ['Reason', 'text', p => p.reason],
+    ['Reason group', 'text', p => rbReasonGroup(p.reason)], ['FNSKU', 'text', p => p.fnsku], ['Order ID', 'text', p => p.orderId],
+    ['Cash units', 'int', p => Number(p.cashUnits) || 0], ['Inventory units', 'int', p => Number(p.invUnits) || 0], ['Amount $', 'money', p => rbXlC(Number(p.amount))]]);
+}
+/**
+ * Overview's workbook (its "Download Excel"): "Do this week" — the action list exactly as filtered and sorted (every row, not
+ * only the first 10), every column and the next step; then one sheet per card: the six boxes (the rows behind each, adding up
+ * to the box), Payouts by month, Most-lost products. The Summary: the period, the sources, the list's choices, the boxes.
+ */
+function rbXlSpec() {
+  if (!RBD) return null;
+  const today = rbToday(), b = RBS.brand, items = rbItems(RBD, RBC.recs, today), P = rbPeriod(RBS.period, today, RBS.from, RBS.to);
+  const o = rbOverview(items, RBD, RBC.recs, P, today, b), rows = rbWeekRows(items), cols = rbXlItemCols('');
+  const inB = x => b === 'ALL' || x.brand === b, byKey = new Map(items.map(i => [i.key, i]));
+  const owed = rbWeekList(items, { brand: b, focus: 'owed' }), exp = rbWeekList(items, { brand: b, focus: 'exp' }), under = rbWeekList(items, { brand: b, focus: 'under' });
+  const lost = rbWeekList(items, { brand: b, expired: true }).filter(i => i.status === 'expired' && rbIn(i.deadline, P.from, P.to));
+  const pays = ((RBD.payouts) || []).filter(p => inB(p) && Number(p.amount) > 0 && rbIn(rbDay(p.date), P.from, P.to))
+    .sort((a, z) => (rbDay(z.date) - rbDay(a.date)) || (String(a.reimbId) < String(z.reimbId) ? -1 : 1));
+  // Open cases: as the Open cases box lists them (the newest first), with the day each was opened and by whom.
+  const first = r => (r.trail || []).find(e => e && (e.act === 'case-created' || e.act === 'filed')) || (r.trail || [])[0] || {};
+  const recs = o.open.recs.slice().sort((a, z) => (((z.trail || [])[0] || {}).t || 0) - (((a.trail || [])[0] || {}).t || 0));
+  const caseCols = pkProdCols(r => (byKey.get(r.id) ? rbXlProd(byKey.get(r.id)) : {})).concat([
+    ['Type', 'text', r => (RB.TYPES[r.type] || {}).t || r.type], ['Brand', 'text', r => RB_BRANDS[r.brand] || r.brand], ['Item', 'text', r => r.itemKey], ['Case ID', 'text', r => r.caseId],
+    ['Opened', 'date', r => (first(r).t ? rbIso(rbDay(first(r).t)) : null)], ['By', 'text', r => first(r).person || first(r).email || ''],
+    ['Days open', 'int', r => (first(r).t ? Math.round((today - rbDay(first(r).t)) / RB_DAY) : null)], ['Estimate $', 'money', r => rbXlC(Number(r.estimate) || 0)],
+    ['Next step', 'text', () => 'Wait for Amazon\'s answer; follow up when none comes within a week']]);
+  const months = rbChart(RBD, today, b, 12).months;
+  const monthCols = [['Month', 'date', m => rbIso(m.from)], ['Through our cases $', 'money', m => rbXlC(m.cases)], ['Paid by Amazon itself $', 'money', m => rbXlC(m.auto)],
+    ['Paid in all $', 'money', m => rbXlC(m.cases + m.auto)], ['Reversals $', 'money', m => rbXlC(m.rev)], ['Units paid for', 'int', m => m.units]]
+    .concat(RB.REASONS.map(([r]) => [`${r} $`, 'money', m => rbXlC(m.reason[r])]));
+  const ml = rbMostLost(RBD, today, b, 10);
+  const mlCols = pkProdCols(r => ({ asin: r.asin, parent: rbParentOf(r.asin, r.brand), sku: r.sku, title: r.title, brand: r.brand })).concat([
+    ['Brand', 'text', r => RB_BRANDS[r.brand] || r.brand], ['FNSKU', 'text', r => r.fnsku], ['Units lost', 'int', r => r.lostNet], ['Lost in the ledger', 'int', r => r.lost],
+    ['Found again', 'int', r => r.found], ['Units damaged', 'int', r => r.damaged], ['Units lost and damaged', 'int', r => r.units], ['Value $', 'money', r => rbXlC(r.value)],
+    ['Value basis', 'text', r => (r.noCost ? 'no cost' : r.approx ? 'landed (approx.)' : r.rate ? "Amazon's rate (approx.)" : 'sourcing')], ['Paid back $', 'money', r => rbXlC(r.paid)],
+    ['% paid back', 'pct', r => r.pct], ['Next step', 'text', () => 'Many losses on one product often mean packaging or prep: worth a look']]);
+  const sum = (l, f) => l.reduce((t, x) => t + (Number(f(x)) || 0), 0);
+  const per = P.key === 'custom' ? 'custom dates' : P.key === '365' ? 'the last 12 months' : `the last ${P.days} days`;
+  const FOCUS = { owed: 'Owed now', exp: `Expiring in ${RB.EXPIRING} days`, under: 'Underpaid' };
+  return {
+    page: 'Reimbursement · Overview', brand: rbXlBrand(b), from: rbIso(P.from), to: rbIso(P.to), demo: !!RBD.sample,
+    winNote: `${per}: Recovered and Lost to deadlines; Owed now, Expiring, Underpaid and Open cases as of ${rbDate(today)}`,
+    sources: rbXlSources(b),
+    filters: [['Do this week · type', RBS.type ? RB.TYPES[RBS.type].t : ''], ['Do this week · box', RBS.focus ? FOCUS[RBS.focus] : ''],
+      ['Do this week · expired', RBS.expired ? 'shown' : ''], ['Do this week · archived', RBS.arch ? 'shown' : ''], ['Do this week · parent ASIN', RBS.par]],
+    totals: [['Owed now $', rbXlC(o.owed.v), 'money'], ['Owed now · items', o.owed.n, 'int'], ['Owed now · units', o.owed.units, 'int'],
+      [`Expiring in ${RB.EXPIRING} days $`, rbXlC(o.expiring.v), 'money'], [`Expiring in ${RB.EXPIRING} days · items`, o.expiring.n, 'int'],
+      ['Recovered $', rbXlC(o.recovered.all), 'money'], ['Recovered · through our cases $', rbXlC(o.recovered.viaCase), 'money'],
+      ['Recovered · paid by Amazon itself $', rbXlC(o.recovered.auto), 'money'], ['Recovered · the period before $', rbXlC(o.recovered.prev.all), 'money'],
+      ['Underpaid $', o.underpaid.sourcing ? rbXlC(o.underpaid.v) : null, 'money'], ['Underpaid · payouts', o.underpaid.sourcing ? o.underpaid.n : null, 'int'],
+      ['Open cases', o.open.n, 'int'], ['Open cases · estimated $', rbXlC(o.open.v), 'money'],
+      ['Lost to deadlines $', rbXlC(o.lost.v), 'money'], ['Lost to deadlines · items', o.lost.n, 'int'],
+      ['Do this week · rows', rows.length, 'int'], ['Do this week · units still owed', sum(rows, i => i.units), 'int'], ['Do this week · value $', rbXlC(sum(rows, i => i.value)), 'money']],
+    note: '"Do this week" is the action list under its choices, every row (the screen shows 10 until Show all). The box sheets are the brand\'s rows behind each box and add up to it.'
+      + (o.underpaid.sourcing ? '' : ' Underpaid needs our sourcing costs: no $ until they are entered.') + (RBD.costNote ? ` ${RBD.costNote}: those values are units only.` : ''),
+    sheets: [pkSheet('Do this week', cols, rows), pkSheet('Owed now', cols, owed), pkSheet(`Expiring in ${RB.EXPIRING} days`, cols, exp), pkSheet('Recovered', rbXlPayCols(), pays),
+      pkSheet('Underpaid', cols, under), pkSheet('Open cases', caseCols, recs), pkSheet('Lost to deadlines', cols, lost),
+      pkSheet('Payouts by month', monthCols, months), pkSheet('Most-lost products', mlCols, ml)],
+  };
 }
 
 /* ---------- wiring ---------- */
@@ -898,9 +1184,13 @@ $('rbChips').addEventListener('click', e => {
   RBS.all = false;
   rbRedraw();
 });
+// The Parent ASIN filter (drawn with the chips): the action list only — the boxes stay the brand's.
+$('rbChips').addEventListener('change', e => { const s = e.target.closest('[data-rbpar]'); if (!s) return; RBS.par = s.value; RBS.all = false; rbRedraw(); });
 $('rbArch').addEventListener('change', () => { RBS.arch = $('rbArch').checked; rbRedraw(); });
-$('rbFoot').addEventListener('click', e => { if (e.target.closest('[data-rball]')) { RBS.all = !RBS.all; rbRedraw(); } });
-$('rbWeekGo').addEventListener('click', e => { if (e.target.closest('[data-rbgo]') && typeof rbqGo === 'function') rbqGo({ brand: RBS.brand, focus: '' }); });
+// "Download Excel" (index.html: data-pkxl="reimb", beside Export): the page kit runs rbXlSpec when it is clicked.
+if (typeof pkExportReg === 'function') pkExportReg('reimb', rbXlSpec);
+$('rbFoot').addEventListener('click', e => { if (rbPgClick(e, RBS, rbRedraw)) return; if (e.target.closest('[data-rball]')) { RBS.all = !RBS.all; rbRedraw(); } });
+$('rbWeekGo').addEventListener('click', e => { if (e.target.closest('[data-rbgo]') && typeof rbqGo === 'function') rbqGo({ brand: RBS.brand, focus: '', type: RBS.type, par: RBS.par }); });
 $('rbTable').addEventListener('click', e => {
   const o = e.target.closest('[data-rbopen]'), a = e.target.closest('[data-rbarch]'), r = e.target.closest('[data-rbrestore]');
   if (o) { const why = rbOpen(o.dataset.rbopen); if (why) { RB_NOTE = `<span class="sta-bad">${rbEsc(why)}</span>`; renderReimb(); } }

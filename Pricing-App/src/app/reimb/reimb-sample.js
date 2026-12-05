@@ -38,6 +38,10 @@ const RB_SAMPLE_PRODUCTS = [
   ['P12', 'CPC', 'B0SAMPLE12', 'CP-PC-1818-PSL', 'X0SAMPLE12', 'Paisley Pillow Cover 18x18', 2.40, 3.10],
   ['P13', 'SP', 'B0SAMPLE13', 'RH-NP-4PK-SAG', 'X0SAMPLE13', 'Cloth Napkins Set of 4 – Sage', null, null],   // no cost: Amazon's rate
 ];
+// The made-up families (3 Dec 2026): ASIN → parent ASIN, for the pages' Parent ASIN filter and the exports' Parent ASIN column
+// (rbParentOf reads the data's own `parents` first). The round tablecloth and the CPC tablecloth and napkins stand alone.
+const RB_SAMPLE_PARENTS = { B0SAMPLE01: 'B0SAMPLEPA', B0SAMPLE02: 'B0SAMPLEPA', B0SAMPLE03: 'B0SAMPLEPB', B0SAMPLE04: 'B0SAMPLEPB',
+  B0SAMPLE05: 'B0SAMPLEPC', B0SAMPLE13: 'B0SAMPLEPC', B0SAMPLE06: 'B0SAMPLEPD', B0SAMPLE08: 'B0SAMPLEPD', B0SAMPLE11: 'B0SAMPLEPE', B0SAMPLE12: 'B0SAMPLEPF' };
 // Inbound shipments: [n, brand, status, days since delivery, [[product, shipped, received], …], extra]. extra: ledgerRecv
 // (the cache has no received: the ledger's Receipts give them), checkin (no delivery or close date: its Receipts are this
 // many days ago).
@@ -148,5 +152,5 @@ function rbSampleData() {
       note: '', reason: '', trail: [step(1, 'proof-saved')] },
   ];
   return { sample: true, source: 'sample', asOf: RB_SAMPLE_TODAY + 'T00:40:00Z', inbound, payouts, ledger, costs, sampleCases,
-    have: { inbound: true, payouts: true, ledger: true } };
+    parents: Object.assign({}, RB_SAMPLE_PARENTS), have: { inbound: true, payouts: true, ledger: true } };
 }

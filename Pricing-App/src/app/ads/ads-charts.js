@@ -316,6 +316,14 @@ const ADSX = (() => {
     // Fewer periods than the span asked for means the store starts inside the first one: it may hold only a few of its
     // days, so it is never the period a change is measured against.
     const firstPartial = !rg.from && keys.length < rg.n ? keys[0] : null;
+    // Window and scope under each value (Stage 4): the calendar days of the periods in view (cut to the custom dates and to
+    // today) and the brand(s): "last 26 weeks · calendar 1 Jun–29 Nov · both brands".
+    const scopeTxt = (() => {
+      if (!keys.length || typeof adsKit !== 'function') return '';
+      const a0 = periodStart(keys[0]), z0 = periodEnd(keys[keys.length - 1]), today = sdToday();
+      const a = rg.from && rg.from > a0 ? rg.from : a0, z = [z0, rg.to || z0, today].sort()[0];
+      return [adsKit(() => pkWinTxt('calendar', a, z)), adsKit(() => pkBrandsTxt(brandsInView()))].filter(Boolean).join(' · ');
+    })();
     const boxes = BOXES.map(b => {
       if (b.k === 'sessions') return sessBox(b, a, finished, firstPartial, span);
       const r = rowOf(b.k);
@@ -328,9 +336,9 @@ const ADSX = (() => {
       const was = cmp ? r.get(agg[pts[pts.length - 2]]) : null;
       const pill = cmp ? pillOf(now, was, r.pct, b.up, pts[pts.length - 1], pts[pts.length - 2]) : '';
       // --- the line under the value ---
-      const note = !r.ad || adAll ? tSpanName(keys.length)
+      const note = (!r.ad || adAll ? tSpanName(keys.length)
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
-        : 'no ad figures in this span';
+        : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
@@ -666,6 +674,9 @@ const ADSX = (() => {
     });
   }
   const GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Qtr']];
+  // Stage 5: one Day / Week / Month / Quarter control on the Overview, the page's; the charts follow it. A chart's own period
+  // and stretch (ctlHtml) stay in the code, off the screen (T_CH_OWN false).
+  const T_CH_OWN = false;
   // Run fn with the page's period swapped for g, so every helper that reads T_GRAN (period keys, labels, "finished") reads
   // g instead. Synchronous, and always put back.
   function withGran(g, fn) {
@@ -709,7 +720,7 @@ const ADSX = (() => {
   }
   // A chart card's head: title and its own line under it, its controls; then anything extra, then the legend.
   const chartHead = (id, title, legend, extra) => `<div class="adx-ch-head"><div class="adx-ch-tt"><h3 class="ui-card-title">${title}</h3>`
-    + `<div class="ui-note adx-ch-sub" data-sub="${id}"></div></div>${ctlHtml(id)}</div>${extra || ''}${legend ? `<div class="adx-legend">${legend}</div>` : ''}`;
+    + `<div class="ui-note adx-ch-sub" data-sub="${id}"></div></div>${T_CH_OWN ? ctlHtml(id) : ''}</div>${extra || ''}${legend ? `<div class="adx-legend">${legend}</div>` : ''}`;
   const legendKey = (c, t, sq) => `<span><i${sq ? ' class="adx-sq"' : ''} style="--c:var(--adx-${c})"></i>${t}</span>`;
   // A legend key that switches its line on and off in chart id.
   const legendBtn = (id, c, t) => {
@@ -1147,7 +1158,7 @@ const ADSX = (() => {
     const stTxt = st => (st.has('E') ? 'Running' : st.size && [...st].every(x => x === 'A') ? 'Archived' : st.size && ![...st].every(x => x === '?') ? 'Paused' : '—');
     const rows = r.prods.slice(0, 60).map(p => {
       const s = p.sku ? stockOf(r.brand, p.sku, p.a) : null, t = s ? tintOf(s) : '';
-      const cells = [esc(p.sku || '—'), esc(p.a || '—'), stTxt(p.st), dollars(p.sp), dollars(p.s), Math.round(p.o).toLocaleString('en-US'),
+      const cells = [esc(p.sku || '—'), p.a && typeof pkAsinLink === 'function' ? pkAsinLink(p.a) : esc(p.a || '—'), stTxt(p.st), dollars(p.sp), dollars(p.s), Math.round(p.o).toLocaleString('en-US'),
         p.s > 0 ? (p.sp / p.s * 100).toFixed(1) + '%' : '—', s ? s.st.toLocaleString('en-US') : '—', s && s.st <= 0 ? '0' : s && s.days != null ? String(Math.max(1, Math.floor(s.days))) : '—'];
       return `<tr${t ? ` class="${t}"` : ''}>` + cells.map((v, j) => `<td${num.has(j) ? ' class="num"' : ''}>${v}</td>`).join('') + '</tr>';
     }).join('');
@@ -1395,5 +1406,14 @@ const ADSX = (() => {
       ver: CAMP.ver, key: CAMP.rowsKey, band: BAND, ad: { from: TREND.adFrom || '', to: TREND.adTo || '' } };
   }
 
-  return { draw, state, lines, paceFresh, trendSum, focus, campRedraw };
+  // EXCEL (3 Dec 2026, the page kit): Campaign performance as the Overview's download reads it — every campaign of the filter on
+  // screen (narrowed by Recommendation when it is), biggest spend first; the screen lists the first 8 until "Show all".
+  function xlCamp() {
+    const ok = CAMP.st === 'ready' && can('st');
+    const rows = ok ? campRows() : [], pool = CAMP.only ? rows.filter(r => CAMP.only.keys.has(r.brand + '|' + r.cid)) : rows;
+    return { st: ok ? 'ready' : CAMP.st, rows: pool, all: rows.length, shown: CAMP.only || CAMP.all ? pool.length : Math.min(pool.length, CAMP_ROWS),
+      only: CAMP.only ? CAMP.only.t : '', at: CAMP.at, verdict, stock: campStock };
+  }
+
+  return { draw, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp };
 })();

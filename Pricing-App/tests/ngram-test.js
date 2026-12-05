@@ -433,7 +433,8 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     ok('the columns of the brief', /N-gram.*Classification.*Search terms.*Clicks.*Ad spend.*Ad sales.*Orders.*ACoS.*CVR.*Campaigns.*Converting terms.*Next step/.test(strip(t.slice(0, t.indexOf('</thead>')))));
     ok('Negate and Harvest buttons, Lower bids instead on the brand term', /Negate in 2 campaigns/.test(t) && /Harvest best term/.test(t) && /Lower bids instead/.test(t));
     ok('the four boxes', ['Waste patterns', 'Winner patterns', 'Mixed', 'Needs data'].every(x => $('ngBoxes').innerHTML.includes(x)));
-    ok('the chips: All, Waste, Winner, Mixed, Needs data, and the Protected only toggle, with counts', /data-a=""[^>]*>All<span>/.test($('ngActBar').innerHTML) && /data-prot="1"[^>]*>Protected only<span>\d+<\/span>/.test($('ngActBar').innerHTML));
+    ok('the bar (Stage 5: a class is picked with the boxes only): the two kinds of Waste and the Protected only toggle, with counts; no class chips', /data-wk="waste-ns"[^>]*>no sales<span>\d+<\/span>/.test($('ngActBar').innerHTML)
+      && /data-prot="1"[^>]*>Protected only<span>\d+<\/span>/.test($('ngActBar').innerHTML) && !/data-a=/.test($('ngActBar').innerHTML));
     ok('the footer says how patterns are counted', /a term counts once for every pattern it holds/.test($('ngFoot').innerHTML));
     ok('the status line', /Data: settled 14 Oct – 12 Nov/.test(strip($('ngMsg').innerHTML)) && /aria-controls="ngMsgP"/.test($('ngMsg').innerHTML));
     C.NGS.size = 2;
@@ -598,17 +599,17 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const wasteNext = [0, 1, 2, 3].flatMap(sz => view(sz)).filter(g => C.ngCls(g, 10) === 'waste').map(g => C.ngNext(g, 10).short);
     ok(`no Waste row anywhere says "Watch" (${wasteNext.length} Waste rows)`, wasteNext.length > 0 && !wasteNext.some(x => /Watch/.test(x)), wasteNext.join(' | '));
     ok('the day\'s limit: the reason and the button', (() => { const v = view(1).find(g => g.gram === 'vinyl'); const was = C.STA.DAY_MAX; C.STA.DAY_MAX = 0; const n = C.ngNext(Object.assign(Object.create(v), { _plan: undefined }), 10); C.STA.DAY_MAX = was; return n.act === 'st' && /Day's limit/.test(n.short); })());
-    // Chips add up to All; Protected is a toggle, not a class.
+    // The boxes (Stage 5: the one place a class is picked) add up to every pattern; Protected is a toggle, not a class.
     const bar = $('ngActBar').innerHTML;
-    const nums = [...bar.matchAll(/data-a="(\w*)"[^>]*>[^<]*<span>([\d,]+)<\/span>/g)].map(m => [m[1], Number(m[2].replace(/,/g, ''))]);
-    const all = nums.find(n => n[0] === '')[1], parts = nums.filter(n => n[0]).reduce((s, n) => s + n[1], 0);
-    ok(`the classification chips add up to All (${parts} = ${all}), with no Protected chip among them`, all === parts && nums.length === 5 && !nums.some(n => n[0] === 'prot'), JSON.stringify(nums));
+    const boxN = () => [...$('ngBoxes').innerHTML.matchAll(/data-box="(\w+)"[\s\S]*?<div class="sta-big"><b>([\d,]+)<\/b>/g)].map(m => [m[1], Number(m[2].replace(/,/g, ''))]);
+    const nums = boxN(), all = C.getNGLAST().length, parts = nums.reduce((s, n) => s + n[1], 0);
+    ok(`the classification boxes add up to every pattern (${parts} = ${all}), with no Protected box among them`, all === parts && nums.length === 4 && !nums.some(n => n[0] === 'prot'), JSON.stringify(nums));
     const nProt = view(1).filter(g => g.protect).length;
-    ok(`"Protected only" is a toggle at the end, set apart, with its count (${nProt})`, new RegExp(`class="ng-flag"><button[^>]*data-prot="1"[^>]*aria-pressed="false"[^>]*>Protected only<span>${nProt}</span>`).test(bar) && bar.indexOf('data-prot') > bar.lastIndexOf('data-a='));
+    ok(`"Protected only" is a toggle at the end, set apart, with its count (${nProt})`, new RegExp(`class="ng-flag"><button[^>]*data-prot="1"[^>]*aria-pressed="false"[^>]*>Protected only<span>${nProt}</span>`).test(bar) && bar.indexOf('data-prot') > bar.lastIndexOf('data-wk='));
     $('ngActBar').listeners.click.forEach(f => f({ target: { closest: s => (s === '[data-prot]' ? {} : null) } }));
     const bar2 = $('ngActBar').innerHTML;
-    const nums2 = [...bar2.matchAll(/data-a="(\w*)"[^>]*>[^<]*<span>([\d,]+)<\/span>/g)].map(m => Number(m[2].replace(/,/g, '')));
-    ok('…on: only protected rows, and the chips still add up', C.NGS.prot && nums2[0] === nProt && nums2.slice(1).reduce((s, n) => s + n, 0) === nProt && /aria-pressed="true"[^>]*>Protected only/.test(bar2));
+    const nums2 = boxN().map(n => n[1]);
+    ok('…on: only protected rows, and the boxes still add up', C.NGS.prot && C.getNGLAST().length === nProt && nums2.reduce((s, n) => s + n, 0) === nProt && /aria-pressed="true"[^>]*>Protected only/.test(bar2));
     ok('the Classification list has no Protected option any more', !['prot'].some(k => C.NG_CLS && C.NG_CLS.some(c => c[0] === k)));
     C.NGS.prot = false;
   }
@@ -853,8 +854,8 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const t = $('ngTable').innerHTML, rowOf = gram => { const i = t.indexOf('"' + gram + '"'); return t.slice(i, t.indexOf('</tr>', i)); };
     ok('the badge says which: "Waste · no sales", "Waste · over break-even"', />Waste · no sales</.test(rowOf('plastic')) && />Waste · over break-even</.test(rowOf('vinyl')));
     const bar = $('ngActBar').innerHTML;
-    const wasteN = Number(/data-a="waste"[^>]*>Waste<span>(\d+)/.exec(bar)[1]), ns = Number(/data-wk="waste-ns"[^>]*>no sales<span>(\d+)/.exec(bar)[1]), be = Number(/data-wk="waste-be"[^>]*>over break-even<span>(\d+)/.exec(bar)[1]);
-    ok(`the chips: Waste ${wasteN} = no sales ${ns} + over break-even ${be}; the box says both`, wasteN === ns + be && ns > 0 && be > 0 && new RegExp(`${ns} no sales, ${be} over break-even`).test($('ngBoxes').innerHTML));
+    const wasteN = Number(/data-box="waste"[\s\S]*?<div class="sta-big"><b>(\d+)/.exec($('ngBoxes').innerHTML)[1]), ns = Number(/data-wk="waste-ns"[^>]*>no sales<span>(\d+)/.exec(bar)[1]), be = Number(/data-wk="waste-be"[^>]*>over break-even<span>(\d+)/.exec(bar)[1]);
+    ok(`the Waste box ${wasteN} = the chips no sales ${ns} + over break-even ${be}; the box says both`, wasteN === ns + be && ns > 0 && be > 0 && new RegExp(`${ns} no sales, ${be} over break-even`).test($('ngBoxes').innerHTML));
     $('ngActBar').listeners.click.forEach(f => f({ target: { closest: s => (s === '[data-wk]' ? { dataset: { wk: 'waste-be' } } : null) } }));
     ok('the "over break-even" chip: only those rows', C.NGS.cls === 'waste-be' && C.getNGLAST().length === be && C.getNGLAST().every(x => x.wk === 'be') && /class="sta-chip ng-wk on" data-wk="waste-be"/.test($('ngActBar').innerHTML));
     $('ngClass').value = 'waste-ns';

@@ -3134,7 +3134,7 @@
     background:linear-gradient(90deg,var(--k),color-mix(in srgb,var(--k) 45%,transparent))}
   #panePpcn .px-pcard:hover,#panePpcn .px-bcard:hover{transform:translateY(-3px);background:linear-gradient(160deg,color-mix(in srgb,var(--k) 14%,var(--card)) 0%,var(--card) 70%);
     border-color:color-mix(in srgb,var(--k) 45%,var(--line));box-shadow:0 2px 4px rgba(15,23,42,.06),0 14px 28px -10px color-mix(in srgb,var(--k) 45%,transparent)}
-  #panePpcn .px-pcard[aria-pressed="true"],#panePpcn .px-bcard[aria-pressed="true"]{border-color:var(--k);
+  #panePpcn .px-pcard[aria-pressed="true"],#panePpcn .px-bcard[aria-pressed="true"],#panePpcn .px-bcard[aria-current="true"]{border-color:var(--k);
     background:linear-gradient(160deg,color-mix(in srgb,var(--k) 16%,var(--card)) 0%,color-mix(in srgb,var(--k) 5%,var(--card)) 100%);
     box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 20%,transparent),0 10px 24px -12px color-mix(in srgb,var(--k) 50%,transparent)}
   #panePpcn .px-pc-h b{font-size:14.5px;color:color-mix(in srgb,var(--k) 70%,var(--ink))}
@@ -3148,7 +3148,9 @@
   .px-bc-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   .px-bc-h b{font-size:14.5px;color:color-mix(in srgb,var(--k) 70%,var(--ink))}
   .px-bc-h small{font-size:11px;color:var(--muted);font-weight:600}
-  #panePpcn .px-bcard[aria-pressed="true"] .px-bc-h small{color:color-mix(in srgb,var(--k) 75%,var(--ink))}
+  #panePpcn .px-bcard[aria-pressed="true"] .px-bc-h small,#panePpcn .px-bcard[aria-current="true"] .px-bc-h small{color:color-mix(in srgb,var(--k) 75%,var(--ink))}
+  #panePpcn .px-bcard.px-bc-ro{cursor:default}
+  #panePpcn .px-bcard.px-bc-ro:hover{transform:none}
   .px-bc-body{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 28px;align-items:center}
   .px-bc-side{display:grid;gap:8px}
   .px-bc-nums{display:flex;gap:22px;align-items:baseline}
@@ -6422,6 +6424,31 @@
   .sta-scope table.xl tr.sta-clash td{background:color-mix(in srgb,var(--bad) 6%,var(--card))}
   .sta-clashtxt{color:var(--bad-ink)!important;font-weight:600;white-space:normal}
   .sta-mf button.sta-armed{background:var(--bad);color:#fff;box-shadow:none}
+  /* 4 Dec 2026: the review list's views (one per page, each with its open items) and search; each row's page tag, now → after
+     with the bid or % to edit while it waits, a clash's link to the other row (and that row marked), what a bulk file cannot
+     carry; the bulk preview's "Can't go in the file". */
+  .sta-rlbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 22px 0}
+  .sta-rlbar.hide{display:none}
+  .sta-rlviews{display:flex;flex-wrap:wrap;gap:6px}
+  button.sta-rlview{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:5px 11px;border:0;border-radius:var(--r-pill);background:var(--card);color:var(--ink);
+    box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+  button.sta-rlview:hover{background:var(--hover)}
+  button.sta-rlview.on{background:var(--brand-bg);color:var(--brand-ink);box-shadow:inset 0 0 0 1.5px var(--brand)}
+  .sta-rlvn{min-width:18px;padding:0 6px;border-radius:var(--r-pill);background:var(--soft);font-size:11px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  button.sta-rlview.on .sta-rlvn{background:var(--card)}
+  input.sta-rlq{margin-left:auto;width:260px;max-width:100%}
+  .sta-rlpg{display:inline-block;padding:0 6px;border-radius:var(--r-pill);background:var(--soft);color:var(--muted);font-size:10.5px;font-weight:700}
+  .sta-rlnow{color:var(--muted)}
+  .sta-rled{display:inline-flex;align-items:center;gap:2px;font-weight:700}
+  input.sta-rledit{width:80px;padding:3px 6px;font:inherit;font-weight:700;text-align:right}
+  .sta-rledited{color:var(--brand-ink);white-space:normal}
+  .sta-rlcant{color:var(--rev-ink);white-space:normal}
+  .sta-clashtxt a.sta-rlgo{color:inherit;text-decoration:underline}
+  button.sta-rldet{display:block;margin-top:5px;font-size:12px}
+  .sta-scope table.xl tr.sta-rlhit td{background:color-mix(in srgb,var(--brand) 12%,var(--card))}
+  .sta-scope table.xl tr.sta-batch.sta-cant td{background:var(--rev-bg);color:var(--rev-ink)}
+  .sta-scope table.xl tr.sta-batch.sta-cant b{color:inherit}
+  .modal.sta-wide .sta-term .pk-prod{min-width:200px}
   .sta-mf button svg.sta-lock{width:12px;height:12px;margin-right:6px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   /* "Newer data has arrived" (brand-analytics.js baNewerBar): a screen opened from this browser's copy */
   .ba-newer{position:fixed;right:20px;bottom:20px;z-index:60;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 8px 28px rgba(0,0,0,.18),inset 0 0 0 1px var(--line);font-size:13px}
@@ -6455,13 +6482,16 @@
   .modal.sta-wide table.xl td.sta-ev{min-width:220px;max-width:300px}
   .modal.sta-wide .sta-term{white-space:normal;min-width:130px}
   .modal.sta-wide .sta-rlcp{max-width:230px;min-width:160px}
-  .modal.sta-wide .sta-rlwhat{max-width:230px}
+  .modal.sta-wide .sta-rlwhat{min-width:190px;max-width:300px}
   .modal.sta-wide table.xl th:first-child,.modal.sta-wide table.xl td:first-child{padding-left:22px}
   .modal.sta-wide table.xl th:last-child,.modal.sta-wide table.xl td:last-child{padding-right:24px}
   /* Search Term Analysis, 17 Nov: the filters row, the summary strip, the fixed view bar, the frozen term column, grouped
      rows, sortable headings, pages, hold reasons, brand chips, the lists dialog, the legend, the bulk-file preview. */
   .sta-more-f{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
   .sta-more-f select{flex:0 0 190px}
+  /* Stage 5: a number or a from–to pair in a filter row (min impressions, ACoS). */
+  .sta-scope .sta-rng{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .sta-scope .sta-rng input{flex:0 0 84px;width:84px;height:var(--ctl);padding-top:0;padding-bottom:0}
   .sta-sum{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1px;margin:12px 0 0;border-radius:var(--r-row);overflow:hidden;
     background:var(--line);border:1px solid var(--line)}
   .sta-sum>div{background:var(--card);padding:9px 12px}
@@ -7047,6 +7077,14 @@
   #paneInvguard .ig-c-over{color:var(--brand-ink)}
   #paneInvguard table.xl tr.ig-tr{cursor:pointer}
   #paneInvguard table.xl tr.ig-tr:hover td{background:var(--hover)}
+  #paneInvguard button.ig-tdet{display:inline-block;margin-top:3px;font-size:12px}
+  #paneInvguard button.rb-st.ig-stbtn{border:0;box-shadow:none;min-height:0;font-family:inherit;cursor:pointer}
+  #paneInvguard button.rb-st.ig-stbtn:hover{box-shadow:inset 0 0 0 1px currentColor}
+  /* stale stock: when it was read, and the refresh right there (the data line, a card's banner, the drawer) */
+  .ig-rsrow{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  .ig-rsrow .ig-rsmsg{font-size:12px;font-weight:600}
+  .ig-rsrow .ig-rsmsg.ig-rsoff{flex-basis:100%;font-weight:500;color:var(--muted);line-height:1.4}
+  .ads-asof-f.ig-rs{display:flex}
   #paneInvguard .rb-st{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--chip);color:var(--chip-ink)}
   #paneInvguard .ig-st-oos,#paneInvguard .ig-st-low{background:var(--bad-bg);color:var(--bad-ink)}
   #paneInvguard .ig-st-fc{background:var(--rev-bg);color:var(--rev-ink)}
@@ -7086,6 +7124,11 @@
   #paneInvguard .ig-filters{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   #paneInvguard .ig-frow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}
   #paneInvguard .ig-frow>.sta-lab{align-self:center;margin:0}
+  #paneInvguard .ig-cover{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  #paneInvguard .ig-bsec{margin-top:18px}
+  #paneInvguard .ig-bh{margin:0 0 10px;font-size:15px;font-weight:700;padding-bottom:6px;border-bottom:2px solid var(--line)}
+  #paneInvguard .ig-crange{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  #paneInvguard .ig-crange input{width:64px;height:var(--ctl)}
   #paneInvguard .ig-show{flex-wrap:wrap}
   #paneInvguard label.ig-tog{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);margin:0;font-size:12.5px;font-weight:600;color:var(--ink);text-transform:none;letter-spacing:0;cursor:pointer}
   #paneInvguard .ig-frow select{height:var(--ctl)}
@@ -7097,9 +7140,11 @@
   #paneInvguard .ig-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 16px 0;padding:9px 12px;border-radius:var(--r-row);background:var(--act-bg);color:var(--act-ink);
     font-size:12.5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--act) 40%,var(--card))}
   #paneInvguard .ig-banner b{color:inherit}
-  #paneInvguard .ig-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+  /* 4 Dec 2026: one column, full width like Search Term Analysis's cards; the item's action bar under it (it had a column of
+     its own, and the bar's lock line widened it until the product was a sliver). */
+  #paneInvguard .ig-item{display:grid;grid-template-columns:minmax(0,1fr);cursor:pointer;gap:8px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
   #paneInvguard .ig-body>.ig-item:first-child{border-top:0}
-  #paneInvguard .ig-item:not(:has(.ig-ipic)){grid-template-columns:minmax(0,1fr) auto}
+  #paneInvguard .ig-item:not(:has(.ig-ipic)){grid-template-columns:minmax(0,1fr)}
   #paneInvguard .ig-ipic .px-pic{width:44px;height:44px}
   #paneInvguard .ig-ititle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink)}
   #paneInvguard .ig-ititle b{font-weight:600}
@@ -7116,9 +7161,10 @@
   #paneInvguard details.ig-dd>summary{display:inline-block;cursor:pointer;font-size:12px;font-weight:600;color:var(--brand-ink);list-style:none}
   #paneInvguard details.ig-dd>summary::-webkit-details-marker{display:none}
   #paneInvguard details.ig-dd[open]>summary .sta-dash{display:none}
-  #paneInvguard .ig-iact{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:150px}
+  #paneInvguard .ig-iact{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+  #paneInvguard .ig-iact:empty{display:none}
   #paneInvguard button.ig-do{padding:7px 14px;font-size:12.5px;font-weight:650;border-radius:var(--r-sm)}
-  #paneInvguard .ig-dowhat{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.3}
+  #paneInvguard .ig-dowhat{font-size:11.5px;color:var(--muted);text-align:left;line-height:1.3}
   #paneInvguard .ig-iact button.sm{padding:5px 10px;font-size:12px}
   #paneInvguard .ig-more{padding:8px 0 4px;text-align:center}
   #paneInvguard details.ig-idle{margin:4px 0 8px;padding-top:8px;border-top:1px dashed var(--line)}
@@ -7170,6 +7216,9 @@
   /* The ⓘ sits right after its label, off the coloured glow, in the label's own grey (readable in both themes). */
   .rb-scope .rb-i{margin-left:1px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:help}
   .rb-scope .rb-box:hover .rb-i{color:var(--ink)}
+  /* the Period label saying which tiles it sets; a tile's tip at the top of its "Why these differ" */
+  .rb-scope .rb-plab{text-transform:none;letter-spacing:0;font-weight:500}
+  .rb-whytip{margin:0 0 6px;color:var(--muted)}
   /* Underpaid without sourcing costs: what it needs, never a $; the grey hint under it. */
   .rb-scope .rb-box .sta-big b .rb-na{font-size:15px;font-weight:650;letter-spacing:0;color:var(--act-ink)}
   .rb-scope .rb-hint{display:block;margin-top:4px;color:var(--faint)}
@@ -7188,6 +7237,14 @@
   .rb-scope .rb-sk2{width:40%;height:24px}
   .rb-scope .rb-sk3{width:78%;height:11px}
   .rb-scope .rb-later{margin:8px 2px 0;font-size:12px;color:var(--faint)}
+  /* Stage 5: To Claim's More filters row, and the coming types' demo preview. */
+  #paneRbclaim .rbq-more{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}
+  #paneRbclaim .rbq-more select{height:var(--ctl);flex:0 0 auto;width:190px}
+  #paneRbclaim .rbq-range{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  #paneRbclaim .rbq-range input,#paneRbclaim .rbq-more input[type=number]{width:72px;height:var(--ctl)}
+  #paneRbclaim label.rbq-nocost{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);margin:0;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer}
+  #paneRbclaim .rbq-soonprev{margin-top:10px;border-style:dashed}
+  #paneRbclaim .rbq-soonprev .sta-thead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
   @media (max-width:1500px){.rb-scope .rb-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:760px){.rb-scope .rb-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
   /* The cards. */
@@ -7375,6 +7432,9 @@
   .rb-scope .rbsh-findbtn.on{background:var(--card);color:var(--brand-ink);box-shadow:inset 0 0 0 1.5px var(--brand)}
   .rb-scope .rbsh-asof{margin-top:10px}
   .rb-scope .rbsh-asof:empty{display:none}
+  /* Stage 6: Shipments' "Data as of" bar is the page's data line, above the bar card; a report not connected: a grey dot. */
+  #paneReimbShip>.rbsh-asof{margin:0 0 12px}
+  .ads-asof-i.is-none .pk-dot{background:var(--faint)}
   .rb-scope #rbshFind.hide{display:none}
   .rb-scope .rbsh-findbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:12px;padding:10px 14px;
     border-radius:var(--r-row);background:var(--brand-bg);color:var(--brand-ink);font-size:13px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,var(--card))}
@@ -7891,3 +7951,257 @@
     .nc-kpi .val{font-size:20px}
   }
   @media (prefers-reduced-motion:reduce){ .nc-rules summary::before{transition:none} }
+  /* ================= THE PAGE KIT (core/page-kit.js, 3 Dec 2026) =================
+   * One look for every Advertising and Reimbursement page: the product (picture, title, ASIN linked + copy, SKU + copy),
+   * the details drawer on the right, "Where it runs", the action bar (Apply · Send to review · Add to bulk file), the
+   * Apply confirm, the message line, the Excel button, the colours (loss red · watch amber · good green · info blue ·
+   * no data grey hatched), the "coming" state and empty / loading / error. Tokens only: light and dark follow the theme. */
+  .pk-t{display:inline-block;padding:1px 7px;border-radius:var(--r-pill);font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap}
+  .pk-loss{background:var(--bad-bg);color:var(--bad-ink)}
+  .pk-watch{background:var(--rev-bg);color:var(--rev-ink)}
+  .pk-good{background:var(--accent-bg);color:var(--accent-ink)}
+  .pk-info{background:var(--brand-bg);color:var(--brand-ink)}
+  .pk-na{color:var(--faint);font-weight:500;background:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in srgb,var(--faint) 22%,transparent) 3px 4px)}
+  .pk-coming{opacity:.62;cursor:not-allowed;background:var(--chip);color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-ctl);padding:4px 10px;font-size:12.5px}
+  .pk-coming:hover{background:var(--chip);color:var(--muted)}
+  .pk-soon{display:inline-block;margin-left:4px;padding:0 6px;border-radius:var(--r-pill);background:var(--card);color:var(--faint);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .pk-state{padding:22px 16px;text-align:center;font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-card);background:var(--soft)}
+  .pk-state b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
+  .pk-state .pk-fix{margin-top:8px}
+  .pk-error{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));background:var(--bad-bg);color:var(--bad-ink)}
+  .pk-error b{display:inline;color:var(--bad-ink)}
+  .pk-spin{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:pkSpin .8s linear infinite}
+  @keyframes pkSpin{to{transform:rotate(360deg)}}
+
+  /* the product */
+  .pk-prod{display:flex;gap:10px;align-items:center;min-width:0}
+  .pk-pic{flex:0 0 40px;width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--chip);display:inline-flex;align-items:center;justify-content:center}
+  .pk-pic img{width:100%;height:100%;object-fit:contain;background:#fff}
+  .pk-nopic{color:var(--faint);font-weight:700;font-size:15px}
+  .pk-sm .pk-pic{flex-basis:30px;width:30px;height:30px}
+  .pk-pmid{min-width:0;flex:1}
+  .pk-ptitle{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46ch}
+  .pk-pids{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center}
+  .pk-asin{color:var(--brand-ink);font-variant-numeric:tabular-nums;text-decoration:none;border-bottom:1px dotted currentColor}
+  .pk-asin:hover{color:var(--brand)}
+  .pk-sku{font-variant-numeric:tabular-nums;color:var(--ink)}
+  button.pk-copy{background:none;border:0;padding:0 3px;min-height:0;height:auto;font-size:12px;line-height:1;color:var(--faint);cursor:pointer;box-shadow:none}
+  button.pk-copy:hover{color:var(--brand)}
+  button.pk-copy.pk-copied{color:var(--accent-ink)}
+  button.pk-copy:focus-visible{outline:2px solid var(--ring);outline-offset:1px;border-radius:4px}
+
+  /* the details drawer: on the right, over a dimmed page */
+  .pk-drawer{position:fixed;inset:0;z-index:45;display:flex;justify-content:flex-end}
+  .pk-drawer.hide{display:none}
+  .pk-dr-scrim{position:absolute;inset:0;background:rgba(10,14,22,.38)}
+  .pk-dr-panel{position:relative;width:min(980px,96vw);height:100%;background:var(--card);color:var(--ink);box-shadow:var(--sh-3);display:flex;flex-direction:column;animation:pkIn .18s ease-out}
+  @keyframes pkIn{from{transform:translateX(24px);opacity:.4}}
+  .pk-dr-head{display:flex;align-items:flex-start;gap:10px;padding:16px 20px 12px;border-bottom:1px solid var(--line)}
+  .pk-dr-tt{flex:1;min-width:0}
+  .pk-dr-tt h3{margin:0;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+  .pk-dr-sub{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .pk-dr-esc{font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:1px 5px;margin-top:6px;font-family:inherit}
+  button.pk-dr-x{flex:0 0 auto;width:34px;height:34px;min-height:0;padding:0;border-radius:var(--r-ctl);background:var(--chip);color:var(--ink);font-size:15px;border:0}
+  button.pk-dr-x:hover{background:var(--hover)}
+  .pk-drmsg{margin:0;padding:0 20px;font-size:12.5px;color:var(--brand-ink)}
+  .pk-drmsg:empty{display:none}
+  .pk-drmsg:not(:empty){padding:8px 20px;background:var(--brand-bg)}
+  .pk-dr-body{flex:1;overflow:auto;padding:14px 20px 28px}
+  .pk-dr-lead{margin-bottom:12px}
+  /* a product's title in the drawer: whole, wrapped (the lists elsewhere keep one line) */
+  .pk-dr-lead .pk-ptitle,.pk-sec-product .pk-ptitle{white-space:normal;overflow:visible;max-width:none;overflow-wrap:anywhere;line-height:1.35}
+  /* Numbers: what the window's blocks are (two sources on different days, a suggestion's own sums) */
+  .pk-nnote{margin:8px 0 2px;padding:7px 10px;border-radius:var(--r-sm);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;line-height:1.45;color:var(--ink)}
+  .pk-nnote b{color:var(--act-ink)}
+  .pk-sec{margin-top:16px}
+  .pk-sec h4{margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .pk-sec-why .pk-secb{font-size:13.5px;line-height:1.55}
+  .pk-sec-act .pk-secb{padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--soft)}
+  .pk-figrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+  .pk-figrow > div{padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
+  .pk-figrow small{display:block;font-size:11px;color:var(--muted)}
+  .pk-figrow b{font-size:15px;font-variant-numeric:tabular-nums}
+  .pk-hist{list-style:none;margin:0;padding:0}
+  .pk-hist li{padding:6px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .pk-hist li small{display:block;color:var(--muted)}
+
+  /* where it runs */
+  .pk-wwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-ctl)}
+  table.pk-where{min-width:1180px;font-size:12px;border-collapse:collapse;width:100%}
+  table.pk-where th{position:sticky;top:0;background:var(--soft);font-size:11px;white-space:nowrap}
+  table.pk-where td,table.pk-where th{padding:5px 7px;vertical-align:top}
+  table.pk-where tr.pk-wr td{border-top:1px solid var(--line)}
+  table.pk-where tr.pk-wr7 td{color:var(--muted)}
+  table.pk-where .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pk-cn{font-weight:600;max-width:26ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pk-sub,.pk-states small,.pk-ract small{color:var(--muted)}
+  .pk-states{white-space:nowrap;line-height:1.9}
+  .pk-ract{min-width:190px}
+  .pk-ract select{width:100%;font-size:12px}
+  .pk-nowafter,.pk-rnote{display:block;margin-top:3px;line-height:1.35}
+  .pk-rnote{color:var(--rev-ink)}
+  .pk-ck{width:26px}
+
+  /* the action bar */
+  .pk-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  .pk-btns{display:inline-flex;flex-wrap:wrap;gap:6px}
+  .pk-what{color:var(--ink);font-weight:500}
+  .pk-locked{flex-basis:100%;color:var(--rev-ink);font-size:12px}
+  .pk-acts-sm .pk-locked{font-size:11.5px}
+  button.pk-apply[disabled]{opacity:.65}
+
+  /* the Apply confirm and the message line */
+  .pk-conf .modalbox{width:min(860px,96vw);max-height:90vh;overflow:auto}
+  .pk-confbody{max-height:52vh;overflow:auto;margin:10px 0}
+  .pk-conflist{width:100%;font-size:12.5px}
+  .pk-dim{color:var(--faint)}
+  .pk-note{font-size:12.5px;color:var(--muted)}
+  .pk-conf-btns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  .pk-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(720px,92vw);display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:var(--r-ctl);background:var(--ink);color:var(--card);box-shadow:var(--sh-3);font-size:13px}
+  .pk-toast.hide{display:none}
+  /* a money tile's window and scope (pkScope), and the "Why these differ" i (pkWhyI) with its answer */
+  .pk-scope{font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0}
+  .pk-why{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:6px;border-radius:50%;border:1.3px solid currentColor;color:var(--brand-ink);font:italic 700 10px/1 Georgia,serif;text-transform:none;cursor:pointer;vertical-align:1px}
+  .pk-why:hover,.pk-why:focus-visible{background:var(--brand-ink);color:var(--card);outline:none}
+  .pk-whypop{position:fixed;z-index:70;top:80px;left:max(12px,calc(50% - 210px));width:min(420px,94vw);padding:10px 12px 12px;border-radius:var(--r-ctl);background:var(--card);color:var(--ink);box-shadow:var(--sh-3),0 0 0 1px var(--line);font-size:12.5px;line-height:1.5;text-align:left}
+  .pk-whypop.hide{display:none}
+  .pk-whyhd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}
+  .pk-whyx{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
+  .pk-whyx:hover{color:var(--ink)}
+  .pk-whyl{margin:4px 0 0;padding-left:18px}
+  .pk-whyl li{margin:4px 0}
+  .pk-whyv{font-variant-numeric:tabular-nums;font-weight:600}
+  .pk-whyf{margin:8px 0 0;color:var(--muted)}
+  /* a window chip's own days under its name (pkChipDates; the seg holding them: pk-dchips) */
+  .seg.pk-dchips .segbtn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
+  .pk-chipd{display:block;font-size:9.5px;font-weight:600;color:var(--muted);letter-spacing:.01em;white-space:nowrap}
+  .segbtn.on .pk-chipd{color:inherit;opacity:.85}
+  /* Stage 5: a range not on this page (pkRangeOff) — its days under the name, like every other chip's. */
+  .segbtn.pk-roff small{display:block;font-size:9.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap}
+  /* ---------- ONE PAGE LAYOUT (Stage 6): the kit's header, data line, sticky controls, tiles, cards, table frame, footer ---------- */
+  .pk-head{margin:0 0 12px}
+  .pk-hdr{display:flex;align-items:flex-end;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+  .pk-hdr-t{min-width:0}
+  .pk-title{margin:0;font-size:20px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+  .pk-q{margin:3px 0 0;font-size:13.5px;color:var(--muted)}
+  .pk-how{flex:none}
+  .pk-dline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 12px;padding:8px 14px;font-size:12.5px;color:var(--muted);
+    background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card)}
+  .pk-dline.has-old{border-color:color-mix(in srgb,var(--bad) 40%,var(--card-line))}
+  .pk-dl-h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin-right:2px}
+  .pk-dsrc{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .pk-dsrc b{color:var(--ink);font-weight:600}
+  .pk-dsep{color:var(--faint)}
+  .pk-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+  .pk-dsrc.is-old .pk-dot,.ads-asof-i.is-late .pk-dot{background:var(--bad)}
+  .pk-dsrc.is-old b{color:var(--bad-ink)}
+  .pk-dsrc.is-none .pk-dot{background:var(--faint)}
+  .pk-dl-old{font-weight:600;color:var(--bad-ink)}
+  .pk-dl-more{margin-left:auto}
+  .pk-dl-more>summary{cursor:pointer;font-weight:600;color:var(--brand-ink,var(--ink));list-style:none}
+  .pk-dl-more>summary::-webkit-details-marker{display:none}
+  .pk-dl-more[open]{flex:1 1 100%;margin-left:0}
+  .pk-dl-body{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+  .pk-dl-body ul{margin:0;padding-left:18px}
+  .ads-asof-i .pk-dot{margin-right:6px;vertical-align:1px}
+  .pk-controls{position:sticky;top:var(--pk-top,0px);z-index:20}
+  .pk-controls:not(.card){background:var(--bg);padding-block:6px}
+  .pk-tiles{display:grid;grid-template-columns:repeat(var(--pk-tn,4),minmax(0,1fr));gap:12px;margin:0 0 14px}
+  .pk-tiles-5{--pk-tn:5}
+  .pk-tiles-6{--pk-tn:6}
+  .pk-tiles-3{--pk-tn:3}
+  @media (max-width:1100px){.pk-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (max-width:700px){.pk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .pk-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;margin:0;padding:14px 16px;text-align:left;font:inherit;color:var(--ink);
+    background:var(--card);border:1px solid var(--card-line);border-left:4px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-1);cursor:pointer}
+  .pk-tile:hover{box-shadow:var(--sh-2)}
+  .pk-tile.on{outline:2px solid var(--brand);outline-offset:-2px}
+  .pk-tile.pk-loss{border-left-color:var(--bad)}
+  .pk-tile.pk-watch{border-left-color:var(--act)}
+  .pk-tile.pk-good{border-left-color:var(--accent)}
+  .pk-tile.pk-info{border-left-color:var(--brand)}
+  .pk-tile-l{font-size:12.5px;font-weight:600;color:var(--muted)}
+  .pk-tile-v{font-size:22px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+  .pk-tile-s{font-size:12px;color:var(--muted)}
+  .pk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+  .pk-card{display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--sh-1)}
+  .pk-card-h{display:flex;flex-direction:column;gap:2px}
+  .pk-card-h small{font-size:12px;color:var(--muted)}
+  .pk-card-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+  table.pk-tbl thead th{position:sticky;top:0;z-index:5}
+  table.pk-tbl tr>:first-child{position:sticky;left:0;z-index:2;background:var(--card)}
+  table.pk-tbl thead tr>:first-child{z-index:6;background:var(--soft)}
+  table.pk-tbl.pk-tbl-act tr>:last-child{position:sticky;right:0;z-index:2;background:var(--card);box-shadow:inset 1px 0 0 var(--line)}
+  table.pk-tbl.pk-tbl-act thead tr>:last-child{z-index:6;background:var(--soft)}
+  table.pk-tbl tr>[colspan]:first-child{position:static}
+  /* a row's wide last cell (a shipment's SKUs under it, "nothing here") is not the action column: it does not stick */
+  table.pk-tbl tbody tr>[colspan]:last-child{position:static;box-shadow:none}
+  /* The kit marks each cell by the columns it covers (pkColsMark): a column taken off in the picker, an action column pinned
+     on the left just after the first one (its left set to the first column's width). */
+  table.pk-tbl :is(td,th).pk-colx{display:none}
+  table.pk-tbl :is(td,th).pk-pin{position:sticky;z-index:2;background:var(--card);box-shadow:inset -1px 0 0 var(--line)}
+  table.pk-tbl thead :is(td,th).pk-pin{z-index:6;background:var(--soft)}
+  /* The Ads pages' own sticky first heading (z-index 3) sat under the other headings (5) once scrolled sideways. */
+  .sta-scope table.xl.pk-tbl thead th.sta-stick{z-index:6}
+  table.pk-tbl tr.sel>.pk-pin{background:color-mix(in srgb,var(--brand) 5%,var(--card))}
+  .pk-colhost{margin-left:auto}
+  .pk-colhost:empty{display:none}
+  .pk-tblbar{display:flex;justify-content:flex-end;margin-top:12px}
+  .pk-tblbar:has(.pk-colhost:empty){display:none}
+  .pk-colpick{position:relative;display:inline-block}
+  .pk-colpick>summary{display:inline-flex;align-items:center;gap:6px;height:var(--ctl);padding:0 14px;border:1px solid var(--card-line);border-radius:var(--r-ctl);
+    font-weight:600;font-size:13px;cursor:pointer;list-style:none;background:var(--card)}
+  .pk-colpick>summary::-webkit-details-marker{display:none}
+  .pk-colmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;gap:6px;min-width:220px;max-height:360px;overflow:auto;
+    padding:10px 12px;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-row);box-shadow:var(--sh-2)}
+  .pk-colmenu label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:500;color:var(--ink);text-transform:none;letter-spacing:0;cursor:pointer}
+  .pk-colmenu input{width:auto}
+  .pk-showing{font-size:12.5px;color:var(--muted)}
+  .pk-pager{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px}
+  .pk-pgtxt{margin-right:auto;font-size:12.5px;color:var(--muted)}
+  .pk-pgb{height:32px;padding:0 10px}
+  .pk-pgb.on{background:var(--brand-bg,var(--hover));border-color:var(--brand);color:var(--brand-ink,var(--ink))}
+  .pk-pgdots{color:var(--faint)}
+  .pk-foot{margin:22px 0 6px}
+  .pk-foot-in{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 18px;padding:12px 16px;
+    border:1px dashed var(--line);border-radius:var(--r-card);font-size:12.5px;color:var(--muted)}
+  .pk-foot-soon b{display:block;margin-bottom:4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+  .pk-foot-soon ul{margin:0;padding-left:18px}
+  /* Product Performance undoes every button (all:unset): the kit's How Sellora decides there wears the page's own button. */
+  #panePpcn .pk-how{font-size:13px;font-weight:600;padding:8px 14px;border-radius:var(--r-ctl);background:var(--card);color:var(--ink);border:1px solid var(--line);white-space:nowrap;display:inline-flex;align-items:center}
+  #panePpcn .pk-how:hover{background:var(--hover)}
+  /* inside a tile that is a button, the scope wraps with its label */
+  .adx-l .pk-scope{font-size:11px}
+  .adx-l>span:has(>.pk-scope){white-space:normal;line-height:1.3}
+  .sta-sum small .pk-scope{display:block;font-size:10px;font-weight:500;margin-top:1px}
+  .sd-card .lbl .pk-scope{font-size:11px}
+  /* the small terms beside Money at stake (the "Data as of" bar, the Overview); Placement's ad spend against Search Term Analysis's */
+  .ads-asof-small{color:var(--muted)}
+  .adt-sk-vw small.adt-sk-small{font-weight:500}
+  .adt-sk-l .pk-scope{font-weight:500}
+  .plx-spdiff b{color:var(--act-ink)}
+  .pk-toast.pk-bad{background:var(--bad);color:#fff}
+  .pk-toast .sta-linkbtn{color:inherit;text-decoration:underline}
+  .pk-h5{margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--ink)}
+  .pk-h5 small{font-weight:400;color:var(--muted)}
+  .pk-own{list-style:none;margin:0 0 8px;padding:0}
+  .pk-own li{padding:6px 0;border-bottom:1px dashed var(--line)}
+  .pk-own li:last-child{border-bottom:0}
+  .pk-own label{cursor:pointer}
+  .pk-own input[type="checkbox"],.pk-ck input[type="checkbox"]{width:16px;height:16px;padding:0;margin:0 6px 0 0;vertical-align:middle;accent-color:var(--brand)}
+  .pk-rowsnote{margin:0 0 8px;font-size:12px}
+  .pk-fixed{display:block;font-size:12px}
+  table.pk-adv{width:100%;font-size:12.5px}
+  table.pk-adv td{vertical-align:middle}
+  .pk-warn{margin-bottom:8px}
+  /* a row that opens its details: the "Details" link, and the row itself */
+  .pk-dlink{display:inline-block;margin-top:4px;font-size:12px}
+  #stTable tbody tr:has([data-stdr]),#ngTable tbody tr:has([data-ngdr]),#plxTable tbody tr:has([data-plxdr]),table.dp-prop tbody tr:has([data-dpdr]){cursor:pointer}
+  #stTable tbody tr:has([data-stdr]):hover>td,#ngTable tbody tr:has([data-ngdr]):hover>td,#plxTable tbody tr:has([data-plxdr]):hover>td,table.dp-prop tbody tr:has([data-dpdr]):hover>td{background:var(--hover,rgba(127,127,127,.06))}
+  @media (max-width:760px){
+    .pk-dr-panel{width:100vw}
+    .pk-dr-head,.pk-dr-body{padding-left:14px;padding-right:14px}
+    .pk-ptitle{max-width:none}
+    .pk-dr-esc{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){ .pk-dr-panel,.pk-spin{animation:none} }

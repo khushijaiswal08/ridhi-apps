@@ -50,6 +50,8 @@ const DP = {
 const DP_VALS = [['', 'Normal'], ['P', 'Paused'], [-20, '−20%'], [-10, '−10%'], [10, '+10%'], [20, '+20%']];
 const DP_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DP_DAYS_API = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+// Stage 5: the page's filters in the address and its saved views (pkFilters, wired in dpWire).
+let DP_F = null;
 const DP_METRICS = [['sp', 'Spend'], ['s', 'Sales'], ['o', 'Orders'], ['acos', 'ACoS'], ['cvr', 'CVR'], ['c', 'Clicks']];
 const DP_IDB = { name: 'selloraDaypart', stores: ['hourly', 'sched'] };
 // The page's state. hourly / sched: brand → the upload / the saved schedule; where: 'fs' shared, 'local' this browser, 'mem'
@@ -265,7 +267,8 @@ function dpWhereNote() {
 
 /* ---------- 3. the figures ---------- */
 // The uploaded rows of a brand: its last day, and the days of a period ending there.
-const dpRowsOf = b => (DPX.hourly[b] || {}).rows || [];
+// (Both brands, Stage 5: the two uploads' rows together — the hourly part only; a schedule is a brand's own.)
+const dpRowsOf = b => (b === 'ALL' ? ['SP', 'CPC'].flatMap(x => (DPX.hourly[x] || {}).rows || []) : (DPX.hourly[b] || {}).rows || []);
 const dpLast = b => dpRowsOf(b).reduce((m, x) => (x.d > m ? x.d : m), '');
 function dpSpan(b, days) {
   const to = dpLast(b);
@@ -541,6 +544,9 @@ async function ensureDaypart() {
     try { await dpLoad(); } catch (e) { DPX.err = String(e.message || e); }
   }
   if (!dpHas(DPX.brand)) { const other = ['SP', 'CPC'].find(dpHas); if (other) DPX.brand = other; }
+  if (DP_F) DP_F.read();
+  // the date range picked last on an Ads page, when it is one of this page's periods (7 / 14 / 30 days)
+  adsKit(() => pkRangeAdopt(String(DPX.period), k => DP.PERIODS.includes(Number(k)), k => { DPX.period = Number(k); }));
   renderDaypart();
 }
 
@@ -548,27 +554,49 @@ function renderDaypart() {
   if (!$('paneDaypart') || $('paneDaypart').classList.contains('hide')) return;
   const b = DPX.brand;
   $('dpBrand').value = b;
-  $('dpPeriod').innerHTML = DP.PERIODS.map(n => `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" aria-pressed="${DPX.period === n}">${n} days</button>`).join('');
-  $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${dpMode(b) === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${dpMode(b) === k}"${k === 'auto' ? ' disabled title="Needs Sellora\'s hourly job on the new server."' : ''}>${t}${k === 'auto' ? ' 🔒' : ''}</button>`).join('');
-  $('dpModeNote').textContent = dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
-  adsAsOfPaint('dpAsOf', [b], b);
-  const last = dpLast(b), up = DPX.hourly[b];
-  $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> <span>${staBrandName(b)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`
+  if (typeof staRlBadge === 'function') staRlBadge();   // "Review list (N)": this page's open items
+  // Each period chip says its own calendar days, ending on the last uploaded day (Stage 4).
+  $('dpPeriod').classList.add('pk-dchips');
+  // Stage 5: the Ads pages' seven ranges; this page's are the upload's last 7, 14 and 30 days, the others there but off.
+  const offWhy = 'not on this page: it reads the last 7, 14 or 30 days of the hourly upload, ending on its last day';
+  const off = k => adsKit(() => pkRangeOff(k, offWhy)) || '';
+  $('dpPeriod').innerHTML = off('y') + DP.PERIODS.map(n => { const sp = dpSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" data-pkr="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('')
+    + off('60') + off('lw') + off('13w');
+  if (DP_F) DP_F.write();
+  // Stage 5: with Demo data on (one brand), Auto opens as a preview — what the hourly job will do; nothing runs or is stored.
+  const autoPrev = !!(DPX.demo && DPX.autoPrev && b !== 'ALL'), autoTry = !!(DPX.demo && b !== 'ALL');
+  const modeNow = autoPrev ? 'auto' : dpMode(b);
+  $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${modeNow === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${modeNow === k}"${k === 'auto' ? (autoTry ? ' title="Demo data: see what Auto will do. Needs Sellora\'s hourly job on the new server."' : ' disabled title="Needs Sellora\'s hourly job on the new server."') : b === 'ALL' ? ' disabled title="A schedule is one brand\'s: pick Ridhi or Cotton Print Club"' : ''}>${t}${k === 'auto' ? (autoTry ? ' · preview' : ' 🔒') : ''}</button>`).join('');
+  $('dpModeNote').textContent = autoPrev ? 'Auto · demo preview: each hour Sellora\'s job would apply that hour\'s bid change from the schedule below by itself and write it to PPC History. In the demo nothing runs; on real data Auto stays locked.'
+    : dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
+  adsAsOfPaint('dpAsOf', b === 'ALL' ? ['SP', 'CPC'] : [b], b);
+  const upTxt = x => { const last = dpLast(x), up = DPX.hourly[x]; return `<span>${staBrandName(x)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`; };
+  $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> ${(b === 'ALL' ? ['SP', 'CPC'] : [b]).map(upTxt).join(' · ')}`
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
   $('dpDemoBtn').textContent = DPX.demo ? 'Back to real data' : 'Demo data';
   $('dpDemoBtn').setAttribute('aria-pressed', String(!!DPX.demo));
-  $('dpUpBtn').disabled = !!DPX.demo;
+  $('dpUpBtn').disabled = !!DPX.demo || b === 'ALL';
   $('dpDemoNote').classList.toggle('hide', !DPX.demo);
   $('dpDemoNote').innerHTML = DPX.demo ? '<b>Demo data</b> — made-up hours, schedule and daily sales, to see the page. Kept on this page only: nothing is saved, uploaded, sent to the review list or to Amazon.'
     + (DPX.demoMsg ? ` <span class="sta-bad">${dpEsc(DPX.demoMsg)}</span>` : '') + ' <button type="button" class="sta-linkbtn" data-dpdemo="0">Back to real data</button>' : '';
   dscPaint();
-  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
+  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b === 'ALL' ? 'SP' : b); return; }
+  if (b === 'ALL') {
+    // Both brands: the hours of both uploads together (the boxes, the heatmap, an hour's figures). ACoS has no one target to
+    // colour by, and a schedule, its proposals and Amazon's rules are each brand's own.
+    const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, null), P = { list: [] };
+    DPX.prop = null;
+    $('dpMain').innerHTML = dpBoxesHtml(A, null, P) + dpHeatHtml(A, null, P, sp) + dpStripHtml(A, null, sp)
+      + '<div class="card sta-msg dp-both" role="note"><b>Both brands</b>: the hours of both uploads together. Each brand has its own target, schedule and proposals: pick Ridhi or Cotton Print Club to colour ACoS by its target, edit its schedule or send changes.</div>';
+    return;
+  }
   const sched = dpSched(b), only = dpTicked(b, { cids: dpCidsNow(b) });
   const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, only), L = dpLines(b, only);
   const P = dpPropose(b, dpTicked(b, sched), sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: dpLines(b, dpTicked(b, sched)) });
   DPX.prop = P;
   $('dpMain').innerHTML = dpBoxesHtml(A, L, P) + dpHeatHtml(A, L, P, sp) + dpStripHtml(A, L, sp)
     + dpEditorHtml(b) + dpPropHtml(b, P) + dpAmazonHtml(b);
+  if (typeof pkTableKit === 'function') pkTableKit('dpPropTable', { page: 'daypart', act: ['Change'] });   // Stage 6: the proposals' frame
 }
 function dpEmptyHtml(b) {
   return `<div class="card dp-empty"><h3>Connect hourly data</h3><p>Dayparting reads Amazon's hourly campaign report for ${dpEsc(staBrandName(b))}. Nothing is shown until one is uploaded — Sellora makes up no hours.</p>`
@@ -581,13 +609,15 @@ function dpBoxesHtml(A, L, P) {
   const acos = dpAcos(A.tot);
   const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)}${L.src === 'list' ? ' (Lists & settings)' : L.src === 'mixed' ? ' (unit costs and Lists & settings)' : ''}` : 'no target';
   const cls = acos == null || !L ? '' : acos <= L.tgt ? 'is-ok' : acos >= L.be ? 'is-bad' : 'is-mid';
-  const box = (k, label, big, unit, q) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l">${label}</div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
+  // Window and scope after a money box's label (Stage 4): the period's calendar days and the brand.
+  const sc = adsKit(() => pkScope(pkWinTxt('calendar', A.from, A.to), DPX.brand === 'ALL' ? 'both brands' : staBrandName(DPX.brand)));
+  const box = (k, label, big, unit, q, head) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l"><span>${label}${head || ''}</span></div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
   const nUp = P.list.filter(x => x.kind === 'strong').length, nDn = P.list.length - nUp;
   return '<div class="sta-boxes dp-boxes">'
-    + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`)
-    + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`)
+    + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`, sc)
+    + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`, sc)
     + box('acos', 'ACoS', `<span class="dp-acos ${cls}">${staPct(acos)}</span>`, '', dpEsc(tgtTxt))
-    + box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`)
+    + (DPX.brand === 'ALL' ? box('prop', 'Proposed hour changes', '—', '', 'Each brand\'s own: pick one') : box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`))
     + '</div>';
 }
 // A slot's value for a metric (null = no value).
@@ -662,11 +692,11 @@ function dpEditorHtml(b) {
 function dpPropHtml(b, P) {
   const lock = dpMode(b) === 'observe';
   const rows = P.list.map(x => `<tr><td>${DP_DAYS[x.d]}</td><td class="num">${dpHH(x.h)}:00</td><td>${staBadge(dpPctTxt(x.ch), x.kind === 'strong' ? 'ok' : 'bad')}</td>`
-    + `<td class="dp-find">${dpEsc(x.finding)}</td><td class="num">${staMoney(x.sp)}</td><td class="num">${staMoney(x.s)}</td><td class="num">${staPct(x.acos)}</td><td class="num">${staPct(x.cvr)}</td><td class="num">${staPct(x.dCvr)}</td></tr>`).join('');
+    + `<td class="dp-find">${dpEsc(x.finding)} <button type="button" class="sta-linkbtn pk-dlink" data-dpdr="${x.d}|${x.h}">Details</button></td><td class="num">${staMoney(x.sp)}</td><td class="num">${staMoney(x.s)}</td><td class="num">${staPct(x.acos)}</td><td class="num">${staPct(x.cvr)}</td><td class="num">${staPct(x.dCvr)}</td></tr>`).join('');
   return `<div class="card sta-tcard dp-propcard"><div class="sta-thead"><div class="tt"><b>Hourly proposal</b><small>last 30 days of the upload (${staShortDay(P.span.from)} – ${staShortDay(P.span.to)}) · the campaigns in the saved schedule · only hours Normal there</small></div>`
     + `<div class="dp-knobs"><label>Min spend a slot $<input id="dpMin" type="number" min="0.5" step="0.5" value="${DPX.minSpend}"></label><label>Strong: CVR above the weekday by <input id="dpLift" type="number" min="5" max="300" step="5" value="${DPX.lift}">%</label></div></div>`
     + (P.why ? `<div class="sta-tgtwarn dp-why" role="note"><div>${dpEsc(P.why)}</div></div>` : '')
-    + `<div class="sta-wrap"><table class="xl dp-prop"><thead><tr><th>Weekday</th><th class="num">Hour</th><th>Change</th><th>Finding</th><th class="num">Spend</th><th class="num">Sales</th><th class="num">ACoS</th><th class="num">CVR</th><th class="num">Weekday CVR</th></tr></thead>`
+    + `<div class="sta-wrap"><table id="dpPropTable" class="xl dp-prop"><thead><tr><th>Weekday</th><th class="num">Hour</th><th>Change</th><th>Finding</th><th class="num">Spend</th><th class="num">Sales</th><th class="num">ACoS</th><th class="num">CVR</th><th class="num">Weekday CVR</th></tr></thead>`
     + `<tbody>${rows || '<tr><td colspan="9" class="muted" style="padding:14px">No hour stands out: nothing to change.</td></tr>'}</tbody></table></div>`
     + `<div class="sta-more"><button type="button" class="sta-btn" data-dpprop="apply"${P.list.length && !lock ? '' : ' disabled'}>Apply to schedule</button>`
     + `<button type="button" class="ghost" data-dpprop="review"${P.list.length && !lock ? '' : ' disabled'}>Send to review</button><span class="sta-dash" id="dpPropNote">${dpEsc(DPX.msg || '')}</span></div></div>`;
@@ -841,6 +871,56 @@ async function dpPropToSchedule() {
   return `${P.list.length} proposed hour${P.list.length === 1 ? '' : 's'} put into the schedule (${n} changed in all).`;
 }
 // The proposal to the review list: one item per rule it makes (kind 'daypart'), like every other review item.
+/* DETAILS (3 Dec 2026, the page kit): a proposal row (one weekday hour) opens the details drawer — the finding, the change
+   (one schedule rule for that hour over the campaigns of the saved schedule) with Apply / review, every campaign it covers
+   with its state, budget and that hour's figures over the 30 days and the last 7, the advertised ASINs and the history.
+   Amazon's bulk sheet has no hour schedule, and Amazon's rules raise bids only: the drawer says both, per change. */
+function dpDrOpen(dh) {
+  const P = DPX.prop, b = DPX.brand;
+  const [d, h] = String(dh).split('|').map(Number);
+  const x = P && P.list.find(y => y.d === d && y.h === h);
+  if (!x) return null;
+  const sched = dpSched(b), ids = dpTicked(b, sched), camps = dpCampaigns(b).filter(c => ids.has(c.id));
+  const rule = dpRules(b, { [dpKey(d, h)]: x.ch }, ids, 'all')[0];
+  if (!rule) return null;
+  const up = rule.v > 0, open = dpItemFor(rule), item = open || dpItem(rule, 'review', 'proposal');
+  const slot = `${DP_DAYS[d]} ${dpHH(h)}:00–${dpHH(h + 1)}:00 (Pacific)`;
+  const own = open ? [] : [{ act: 'dp', rule, item, what: `${dpPctTxt(x.ch)} bids · ${slot}`, where: `${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'} of the saved schedule`,
+    now: 'Bids as set', after: `${dpPctTxt(x.ch)} on ${DP_DAYS[d]}s at ${dpHH(h)}:00`, on: true, note: x.finding,
+    bulkSkip: 'Amazon\'s bulk sheet has no hour schedule',
+    noCall: up ? (rule.cids.length ? '' : 'no campaign id on record') : 'Amazon\'s rules raise bids only: a decrease or pause waits for Sellora\'s hourly job' }];
+  const sp = dpSpan(b, DP.PROPOSE_DAYS), rows = dpRowsOf(b);
+  const at = (from, to, only) => { if (!from) return null; const A = dpAgg(rows, from, to, only); const s0 = A.slot[d][h]; return s0 && (s0.c || s0.sp || s0.i) ? s0 : null; };
+  const from7 = sp ? dpDay(sp.to, -6) : '';
+  const E = pkEnt(b) || {};
+  const where = camps.map(c => {
+    const rec = c.cid ? (E.cp || {})[c.cid] : null, one = new Set([c.id]);
+    return { cid: c.cid || c.id, ag: '', cn: c.cn || c.id, agn: 'Campaign level', level: 'cp', sku: '', asin: '', cpSt: rec ? pkState(rec[1]) : '', agSt: '', budget: rec && pkHas(rec[2]) ? Number(rec[2]) : null,
+      own: { label: 'Campaign', st: '' }, bid: null, w: pkFigs(at(sp && sp.from, sp && sp.to, one)), d7: pkFigs(at(from7, sp && sp.to, one)),
+      d7Why: 'No click in this hour in the last 7 days of the upload', covered: open ? 'In the review list already' : `In the rule: ${dpPctTxt(x.ch)}`,
+      act: { act: 'none', opts: ['none'], now: rec ? 'Campaign ' + pkState(rec[1]) : (c.cid ? 'Campaign not in Amazon\'s record' : 'No campaign id in the upload'), after: dpPctTxt(x.ch) + ' in this hour', note: c.cid ? '' : 'No campaign id: Amazon\'s rule cannot name it' } };
+  });
+  const W = { win: sp ? `${DP.PROPOSE_DAYS} days of the upload, ${pkRange(sp.from, sp.to)} · ${DP_DAYS[d]}s at ${dpHH(h)}:00` : 'Not uploaded', d7: sp ? `Last 7 days of the upload, ${pkRange(from7, sp.to)}` : '' };
+  const all = at(sp && sp.from, sp && sp.to, ids), last7 = at(from7, sp && sp.to, ids);
+  const numbers = pkNumbersHtml({ label: W.win, m: pkFigs(all) }, { label: W.d7, m: pkFigs(last7), why: 'No click in this hour in the last 7 days of the upload' },
+    Object.assign([['CVR this hour', pkPct(x.cvr)], ['CVR, the weekday', pkPct(x.dCvr)], ['ACoS this hour', pkPct(x.acos)]], { label: 'Against the rest of the day' }));
+  const history = pkHistoryHtml(y => y.brand === b && y.kind === 'daypart', 'No dayparting rule sent from Sellora yet.');
+  const why = `<p>${staBadge(dpPctTxt(x.ch), x.kind === 'strong' ? 'ok' : 'bad')} ${dpEsc(x.finding)}</p>` + (open ? `<p class="pk-dim">This rule is already in the review list (${dpEsc(open.status)}).</p>` : '')
+    + (dpMode(b) === 'observe' ? '<p class="pk-dim">The schedule is in Observe mode: nothing is changed from it.</p>' : '');
+  return pkRecOpen({ key: 'dp:' + b + '|' + dh, brand: b, reason: 'dayparting', title: `${DP_DAYS[d]} ${dpHH(h)}:00 · ${dpPctTxt(x.ch)}`, sub: `${staBrandName(b)} · ${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'} · US Pacific`,
+    why, own, rows: where, win: W.win, d7: W.d7, numbers, history, advertised: camps.map(c => String(c.cid)).filter(Boolean), winShort: '30 d',
+    demo: () => !!DPX.demo,
+    apply: async (l, dry) => {
+      const res = await dpApply(l.map(c => c.rule).filter(Boolean), dry);
+      return { msg: res.msg, results: (res.results || []).map(r => ({ ok: r.ok, would: r.would, error: r.error })) };
+    },
+    review: async l => {
+      let n = 0;
+      for (const c of l) { if (!dpItemFor(c.rule)) { await staRlSave(dpItem(c.rule, 'review', 'proposal')); n++; } }
+      return `${n} rule${n === 1 ? '' : 's'} sent to the review list${n < l.length ? ` (${l.length - n} already there)` : ''}.`;
+    },
+    done: () => renderDaypart(), reopen: () => dpDrOpen(dh), whereEmpty: 'No campaign in the saved schedule.' });
+}
 async function dpPropToReview() {
   if (DPX.demo) return dpDemoRefuse('Send to review (the shared review list)');
   const P = DPX.prop, b = DPX.brand;
@@ -871,17 +951,37 @@ function dpWire() {
   const pane = $('paneDaypart');
   const say = async (p) => { try { DPX.msg = await p; } catch (e) { DPX.msg = 'Could not save: ' + (e.message || e); } renderDaypart(); };
   $('dpBrand').addEventListener('change', e => { DPX.brand = e.target.value; DPX.draft = null; DPX.sel = null; renderDaypart(); });
+  // Stage 5: the brand, period and measure in the address ("#daypart?brand=ALL&period=14") and the saved views.
+  DP_F = (typeof pkFilters === 'function') ? pkFilters('daypart', {
+    form: { brand: 'dpBrand' },
+    get: () => ({ brand: DPX.brand, period: String(DPX.period), metric: DPX.metric }),
+    set: (o, reset) => {
+      if (['SP', 'CPC', 'ALL'].includes(o.brand)) { DPX.brand = o.brand; DPX.draft = null; DPX.sel = null; }
+      if (DP.PERIODS.includes(Number(o.period))) DPX.period = Number(o.period); else if (reset) DPX.period = 30;
+      if (DP_METRICS.some(m => m[0] === o.metric)) DPX.metric = o.metric;
+    },
+    def: { brand: 'SP', period: '30', metric: 'sp' },
+    views: 'dpViews', redraw: renderDaypart,
+  }) : null;
   $('dpUpBtn').addEventListener('click', dpUpOpen);
   $('dpLegendBtn').addEventListener('click', dpLegendOpen);
+  if ($('dpRlBtn')) $('dpRlBtn').addEventListener('click', () => staRlOpen('daypart'));   // the review list on Dayparting's view
   $('dpCsv').addEventListener('click', dpCsv);
   $('dpDemoBtn').addEventListener('click', () => dpDemoSet(!DPX.demo));
   pane.addEventListener('click', e => {
+    // a proposal row: its Details link, or a click on the row itself (not on a control)
+    const prow = !e.target.closest('a,button,input,select,label,summary,th') && e.target.closest('table.dp-prop tbody tr');
+    const dr = e.target.closest('[data-dpdr]') || (prow ? prow.querySelector('[data-dpdr]') : null);
+    if (dr) { dpDrOpen(dr.dataset.dpdr); return; }
     const t = e.target.closest('[data-dpp],[data-dpm],[data-dpmode],[data-dpd],[data-dpchip],[data-dped-save],[data-dped-discard],[data-dpprop],[data-dpamz],[data-dpappr],[data-dpcopy],[data-dpundo],[data-dpup],[data-dpdemo]');
     if (!t) return;
     if (t.dataset.dpdemo != null) { dpDemoSet(t.dataset.dpdemo === '1'); return; }
     if (t.dataset.dpp) { DPX.period = Number(t.dataset.dpp); renderDaypart(); }
     else if (t.dataset.dpm) { DPX.metric = t.dataset.dpm; renderDaypart(); }
-    else if (t.dataset.dpmode) { if (t.dataset.dpmode !== 'auto') say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
+    else if (t.dataset.dpmode) {
+      if (t.dataset.dpmode === 'auto') { if (DPX.demo && DPX.brand !== 'ALL') { DPX.autoPrev = !DPX.autoPrev; renderDaypart(); } }
+      else { DPX.autoPrev = false; say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
+    }
     else if (t.dataset.dpd != null && t.dataset.dph != null) { DPX.sel = { d: Number(t.dataset.dpd), h: Number(t.dataset.dph) }; renderDaypart(); dpFocusSel(); }
     else if (t.dataset.dpchip != null) { DPX.chip = dpChipVal(t.dataset.dpchip); renderDaypart(); }
     else if (t.dataset.dpedSave) say(dpSave());
@@ -948,3 +1048,109 @@ function dpFocusSel() {
   const el = document.querySelector(`#paneDaypart .dp-heatcard [data-dpd="${DPX.sel.d}"][data-dph="${DPX.sel.h}"]`);
   if (el && el.focus) el.focus();
 }
+
+/* ---------- 11. Download Excel (3 Dec 2026, the page kit's pkExport; the button data-pkxl="daypart") ----------
+ * Read only: every figure is the one the page draws (dpAgg, dpPropose, dpRules over the same inputs). Sheets in the page's
+ * order: Hours (the heatmap, all 168 slots: the CSV's columns and the ones the screen hides), Campaigns (the schedule's
+ * campaigns with their Advertised ASINs from the adGroup cache), Hourly proposal (the card: one row per hour with its
+ * action, "now → after" and where it goes), Schedule rules (the saved schedule's rules, increases then decreases), and the
+ * Sales calendar's days when it is drawn. Demo data: DEMO in the file name and the Summary. */
+// The ASINs and SKUs some campaigns advertise (Search Term Analysis's adGroup cache, ST.ag[b].rows by campaign id).
+function dpAdvertised(b, cids) {
+  const want = new Set([...(cids || [])].map(String)), a = new Set(), s = new Set();
+  ((pkAgPack(b) || {}).rows || []).forEach(r => { if (want.has(String(r.cid))) { if (r.a) a.add(String(r.a).toUpperCase()); if (r.sku) s.add(String(r.sku)); } });
+  return { asins: [...a], skus: [...s] };
+}
+function dpXlSpec() {
+  // Both brands: each brand's file as the page makes it, put together (a Brand column on every sheet).
+  if (DPX.brand === 'ALL') {
+    const specs = [];
+    try { ['SP', 'CPC'].filter(dpHas).forEach(x => { DPX.brand = x; specs.push(dpXlSpec()); }); } finally { DPX.brand = 'ALL'; }
+    return adsKit(() => pkSpecMerge(specs)) || null;
+  }
+  const b = DPX.brand;
+  if (!dpHas(b)) return null;
+  const sched = dpSched(b), saved = dpTicked(b, sched), cells = dpCellsNow(b), only = dpTicked(b, { cids: dpCidsNow(b) });
+  const sp = dpSpan(b, DPX.period), rows = dpRowsOf(b), A = dpAgg(rows, sp.from, sp.to, only), L = dpLines(b, only);
+  // the proposal exactly as renderDaypart makes it (the saved schedule's campaigns and cells)
+  const P = dpPropose(b, saved, sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: dpLines(b, saved) });
+  const prop = new Map(P.list.map(x => [dpKey(x.d, x.h), x]));
+  const camps = dpCampaigns(b), nameOf = id => (camps.find(c => c.id === id) || {}).cn || id, cidOf = id => (camps.find(c => c.id === id) || {}).cid || '';
+  const hasU = rows.some(x => x.u != null), hasI = rows.some(x => Number(x.i) > 0);
+  const E = pkEnt(b) || {}, cpRec = cid => (cid && E.cp ? E.cp[cid] : null);
+  const acosTxt = v => (v == null ? '' : !L ? 'no target' : v <= L.tgt ? 'at or under target' : v >= L.be ? 'at or over break-even' : 'between target and break-even');
+  const yes = v => (v ? 'yes' : 'no');
+  // --- Hours: the heatmap's 168 slots, Mon 00 … Sun 23 ---
+  const hours = [];
+  A.slot.forEach((r, d) => r.forEach((x, h) => hours.push({ d, h, x, n: A.nDays[d], sv: cells[dpKey(d, h)], pr: prop.get(dpKey(d, h)) })));
+  const sHours = pkSheet('Hours', [
+    ['Weekday', 'text', r => DP_DAYS[r.d]], ['Hour (US Pacific)', 'text', r => dpHH(r.h) + ':00'], ['Hour', 'int', r => r.h],
+    ['Spend', 'money', r => dpRound2(r.x.sp)], ['Ad sales (7-day)', 'money', r => dpRound2(r.x.s)], ['Orders (7-day)', 'int', r => r.x.o],
+    ['Units (7-day)', 'int', r => (hasU ? r.x.u : null)], ['Clicks', 'int', r => r.x.c], ['Impressions', 'int', r => (hasI ? r.x.i : null)],
+    ['ACoS', 'pct', r => dpAcos(r.x)], ['CVR', 'pct', r => dpCvr(r.x)], ['CTR', 'pct', r => (hasI && r.x.i > 0 ? r.x.c / r.x.i * 100 : null)],
+    ['CPC', 'money', r => (r.x.c > 0 ? r.x.sp / r.x.c : null)], ['ACoS against the lines', 'text', r => acosTxt(dpAcos(r.x))],
+    ['Days of this weekday in the period', 'int', r => r.n], ['Spend a day (average)', 'money', r => (r.n ? r.x.sp / r.n : null)],
+    ['Schedule', 'text', r => dpValTxt(r.sv == null ? '' : r.sv)], ['Proposed', 'text', r => (r.pr ? dpPctTxt(r.pr.ch) : '')],
+    ['Proposal', 'text', r => (r.pr ? (r.pr.kind === 'strong' ? 'Strong hour' : 'Weak hour') : '')], ['Finding', 'text', r => (r.pr ? r.pr.finding : '')]], hours);
+  // --- Campaigns: the schedule's campaigns (the editor's ticks), each with what it advertises ---
+  const sCamps = pkSheet('Campaigns', [
+    ['Campaign', 'text', c => c.cn || c.cid], ['Campaign ID', 'text', c => c.cid], ['Campaign state', 'text', c => (cpRec(c.cid) ? pkState(cpRec(c.cid)[1]) : '')],
+    ['Daily budget', 'money', c => (cpRec(c.cid) && pkHas(cpRec(c.cid)[2]) ? Number(cpRec(c.cid)[2]) : null)], ['In the schedule', 'text', c => yes(only.has(c.id))],
+    ['Spend 30 d', 'money', c => dpRound2(c.sp)], ['Ad sales 30 d', 'money', c => dpRound2(c.s)], ['Orders 30 d', 'int', c => c.o],
+    ['ACoS 30 d', 'pct', c => (c.s > 0 ? c.sp / c.s * 100 : null)], ['Advertised ASINs', 'text', c => dpAdvertised(b, [c.cid]).asins.join(', ')],
+    ['Advertised SKUs', 'text', c => dpAdvertised(b, [c.cid]).skus.join(', ')], ['Product ads read', 'int', c => (c.cid ? ((pkAgPack(b) || {}).rows || []).filter(r => String(r.cid) === String(c.cid)).length : null)]], camps);
+  // --- Hourly proposal: the card's rows, each with its action, now → after, and where it goes ---
+  const savedIds = [...saved], adv = dpAdvertised(b, savedIds.map(cidOf).filter(Boolean));
+  const sProp = pkSheet('Hourly proposal', [
+    ['Weekday', 'text', x => DP_DAYS[x.d]], ['Hour (US Pacific)', 'text', x => dpHH(x.h) + ':00'],
+    ['Proposed action', 'text', x => (x.ch === 'P' ? 'Pause the bids in this hour' : `Bids ${dpPctTxt(x.ch)} in this hour`)], ['Change', 'text', x => dpPctTxt(x.ch)],
+    ['Change %', 'pct', x => (x.ch === 'P' ? null : x.ch)], ['Kind', 'text', x => (x.kind === 'strong' ? 'Strong hour' : 'Weak hour')], ['Finding', 'text', x => x.finding],
+    ['State now', 'text', () => 'Normal (bids as set)'], ['After', 'text', x => `${dpPctTxt(x.ch)} on ${DP_DAYS[x.d]}s at ${dpHH(x.h)}:00`],
+    ['Goes to', 'text', x => (x.ch !== 'P' && x.ch > 0 ? 'Amazon\'s schedule bid rules (Apply, dry run first)' : 'Sellora\'s hourly job (Amazon\'s rules raise bids only)')],
+    ['In the review list', 'text', x => { const r = dpRules(b, { [dpKey(x.d, x.h)]: x.ch }, saved, 'all')[0], it = r ? dpItemFor(r) : null; return it ? it.status : ''; }],
+    ['Spend 30 d', 'money', x => x.sp], ['Ad sales 30 d', 'money', x => x.s], ['Orders 30 d', 'int', x => x.o], ['Clicks 30 d', 'int', x => x.c],
+    ['ACoS', 'pct', x => x.acos], ['CVR', 'pct', x => x.cvr], ['Weekday CVR', 'pct', x => x.dCvr],
+    ['Campaigns', 'text', () => savedIds.map(nameOf).join('; ')], ['Campaign IDs', 'text', () => savedIds.map(cidOf).filter(Boolean).join(', ')],
+    ['Advertised ASINs', 'text', () => adv.asins.join(', ')]], P.list);
+  // --- Schedule rules: the SAVED schedule as the Apply card lists it (increases, then decreases and pauses) ---
+  const rules = dpRules(b, sched.cells || {}, saved, 'up').concat(dpRules(b, sched.cells || {}, saved, 'down'));
+  const sRules = pkSheet('Schedule rules', [
+    ['Rule', 'text', r => r.name], ['Days', 'text', r => dpDaysTxt(r.days)], ['From (US Pacific)', 'text', r => dpHH(r.start) + ':00'],
+    ['To (US Pacific)', 'text', r => (r.end >= 24 ? '24:00' : dpHH(r.end) + ':00')], ['Hours a day', 'int', r => r.end - r.start], ['Change', 'text', r => dpPctTxt(r.v)],
+    ['Change %', 'pct', r => (r.v === 'P' ? null : r.v)], ['Goes to', 'text', r => (r.v !== 'P' && r.v > 0 ? 'Amazon\'s schedule bid rules (Apply, dry run first)' : 'Sellora\'s hourly job (approve; nothing is sent)')],
+    ['Status', 'text', r => { if (r.v !== 'P' && r.v > 0) { const it = ST_RL.items.filter(x => x.kind === 'daypart' && x.key === 'dp:' + r.key).sort((p, q) => (q.at || 0) - (p.at || 0))[0]; return it ? it.status : 'saved'; }
+      return sched.status === 'approved' && sched.approved ? 'approved for the hourly job' : 'saved'; }],
+    ['Campaigns', 'text', r => r.cnames.join('; ')], ['Campaign IDs', 'text', r => r.cids.join(', ')], ['Campaigns without an id', 'int', r => r.noId],
+    ['Advertised ASINs', 'text', r => dpAdvertised(b, r.cids).asins.join(', ')]], rules);
+  const sheets = [sHours, sCamps, sProp, sRules];
+  // --- the Sales calendar (its own section, its own data) when it is drawn ---
+  const M = typeof DSC !== 'undefined' ? DSC.model : null;
+  if (M && M.rows) {
+    const mt = DSC.metric, mType = mt === 'tacos' ? 'pct' : mt === 'units' || mt === 'orders' ? 'int' : 'money';
+    const days = M.rows.flatMap(r => r.days).filter(x => !x.future);
+    sheets.push(pkSheet('Sales calendar', [
+      ['Date', 'date', x => x.d], ['Weekday', 'text', x => (typeof SDC_DOW !== 'undefined' ? SDC_DOW[x.dow] : DSC_DOW_LONG[x.dow])], ['Brand', 'text', () => dscBrandTxt(dscPick())],
+      ['Sales', 'money', x => (x.x ? x.x.sales : null)], ['Units', 'int', x => (x.x ? x.x.units : null)], ['Orders', 'int', x => (x.x ? x.x.orders : null)],
+      ['Ad spend', 'money', x => (x.x ? x.x.spend : null)], ['Ad sales', 'money', x => (x.x ? x.x.adSales : null)], ['TACoS', 'pct', x => (x.x ? dscVal(x.x, 'tacos') : null)],
+      [DSC_METRICS.find(k => k[0] === mt)[1], mType, x => x.v], ['vs usual weekday', 'pct', x => x.vs], ['No data', 'text', x => (x.x ? '' : 'no data')],
+      ['Spike', 'text', x => (x.spike ? 'spike' : '')], ['Event', 'text', x => (x.event ? x.event.join('; ') : '')]], days));
+  }
+  const up = DPX.hourly[b] || {}, ent = typeof ST !== 'undefined' && ST.ent ? ST.ent.at : '';
+  const nUp = P.list.filter(x => x.kind === 'strong').length, acos = dpAcos(A.tot);
+  const sources = [['Hourly report (uploaded)', up.uploadedAt ? `${new Date(up.uploadedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC · data to ${dpLast(b)}${DPX.demo ? ' · demo data' : ''}` : ''],
+    ['Campaign record (budgets, states)', ent || ''], ['Advertised products (adGroup cache)', (pkAgPack(b) || {}).stAt || '']];
+  if (M && M.rows) sources.push(['Sales calendar (Amazon daily sales)', (dscData() || {}).at || '']);
+  return {
+    page: 'Dayparting', brand: staBrandName(b), from: sp.from, to: sp.to, demo: !!DPX.demo,
+    winNote: `the last ${DPX.period} days of the uploaded hourly data (US Pacific) · the proposal reads ${P.span ? pkRange(P.span.from, P.span.to) : '30 days'} · the upload holds ${pkRange(rows.reduce((m, x) => (!m || x.d < m ? x.d : m), ''), dpLast(b))}`,
+    sources,
+    filters: [['Period', `${DPX.period} days`], ['Campaigns in the schedule', `${only.size} of ${camps.length}`], ['Schedule shown', DPX.draft && DPX.draft.brand === b ? 'unsaved changes' : 'saved'],
+      ['Heatmap metric', (DP_METRICS.find(x => x[0] === DPX.metric) || ['', ''])[1]], ['Min spend a slot', '$' + DPX.minSpend], ['Strong: CVR above the weekday by', DPX.lift + '%'], ['Mode', dpMode(b)]],
+    totals: [['Ad spend', dpRound2(A.tot.sp), 'money'], ['Ad sales', dpRound2(A.tot.s), 'money'], ['Orders', A.tot.o, 'int'], ['Clicks', A.tot.c, 'int'], ['ACoS', acos, 'pct'],
+      ['Target ACoS', L ? L.tgt : null, 'pct'], ['Break-even ACoS', L ? L.be : null, 'pct'], ['Proposed hour changes', P.list.length, 'int'], ['Proposed: down or paused', P.list.length - nUp, 'int'],
+      ['Proposed: up', nUp, 'int'], ['Hours of the week changed in the schedule', Object.keys(cells).length, 'int'],
+      ['Increase rules (saved)', rules.filter(r => r.v !== 'P' && r.v > 0).length, 'int'], ['Decrease and pause rules (saved)', rules.filter(r => !(r.v !== 'P' && r.v > 0)).length, 'int']],
+    note: (L ? '' : P.why) || '', sheets,
+  };
+}
+pkExportReg('daypart', dpXlSpec);

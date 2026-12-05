@@ -16,7 +16,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const same = (name, ours, theirs) => ok(name, JSON.stringify(ours) === JSON.stringify(theirs), `Inventory Guard ${JSON.stringify(ours)} ≠ source ${JSON.stringify(theirs)}`);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
-const FILES = ['sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
   'ads/ppc-history.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'sales/sales-insight.js', 'inventory/inventory-age.js', 'ads/inv-guard.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 
@@ -46,9 +46,9 @@ function app(o) {
       API: { url: 'https://backend.example/exec', key: 'k' }, API_ERR: '',
       fetch: async (url, init) => { const body = JSON.parse(init.body); posts.push(body); const a = (o.answer || (() => ({ ok: false, error: 'no backend' })))(body); return { text: async () => JSON.stringify(a) }; },
       db: {}, doc: (d, c, id) => ({ c, id }), collection: (d, c) => ({ c }), query: () => ({}), where: () => ({}), orderBy: () => ({}),
-      getDoc: async ref => (ref.c === 'config' && ref.id === 'adsApply' ? { exists: () => true, data: () => (o.cfg || {}) } : { exists: () => false, data: () => ({}) }),
+      getDoc: o.getDoc || (async ref => (ref.c === 'config' && ref.id === 'adsApply' ? { exists: () => true, data: () => (o.cfg || {}) } : { exists: () => false, data: () => ({}) })),
       getDocs: async () => { throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); },
-      setDoc: async () => { throw new Error('not expected'); }, deleteDoc: async () => {}, runTransaction: async () => { throw new Error('not expected'); }, onSnapshot: () => () => {},
+      setDoc: o.setDoc || (async () => { throw new Error('not expected'); }), deleteDoc: async () => {}, runTransaction: async () => { throw new Error('not expected'); }, onSnapshot: () => () => {},
       indexedDB: { open: () => { throw new Error('no IndexedDB here'); } }, baCall: async () => { throw new Error('nothing cached'); },
       BRAND_NAME: { SP: 'Ridhi', CPC: 'CPC' }, PF_MODEL: { oh: 0, sal: 0 }, COST: {}, COST_AT: '', adBrands: () => ['SP', 'CPC'], tBrands: () => ['SP', 'CPC'], HEALTH: {}, H_LOADED: true,
     };
@@ -56,7 +56,7 @@ function app(o) {
     const ctx = vm.createContext(base);
     vm.runInContext(`(() => { const RD = Date; class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(globalThis.__now); } static now() { return globalThis.__now; } } globalThis.Date = FD; })();`, ctx);
     try {
-      vm.runInContext(SRC, ctx, { filename: 'inv-guard.js' });
+      vm.runInContext(o.src || SRC, ctx, { filename: 'inv-guard.js' });
       ctx.run = code => vm.runInContext(code, ctx);
       ctx.run(`ST_RL.where = 'local'; STS.where = 'local';`);
       return ctx;
@@ -238,6 +238,13 @@ if (require.main === module) (async () => {
   const dl = Dm.run('igTicked()');
   ok('…Apply, Send to review and the bulk file refused; nothing posted or saved', /off while the demo is on/.test((await Dm.run('igApply')(dl, true)).msg) && /off while the demo is on/.test(await Dm.run('igSend')(dl))
     && /off while the demo is on/.test(await Dm.run('igBulk')(dl)) && !Dm.run('posts').length && !Dm.run('ST_RL.items.length'));
+  // the details on Demo data: Where it runs reads the demo's own product ads and campaign record, not the (real) caches
+  const did = Dm.run(`igDrawerOpen('B0DEMO02'), 'dr:ig:B0DEMO02'`), dw = Dm.run(`PK.where['${did}']`) || [];
+  ok('…Demo data details: Where it runs lists the demo campaign, its states and budget', dw.length === 1 && dw[0].cn === 'Demo · DEMO-TC-02 · Exact' && dw[0].cpSt === 'enabled' && dw[0].budget === 25 && dw[0].sku === 'DEMO-TC-02',
+    JSON.stringify(dw.map(r => [r.cn, r.cpSt, r.budget, r.sku])));
+  Dm.run(`igDrawerOpen('cp:DEMO-CP-1')`);
+  ok('…a campaign (Campaign safety) on Demo data: its ad group and Advertised ASINs from the demo', (Dm.run(`PK.where['dr:ig:cp:DEMO-CP-1']`) || []).length >= 1 && /B0DEMO01/.test(Dm.els.pkDrBody.innerHTML), strip(Dm.els.pkDrBody.innerHTML).slice(0, 300));
+  Dm.run('pkDrawerClose()');
   Dm.run('igDemoSet(false)');
   ok('…"Back to real data" drops the demo stores', Dm.run('IG.demoS') === null && Dm.run('IG.demo') === false);
 
@@ -250,8 +257,9 @@ if (require.main === module) (async () => {
     && /Campaign safety/.test(H) && /Next 14 days/.test(H) && /data-igsort="cover"/.test(H));
   // (redesign) each recommendation carries its own buttons; the selection bar only after the person ticks something
   ok('each recommendation has its own buttons: Send to review, 🔒 Apply (locked, saying why), Bulk file, with what they do ("Pause 1 ad")',
-    /data-igdo="review" data-igk="oos" data-igid="B0A1"/.test(H) && /data-igdo="apply" data-igk="oos" data-igid="B0A1" disabled title="Apply is locked — waiting for:/.test(H)
-    && /data-igdo="bulk" data-igk="oos" data-igid="B0A1"/.test(H) && /ig-dowhat">Pause 1 ad</.test(H));
+    // (3 Dec: the page kit's action bar) 🔒 Apply to Amazon · Send to review · Add to bulk file, what it will do, the lock said
+    /data-pkact="review" data-pkid="ig:oos\|B0A1"/.test(H) && /data-pkact="apply" data-pkid="ig:oos\|B0A1" disabled>🔒 Apply to Amazon/.test(H) && /🔒 Apply locked: waiting for/.test(H)
+    && /data-pkact="bulk" data-pkid="ig:oos\|B0A1"/.test(H) && /pk-what">Pause 1 ad/.test(H));
   ok('changes there but none ticked (S10: a deal in 3 days): "Choose changes" opens them, saying why', /data-igchoose="oos\|B0A10"/.test(H) && /Deal starts 5 Dec: check stock before pausing/.test(H));
   R.run(`IG.open['oos|B0A10'] = true; renderInvGuard();`);
   ok('…its change list opens (and stays open when the page draws again)', /<details class="ig-dd" open data-igdd="oos\|B0A10"/.test(R.els.igMain.innerHTML));
@@ -289,7 +297,7 @@ if (require.main === module) (async () => {
     for (let i = 0; i < 12; i++) { const a = 'B0Z' + i, s = 'SZ' + i; VI.data.stock.SP.m[s] = 0; VI.data.stock.SP.rsv[s] = [0, 0]; VI.data.stock.SP.skuOf[a] = [s]; WDAY.rows[a] = WDAY.rows.B0A1; WEEKLY.rows[a] = { brand: 'SP', weeks: {} };
       ST.ag.SP.rows.push(Object.assign({}, base, { a, sku: s, ag: 'AGZ' + i, cid: 'CPZ' + i })); ST.ent.d.SP.cp['CPZ' + i] = ['Ridhi · Z' + i, 'ENABLED', 10]; ST.ent.d.SP.ag['AGZ' + i] = ['CPZ' + i, 'g', 0.5, 'ENABLED']; }
     for (const k in STA_ENTX) delete STA_ENTX[k]; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
-  ok('a long card shows 8, then "Show more" (paged, never 600 at once)', ((many.els.igMain.innerHTML.match(/data-igdo="bulk" data-igk="oos"/g) || []).length + (many.els.igMain.innerHTML.match(/data-igchoose="oos\|/g) || []).length) === 8 && /data-igmore="oos"/.test(many.els.igMain.innerHTML));
+  ok('a long card shows 8, then "Show more" (paged, never 600 at once)', ((many.els.igMain.innerHTML.match(/data-pkact="bulk" data-pkid="ig:oos\|/g) || []).length + (many.els.igMain.innerHTML.match(/data-igchoose="oos\|/g) || []).length) === 8 && /data-igmore="oos"/.test(many.els.igMain.innerHTML));
   const Q = app();
   Q.run(`location.search = '?demo=1'; $('paneInvguard').classList.remove('hide'); ensureInvGuard();`);
   ok('the test link ?demo=1 opens the page on its demo data', Q.run('IG.demo') === true);
@@ -299,8 +307,9 @@ if (require.main === module) (async () => {
   ok('campaign safety never takes a campaign whose product is back in stock (S7\'s CP7: card 5 enables it instead)', !model(R).cards.camp.some(c => c.cid === 'CP7'));
   ok('"data as of": the stock time, the units / ads dates, the Overview\'s brand 7 days', /Stock/.test(R.els.igAsOf.innerHTML) && /Units &amp; ad figures/.test(R.els.igAsOf.innerHTML) && /\(Overview\)/.test(R.els.igAsOf.innerHTML));
   R.run(`igDrawerOpen('B0A2')`);
-  ok('the drawer: the why, the stock breakdown, 60 days of units, the product ads, the history', /Covers 3\.0 days/.test(R.els.igDrBody.innerHTML) && /FC transfer/.test(R.els.igDrBody.innerHTML)
-    && (R.els.igDrBody.innerHTML.match(/<i class="/g) || []).length === 60 && /Pause product ad · S2/.test(R.els.igDrBody.innerHTML));
+  // (3 Dec: the page kit's drawer: pkDrBody)
+  ok('the drawer: the why, the stock breakdown, 60 days of units, the product ads, the history', /Covers 3\.0 days/.test(R.els.pkDrBody.innerHTML) && /FC transfer/.test(R.els.pkDrBody.innerHTML)
+    && (R.els.pkDrBody.innerHTML.match(/<i class="/g) || []).length === 60 && /Pause product ad · S2/.test(R.els.pkDrBody.innerHTML));
   const E2 = app();
   E2.run(`VI.data = { stock: {} }; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
   ok('no stock readable: the empty state, with Demo data', /needs the stock data/.test(E2.els.igMain.innerHTML) && /data-igdemo="1"/.test(E2.els.igMain.innerHTML));
@@ -317,6 +326,202 @@ if (require.main === module) (async () => {
   const code = fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   ok('no new backend call and no second parser: no baCall or fetch in the file', !/\bbaCall\(|\bfetch\(/.test(code));
 
+  console.log('== 3 Dec: details and actions on every recommendation (the page kit), and four fixes ==');
+  const K = app();
+  fixture(K);
+  K.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  const KH = K.els.igMain.innerHTML;
+  ok('each recommendation opens its details: a "Details" link, and a click on the item itself (data-igitem)', /data-igitem="B0A2"/.test(KH) && /data-igopen="B0A2">Details</.test(KH) && /data-igitem="cp:CP1"/.test(KH));
+  ok('…and shows its product the one way: ASIN linked to amazon.com/dp, SKU, copy buttons', /href="https:\/\/www\.amazon\.com\/dp\/B0A2" target="_blank"/.test(KH) && /data-pkcopy="S2"/.test(KH));
+  K.run(`igDrawerOpen('B0A2')`);
+  const KD = K.els.pkDrBody.innerHTML;
+  ok('the drawer\'s sections in order: why, Act, Where it runs, Numbers, Product, History', [...KD.matchAll(/data-pksec="(\w+)"/g)].map(m => m[1]).join() === 'why,act,where,numbers,product,history');
+  ok('Where it runs: the campaign table — campaign, ad group and product ad states, bid, budget — and the 10 figures for the window and the last 7 days',
+    /Ridhi · CP2/.test(KD) && /<small>Campaign<\/small> <span class="pk-t pk-good">Enabled/.test(KD) && /<small>Product ad<\/small> <span class="pk-t pk-good">Enabled/.test(KD)
+    && ['Impr.', 'Clicks', 'CTR', 'Spend', 'Ad sales', 'Orders', 'Units', 'ACoS', 'CPC', 'CVR'].every(h => KD.includes(`<th class="num">${h}</th>`)) && /Window \(advertised-product report, 30 d\)/.test(KD) && /Last 7 days/.test(KD));
+  ok('low cover with the ad running → Pause product ad, pre-filled (editable) and ticked; the bar on it, Apply locked with its steps', /<option value="pause-ad" selected>/.test(KD) && /data-pkwtick="0" data-pkid="dr:ig:B0A2" checked/.test(KD)
+    && /data-pkact="apply" data-pkid="dr:ig:B0A2" disabled>🔒 Apply to Amazon/.test(KD) && /Apply is locked — waiting for:/.test(KD));
+  ok('…the bulk file cannot carry a product ad: said on that row and the button off', /Not in the bulk file: Amazon asks for the Ad ID/.test(KD) && /data-pkact="bulk" data-pkid="dr:ig:B0A2" disabled/.test(KD));
+  ok('Numbers: the window and the last 7 days with their dates; total sales, units and TACoS for the window', /Ads · 30 d · 2 Nov–1 Dec/.test(KD) && /Ads · 7 d · 25 Nov–1 Dec/.test(KD) && /Total sales \(ads \+ organic\)/.test(KD) && /TACoS/.test(KD), (KD.match(/Ads · [^<]+/g) || []).join(' | '));
+  const n0 = K.run('ST_RL.items.length');
+  await K.run(`pkRun('dr:ig:B0A2', 'review')`);
+  ok('Send to review from the drawer: one review item (kind stock), as the cards make them', K.run('ST_RL.items.length') === n0 + 1 && K.run(`ST_RL.items.some(x => x.kind === 'stock' && x.stock.act === 'pause-ad' && x.stock.sku === 'S2' && x.key === 'stk:pause-ad:AG2:S2')`));
+  K.run(`igDrawerOpen('B0A7')`);
+  ok('back in stock, paused by Sellora → Enable product ad, saying why', /<option value="enable-ad" selected>/.test(K.els.pkDrBody.innerHTML) && /Sellora paused it for stock/.test(K.els.pkDrBody.innerHTML));
+  K.run(`igDrawerOpen('B0A5')`);
+  ok('in no campaign: said, nothing guessed', /In no campaign that Sellora has read/.test(K.els.pkDrBody.innerHTML));
+  K.run(`igDrawerOpen('cp:CP1')`);
+  ok('a campaign (campaign safety): its ad groups, its own Pause campaign, and its Advertised ASINs', /Advertised ASINs/.test(K.els.pkDrBody.innerHTML) && /dp\/B0A1/.test(K.els.pkDrBody.innerHTML) && /Pause campaign/.test(K.els.pkDrBody.innerHTML));
+  const KM = model(K);
+  ok('out of stock: "Out now" — never a run-out date in the past', prod(KM, 'B0A1').outNow === true && prod(KM, 'B0A1').outDate === '' && /data-igitem="B0A1"[^]*?Out now/.test(KH) && !/data-igitem="B0A1"(?:(?!data-igitem)[^])*Runs out/.test(KH));
+  ok('Ready to advertise shows units a day and organic sales (window sales − ad sales: 30 × ($50 − $10) = $1,200)', /data-igitem="B0A4"(?:(?!data-igitem)[^])*A day<\/small>2\.0(?:(?!data-igitem)[^])*Organic sales 30 d<\/small>\$1,200/.test(KH));
+  const Z = app();
+  fixture(Z);
+  Z.run(`Object.keys(WDAY.rows.B0A9.days).forEach(d => { WDAY.rows.B0A9.days[d].spend = 0; WDAY.rows.B0A9.days[d].adSales = 0; });
+    Object.keys(WDAY.rows.B0A1.days).forEach(d => { WDAY.rows.B0A1.days[d].u = 0; WDAY.rows.B0A1.days[d].rev = 0; });
+    WDAY.rows.B0A10.days[Object.keys(WDAY.rows.B0A10.days).pop()].spend = 50; PX_MEMO = new Map(); $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  const ZH = Z.els.igMain.innerHTML, oosCard = ZH.slice(ZH.indexOf('data-igcard="oos"'), ZH.indexOf('data-igcard=', ZH.indexOf('data-igcard="oos"') + 5));
+  const order = [...oosCard.matchAll(/data-igitem="(B0A\d+)"/g)].map(m => m[1]);
+  ok('card 1 sorted by 7-day ad spend (S10 $64 before S1 $0 spend… S1 has spend, S9 none)', order.indexOf('B0A10') < order.indexOf('B0A1'), order);
+  ok('…a product with no ad spend in 7 days folds at the bottom: "No recent spend: pausing saves nothing now"', /No recent spend: pausing saves nothing now/.test(oosCard) && order[order.length - 1] === 'B0A9'
+    && oosCard.indexOf('ig-nospend') < oosCard.indexOf('data-igitem="B0A9"'), order);
+  ok('velocity 0 is "no sales in 30 d" (dead stock), not a stock-out risk number', /data-igitem="B0A1"(?:(?!data-igitem)[^])*no sales in 30 d/.test(oosCard) && !/data-igitem="B0A1"(?:(?!data-igitem)[^])*A day<\/small>0\.0/.test(oosCard));
+
+  console.log('== 3 Dec: fixes from the screens — the table, the drawer\'s Numbers, stale stock and the refresh ==');
+  // 1. THE TABLE: out of stock says "Out now" in Runs out and leaves Cover empty (as the cards); every row opens its details
+  const T1 = app();
+  fixture(T1);
+  T1.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  const TH = T1.els.igMain.innerHTML;
+  const rowOf = a => { const i = TH.indexOf(`<tr class="rb-row ig-tr" data-igopen="${a}"`); return i < 0 ? '' : TH.slice(i, TH.indexOf('</tr>', i)); };
+  const tAsins = [...TH.matchAll(/<tr class="rb-row ig-tr" data-igopen="([^"]+)"/g)].map(m => m[1]);
+  ok('table: an out-of-stock row — "Out now" in Runs out, Cover empty, as the cards', /<td class="num ig-nocover"[^>]*><\/td><td><b class="ig-c-low"[^>]*>Out now<\/b><\/td>/.test(rowOf('B0A1')) && !/ days?<\/b>/.test(rowOf('B0A1')), rowOf('B0A1').slice(-400));
+  ok('…every out-of-stock row so (B0A1, B0A9, B0A10, B0A11), and no row in stock', ['B0A1', 'B0A9', 'B0A10', 'B0A11'].every(a => /ig-nocover/.test(rowOf(a)) && />Out now</.test(rowOf(a)))
+    && tAsins.filter(a => !['B0A1', 'B0A9', 'B0A10', 'B0A11'].includes(a)).every(a => !/Out now|ig-nocover/.test(rowOf(a))), tAsins);
+  ok('…"since" is not shown: Sellora keeps no daily stock history (said in the cell\'s tip)', !/since/i.test(strip(rowOf('B0A1'))) && /keeps no daily stock history/.test(rowOf('B0A1')));
+  ok('every row opens the drawer: the row (data-igopen) and a "Details" link in its first column', tAsins.length > 5 && tAsins.every(a => { const r = rowOf(a), td = r.slice(0, r.indexOf('</td>')); return new RegExp(`class="sta-linkbtn ig-tdet" data-igopen="${a}"[^>]*>Details</button>`).test(td); }), tAsins.length);
+  T1.run(`igDrawerOpen('B0A1')`);
+  ok('…and the drawer it opens is that product\'s (Out now in its Product section too)', T1.run('PK.dr.key') === 'ig:B0A1' && /Runs out<\/small><b>Out now/.test(T1.els.pkDrBody.innerHTML));
+  ok('sorted by Runs out: out of stock first (it runs out today), then the soonest date', T1.run(`IG.sort = { k: 'out', dir: 1 }; igTableRows(IG_M).slice(0, 4).every(p => p.outNow)`) && T1.run(`(() => { const l = igTableRows(IG_M).filter(p => !p.outNow && p.outDate).map(p => p.outDate); return l.join() === l.slice().sort().join(); })()`));
+  ok('the status is a button that shows its card', /<button type="button" class="rb-st ig-st-low ig-stbtn" data-igshow="low"/.test(rowOf('B0A2')));
+
+  // 2. THE DRAWER'S NUMBERS: each block its source and dates; on the same dates Numbers = Where it runs' rows added up
+  const N1 = app();
+  fixture(N1);
+  // B0A2 advertised in a second campaign too (393 impressions, 13 clicks), and the report's dates = PPC & Organic's 30 days
+  N1.run(`ST.ag.SP.rows.push({ ag: 'AG2B', cid: 'CP2B', a: 'B0A2', sku: 'S2', i: 393, c: 13, sp: 9.5, o: 1, s: 30, st: 'E' });
+    ST.terms = { SP: { from: '${day(30)}', to: '${day(1)}' } }; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard(); igDrawerOpen('B0A2');`);
+  const nb = N1.els.pkDrBody.innerHTML, numSec = nb.slice(nb.indexOf('data-pksec="numbers"'), nb.indexOf('data-pksec="product"'));
+  const firstRow = numSec.slice(numSec.indexOf('pk-figrow'), numSec.indexOf('</div></div>', numSec.indexOf('pk-figrow')) + 12);
+  const want = N1.run(`(() => { const m = pkFigs(pkSumFigs(PK.where['dr:ig:B0A2'].map(r => r.w))); return PK_FIGS.filter(f => ['i', 'c', 'sp', 's', 'o', 'ctr', 'acos', 'cpc', 'cvr'].includes(f[0])).map(([k, l, t]) => [l, pkCell(t, m[k])]); })()`);
+  ok('same dates (2 Nov–1 Dec both): ONE window block, from the report', (numSec.match(/<h5 class="pk-h5">Ads · 30 d · /g) || []).length === 1 && /Ads · 30 d · 2 Nov–1 Dec · Amazon&#39;s advertised-product report \(Where it runs, added up\)/.test(numSec), (numSec.match(/<h5 class="pk-h5">[^<]+/g) || []).join(' | '));
+  ok('…Numbers = the sum of Where it runs\' rows, figure by figure (impressions 600 + 393, clicks 20 + 13, spend, ad sales, orders and their ratios)', N1.run(`PK.where['dr:ig:B0A2'].length`) === 2
+    && want.every(([l, v]) => firstRow.includes(`<small>${l}</small><b>${v}</b>`)) && firstRow.includes('<small>Impr.</small><b>993</b>') && firstRow.includes('<small>Clicks</small><b>33</b>'), firstRow.slice(0, 500));
+  ok('…no note: nothing on screen says the dates differ', !/Different dates/.test(numSec));
+  // different dates: the report one day earlier → two blocks, each with its source and dates, said on screen
+  N1.run(`ST.terms = { SP: { from: '${day(31)}', to: '${day(2)}' } }; igDrawerOpen('B0A2');`);
+  const nd = N1.els.pkDrBody.innerHTML, ds = nd.slice(nd.indexOf('data-pksec="numbers"'), nd.indexOf('data-pksec="product"'));
+  const heads = (ds.match(/<h5 class="pk-h5">[^<]+/g) || []).map(h => h.replace('<h5 class="pk-h5">', ''));
+  ok('different dates: two blocks — the report (1 Nov–30 Nov) and PPC & Organic\'s daily figures (2 Nov–1 Dec)', /^Ads · 1 Nov–30 Nov · Amazon&#39;s advertised-product report/.test(heads[0]) && /^Ads · 30 d · 2 Nov–1 Dec · PPC &amp; Organic&#39;s daily figures$/.test(heads[1]), heads);
+  ok('…said on screen, and no figure mixes the two: the report\'s 993 impressions / 33 clicks, the daily figures\' 240 clicks (8 a day × 30) and no impressions', /<b>Different dates:<\/b> the report covers 1 Nov–30 Nov, PPC &amp; Organic&#39;s daily figures 2 Nov–1 Dec/.test(ds)
+    && (() => { const rows = ds.split('pk-figrow').slice(1); return /<small>Impr\.<\/small><b>993<\/b>/.test(rows[0]) && /<small>Clicks<\/small><b>33<\/b>/.test(rows[0]) && /<small>Clicks<\/small><b>240<\/b>/.test(rows[1]) && /<small>Impr\.<\/small><b><span class="pk-t pk-na" title="The daily figures hold no impressions"/.test(rows[1]); })(), ds.slice(0, 600));
+  ok('…every block names its source and its dates (window, last 7 days, all sales)', heads.length === 4 && heads.every(h => /\d+ (Nov|Dec)/.test(h) && /report|daily figures/.test(h)), heads);
+  ok('clicks and orders from Product Performance\'s sums (cl, adO), not "—" as before', N1.run(`IG_M.products.find(p => p.asin === 'B0A2').win.c`) === 240 && N1.run(`IG_M.products.find(p => p.asin === 'B0A2').win.o`) === 30);
+  ok('…the report\'s dates on Where it runs\' window line too', /Window \(advertised-product report, 30 d\) · 1 Nov–30 Nov/.test(nd));
+  const N2 = app();
+  fixture(N2);
+  N2.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard(); igDrawerOpen('B0A2');`);
+  ok('the report\'s dates not known (no search-term report read with it): two blocks, "its dates are not stored", never merged', /Ads · its dates are not stored · Amazon&#39;s advertised-product report/.test(N2.els.pkDrBody.innerHTML) && /Dates not matched:<\/b> the report's dates are not stored with it, PPC &amp; Organic&#39;s daily figures cover 2 Nov–1 Dec/.test(N2.els.pkDrBody.innerHTML));
+  N2.run(`igDemoSet(true); igDrawerOpen('B0DEMO02');`);
+  ok('Demo data: the demo\'s report carries its own dates (the demo\'s 30 days) → one block from its rows', /Ads · 30 d · [^<]* · Amazon&#39;s advertised-product report \(Where it runs, added up\)/.test(N2.els.pkDrBody.innerHTML) && !/Different dates|Dates not matched/.test(N2.els.pkDrBody.innerHTML));
+
+  // 3. STALE STOCK: when it was read, and the app's own refresh right there
+  const R1 = app();
+  fixture(R1, { stockH: 30 });
+  R1.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  const RB = R1.els.igMain.innerHTML, RA = R1.els.igAsOf.innerHTML;
+  ok('a card blocked by old stock says when it was read and the rule ("read 1 Dec, 14:00; a pause needs it under 24 h")', /Stock data is 30 h old \(read \d+ Dec, \d\d:\d\d; a pause needs it under 24 h\): no pause from stale stock/.test(RB), (RB.match(/Stock data is[^<]+/) || [''])[0]);
+  ok('…and how to fix it: Refresh stock now, Read saved stock again, the Forecast and Listing Health', /data-igrs="pull"/.test(RB) && /data-igrs="read"/.test(RB) && /data-iggo="fcast"/.test(RB) && /data-iggo="health"/.test(RB));
+  ok('…the data line too: "Stock data is 30 hours old (read …)", with the same buttons', /Stock data is 30 hours old \(read \d+ Dec, \d\d:\d\d\): no pause is offered until it is under 24 h old/.test(RA) && /data-igrs="pull"/.test(RA));
+  ok('…the refresh off where it cannot run, saying why (this sandbox has no Forecast loaded)', /data-igrs="pull" disabled title="The Forecast&#39;s stock refresh is not loaded"/.test(RB));
+  R1.run(`igDrawerOpen('B0A1')`);
+  ok('…the drawer of a blocked product offers it too (its links the kit\'s, as the drawer sits outside the page)', /data-igrs="pull"/.test(R1.els.pkDrBody.innerHTML) && /data-pkgo="fcast"/.test(R1.els.pkDrBody.innerHTML));
+
+  // "check that the refresh really updates the time Inventory Guard reads": the Forecast's Refresh stock and Listing Health's /
+  // Parent Listing Review's save (saveStockDoc), run for real over the sandbox's stores
+  const SRC2 = SRC + '\n;\n' + ['core/stock-doc.js', 'sales/forecast.js'].map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
+  const written = [];
+  const F1 = app({ src: SRC2, setDoc: async (ref, v) => { written.push([ref.c, ref.id, Object.keys(v).sort().join()]); } });
+  fixture(F1, { stockH: 30 });
+  F1.run(`location.hostname = 'sellora.web.app'; FO_RS.confirm = 0; globalThis.alWho = () => 'Asha'; globalThis.serverTimestamp = () => ({ server: true });
+    globalThis.pollReport = async q => ({ rows: [{ sku: 'S1', available: 25 }, { sku: 'S2', available: 12 }, { sku: 'S9', available: 0 }] });
+    $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  const at0 = F1.run('VI.data.stock.SP.at');
+  ok('live site, a person with Listing Health: "Refresh stock now" is on', /data-igrs="pull" title=/.test(F1.els.igMain.innerHTML) && !/data-igrs="pull" disabled/.test(F1.els.igMain.innerHTML));
+  await F1.run(`igRsGo('pull')`);
+  const at1 = F1.run('VI.data.stock.SP.at');
+  ok('Refresh stock now: the FBA report saved (stock/SP) and the time Inventory Guard reads moves to now', written.some(w => w[0] === 'stock' && w[1] === 'SP') && at1 !== at0 && Math.abs(Date.parse(at1) - F1.run('Date.now()')) < 5000, [at0, at1, written]);
+  ok('…the page then: no "Stock data is … h old" block, the new figures (S1: 25 fulfillable), and it says so', !/Stock data is \d+ h old/.test(F1.els.igMain.innerHTML) && F1.run(`IG_M.products.find(p => p.asin === 'B0A1').ful`) === 25 && /Stock now read/.test(F1.run('IG.rsMsg')), F1.run('IG.rsMsg'));
+  const F2 = app({ src: SRC2, setDoc: async () => {} });
+  fixture(F2, { stockH: 30 });
+  F2.run(`globalThis.serverTimestamp = () => ({ server: true }); $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  await F2.run(`saveStockDoc('SP', { S1: 3, S2: 12 }, null)`);
+  F2.run('renderInvGuard()');
+  ok('Listing Health\'s / Parent Listing Review\'s refresh (saveStockDoc): the copy Inventory Guard reads takes the new time at once', Math.abs(Date.parse(F2.run('VI.data.stock.SP.at')) - F2.run('Date.now()')) < 5000
+    && !/Stock data is \d+ h old/.test(F2.els.igMain.innerHTML) && /\(0 h\)/.test(F2.els.igAsOf.innerHTML), F2.els.igAsOf.innerHTML.slice(0, 300));
+  const F3 = app({ src: SRC2, getDoc: async ref => (ref.c === 'stock' && ref.id === 'SP' ? { exists: () => true, data: () => ({ m: { S1: 4 }, at: { toDate: () => new Date(F3.run('Date.now()') - 3600000) } }) } : { exists: () => false, data: () => ({}) }) });
+  fixture(F3, { stockH: 30 });
+  F3.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  await F3.run(`igRsGo('read')`);
+  ok('Read saved stock again: a refresh made elsewhere (1 h ago) is read, the page fresh, and it says when', /Stock now read/.test(F3.run('IG.rsMsg')) && !/Stock data is \d+ h old/.test(F3.els.igMain.innerHTML) && F3.run(`IG_M.products.find(p => p.asin === 'B0A1').ful`) === 4, F3.run('IG.rsMsg'));
+  const F4 = app({ src: SRC2 });
+  fixture(F4, { stockH: 30 });
+  F4.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  ok('the test site: the pull is off and says so (stock refreshes on live Sellora); the read stays on', /data-igrs="pull" disabled title="Test site: stock refreshes on live Sellora"/.test(F4.els.igMain.innerHTML) && /data-igrs="read" title=/.test(F4.els.igMain.innerHTML));
+  F4.run('igDemoSet(true)');
+  ok('Demo data: both off', /data-igrs="pull" disabled title="Off while the demo is on"/.test(F4.run('igRsHtml()')));
+  const F5 = app({ src: SRC2 });
+  fixture(F5);
+  F5.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard(); igDrawerOpen('B0A6')`);
+  ok('the drawer\'s Product section: "Open its forecast" (where the Forecast is loaded) and, overstocked, "Plan a deal"', /data-igfo="B0A6">Open its forecast/.test(F5.els.pkDrBody.innerHTML) && /data-pkgo="deals">Plan a deal/.test(F5.els.pkDrBody.innerHTML));
+  F5.run(`igDrawerOpen('B0A2')`);
+  ok('…a product not overstocked: no deal link; and none of it in the demo', !/Plan a deal/.test(F5.els.pkDrBody.innerHTML) && (() => { F5.run(`igDemoSet(true); igDrawerOpen('B0DEMO06')`); return !/data-igfo=/.test(F5.els.pkDrBody.innerHTML); })());
+  console.log('== Stage 5: Cover as a number range; Both brands ==');
+  {
+    const G = app();
+    fixture(G);
+    G.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+    const shown = () => G.run(`(() => { const V = igVisible(IG_M); return Object.values(V).flatMap(v => v.items.concat(v.idle)).filter(c => c.p).map(c => c.p.asin).sort(); })()`);
+    G.run(`IG.f.cover = 'over'; renderInvGuard();`);
+    const over = shown();
+    ok('the "> 90 d" preset fills the range: "more than 90" in the first box, the second empty', /data-igfcmin="1" value="90"/.test(G.els.igFilters.innerHTML) && /data-igfcmax="1" value=""/.test(G.els.igFilters.innerHTML), G.els.igFilters.innerHTML.match(/ig-crange.{0,400}/));
+    G.run(`IG.f.cover = ''; IG.f.cmin = '90'; IG.f.cmax = ''; renderInvGuard();`);
+    ok('…typing "more than 90" shows the same products as the preset', shown().join() === over.join() && over.length > 0, shown().join() + ' / ' + over.join());
+    G.run(`IG.f.cmin = ''; IG.f.cmax = String(IG_M.set.low); renderInvGuard();`);
+    const lt14 = shown();
+    G.run(`IG.f.cmax = ''; IG.f.cover = 'low'; renderInvGuard();`);
+    ok('…"under 5" (this account\'s low-cover line) = the "< 5 d" preset', G.run('IG_M.set.low') === 5 && shown().join() === lt14.join() && lt14.length > 0, lt14.join());
+    G.run(`IG.f.cover = ''; IG.f.cmin = '10'; IG.f.cmax = '200'; renderInvGuard();`);
+    const cov = G.run(`IG_M.products.filter(p => igPass(p, IG_M)).map(p => p.cover)`);
+    ok('…a range both ways: every product shown has cover more than 10 and under 200 days', cov.length > 0 && cov.every(c => c > 10 && c < 200), cov.join());
+    ok('…its Excel filter line says it ("more than 10 and under 200 d")', G.run(`JSON.stringify(igXlSpec().filters)`).includes('["Cover","more than 10 and under 200 d"]'));
+    ok('…no preset on while typed days are in', !/data-igfcover="(low|watch|over)" aria-pressed="true"/.test(G.els.igFilters.innerHTML) && !/class="segbtn on" type="button" data-igfcover/.test(G.els.igFilters.innerHTML));
+    G.run(`IG.f = Object.assign({}, IG_F_DEF); renderInvGuard();`);
+    // Both brands: the same products under Cotton Print Club too (a copy of Ridhi's stock, ads and settings).
+    G.run(`VI.data.stock.CPC = JSON.parse(JSON.stringify(VI.data.stock.SP)); ST.ag.CPC = JSON.parse(JSON.stringify(ST.ag.SP)); ST.ent.d.CPC = JSON.parse(JSON.stringify(ST.ent.d.SP));
+      STS.CPC = Object.assign({}, STS.SP); Object.keys(WEEKLY.rows).forEach(a => { WEEKLY.rows[a].brand = WEEKLY.rows[a].brand; });`);
+    const one = b => G.run(`(() => { const S = igSources(); const M = igModel(S, '${b}'); return { boxes: M.boxes, n: M.products.length }; })()`);
+    const sp = one('SP'), cpc = one('CPC');
+    G.run(`IG.brand = 'ALL'; renderInvGuard();`);
+    const main = G.els.igMain.innerHTML;
+    ok('"Both brands": Ridhi\'s part, then Cotton Print Club\'s, each with its own boxes and table', /<section class="ig-bsec" data-igb="SP"><h3 class="ig-bh">Ridhi<\/h3>/.test(main) && /<section class="ig-bsec" data-igb="CPC"><h3 class="ig-bh">Cotton Print Club<\/h3>/.test(main)
+      && main.indexOf('data-igb="SP"') < main.indexOf('data-igb="CPC"') && (main.match(/ig-bsec/g) || []).length === 2);
+    ok('…the filter row counts both (the boxes added up, every product)', G.run(`IG_M.b`) === 'ALL' && G.run(`IG_M.boxes.oos`) === sp.boxes.oos + cpc.boxes.oos && G.run(`IG_M.boxes.risk`) === sp.boxes.risk + cpc.boxes.risk
+      && G.run(`IG_M.products.length`) === sp.n + cpc.n, JSON.stringify([G.run('IG_M.boxes'), sp.boxes, cpc.boxes]));
+    ok('…nothing ticked or offered for both at once (each brand acts in its own account)', G.run(`igTicked().length`) >= 0 && /0 ticked/.test(G.els.igSel.innerHTML) || G.els.igSel.classList.contains('hide'));
+    const sec = { dataset: { igb: 'CPC' } };
+    const ev = el => ({ target: { closest: s => (s === '[data-igb]' ? sec : s === 'button,input,select,[data-igitem],[data-igopen]' ? el : null) } });
+    ok('…a button inside Cotton Print Club\'s part opens Cotton Print Club, saying so', G.run(`igBothRoute`)(ev({})) === true && G.run('IG.brand') === 'CPC' && /Showing Cotton Print Club to act on it/.test(G.run('IG.msg')));
+    G.run(`IG.brand = 'ALL'; IG.msg = ''; renderInvGuard();`);
+    const evBox = { target: { closest: s => (s === '[data-igb]' ? sec : /data-igbox/.test(s) ? {} : null) } };
+    ok('…a box, the sort or the forecast days work across both (no switch)', G.run(`igBothRoute`)(evBox) === false && G.run('IG.brand') === 'ALL');
+    const X = G.run(`igXlSpec()`);
+    ok('…Download Excel holds both brands: "Ridhi + Cotton Print Club", every product row of each', X && X.brand === 'Ridhi + Cotton Print Club'
+      && X.sheets.find(s => s.name === 'Products').rows.length === (() => { G.run(`IG.brand = 'SP'; renderInvGuard();`); const a = G.run(`igXlSpec()`).sheets.find(s => s.name === 'Products').rows.length; G.run(`IG.brand = 'CPC'; renderInvGuard();`); const c = G.run(`igXlSpec()`).sheets.find(s => s.name === 'Products').rows.length; G.run(`IG.brand = 'ALL'; renderInvGuard();`); return a + c; })(),
+      X && X.sheets.map(s => s.name + ':' + s.rows.length).join());
+  }  {
+    // Stage 5: Inventory Guard's filters in the address and as a saved view.
+    const G = app();
+    fixture(G);
+    G.URLSearchParams = URLSearchParams; G.decodeURIComponent = decodeURIComponent;
+    G.run(`globalThis.TAB_NOW = 'invguard'; location.pathname = '/'; globalThis.history = { state: null, replaceState(s, t, u) { location.hash = u.slice(u.indexOf('#')); } };`);
+    G.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.f.cover = 'low'; IG.f.act = false; IG.q = 'runner'; renderInvGuard();`);
+    ok('Stage 5 · the address holds the filters that differ from the defaults ("#invguard?q=runner&cover=low&act=0")', G.run('location.hash') === '#invguard?q=runner&cover=low&act=0', G.run('location.hash'));
+    G.run(`pkViewSave('invguard', 'Low, all'); location.hash = '#invguard?brand=CPC&cmin=30&deal=1'; IG_F.read();`);
+    ok('…read back on opening: brand, cover range, deal soon; the rest kept', G.run('IG.brand') === 'CPC' && G.run('IG.f.cmin') === '30' && G.run('IG.f.deal') === true && G.run('IG.f.cover') === 'low');
+    G.run(`IG.brand = 'SP'; pkViewPick('invguard', 'v:Low, all')`);
+    ok('…the saved view picked: exactly its filters (deal and the range back to the defaults)', G.run('IG.f.cover') === 'low' && G.run('IG.f.act') === false && G.run('IG.q') === 'runner' && G.run('IG.f.deal') === false && G.run('IG.f.cmin') === '' && G.run('IG.brand') === 'SP');
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

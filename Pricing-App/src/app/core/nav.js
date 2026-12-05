@@ -153,7 +153,8 @@ var TAB_NOW = '';
  * screen opened is one Back / Forward step. TAB_OK(t): may this account open t from the address (set by applyPerms). */
 var TAB_HASH = 'off';
 var TAB_OK = () => false;
-const tabFromHash = () => { try { return decodeURIComponent(String(location.hash || '').slice(1)); } catch (e) { return ''; } };
+// The screen is the part before "?": a page keeps its filters after it (#st?brand=SP&win=7 — page-kit's pkHashSet).
+const tabFromHash = () => { try { return decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]); } catch (e) { return ''; } };
 // Back / Forward (or a typed #tab): open that screen when this account may see it.
 window.addEventListener('hashchange', () => {
   const t = tabFromHash();
@@ -165,7 +166,7 @@ window.addEventListener('hashchange', () => {
 // A function, not a const: showTab runs once while the page is still being set up (above).
 function navAnchorHash() {
   let h = '';
-  try { h = decodeURIComponent(String(location.hash || '').slice(1)); } catch (e) { h = ''; }
+  try { h = decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]); } catch (e) { h = ''; }
   return !!h && !TABS.includes(h) && !!document.getElementById(h);
 }
 function showTab(which) {
@@ -175,7 +176,7 @@ function showTab(which) {
   TAB_NOW = which;
   if (changed && !navAnchorHash() && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
   // (TAB_HASH is still undefined during the load-time showTab above: only 'replace' / 'push' write the address)
-  if ((TAB_HASH === 'replace' || TAB_HASH === 'push') && location.hash !== '#' + which) history[TAB_HASH === 'push' ? 'pushState' : 'replaceState'](null, '', '#' + which);
+  if ((TAB_HASH === 'replace' || TAB_HASH === 'push') && tabFromHash() !== which) history[TAB_HASH === 'push' ? 'pushState' : 'replaceState'](null, '', '#' + which);
   // --- buttons and panes ---
   TABS.forEach(t => {
     $('tab' + capId(t)).classList.toggle('on', which === t);

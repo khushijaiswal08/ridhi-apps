@@ -113,10 +113,11 @@ function ngBuild(M) {
       const live = x.terms.filter(r => !r.negated);
       if (!live.length && !x.tn) return;
       const g = { key: 'w:' + b + '|' + x.gram, brand: b, gram: x.gram, words: x.words, terms: live, n: live.length + x.tn, tn: x.tn,
-        c: x.tc, sp: x.tail, s: x.ts, o: x.to, zsp: x.to > 0 ? 0 : x.tail, conv: 0, cps: new Map(), negN: x.terms.length - live.length, p, rt, info };
+        c: x.tc, sp: x.tail, s: x.ts, o: x.to, zsp: x.to > 0 ? 0 : x.tail, conv: 0, cps: new Map(), negN: x.terms.length - live.length, p, rt, info, i: 0 };
       let tw = 0, bw = 0, w = 0;
       live.forEach(r => {
         g.c += r.c; g.sp += r.sp; g.s += r.s; g.o += r.o;
+        g.i += r.i || 0;   // impressions of the listed search terms (Stage 5's Min impressions; the small ones have none)
         if (r.o > 0) g.conv++; else g.zsp += r.sp;
         const cp = g.cps.get(r.cid) || g.cps.set(r.cid, { cid: r.cid, cn: r.cn, c: 0, sp: 0, tsp: 0, s: 0, o: 0, n: 0 }).get(r.cid);
         cp.c += r.c; cp.sp += r.sp; cp.s += r.s; cp.o += r.o; cp.n++;
@@ -392,9 +393,11 @@ function ngFilters() {
 // solo: true for the n-grams of one search term instead (left out of the table, judged in Search Term Analysis).
 function ngRows(X, f, solo) {
   const list = (solo ? X.solo : X.views)[f.size || 0] || [];
+  const more = staMorePass(NG_MORE);   // Stage 5: min impressions, the ACoS range
   return list.filter(g => (f.brand === 'ALL' || g.brand === f.brand)
-    && (!f.q || g.hay.includes(f.q) || g.terms.some(r => r.hay.includes(f.q))));
+    && (!f.q || g.hay.includes(f.q) || g.terms.some(r => r.hay.includes(f.q))) && (!more || more(g)));
 }
+const NG_MORE = { mi: 'ngMinI', lo: 'ngAcosLo', hi: 'ngAcosHi' };
 // No-order spend, every pattern of every class (Mixed too): its spend on search terms with no order — the small terms not
 // listed one by one included (they have no order by definition). (The spend in the campaigns it would be negated in is the
 // plan's own: ngNegSp.)
@@ -425,6 +428,8 @@ function ngSorted(rows) {
 // tried again by itself while the caches cannot be read (staLoadSure) — and draws again. A failure is never kept: the next
 // open, or "Try again", reads again.
 async function ensureNgram() {
+  if (NG_F) NG_F.read();
+  staRangeAdopt();
   renderNg();
   try { await staLoadSure(); } catch (e) { ST.loadErr = String((e && e.message) || e); }
   renderNg();
@@ -442,6 +447,7 @@ function ngAdded(text) {
 function renderNg() {
   if (!$('paneNgram') || $('paneNgram').classList.contains('hide')) return;
   ngRlBadge();
+  if (NG_F) NG_F.write();
   staWinBar('ngWin');
   $('ngSize').querySelectorAll('[data-n]').forEach(x => { const on = Number(x.dataset.n) === NGS.size; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
   $('ngClass').value = NGS.cls;
@@ -497,6 +503,7 @@ function ngBar(M, X, f) {
   if (f.q) ex.push({ k: 'q', t: 'Search', v: $('ngFilter').value.trim() });
   if (f.cls) ex.push({ k: 'cls', t: 'Classification', v: ngClsName(f.cls) });
   if (f.prot) ex.push({ k: 'prot', t: 'Protected', v: 'only' });
+  staMoreTxt(NG_MORE).forEach(([k, t, v]) => ex.push({ k, t, v }));
   staFChips('ngChips', V.rows.filter(r => inB(r) && (!f.q || r.hay.includes(f.q))).length, M.rows.filter(inB).length, ex);
 }
 // The status dropdown: the window, the brands, unit costs and targets, Amazon's data.
@@ -538,6 +545,18 @@ function ngDistinct(list) {
   seen.forEach(r => { sp += r.sp || 0; s += r.s || 0; });
   return { n: seen.size, sp, s };
 }
+// Waste patterns' figure for one brand pick, over the window picked and the size and minimum clicks chosen here, before the
+// filter text and Protected only: what the Waste box shows without them. For "Why these differ" on Search Term Analysis's
+// Burning money (adsBurnWhyHtml). { sp, n (search terms), pats }.
+function ngWasteFig(pick) {
+  const keep = typeof STM !== 'undefined' ? STM : null;
+  const M = staModel('ALL', staWin());
+  const X = ngBuild(M);
+  if (keep && keep !== M) STM = keep;
+  const w = ngRows(X, { brand: pick || 'ALL', q: '', size: NGS.size }).filter(g => ngCls(g, NGS.min) === 'waste');
+  const d = ngDistinct(w);
+  return { sp: d.sp, n: d.n, pats: w.length };
+}
 // The four boxes (Search Term Analysis's look); a click sets the classification. Their spend, sales and terms count each
 // search term once (ngDistinct); the table's rows are per pattern, and do not add up.
 function ngBoxes(cnt, f, M) {
@@ -556,9 +575,10 @@ function ngBoxes(cnt, f, M) {
     mixed: 'Patterns between target and break-even, or with too few orders to judge.',
     need: 'Patterns with fewer clicks than the Minimum clicks choice, or whose 0 orders could still be chance.',
   };
-  const box = (k, c, label, n, unit, q, go) => `
+  // head: after the label — the window and scope of a box with money (Stage 4), and Waste's "Why these differ" i.
+  const box = (k, c, label, n, unit, q, go, head) => `
     <button type="button" class="adx-box sta-box${onK(k) ? ' on' : ''}" data-box="${k}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[k])}" aria-pressed="${onK(k)}" aria-label="${staEsc(label + ': ' + staInt(n) + ' ' + unit + (n ? '. ' + go : ''))}">
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span>${label}</div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span><span>${label}${head || ''}</span></div>
       <div class="sta-big"><b>${staInt(n)}</b><span>${unit}</span></div>
       <div class="sta-q">${q}</div>
       ${n ? `<div class="sta-go"><span>${go} →</span></div>` : ''}
@@ -570,30 +590,29 @@ function ngBoxes(cnt, f, M) {
   const mixTgt = cnt.mixed.length ? cnt.mixed.some(g => g.tgt != null) : on > 0, mixNo = cnt.mixed.length ? cnt.mixed.some(g => g.tgt == null) : on < brands.length;
   const mixQ = mixTgt && mixNo ? `Between target and break-even, or few orders · without a target: ${STA_NOTGT.toLowerCase()}.`
     : mixNo ? STA_NOTGT + '.' : 'Between target and break-even, or few orders.';
+  // The window picked and the brand(s) in view; "filtered" under the filter text or Protected only.
+  const sc = adsKit(() => pkScope(adsWinWords(M), pkBrandsTxt(brands), f.q || f.prot ? 'filtered' : ''));
+  const why = adsKit(() => pkWhyI('ng-waste', () => adsBurnWhyHtml(f.brand), 'Why this differs from Search Term Analysis\'s Burning money'));
   $('ngBoxes').innerHTML =
     box('waste', 'var(--bad)', 'Waste patterns', w.length, 'patterns', `${staMoney0(dw.sp)} spend in ${staInt(dw.n)} search term${dw.n === 1 ? '' : 's'}, each counted once · `
       + `${staInt(w.filter(g => g.wk === 'nosale').length)} no sales, ${staInt(w.filter(g => g.wk === 'be').length)} over break-even.`,
-    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from 30 days' : 'Negate where they don\'t sell')
-    + box('winner', 'var(--accent)', 'Winner patterns', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term')
+    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from 30 days' : 'Negate where they don\'t sell', sc + why)
+    + box('winner', 'var(--accent)', 'Winner patterns', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term', sc)
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');
 }
-// The classification chips, like Search Term Analysis's next-step chips: the four classes add up to All. Protected only is a
-// separate toggle at the end (a flag on any class), with how many are protected.
-// After Waste, its two kinds as small chips of their own (they add up to Waste).
+// Stage 5: the classification is picked in one place, the boxes above (they add up to every pattern); the bar keeps the two
+// kinds of Waste (they add up to the Waste box), Protected only (a flag on any class, with how many) and Rows.
 function ngChips(cnt, all, nProt) {
-  const on = k => NGS.cls === k || (k === 'waste' && ngIsWaste(NGS.cls));
-  const chip = (k, t, c) => `<button type="button" class="sta-chip${on(k) ? ' on' : ''}${k ? ' a-' + NG_CHIP[k] : ''}" data-a="${k}" aria-pressed="${on(k)}">${t}<span>${staInt(c)}</span></button>`;
   const wkChip = (v, t) => `<button type="button" class="sta-chip ng-wk${NGS.cls === v ? ' on' : ''}" data-wk="${v}" aria-pressed="${NGS.cls === v}" title="${staEsc(NG_WK[NG_WK_CLS[v]])}">${t}<span>${staInt(cnt.waste.filter(g => g.wk === NG_WK_CLS[v]).length)}</span></button>`;
-  $('ngActBar').innerHTML = '<span class="sta-actl">Classification</span>' + chip('', 'All', all)
-    + NG_CLS.map(([k, t]) => chip(k, t, cnt[k].length) + (k === 'waste' ? `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>` : '')).join('')
+  $('ngActBar').innerHTML = `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Waste</span>`
+    + `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>`
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
     + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
 }
+// N-Gram's own count: its open items (search-terms.js staRlBadge counts every page's).
 function ngRlBadge() {
-  const n = ST_RL.items.filter(x => x.status === 'review' || x.status === 'approved').length;
-  $('ngRlN').textContent = n;
-  $('ngRlN').classList.toggle('hide', !n);
+  staRlBadge();
 }
 // The class badge; Waste says which kind ("Waste · no sales", "Waste · over break-even").
 const ngClsBadge = (g, min) => { const k = ngCls(g, min), c = NG_CLS.find(x => x[0] === k); return staBadge(k === 'waste' && NG_WK[g.wk] ? NG_WK[g.wk] : c[1], c[2]); };
@@ -636,7 +655,7 @@ function ngDraw(rows, f, M, solo) {
     const row = `<tr${NGS.sel.has(g.key) ? ' class="sel"' : ''}>
       <td class="sta-stick">${tick}<div class="sta-tc"><div class="sta-term">${caret}"${staEsc(g.term)}"</div>${same}
         <div class="sta-under">${f.brand === 'ALL' ? staBadge(staBrandName(g.brand), 'brand-' + g.brand) : ''}${tags}</div></div></td>
-      <td class="sta-ev sta-ev-s">${ngClsBadge(g, f.min)}${g.protect ? staBadge('Protected', 'info', NG_TAGS[g.protect] + ': never negated') : ''}<div class="sta-why ng-why" title="${staEsc(why)}">${staEsc(why)}</div></td>
+      <td class="sta-ev sta-ev-s">${ngClsBadge(g, f.min)}${g.protect ? staBadge('Protected', 'info', NG_TAGS[g.protect] + ': never negated') : ''}<div class="sta-why ng-why" title="${staEsc(why)}">${staEsc(why)}</div><button type="button" class="sta-linkbtn pk-dlink" data-ngdr="${staEsc(g.key)}">Details</button></td>
       <td class="num">${staInt(g.n)}</td><td class="num">${staInt(g.c)}</td><td class="num">${staMoney(g.sp)}</td><td class="num">${nos > 0 ? `<b>${staMoney(nos)}</b>` : staMoney(0)}</td><td class="num">${staMoney(g.s)}</td>
       <td class="num">${staInt(g.o)}</td><td class="num"><b>${g.acos != null ? staPct(g.acos) : staDash}</b></td><td class="num">${g.cvr != null ? staPct(g.cvr) : staDash}</td>
       <td class="num">${staInt(g.ncp)}</td><td class="num">${staInt(g.conv)}</td>${nextCell}</tr>`;
@@ -658,6 +677,7 @@ function ngDraw(rows, f, M, solo) {
     + '</tbody>';
   staPager(rows.length, 'patterns', 'a term counts once for every pattern it holds, so the rows do not add up to the account', { pg: NGS.pg, size: NGS.pgSize, foot: ngFoot });
   staHeadTips('ngTable');
+  if (typeof pkTableKit === 'function') pkTableKit('ngTable', { page: 'ngram', act: ['Next step'], picker: 'ngCols' });   // Stage 6: the table's frame
   ngSelBar();
 }
 // The footer, with the last "Added …" note for 30 seconds.
@@ -725,6 +745,39 @@ function ngQuick(g, dayUsed) {
     return { items: [staExactItem(r, 'exact', c, r.sugBid)] };
   }
   return { skip: 'no change' };
+}
+/* DETAILS (3 Dec 2026, the page kit): a pattern's row opens the details drawer — why (its class), the changes (one negative
+   phrase per campaign of the plan, or the harvested exact keyword) with Apply / review / bulk file, every campaign it spent
+   in with that campaign's states, budget, figures and what happens there, the advertised ASINs, and the history. */
+function ngDrOpen(key) {
+  const g = ngOf(key);
+  if (!g || !NGX) return null;
+  const M = NGX.M, b = g.brand, W = staDrWins(M, b), nx = ngNext(g, NGS.min);
+  const q = ngQuick(g, {});
+  const own = (q.items || []).map(it => staDrChange(it, true));
+  const plan = ngPlanAll(ngPlan(g, 0));
+  const E = pkEnt(b) || {};
+  // the pattern's last 7 days in one campaign: its listed search terms' (the small ones are not split by campaign)
+  const d7Of = cid => { const r7 = g.terms.filter(r => String(r.cid) === String(cid) && r.r7).map(r => r.r7); return r7.length ? pkFigs(pkSumFigs(r7)) : null; };
+  const rows = plan.map(c => {
+    const x = (E.cp || {})[c.cid], i = own.findIndex(ch => ch.item && String(ch.item.cid) === String(c.cid) && ch.item.kind === 'neg');
+    if (i >= 0) own[i].note = ngCpWhy(c);   // the plan's line for that campaign, on its own change
+    return { cid: c.cid, ag: '', cn: c.cn || c.cid, agn: 'Campaign level', level: 'cp', sku: '', asin: '', cpSt: x ? pkState(x[1]) : '', agSt: '', budget: x && pkHas(x[2]) ? Number(x[2]) : null,
+      own: { label: 'Ad group', st: '' }, bid: null, w: pkFigs({ i: null, c: c.c, sp: (c.sp || 0) + (c.tsp || 0), s: c.s, o: c.o }), d7: d7Of(c.cid),
+      d7Why: 'No click on its search terms here in the last 7 days read', fixed: i >= 0 ? i : null,
+      act: { act: 'none', opts: ['none'], now: 'Campaign ' + (x ? pkState(x[1]) || 'not read' : 'not read'), after: 'No change', note: ngCpWhy(c) } };
+  });
+  const d7s = g.terms.filter(r => r.r7).map(r => r.r7);
+  const numbers = pkNumbersHtml({ label: `${W.win} · every search term holding it`, m: pkFigs({ i: null, c: g.c, sp: g.sp, s: g.s, o: g.o }) },
+    { label: W.d7 + ' · its listed search terms', m: d7s.length ? pkFigs(pkSumFigs(d7s)) : null, why: 'No click on its search terms in the last 7 days read' },
+    Object.assign([['Search terms', pkInt(g.n)], ['No-order spend', pkMoney(ngNos(g))], ['Campaigns', pkInt(g.ncp)]], { label: W.win }));
+  const history = pkHistoryHtml(x => x.brand === b && ((x.kind === 'neg' && staNorm(x.term || '') === g.gram) || x.wkey === g.key || (q.items || []).some(it => it.key && it.key === x.key && x.kind === it.kind)),
+    'No change by Sellora for this pattern yet.');
+  const why = `<p>${ngClsBadge(g, NGS.min)}${g.protect ? ' ' + staBadge('Protected', 'info', NG_TAGS[g.protect] + ': never negated') : ''} ${staEsc(ngWhy(g, NGS.min))}</p>`
+    + `<p class="pk-dim">Next step: ${staEsc(nx.text || nx.short || 'none')}${q.skip && q.skip !== 'no change' ? ` · nothing to send: ${staEsc(q.skip)}` : ''}</p>`;
+  return pkRecOpen({ key: 'ng:' + key, brand: b, reason: 'n-gram', title: `"${g.term}"`, sub: `${staBrandName(b)} · ${staInt(g.n)} search terms · ${staInt(plan.length)} campaign${plan.length === 1 ? '' : 's'}`,
+    why, own, rows, win: W.win, d7: W.d7, numbers, history, advertised: plan.map(c => String(c.cid)), winShort: W.win,
+    done: () => { STM = null; renderNg(); }, reopen: () => ngDrOpen(key), whereEmpty: 'No campaign with spend on it read.' });
 }
 function ngSelBar() {
   const rows = [...NGS.sel.values()];
@@ -877,6 +930,77 @@ function ngXlsxWaste() {
   return name;
 }
 
+/* ---------- Download Excel: the patterns on screen (the page kit, stage 3, 3 Dec 2026) ----------
+ * "Download Excel" in the bar (index.html data-pkxl="ngram"; core/page-kit.js runs ngXlSpec through pkExportReg): a Summary
+ * (brand, the window and its dates, each source's time, every filter on, the rows' totals and the four boxes' figures) and one
+ * sheet of every pattern under the filters and the chip, in the table's order (every page). A pattern starts with its
+ * campaigns and ad groups and their states at Amazon (adEntities), then the pattern, then the figures; "Advertised ASINs" are
+ * the products its search terms' ad groups advertise. Numbers are numbers; none is an empty cell, never 0. Export (the CSV)
+ * and the Waste file (ngXlsxWaste) are unchanged. */
+// Where a pattern runs: its campaigns (biggest spend first) and ad groups, their states, and its products.
+function ngXlWhere(g) {
+  const E = pkEnt(g.brand) || {}, ecp = E.cp || {}, eag = E.ag || {};
+  const cps = [...((g.cps && g.cps.values()) || [])].sort((a, z) => (z.sp + (z.tsp || 0)) - (a.sp + (a.tsp || 0)));
+  const ags = new Map();
+  (g.terms || []).slice().sort((a, z) => z.sp - a.sp).forEach(r => { if (r.ag && !ags.has(r.ag)) ags.set(r.ag, r.agn || ''); });
+  const A = new Set(), P = new Set();
+  (g.terms || []).forEach(r => { const p = staRowAsins(r); p.asins.forEach(a => A.add(a)); p.parents.forEach(a => P.add(a)); });
+  if (!A.size) {   // only small terms (not listed one by one): the campaigns' products
+    const pm = ((ST.ag || {})[g.brand] || {}).parent || {};
+    cps.forEach(c => staCpAsins(g.brand, c.cid).forEach(a => { A.add(a); if (pm[a]) P.add(String(pm[a]).toUpperCase()); }));
+  }
+  return {
+    cn: cps.map(c => c.cn || 'Campaign ' + c.cid).join(', '), cids: cps.map(c => String(c.cid)).join(', '),
+    cpSt: Object.keys(ecp).length ? staXlCount(cps.map(c => (ecp[c.cid] ? pkState(ecp[c.cid][1]) : ''))) : null,
+    agn: [...ags.values()].filter(Boolean).join(', '),
+    agSt: Object.keys(eag).length ? staXlCount([...ags.keys()].map(a => (eag[a] ? pkState(eag[a][3]) : ''))) : null,
+    asins: [...A].join(', '), parents: [...P].join(', '),
+  };
+}
+// The workbook of the patterns on screen (pkExportReg 'ngram'); null while nothing is read.
+function ngXlSpec() {
+  if (!staHave() || !NGX) return null;
+  const f = ngFilters(), M = NGX.M, min = f.min, rows = NG_LAST.slice();
+  const memo = new WeakMap(), of = g => memo.get(g) || memo.set(g, { w: ngXlWhere(g), nx: ngNext(g, min), cls: ngCls(g, min) }).get(g);
+  const clsName = g => { const c = of(g).cls; return c === 'waste' && NG_WK[g.wk] ? NG_WK[g.wk] : ngClsName(c); };
+  const negSp = g => (of(g).nx.act === 'neg' ? ngNegSp(ngPlan(g)) : null);
+  const cols = [['Campaign', 'text', g => of(g).w.cn], ['Campaign state', 'text', g => of(g).w.cpSt], ['Ad group', 'text', g => of(g).w.agn],
+    ['Ad group state', 'text', g => of(g).w.agSt], ['N-gram', 'text', g => g.term], ['Words', 'int', g => g.words], ['Same search terms as', 'text', g => (g.same || []).join('; ')],
+    ['Brand', 'text', g => staBrandName(g.brand)], ['Classification', 'text', clsName],
+    ['Waste kind', 'text', g => (of(g).cls === 'waste' ? (NG_WK[g.wk] || '').replace('Waste · ', '') : null)], ['Protected', 'text', g => (g.protect ? NG_TAGS[g.protect] : null)],
+    ['Tags', 'text', g => (g.tags || []).map(t => NG_TAGS[t] || t).join('; ')], ['Advertised ASINs', 'text', g => of(g).w.asins], ['Parent ASINs', 'text', g => of(g).w.parents],
+    ['Search terms', 'int', g => g.n], ['Clicks', 'int', g => g.c], ['Ad spend', 'money', g => g.sp], ['No-order spend', 'money', g => ngNos(g)], ['Ad sales', 'money', g => g.s],
+    ['Orders', 'int', g => g.o], ['ACoS', 'pct', g => g.acos], ['CVR', 'pct', g => g.cvr], ['Campaigns', 'int', g => g.ncp], ['Converting terms', 'int', g => g.conv],
+    ['Target ACoS', 'pct', g => g.tgt], ['Break-even ACoS', 'pct', g => g.be],
+    ['Next step', 'text', g => { const nx = of(g).nx; return nx.act === 'harvest' ? `Harvest "${nx.r.term}"` : nx.short.replace(/ →$/, ''); }], ['Why', 'text', g => ngWhy(g, min)],
+    ['Spend in the campaigns to negate', 'money', negSp], ['Small terms not listed', 'int', g => g.tn || 0], ['Search terms already negated', 'int', g => g.negN || 0],
+    ['Campaign IDs', 'text', g => of(g).w.cids]];
+  // the boxes, counted as renderNg counts them (before the classification chip)
+  const all = ngRows(NGX, f), base = f.prot ? all.filter(g => g.protect) : all;
+  const cnt = { waste: [], winner: [], mixed: [], need: [] };
+  base.forEach(g => cnt[ngCls(g, min)].push(g));
+  const dw = ngDistinct(cnt.waste), dwi = ngDistinct(cnt.winner);
+  const sum = k => rows.reduce((t, g) => t + (Number(g[k]) || 0), 0), sp = sum('sp'), s = sum('s');
+  const totals = [['Patterns', rows.length, 'int'], ['Ad spend (patterns overlap)', sp, 'money'], ['Ad sales (patterns overlap)', s, 'money'],
+    ['ACoS', s > 0 ? sp / s * 100 : null, 'pct'], ['Clicks', sum('c'), 'int'], ['Orders', sum('o'), 'int'], ['No-order spend', rows.reduce((t, g) => t + ngNos(g), 0), 'money'],
+    ['Spend in the campaigns to negate', rows.reduce((t, g) => t + (negSp(g) || 0), 0), 'money'],
+    ['Waste patterns (box)', cnt.waste.length, 'int'], ['Waste: spend, each search term once (box)', dw.sp, 'money'], ['Waste: search terms (box)', dw.n, 'int'],
+    ['Winner patterns (box)', cnt.winner.length, 'int'], ['Winner: sales, each search term once (box)', dwi.s, 'money'], ['Winner: search terms (box)', dwi.n, 'int'],
+    ['Mixed (box)', cnt.mixed.length, 'int'], ['Needs data (box)', cnt.need.length, 'int'], ['Protected', all.filter(g => g.protect).length, 'int']];
+  const filters = [['Brand', f.brand === 'ALL' ? 'Both brands' : staBrandName(f.brand)], ['Pattern size', f.size ? `${f.size}-word` : 'All sizes'], ['Minimum clicks', String(min)]];
+  if (staWin() !== '30') filters.push(['Window', staWinDef(staWin()).t]);
+  if (f.q) filters.push(['Search', $('ngFilter').value.trim()]);
+  if (f.cls) filters.push(['Classification', ngClsName(f.cls)]);
+  if (f.prot) filters.push(['Protected', 'only']);
+  filters.push(...staXlPf());
+  const brands = f.brand === 'ALL' ? M.brands : [f.brand], x = brands.map(b => M.have[b]).find(y => y && y.from) || {};
+  const sortK = { term: 'N-gram', n: 'Search terms', c: 'Clicks', sp: 'Ad spend', s: 'Ad sales', o: 'Orders', acos: 'ACoS', cvr: 'CVR', ncp: 'Campaigns', conv: 'Converting terms', nos: 'No-order spend' };
+  return { page: 'N-Gram Analysis', brand: f.brand === 'ALL' ? 'All' : staBrandName(f.brand), from: String(x.from || '').slice(0, 10), to: String(x.to || '').slice(0, 10),
+    winNote: staWindowTxt(M), sources: staXlStSrc(), filters, totals,
+    note: `Sorted as on screen: ${sortK[NGS.sort.k] || NGS.sort.k}, ${NGS.sort.d > 0 ? 'lowest' : 'highest'} first. One row per pattern; patterns share search terms, so their figures overlap — the boxes count each search term once. N-grams of a single search term are left out, as on screen.`,
+    sheets: [pkSheet(`${f.size ? f.size + '-word' : 'All'} patterns`, cols, rows)] };
+}
+
 /* ---------- the legend ---------- */
 function ngLegend() {
   const L = (h, items) => `<h4>${h}</h4><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
@@ -923,14 +1047,32 @@ $('ngBrand').addEventListener('change', () => { NGS.sel.clear(); ngRe(); });
 // The date window, the filter lists, the stock chip and the chips: Search Term Analysis's, one set for both screens
 // (staBarWire). A chip of this screen's own (its search, classification, Protected only) clears that choice.
 staBarWire({ pg: 'ng', win: 'ngWin', pf: 'ngPf', chips: 'ngChips', note: 'ngWinNote', redraw: renderNg, fx: k => {
-  if (k === 'all') { $('ngFilter').value = ''; ngSetCls(''); NGS.prot = false; }
+  if (k === 'all') { $('ngFilter').value = ''; ngSetCls(''); NGS.prot = false; ['ngMinI', 'ngAcosLo', 'ngAcosHi'].forEach(id => { $(id).value = ''; }); }
   else if (k === 'q') $('ngFilter').value = '';
   else if (k === 'cls') ngSetCls('');
   else if (k === 'prot') NGS.prot = false;
+  else if (k === 'sel:ngMinI') $('ngMinI').value = '';
+  else if (k === 'acos') { $('ngAcosLo').value = ''; $('ngAcosHi').value = ''; }
   else return false;
   return true;
 } });
 $('ngMin').addEventListener('change', () => { NGS.min = Number($('ngMin').value) || NG.MIN_CLICKS; ngRe(); });
+['ngMinI', 'ngAcosLo', 'ngAcosHi'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(NG_FT); NG_FT = setTimeout(ngRe, 250); }));
+// Stage 5: the filters in the address ("#ngram?brand=SP&size=2") and the saved views.
+const NG_F = (typeof pkFilters === 'function') ? pkFilters('ngram', {
+  form: { brand: 'ngBrand', q: 'ngFilter', mini: 'ngMinI', alo: 'ngAcosLo', ahi: 'ngAcosHi' },
+  get: () => ({ win: STA_WIN, size: String(NGS.size), min: String(NGS.min), cls: NGS.cls, prot: NGS.prot ? '1' : '' }),
+  set: (o, reset) => {
+    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } adsKit(() => pkRangeSet(o.win)); } else if (reset) STA_WIN = '30';
+    if (['0', '1', '2', '3'].includes(o.size)) NGS.size = Number(o.size); else if (reset) NGS.size = 1;
+    if ([...$('ngMin').options].some(x => x.value === o.min)) { NGS.min = Number(o.min); $('ngMin').value = o.min; } else if (reset) { NGS.min = NG.MIN_CLICKS; $('ngMin').value = String(NG.MIN_CLICKS); }
+    if (o.cls === '' || NG_CLS.some(c => c[0] === o.cls) || o.cls in NG_WK_CLS) ngSetCls(o.cls); else if (reset) ngSetCls('');
+    if ('prot' in o || reset) NGS.prot = o.prot === '1';
+    NGS.pg = 0;
+  },
+  def: { brand: 'ALL', win: '30', size: '1', min: String(NG.MIN_CLICKS) },
+  views: 'ngViews', redraw: renderNg,
+}) : null;
 $('ngClass').addEventListener('change', () => { ngSetCls($('ngClass').value); ngRe(); });
 $('ngSize').addEventListener('click', e => {
   const b = e.target.closest('[data-n]');
@@ -965,6 +1107,8 @@ $('ngActBar').addEventListener('change', e => {
 try { const z = Number(localStorage.getItem('ngSize')); if ([50, 100, 250].includes(z)) NGS.pgSize = z; } catch (e) { /* no storage */ }
 $('ngTable').addEventListener('click', e => {
   if (e.target.closest('[data-staretry]')) { ensureNgram(); return; }
+  const dr = e.target.closest('[data-ngdr]');
+  if (dr) { ngDrOpen(dr.dataset.ngdr); return; }
   const th = e.target.closest('th[data-sort]');
   if (th && !e.target.closest('input')) {
     const k = th.dataset.sort;
@@ -1001,7 +1145,12 @@ $('ngTable').addEventListener('click', e => {
   if (term) {
     const r = NGX && NGX.M.byKey.get(term.dataset.ngterm);
     if (r) ngToSt(r.brand, r.term);
+    return;
   }
+  // a click on the row itself (not on a control): its details
+  const tr = !e.target.closest('a,button,input,select,label,summary,th,.ng-sub') && e.target.closest('tbody tr');
+  const d = tr && tr.querySelector('[data-ngdr]');
+  if (d) ngDrOpen(d.dataset.ngdr);
 });
 $('ngTable').addEventListener('change', e => {
   const cb = e.target.closest('input[data-ngsel],input[data-ngselall]');
@@ -1013,7 +1162,7 @@ $('ngTable').addEventListener('change', e => {
 });
 $('ngFoot').addEventListener('click', e => {
   if (e.target.closest('[data-ngundo]')) { NG_NOTE = { t: 0, text: '' }; staUndoAdd(); return; }
-  if (e.target.closest('[data-ngrl]')) { staRlOpen(); return; }
+  if (e.target.closest('[data-ngrl]')) { staRlOpen('ngram'); return; }
   const b = e.target.closest('[data-pg]');
   if (!b) return;
   NGS.pg = Math.max(0, NGS.pg + (b.dataset.pg === 'next' ? 1 : -1));
@@ -1039,9 +1188,10 @@ $('ngSelAdd').addEventListener('click', async () => {
   renderNg();
 });
 $('ngSelClear').addEventListener('click', () => { NGS.sel.clear(); renderNg(); });
-$('ngRlBtn').addEventListener('click', () => { if (ST.loaded && ST_RL.where) staRlOpen(); });
+$('ngRlBtn').addEventListener('click', () => staRlOpen('ngram'));   // on N-Gram's view; reads the list first when needed
 $('ngCsv').addEventListener('click', ngCsv);
 $('ngXlsx').addEventListener('click', ngXlsxWaste);
+if (typeof pkExportReg === 'function') pkExportReg('ngram', ngXlSpec);   // Download Excel (the patterns on screen)
 // ("Set a target ACoS" buttons are handled once for every page: search-terms.js, data-settgt.)
 $('ngMsg').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureNgram(); });
 $('ngLegendBtn').addEventListener('click', () => { ngLegend(); $('ngLegend').classList.remove('hide'); });

@@ -67,6 +67,12 @@ const PLX_CHIPS = [['raise', 'Raise'], ['lower', 'Lower'], ['keep', 'Keep'], ['t
   ['watch', 'Watch · sales still coming in'], ['cool', 'Recently changed'], ['budget', 'Out of budget'], ['launch', 'Launch / new'], ['notgt', STA_NOTGT], ['hold', 'Hold'],
   ['paused', 'Paused'], ['off', 'Off Amazon']];
 let PLX_ACT = '', PLX_PG = 0, PLX_SORT = { k: 'sp', d: -1 }, PLX_LAST = null;
+// Stage 5: a row's state — Off Amazon (no adjustment there), a paused campaign's, or enabled — and the State filter (one place:
+// "paused" and "off" are states, not decisions). Enabled is the default; the cards and totals still count every row.
+const plxStateOf = r => (r.pk === 'off' ? 'off' : r.camp && r.camp.state && !/enabled/i.test(r.camp.state) ? 'paused' : 'enabled');
+const PLX_STATES = { enabled: 'Enabled · on Amazon', paused: 'Paused campaigns', off: 'Off Amazon', '': 'Every state' };
+const plxStateNow = () => { const v = ($('plxState') || {}).value; return v == null ? 'enabled' : v in PLX_STATES ? v : 'enabled'; };
+const plxStateOk = (r, st) => !st || plxStateOf(r) === st;
 const PLX_SEL = new Map();
 
 const plxPct = v => v == null ? '—' : (v > 0 ? '+' : '') + Math.round(v) + '%';
@@ -80,6 +86,12 @@ const plxWinTxt = P => (!(P && P.settled) ? 'Last 30 days · 30-day sales'
 /* ---------- the date window (shared with Search Term Analysis and N-Gram: STA_WIN) ---------- */
 // A window's placement report: 30 days plcSettled (ST.plc), 7 days plcRecent (ST.plcr), 14 / 60 plcD14 / plcD60 (ST.wx).
 function plxWinPack(k) { return k === '30' ? ST.plc : k === '7' ? ST.plcr : (ST.wx || {})['plcD' + k] || null; }
+// A window's days in Placement's own report: { from, to, settled } of the first brand holding it, or null (the chip keeps its
+// second line).
+function plxWinDays(k) {
+  const W = plxWinPack(k), x = W && W.d ? ['SP', 'CPC'].map(b => W.d[b]).find(y => y && (y.from || W.from)) : null;
+  return x ? { from: x.from || W.from, to: x.to || W.to, settled: k === '30' ? true : undefined } : null;
+}
 // Can Placement show this window? 30 days always; the others once their report is there.
 const plxWinOn = k => k === '30' || !!(plxWinPack(k) || {}).d;
 // The window in use: the one picked on any of the three pages, or 30 days while Placement has no report for it.
@@ -122,6 +134,21 @@ function plxCampPass(b, cid, M) {
   const p = plxProducts(M).get(b + '|' + cid) || { asins: new Set(), parents: new Set() };
   return f({ brand: b, cid, asins: [...p.asins], parents: [...p.parents] });
 }
+// A campaign's products, upper case: { asins, parents } — its ad groups' (staModel's agInfo) and the adGroup cache's.
+function plxAsinsOf(b, cid, M) {
+  const p = (M ? plxProducts(M).get(b + '|' + cid) : null) || { asins: new Set(), parents: new Set() };
+  const A = new Set([...p.asins].map(a => String(a || '').toUpperCase()));
+  if (typeof staCpAsins === 'function') staCpAsins(b, cid).forEach(a => A.add(a));
+  const pm = ((ST.ag || {})[b] || {}).parent || {};
+  const P = new Set([...p.parents].map(a => String(a || '').toUpperCase()));
+  A.forEach(a => { if (pm[a]) P.add(String(pm[a]).toUpperCase()); });
+  return { asins: [...A].filter(Boolean), parents: [...P].filter(Boolean) };
+}
+// Does a campaign advertise this ASIN (a: the search box's, any case), or have it as a parent?
+function plxAsinHit(c, a, M) {
+  const p = plxAsinsOf(c.brand, c.cid, M), A = String(a || '').toUpperCase();
+  return !!A && (p.asins.includes(A) || p.parents.includes(A));
+}
 // The small line under a spend: what the last 7 days (not counted) added. Cents under $1, so a few clicks never read "+$0";
 // shown on every row whose last 7 days had clicks or spend, on none otherwise.
 const plxRecLine = (sp, c) => (sp > 0 || c > 0 ? `<small class="sta-s">+${sp < 1 ? staMoney(sp) : staMoney0(sp)} last 7 days</small>` : '');
@@ -132,6 +159,7 @@ function plxModel() {
   const pick = $('plcBrand').value;
   const brands = pick === 'ALL' ? ['SP', 'CPC'] : [pick];
   const q = ($('plxFilter').value || '').trim().toLowerCase();
+  const qa = typeof staIsAsin === 'function' && staIsAsin(q) ? q : '';   // an ASIN typed: the campaigns advertising it too
   const only = $('plxPlace').value;
   const now = Date.now(), DAY = 86400000;
   let M = null;
@@ -252,11 +280,12 @@ function plxModel() {
   const fOn = staFOn();
   out.camps.forEach(c => { c.fpass = !fOn || plxCampPass(c.brand, c.cid, M); });
   out.total = out.camps.length;
-  let camps = out.camps.filter(c => (!q || c.hay.includes(q)) && c.fpass);
+  let camps = out.camps.filter(c => (!q || c.hay.includes(q) || (qa && plxAsinHit(c, qa, M))) && c.fpass);
   out.all = camps;
   out.rowsAll = camps.flatMap(c => c.rows.filter(r => !only || r.pk === only));
+  const st = plxStateNow();
   out.shown = camps.map(c => Object.assign(Object.create(c), {
-    rowsShown: c.rows.filter(r => (!only || r.pk === only) && (!PLX_ACT || r.chip === PLX_ACT)) })).filter(c => c.rowsShown.length);
+    rowsShown: c.rows.filter(r => (!only || r.pk === only) && plxStateOk(r, st) && (!PLX_ACT || r.chip === PLX_ACT)) })).filter(c => c.rowsShown.length);
   return out;
 }
 
@@ -334,6 +363,7 @@ function plxDecide(r, c, open, last, now) {
 /* ---------- drawing ---------- */
 function renderPlx() {
   if ($('panePlc').classList.contains('hide')) return;
+  if (PLX_F) PLX_F.write();
   const P = plxModel();
   PLX_LAST = P;
   plxBar(P);
@@ -348,10 +378,9 @@ function renderPlx() {
 function plxAfterChange() {
   if (!$('panePlc').classList.contains('hide')) renderPlx();
 }
+// Placement's own count: its open items (search-terms.js staRlBadge counts every page's).
 function plxRlBadge() {
-  const n = ST_RL.items.filter(x => x.status === 'review' || x.status === 'approved' || x.status === 'failed').length;
-  $('plxRlN').textContent = n;
-  $('plxRlN').classList.toggle('hide', !n);
+  staRlBadge();
 }
 
 // The bar (Search Term Analysis's and N-Gram's pieces, reused): the window switch, the filter lists, the chips with "Showing
@@ -361,7 +390,8 @@ function plxBar(P) {
   try { M = staModel('ALL'); } catch (e) { M = null; }
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
   adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
-  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k,
+  // days: each chip's own days, from Placement's report for that window (the first brand holding it).
+  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k, days: plxWinDays,
     seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
   if (M) staPfBar('plcPf', 'plc', M, P.brands);
   const ex = [];
@@ -377,6 +407,30 @@ function plxBar(P) {
   }
 }
 // The message line: the window and what it is judged on, then what is missing and why it matters.
+/* PLACEMENT'S AD SPEND AGAINST SEARCH TERM ANALYSIS'S (Stage 4: the cards here and the "Data as of" bar showed two ad spends for
+ * the same brands, nothing saying why). Here: Amazon's placement report, every campaign of the brands in view (before the
+ * filters). There: its keyword-and-target report (adsBrandTotals: the bar's figure), over the same window picked. When they
+ * differ by $1 or more, one line names both, the gap, the days and why; '' when they agree or a side is not read. */
+function plxSpendDiff(P) {
+  if (!P.settled || !(P.camps || []).length) return '';
+  let T = null, W = null;
+  try {
+    const keep = typeof STM !== 'undefined' ? STM : null;
+    const M = staModel(P.brands.length > 1 ? 'ALL' : P.brands[0], P.win || '30');
+    if (keep && keep !== M) STM = keep;
+    T = adsBrandTotals(M);
+    W = adsWinOf(M);
+  } catch (e) { return ''; }
+  const per = P.brands.map(b => ({ b, plc: P.camps.filter(c => c.brand === b).reduce((t, c) => t + (c.sp || 0), 0), st: (T[b] || {}).sp || 0 }));
+  const a = per.reduce((t, x) => t + x.plc, 0), z = per.reduce((t, x) => t + x.st, 0), gap = Math.abs(a - z);
+  if (!(z > 0) || gap < 1) return '';
+  const same = !!W.from && W.from === P.from && W.to === P.to;
+  const days = same ? `over the same days (${staEsc(plxRange(P))})` : `over different days: placements ${staEsc(plxRange(P))}, keywords and targets ${W.from ? staEsc(staShortDay(W.from) + ' – ' + staShortDay(W.to)) : 'not dated'}`;
+  const each = per.length > 1 ? ' (' + per.map(x => `${staEsc(staBrandName(x.b))} ${staMoney0(x.plc)} vs ${staMoney0(x.st)}`).join(' · ') + ')' : '';
+  return `<span class="plx-spdiff"><b>Ad spend differs from Search Term Analysis's by ${staMoney0(gap)}</b> (${staPct(gap / z * 100)}): ${staMoney0(a)} here, Amazon's placement report for every campaign, against ${staMoney0(z)} there, its keyword-and-target report (the figure in the "Data as of" bar)${each}, ${days}. `
+    + (same ? 'Why: two separate Amazon reports, one by campaign placement and one by keyword and target, each totalled by Amazon on its own, so they rarely match to the cent. Sellora shows each as Amazon sent it and moves nothing from one to the other.'
+      : 'Why: different days give different totals; each page judges on its own report.') + '</span>';
+}
 function plxDataLine(P) {
   const parts = [];
   if (P.settled) parts.push(P.win === '7'
@@ -384,6 +438,8 @@ function plxDataLine(P) {
     : P.win && P.win !== '30' ? `Decisions over <b>${staEsc(P.win)} days, ${staEsc(plxRange(P))}</b>, with 7-day sales.`
       : `Decisions judged on <b>settled days, ${staEsc(plxRange(P))}</b>, with 7-day sales as in the Ads console. The last 7 days show under the spend and are not counted.`);
   if (staFOn()) parts.push('Filters narrow what is shown only: every decision is judged on the whole campaign. Placement figures are per campaign, so they cover every product in it.');
+  const dif = plxSpendDiff(P);
+  if (dif) parts.push(dif);
   const src = ST.src || {};
   const one = (name, label) => {
     const x = src[name];
@@ -448,9 +504,14 @@ function plxKpis(P) {
   // Hover help on every box (24 Nov): what it counts, over which window and set.
   const TIP = { 'Top of Search share': 'Top of Search\'s share of the ad spend of the campaigns shown, ' + (src || 'this window') + '.',
     'Placement proposals': 'Campaign × placement rows with a Raise or Lower proposed, over the campaigns shown (the chips count the same rows). Judged on the whole campaign.' };
-  const card = (ic, c, label, big, sub, tag, chip) => `
+  // Window and scope after a money card's label (Stage 4): its days, settled or calendar, and the brand(s); "filtered" when
+  // the filters leave campaigns out.
+  const wk = !P.settled || !P.all.length ? 'last 30 days'
+    : adsKit(() => pkWinTxt(P.win === '7' ? 'calendar' : P.win && P.win !== '30' ? (staWinFinal(P.to) ? 'settled' : 'calendar') : 'settled', P.from, P.to));
+  const sc = adsKit(() => pkScope(wk, pkBrandsTxt(P.brands), P.total > P.all.length ? 'filtered' : ''));
+  const card = (ic, c, label, big, sub, tag, chip, head) => `
     <div class="adx-box plx-kpi${chip ? ' plx-click' : ''}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[label] || `${label.replace(/ ACoS$/, '')}: ad spend ÷ ad sales of that placement over the campaigns shown, ${src || 'this window'}.`)}"${chip ? ` data-chip="${chip}" role="button" tabindex="0"` : ''}>
-      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[ic]}</svg></span>${label}</div>
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[ic]}</svg></span><span>${label}${head || ''}</span></div>
       <div class="plx-big">${big}</div>
       <div class="plx-sub">${sub}</div>
       ${tag ? `<div class="plx-tags">${tag.split(' · ').map(x => `<span>${staEsc(x)}</span>`).join('')}</div>` : ''}
@@ -459,10 +520,10 @@ function plxKpis(P) {
   const acosCard = (k, c) => {
     const v = acos(tot[k]);
     return card('pct', c, PLX_META[k].name + ' ACoS', `<b class="${tone(v)}">${v == null ? '—' : staPct(v)}</b>`,
-      `${staMoney0(tot[k][0])} ad spend · ${staInt(Math.round(tot[k][2]))} orders`, src);
+      `${staMoney0(tot[k][0])} ad spend · ${staInt(Math.round(tot[k][2]))} orders`, src, '', sc);
   };
   $('plxKpis').innerHTML = !all ? '' :
-    card('share', 'var(--accent)', 'Top of Search share', `<b>${staPct(tot.tos[0] / all * 100)}</b>`, `${staMoney0(tot.tos[0])} of ${staMoney0(all)} ad spend`, src)
+    card('share', 'var(--accent)', 'Top of Search share', `<b>${staPct(tot.tos[0] / all * 100)}</b>`, `${staMoney0(tot.tos[0])} of ${staMoney0(all)} ad spend`, src, '', sc)
     + acosCard('tos', 'var(--accent)') + acosCard('ros', 'var(--act)') + acosCard('pp', 'var(--muted)')
     + card('go', 'var(--brand)', 'Placement proposals', `<b>${P.settled ? staInt(nR + nL) : '—'}</b>`,
       P.settled ? `${staInt(nR)} raise · ${staInt(nL)} lower${tgt != null ? ` · target ${staPct(tgt)}` : ''}` : 'Waiting for the 7-day placement reports', P.settled ? 'Derived' : '', P.settled && nR + nL ? (nR >= nL ? 'raise' : 'lower') : '');
@@ -473,7 +534,11 @@ function plxKpis(P) {
 
 // The decision chips over the table.
 function plxActBar(P) {
-  const rows = P.rowsAll || [];
+  const st = plxStateNow(), every = P.rowsAll || [], rows = every.filter(r => plxStateOk(r, st));
+  // The State list says how many rows each state holds.
+  const sel = $('plxState'), cnt = { '': every.length, enabled: 0, paused: 0, off: 0 };
+  every.forEach(r => { cnt[plxStateOf(r)]++; });
+  if (sel && sel.options) [...sel.options].forEach(o => { if (o.value in PLX_STATES) o.textContent = `${PLX_STATES[o.value]} (${staInt(cnt[o.value])})`; });
   const n = {};
   rows.forEach(r => { n[r.chip] = (n[r.chip] || 0) + 1; });
   if (PLX_ACT && !n[PLX_ACT]) PLX_ACT = '';
@@ -482,21 +547,23 @@ function plxActBar(P) {
   const allOn = tick.length && tick.every(r => PLX_SEL.has(r.key));
   $('plxActBar').classList.toggle('hide', !rows.length);
   $('plxActBar').innerHTML = '<span class="sta-actl" title="Campaign × placement rows by decision, over the campaigns shown: the same rows as the Placement proposals card">Decision · campaign × placement rows</span>' + chip('', 'All', rows.length)
-    + PLX_CHIPS.filter(([k]) => n[k]).map(([k, t]) => chip(k, t, n[k])).join('')
+    + PLX_CHIPS.filter(([k]) => n[k] && k !== 'paused' && k !== 'off').map(([k, t]) => chip(k, t, n[k])).join('')
     + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '');
 }
 
+// Each decision's words and tone (its badge; Download Excel's Decision column).
+const PLX_DEC = {
+  raise: ['Raise', 'ok'], lower: ['Lower', 'bad'], keep: ['Keep', ''], keep0: ['Keep at 0%', 'warn'], cap: ['Keep · at the cap', ''],
+  thin: ['Not enough data', ''], review: ['In review', 'info'], new: ['New', 'info'], hold: ['Hold', 'warn'], na: ['Can\'t adjust', ''], watch: ['Watch', 'warn'],
+};
 // The decision's badge and the line under it.
 function plxDecCell(r) {
-  const B = {
-    raise: ['Raise', 'ok'], lower: ['Lower', 'bad'], keep: ['Keep', ''], keep0: ['Keep at 0%', 'warn'], cap: ['Keep · at the cap', ''],
-    thin: ['Not enough data', ''], review: ['In review', 'info'], new: ['New', 'info'], hold: ['Hold', 'warn'], na: ['Can\'t adjust', ''], watch: ['Watch', 'warn'],
-  }[r.dec] || ['—', ''];
+  const B = PLX_DEC[r.dec] || ['—', ''];
   const move = r.dec === 'raise' || r.dec === 'lower'
     ? `<span class="plx-move">${r.cur == null ? (r.dec === 'raise' ? '+' : '−') + PLX.STEP + ' points' : `${plxPct(r.cur)} → <b>${plxPct(r.to)}</b>`}</span>` : '';
   const link = r.dec === 'keep0' ? `<button type="button" class="sta-btn dim sm" data-gost="${staEsc(r.key)}">Lower keyword bids →</button>`
     : r.pk === 'off' && r.sp > 0 ? `<button type="button" class="sta-btn dim sm" data-gost="${staEsc(r.key)}" data-view="all">Its search terms →</button>` : '';
-  return `<td class="sta-ev plx-dec">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}</td>`;
+  return `<td class="sta-ev plx-dec">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}<button type="button" class="sta-linkbtn pk-dlink" data-plxdr="${staEsc(r.key)}">Details</button></td>`;
 }
 // The action cell: Apply now (off until Sellora may change Amazon), Send to review.
 function plxActCell(r) {
@@ -513,6 +580,7 @@ function plxTable(P) {
   // An empty value (no sales → no ACoS) sorts last in both directions (staCmpBlank).
   const val = c => S.k === 'acos' ? c.acos : c[S.k] || 0;
   const camps = P.shown.slice().sort((a, b) => staCmpBlank(val(a), val(b), S.d) || b.sp - a.sp);
+  P.sorted = camps;   // every page, in the table's order (Download Excel)
   const pages = Math.max(1, Math.ceil(camps.length / PLX.PAGE));
   if (PLX_PG >= pages) PLX_PG = pages - 1;
   const page = camps.slice(PLX_PG * PLX.PAGE, (PLX_PG + 1) * PLX.PAGE);
@@ -538,7 +606,7 @@ function plxTable(P) {
     const head = `<tr class="sta-grprow plx-camp">
       <td class="sta-stick"><div class="sta-pl"><b>${staEsc(c.cn)}</b>${staCopy(c.cn, 'campaign')}</div>
         <div class="sta-under">${staBadge(staBrandName(c.brand), 'brand-' + c.brand)}${strat ? staBadge(strat, c.strategy === 'AUTO_FOR_SALES' ? 'warn' : '', c.strategy === 'AUTO_FOR_SALES' ? 'Amazon may raise bids up to 100% on Top of Search, on top of the adjustment' : '') : ''}${c.budget ? `<span class="sta-dash${c.daySp >= PLX.BUDGET_USE * c.budget ? ' sta-bad' : ''}" title="About ${staEsc(staMoney0(c.daySp))} a day spent">$${staInt(c.budget)}/day${c.daySp >= PLX.BUDGET_USE * c.budget ? ' · used up' : ''}</span>` : ''}${c.state && !/enabled/i.test(c.state) ? staBadge(String(c.state).toLowerCase(), 'warn') : ''}</div></td>
-      <td colspan="2" class="plx-ctgt"><span class="sta-dash">${staEsc(tgtTxt)}</span>${nAct ? ` · <b>${nAct} change${nAct === 1 ? '' : 's'}</b>` : ''}</td>
+      <td colspan="2" class="plx-ctgt"><span class="sta-dash">${staEsc(tgtTxt)}</span>${nAct ? ` · <b>${nAct} change${nAct === 1 ? '' : 's'}</b>` : ''} <button type="button" class="sta-linkbtn pk-dlink" data-plxdr="cp:${staEsc(c.key)}">Details</button></td>
       <td class="num"></td><td class="num"></td>
       ${clicks(c)}<td class="num"><b>${staMoney(c.sp)}</b>${plxRecLine(rec[0], rec[1])}</td><td class="num">${staMoney(c.s)}</td><td class="num">${staInt(c.o)}</td>
       <td class="num"><b>${num(c.acos, staPct)}</b></td><td class="num">${c.c > 0 ? staMoney(c.sp / c.c) : staDash}</td><td class="num">${c.c > 0 ? staPct(c.o / c.c * 100) : staDash}</td></tr>`;
@@ -561,6 +629,7 @@ function plxTable(P) {
        <span class="sta-pages"><button type="button" class="ghost" data-pg="-1"${PLX_PG ? '' : ' disabled'}>← Previous</button><button type="button" class="ghost" data-pg="1"${PLX_PG < pages - 1 ? '' : ' disabled'}>Next →</button></span>`
     : camps.length ? `<span>${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'}${PLX_ACT ? ' with a matching placement' : ''}</span>` : '';
   staHeadTips('plxTable');
+  if (typeof pkTableKit === 'function') pkTableKit('plxTable', { page: 'plc', act: ['Action'], picker: 'plxCols' });   // Stage 6: the table's frame
 }
 
 /* ---------- actions ---------- */
@@ -579,6 +648,50 @@ function plxItem(r) {
     status: 'review', by: staWho(ME.email), byEmail: ME.email || '', at: Date.now(),
     trail: [ppchEvent('added')],   // who, which device, when: one step per move from here on (ads/ppc-history.js)
   };
+}
+/* DETAILS (3 Dec 2026, the page kit): a placement row, or a campaign's row, opens the details drawer — why, the change (the
+   placement's new adjustment; a campaign: every one proposed) with Apply / review / bulk file, the campaign's placements
+   with its state, budget, the adjustment now and the figures for the window and the last 7 days, the advertised ASINs and
+   the history. */
+function plxDrOpen(key) {
+  const P = PLX_LAST;
+  if (!P) return null;
+  const camp = key.startsWith('cp:') ? (P.camps || P.shown || []).concat(P.shown || []).find(c => c.key === key.slice(3)) : null;
+  const r0 = camp ? null : plxRowOf(key), c = camp || (r0 && r0.camp);
+  if (!c) return null;
+  const b = c.brand, E = pkEnt(b) || {}, x = (E.cp || {})[c.cid];
+  const own = [];
+  c.rows.forEach(r => {
+    if (!((r.dec === 'raise' || r.dec === 'lower') && r.can)) return;
+    const it = plxItem(r);
+    let bk = null;
+    try { bk = staBulkRow(it); } catch (e) { bk = { skip: 'not read' }; }
+    own.push({ act: 'plc', key: r.key, what: it.what, where: `${c.cn} · ${r.name}`, now: `${r.name} ${plxPct(r.cur)}`, after: `${r.name} ${plxPct(r.to)}`, item: it,
+      on: camp ? true : r.key === key, note: r.why || '', bulkSkip: bk && bk.skip ? bk.skip : '' });
+  });
+  const span = (() => { const p = ST.plcr && ST.plcr.d && ST.plcr.d[b]; return p && (p.from || ST.plcr.from) ? pkRange(p.from || ST.plcr.from, p.to || ST.plcr.to) : ''; })();
+  const W = { win: plxWinTxt(P), d7: `Last 7 days${span ? ', ' + span : ''}` };
+  const sorted = c.rows.slice().sort((p, q) => (q.key === key) - (p.key === key));
+  const rows = sorted.map(r => {
+    const i = own.findIndex(ch => ch.key === r.key);
+    return { cid: c.cid, ag: '', cn: c.cn, agn: r.name, level: 'cp', sku: '', asin: '', cpSt: x ? pkState(x[1]) : '', agSt: '', budget: x && pkHas(x[2]) ? Number(x[2]) : pkHas(c.budget) ? Number(c.budget) : null,
+      own: { label: 'Placement', st: '' }, bid: r.pk === 'off' || r.cur == null ? null : { label: 'Adjustment', v: r.cur, t: 'pct' },
+      w: pkFigs(r), d7: P.win === '7' ? null : pkFigs(r.rec), d7Why: P.win === '7' ? 'The window is the last 7 days' : 'No 7-day placement report read for it',
+      fixed: i >= 0 ? i : null,
+      act: { act: 'none', opts: ['none'], now: r.pk === 'off' ? 'No adjustment here' : `${r.name} ${r.cur == null ? 'not read from Amazon' : plxPct(r.cur)}`, after: 'No change', note: r.why || '' } };
+  });
+  const recs = c.rows.map(r => r.rec).filter(Boolean);
+  const one = camp ? null : r0;
+  const numbers = pkNumbersHtml({ label: `${W.win}${one ? ' · ' + one.name : ' · the campaign'}`, m: pkFigs(one || c) },
+    P.win === '7' ? null : { label: W.d7 + (one ? ' · ' + one.name : ' · the campaign'), m: one ? pkFigs(one.rec) : recs.length ? pkFigs(pkSumFigs(recs)) : null, why: 'No 7-day placement report read' },
+    Object.assign([['Target ACoS', pkHas(c.tgt) ? pkPct(c.tgt) : pkNa('No unit cost: no target')], ['Break-even ACoS', pkHas(c.be) ? pkPct(c.be) : pkNa('No unit cost')], ['Strategy', pkEsc(PLX_STRAT[c.strategy] || c.strategy || '—')]], { label: 'The campaign' }));
+  const clean = h => h.replace(/^<td[^>]*>|<\/td>$/g, '').replace(/<button[\s\S]*?<\/button>/g, '');
+  const n = own.length;
+  const why = one ? clean(plxDecCell(one)) : `<p>${n ? `<b>${n} placement change${n === 1 ? '' : 's'}</b> proposed in this campaign.` : 'No placement change proposed in this campaign.'}</p>`;
+  const history = pkHistoryHtml(h => h.brand === b && h.kind === 'plc' && String(h.cid) === String(c.cid), 'No placement change by Sellora in this campaign yet.');
+  return pkRecOpen({ key: 'plx:' + key, brand: b, reason: 'placement', title: one ? `${c.cn} · ${one.name}` : c.cn, sub: `${staBrandName(b)} · ${staInt(c.rows.length)} placements`,
+    why, own, rows, win: W.win, d7: W.d7, bidH: 'Adjustment', numbers, history, advertised: [String(c.cid)], winShort: P.win === '7' ? '7 d' : (P.win || '30') + ' d',
+    done: () => renderPlx(), reopen: () => plxDrOpen(key), whereEmpty: 'No placement read for this campaign.' });
 }
 // Send rows to the review list. Two changes to the same placement never both wait.
 async function plxSend(rows) {
@@ -662,6 +775,101 @@ function plxCsvLines() {
   return lines;
 }
 
+/* ---------- Download Excel (the page kit, stage 3, 3 Dec 2026) ----------
+ * "Download Excel" in the bar (index.html data-pkxl="plc"; core/page-kit.js runs plxXlSpec through pkExportReg): a Summary
+ * (brand, the decisions' window and its dates, each source's time, every filter on, the cards' figures and the nightly
+ * totals) and four sheets — Decisions (every campaign × placement row under the filters and the chip, in the table's order,
+ * every page), Campaigns (the campaigns shown), Placement totals and Spend with no orders (the lower half: the nightly report,
+ * its own 30-day window). A row starts with its campaign and its state at Amazon; "Advertised ASINs" are the products its ad
+ * groups advertise. Numbers are numbers; none is an empty cell, never 0. Export (the CSV) is unchanged. */
+function plxXlSpec() {
+  const P = PLX_LAST;
+  const nightly = typeof PLC !== 'undefined' && PLC && Object.keys(PLC.d || {}).length > 0;
+  if (!P || (!P.settled && !nightly)) return null;
+  let M = null;
+  try { M = staModel('ALL'); } catch (e) { M = null; }
+  const pm = new Map(), prod = (b, cid) => { const k = b + '|' + cid; return pm.get(k) || pm.set(k, plxAsinsOf(b, cid, M)).get(k); };
+  const cpState = (b, cid, st) => { const e = ((pkEnt(b) || {}).cp || {})[cid]; return pkState(e ? e[1] : st) || null; };
+  const tgtFrom = c => (c.tgt == null ? null : c.fallback ? 'your setting' : 'unit costs');
+  const camps = P.sorted || [], rows = camps.flatMap(c => c.rowsShown || []);
+  const rec = (x, k) => (x.rec ? x.rec[k] || 0 : null);
+  const decCols = [['Campaign', 'text', r => r.cn], ['Campaign state', 'text', r => cpState(r.brand, r.cid, r.camp.state)], ['Placement', 'text', r => r.name],
+    ['Brand', 'text', r => staBrandName(r.brand)], ['Decision', 'text', r => (PLX_DEC[r.dec] || ['—'])[0]], ['Adjustment now', 'pct', r => (r.pk === 'off' ? null : r.cur)],
+    ['Proposed adjustment', 'pct', r => r.to], ['Why', 'text', r => r.why], ['Advertised ASINs', 'text', r => prod(r.brand, r.cid).asins.join(', ')],
+    ['Parent ASINs', 'text', r => prod(r.brand, r.cid).parents.join(', ')], ['Impressions', 'int', r => r.i], ['Clicks', 'int', r => r.c],
+    ['Click share', 'pct', r => (r.share == null ? null : r.share * 100)], ['Spend', 'money', r => r.sp], ['Ad sales', 'money', r => r.s], ['Orders', 'int', r => r.o],
+    ['ACoS', 'pct', r => r.acos], ['CPC', 'money', r => r.cpc], ['CVR', 'pct', r => r.cvr], ['Spend · last 7 days', 'money', r => rec(r, 'sp')],
+    ['Ad sales · last 7 days', 'money', r => rec(r, 's')], ['Orders · last 7 days', 'int', r => rec(r, 'o')], ['Clicks · last 7 days', 'int', r => rec(r, 'c')],
+    ['Target ACoS', 'pct', r => r.camp.tgt], ['Break-even ACoS', 'pct', r => r.camp.be], ['Target from', 'text', r => tgtFrom(r.camp)],
+    ['Bidding strategy', 'text', r => PLX_STRAT[r.camp.strategy] || r.camp.strategy || null], ['Daily budget', 'money', r => r.camp.budget || null],
+    ['Spend a day', 'money', r => r.camp.daySp], ['FBA cover (days)', 'num', r => r.camp.cover], ['Campaign ID', 'text', r => (r.cid ? String(r.cid) : null)]];
+  const cRec = (c, k) => (c.rows.some(r => r.rec) ? c.rows.reduce((t, r) => t + (r.rec ? r.rec[k] || 0 : 0), 0) : null);
+  const cpCols = [['Campaign', 'text', c => c.cn], ['Campaign state', 'text', c => cpState(c.brand, c.cid, c.state)], ['Brand', 'text', c => staBrandName(c.brand)],
+    ['Advertised ASINs', 'text', c => prod(c.brand, c.cid).asins.join(', ')], ['Parent ASINs', 'text', c => prod(c.brand, c.cid).parents.join(', ')],
+    ['Placements shown', 'int', c => (c.rowsShown || []).length], ['Changes proposed', 'int', c => c.rows.filter(r => r.dec === 'raise' || r.dec === 'lower').length],
+    ['Impressions', 'int', c => c.i], ['Clicks', 'int', c => c.c], ['Spend', 'money', c => c.sp], ['Ad sales', 'money', c => c.s], ['Orders', 'int', c => c.o],
+    ['ACoS', 'pct', c => c.acos], ['CPC', 'money', c => (c.c > 0 ? c.sp / c.c : null)], ['CVR', 'pct', c => (c.c > 0 ? c.o / c.c * 100 : null)],
+    ['Spend · last 7 days', 'money', c => cRec(c, 'sp')], ['Target ACoS', 'pct', c => c.tgt], ['Break-even ACoS', 'pct', c => c.be], ['Target from', 'text', tgtFrom],
+    ['Bidding strategy', 'text', c => PLX_STRAT[c.strategy] || c.strategy || null], ['Daily budget', 'money', c => c.budget || null], ['Spend a day', 'money', c => c.daySp],
+    ['FBA cover (days)', 'num', c => c.cover], ['Launch / new', 'text', c => (c.launch ? 'Launch' : c.isNew ? 'New' : null)], ['Campaign ID', 'text', c => (c.cid ? String(c.cid) : null)]];
+  // The lower half: the nightly report (its own window), as plcAgg sums it for the brands picked.
+  const A = nightly && typeof plcAgg === 'function' ? plcAgg() : null;
+  const T = A ? A.names.reduce((t, n) => t.map((v, i) => v + (A.place[n][i] || 0)), [0, 0, 0, 0, 0]) : null;
+  const totMis = A ? Object.values(A.mis).reduce((t, v) => t + (v || 0), 0) : 0;
+  const sheets = [pkSheet('Decisions', decCols, rows), pkSheet('Campaigns', cpCols, camps)];
+  if (A) {
+    sheets.push(pkSheet('Placement totals', [['Placement', 'text', n => n], [typeof PLC_NOORD === 'string' ? PLC_NOORD : 'Spend with no orders', 'money', n => A.mis[n] || 0],
+      ['Ad spend', 'money', n => A.place[n][2]], ['Share of spend', 'pct', n => (T[2] > 0 ? A.place[n][2] / T[2] * 100 : null)], ['Ad sales', 'money', n => A.place[n][4]],
+      ['ACoS', 'pct', n => (A.place[n][4] > 0 ? A.place[n][2] / A.place[n][4] * 100 : null)], ['Impressions', 'int', n => A.place[n][0]], ['Clicks', 'int', n => A.place[n][1]],
+      ['Orders', 'int', n => A.place[n][3]], ['CPC', 'money', n => (A.place[n][1] > 0 ? A.place[n][2] / A.place[n][1] : null)],
+      ['CVR', 'pct', n => (A.place[n][1] > 0 ? A.place[n][3] / A.place[n][1] * 100 : null)]], A.names));
+    const wCid = w => w.cid || plxCidOf(w.brand, w.cn) || '';
+    sheets.push(pkSheet('Spend with no orders', [['Campaign', 'text', w => w.cn], ['Campaign state', 'text', w => cpState(w.brand, wCid(w), '')], ['Placement', 'text', w => w.p],
+      ['Brand', 'text', w => staBrandName(w.brand)], ['Advertised ASINs', 'text', w => (wCid(w) ? prod(w.brand, wCid(w)).asins.join(', ') : null)],
+      ['Parent ASINs', 'text', w => (wCid(w) ? prod(w.brand, wCid(w)).parents.join(', ') : null)], ['Clicks', 'int', w => w.c],
+      ['Spend with no orders', 'money', w => w.sp], ['Campaign ID', 'text', w => (wCid(w) ? String(wCid(w)) : null)]], A.worst || []));
+  }
+  // The cards, worked out as plxKpis works them out (the decisions' window; the nightly report while it has none).
+  const tot = { tos: [0, 0, 0], ros: [0, 0, 0], pp: [0, 0, 0], off: [0, 0, 0] };
+  let all = 0;
+  if (P.settled && (P.all || []).length) P.all.forEach(c => c.rows.forEach(r => { all += r.sp; const t = tot[r.pk]; if (t) { t[0] += r.sp; t[1] += r.s; t[2] += r.o; } }));
+  else if (A) {
+    const back = { 'Top of Search': 'tos', 'Rest of Search': 'ros', 'Product Page': 'pp', 'Off Amazon': 'off' };
+    A.names.forEach(n => { const v = A.place[n], t = tot[back[n]]; all += v[2]; if (t) { t[0] += v[2]; t[1] += v[4]; t[2] += v[3]; } });
+  }
+  const acos = t => (t[1] > 0 ? t[0] / t[1] * 100 : null);
+  const rowsAll = P.rowsAll || [], nR = rowsAll.filter(r => r.dec === 'raise').length, nL = rowsAll.filter(r => r.dec === 'lower').length;
+  const totals = [['Campaigns shown', (P.all || []).length, 'int'], ['Campaigns in the window', P.total || 0, 'int'], ['Campaign × placement rows', rowsAll.length, 'int'],
+    ['Top of Search share (card)', all > 0 ? tot.tos[0] / all * 100 : null, 'pct'], ['Ad spend (cards)', all, 'money'],
+    ['Top of Search ACoS (card)', acos(tot.tos), 'pct'], ['Rest of Search ACoS (card)', acos(tot.ros), 'pct'], ['Product Page ACoS (card)', acos(tot.pp), 'pct'],
+    ['Placement proposals (card)', P.settled ? nR + nL : null, 'int'], ['To raise', P.settled ? nR : null, 'int'], ['To lower', P.settled ? nL : null, 'int']];
+  if (rows.length) {
+    const s = k => rows.reduce((t, r) => t + (r[k] || 0), 0);
+    totals.push(['Decisions sheet: spend', s('sp'), 'money'], ['Decisions sheet: ad sales', s('s'), 'money'], ['Decisions sheet: orders', s('o'), 'int'], ['Decisions sheet: clicks', s('c'), 'int']);
+  }
+  if (A) totals.push(['Nightly: ad spend', T[2], 'money'], ['Nightly: ad sales', T[4], 'money'], ['Nightly: ACoS', T[4] > 0 ? T[2] / T[4] * 100 : null, 'pct'],
+    ['Nightly: clicks', T[1], 'int'], ['Nightly: orders', T[3], 'int'], ['Nightly: ' + (typeof PLC_NOORD === 'string' ? PLC_NOORD.toLowerCase() : 'spend with no orders'), totMis, 'money']);
+  const pick = $('plcBrand').value || 'ALL', win = plxWin();
+  const filters = [['Brand', pick === 'ALL' ? 'Both brands' : staBrandName(pick)]];
+  if (win !== '30') filters.push(['Window', staWinDef(win).t]);
+  if (($('plxFilter').value || '').trim()) filters.push(['Search', $('plxFilter').value.trim()]);
+  if ($('plxPlace').value) filters.push(['Placement', (PLX_META[$('plxPlace').value] || {}).name || $('plxPlace').value]);
+  filters.push(['State', PLX_STATES[plxStateNow()]]);
+  if (PLX_ACT) filters.push(['Decision', (PLX_CHIPS.find(x => x[0] === PLX_ACT) || [PLX_ACT, PLX_ACT])[1]]);
+  filters.push(...staXlPf());
+  const lowWin = typeof PLC_WIN === 'string' ? PLC_WIN : 'Last 30 days · 30-day sales';
+  const sortK = { c: 'Clicks', sp: 'Spend', s: 'Sales', o: 'Orders', acos: 'ACoS' };
+  const sources = staXlSrc([['7-day placement reports (plcSettled)', ['plcSettled'], ST.plc && ST.plc.at], ['Last 7 days (plcRecent)', ['plcRecent'], ST.plcr && ST.plcr.at],
+    ['Current adjustments, budgets and states (adEntities)', ['adEntities'], ST.ent && ST.ent.at], ['Advertised products (adGroup)', ['adGroup'], ST.at]]
+    .concat(win === '14' || win === '60' ? [[`${win}-day placement report`, ['plcD' + win], '']] : [])).concat([['Nightly placements', nightly ? PLC.at || '' : '']]);
+  return { page: 'Placement', brand: pick === 'ALL' ? 'All' : staBrandName(pick),
+    from: String((P.settled ? P.from : A && A.first) || '').slice(0, 10), to: String((P.settled ? P.to : A && A.last) || '').slice(0, 10),
+    winNote: P.settled ? plxWinTxt(P) : lowWin, sources, filters, totals,
+    note: `Decisions and Campaigns: sorted as on screen (${sortK[PLX_SORT.k] || PLX_SORT.k}, ${PLX_SORT.d < 0 ? 'highest' : 'lowest'} first), every page; judged on the whole campaign before any filter. `
+      + `Placement totals and Spend with no orders: the nightly report, ${lowWin} — a different report from the decisions, so totals differ slightly; not split by campaign, so the filters narrow only Spend with no orders.`,
+    sheets };
+}
+
 /* ---------- events ---------- */
 $('plcBrand').addEventListener('change', () => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); });
 // The bar shared with Search Term Analysis and N-Gram: the window (Placement's own reports), the filters and their chips.
@@ -674,13 +882,25 @@ if (typeof staBarWire === 'function') staBarWire({ pg: 'plc', win: 'plcWinSeg', 
     if (k === 'place') { $('plxPlace').value = ''; return true; }
     return false;
   } });
+if (typeof pkExportReg === 'function') pkExportReg('plc', plxXlSpec);   // Download Excel (the decisions and the nightly tables)
 let PLX_T = 0;
 $('plxFilter').addEventListener('input', () => { clearTimeout(PLX_T); PLX_T = setTimeout(() => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); }, 200); });
 $('plxPlace').addEventListener('change', () => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); });
-$('plxRlBtn').onclick = () => {
-  if (ST.loaded && ST_RL.where) staRlOpen();
-  else $('plxFoot').insertAdjacentHTML('afterbegin', '<span class="plx-note">The review list opens once Search Term Analysis data has loaded (it loads with this page; a moment).</span>');
-};
+$('plxState').addEventListener('change', () => { PLX_PG = 0; PLX_SEL.clear(); renderPlx(); });
+// Stage 5: the filters in the address ("#plc?state=paused") and the saved views.
+const PLX_F = (typeof pkFilters === 'function') ? pkFilters('plc', {
+  form: { brand: 'plcBrand', q: 'plxFilter', place: 'plxPlace', state: 'plxState' },
+  get: () => ({ win: STA_WIN, act: PLX_ACT }),
+  set: (o, reset) => {
+    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } adsKit(() => pkRangeSet(o.win)); } else if (reset) STA_WIN = '30';
+    if (PLX_CHIPS.some(c => c[0] === o.act)) PLX_ACT = o.act; else if (reset) PLX_ACT = '';
+    PLX_PG = 0;
+    PLX_SEL.clear();
+  },
+  def: { brand: 'ALL', win: '30', state: 'enabled' },
+  views: 'plcViews', redraw: () => { if (typeof renderPlc === 'function') renderPlc(); renderPlx(); },
+}) : null;
+$('plxRlBtn').onclick = () => staRlOpen('plc');   // on Placement's view; reads the list first when needed
 $('plxLegendBtn').onclick = () => { plxLegend(); $('plxLegend').classList.remove('hide'); };
 $('plxLegendX').onclick = () => $('plxLegend').classList.add('hide');
 $('plxLegend').addEventListener('click', e => { if (e.target === $('plxLegend')) $('plxLegend').classList.add('hide'); });
@@ -711,6 +931,8 @@ $('plxKpis').addEventListener('click', e => {
 $('plxTable').addEventListener('click', async e => {
   const cp = e.target.closest('button[data-copy]');
   if (cp) { staCopyText(cp.dataset.copy, cp); return; }
+  const dr = e.target.closest('[data-plxdr]');
+  if (dr) { plxDrOpen(dr.dataset.plxdr); return; }
   const s = e.target.closest('[data-sort]');
   if (s) {
     const k = s.dataset.sort;
@@ -751,7 +973,12 @@ $('plxTable').addEventListener('click', async e => {
     try { await staRlSave(it); msg = await staApply([it]); } catch (x) { msg = 'Could not save it: ' + (x.message || x); }
     renderPlx();
     $('plxFoot').insertAdjacentHTML('afterbegin', `<span class="plx-note">${staEsc(msg)}</span>`);
+    return;
   }
+  // a click on the row itself (not on a control): its details
+  const tr = !e.target.closest('a,button,input,select,label,summary,th') && e.target.closest('tbody tr');
+  const d = tr && tr.querySelector('[data-plxdr]');
+  if (d) plxDrOpen(d.dataset.plxdr);
 });
 $('plxFoot').addEventListener('click', e => {
   const b = e.target.closest('[data-pg]');

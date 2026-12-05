@@ -33,7 +33,7 @@ function makeWorld(opts) {
       sizeKey: s => s.w + '×' + s.l, lineSize: x => x.r.size || '' },
     FLOW: { ch: {}, dem: {}, cloth: null }, flowMay: () => true, voAllVendors: () => [{ code: 'P1', name: 'Bagru Prints', category: 'Printer' }, { code: 'P2', name: 'Sanganer Prints', category: 'Printer' }],
     flowServerNo: async n => n, FLOW_COMPANY: 'Test Co',
-    ptGet: async p => get(p),
+    ptGet: async p => get(p), ptGetFresh: async p => { if (world.freshFails) throw new Error('read 503'); return get(p); },
     ptCas: async (p, expect, next) => { if (JSON.stringify(get(p)) !== JSON.stringify(expect == null ? null : expect)) return 'changed'; put(p, next); return ''; },
     setTimeout: () => 0, window: { document: {} }, document: undefined,
   };
@@ -175,6 +175,29 @@ const free = async w => w.ctx.plFreeFor(await w.ctx.plLoad('P1'), 'P1', FAB, SIZ
     ok('the held challan carries the instruction on its print', /Use the fabric you already hold/.test(w.run('flowChallanHtml')(Object.assign({}, held, { vendor: { name: 'x' }, lines: [] }))));
     const again = await w.ctx.flowShCommit();
     ok('pressing again: the card is closed, nothing more is made or set aside', /closed/.test(again) && w.challans.length === 2 && moves(w).filter(m => m.type === 'allocate').length === 1, again);
+  }
+  console.log('\n== The held challan number: a number somebody already holds is never used ==');
+  {   // 4 Dec, test site: this page's copy of the challans was behind, so the number it picked (RFD-202612-017) was already made
+    const w = makeWorld(); await printerHolds(w, 8); w.ctx.flowShLines = () => [line('A', 10)];
+    w.put('pt_flowChallans/RFD-202612-001', { no: 'RFD-202612-001' }); w.put('pt_flowChallans/RFD-202612-002', { no: 'RFD-202612-002' });   // made by others; FLOW.ch does not know them
+    await loadBooks(w); openWindow(w, [line('A', 10)]);
+    const er = await w.ctx.flowShCommit();
+    const held = w.challans.find(c => c.fromPrinterStock), al = moves(w).filter(m => m.type === 'allocate');
+    ok('it still saves', er === '', er);
+    ok('the held challan takes the first free number (003), and the set-aside carries that same number', !!held && held.no === 'RFD-202612-003' && al.length === 1 && al[0].id === 'AL-RFD-202612-003-A', JSON.stringify([held && held.no, al.map(m => m.id)]));
+  }
+  {
+    const w = makeWorld(); await printerHolds(w, 8); w.ctx.flowShLines = () => [line('A', 10)];
+    for (let n = 1; n <= 15; n++) w.put('pt_flowChallans/RFD-202612-' + String(n).padStart(3, '0'), { no: 'x' });
+    await loadBooks(w); openWindow(w, [line('A', 10)]);
+    const er = await w.ctx.flowShCommit();
+    ok('fifteen numbers all taken: it says so, sets nothing aside and makes nothing', /free challan number/.test(er) && w.challans.length === 0 && moves(w).filter(m => m.type === 'allocate').length === 0, er);
+  }
+  {
+    const w = makeWorld(); await printerHolds(w, 8); w.ctx.flowShLines = () => [line('A', 10)];
+    await loadBooks(w); openWindow(w, [line('A', 10)]); w.freshFails = true;
+    const er = await w.ctx.flowShCommit();
+    ok('the numbers cannot be read: nothing is set aside, no challan, the words say so', /no fabric was set aside/.test(er) && /read 503/.test(er) && w.challans.length === 0 && moves(w).filter(m => m.type === 'allocate').length === 0, er);
   }
   {
     const w = makeWorld(); await printerHolds(w, 8); w.ctx.flowShLines = () => [line('A', 10)];
@@ -366,7 +389,7 @@ const free = async w => w.ctx.plFreeFor(await w.ctx.plLoad('P1'), 'P1', FAB, SIZ
       flowKey: (o, s) => (String(o).toUpperCase() + '__' + String(s).toUpperCase()).replace(/[.#$\[\]\/]/g, '_'), ptGet: async () => ({}), ptPut: async () => {}, document: undefined };
     vm.createContext(ctx);
     let puts = 0; ctx.plCopyMark = async () => { puts++; return ''; };   // the real check-and-write is tested in printer-copy-race-test.js
-    vm.runInContext(src + '\n;globalThis.__P = { pclCopies, pclLineHtml, pclReceive, pclRow, pclShown, pclSentTxt, PCL };', ctx);
+    vm.runInContext(src + '\n;globalThis.__P = { pclCopies, pclForLine, pclLineHtml, pclReceive, pclRow, pclShown, pclSentTxt, PCL };', ctx);
     const held = { kind: 'held', no: 'RFD-202612-009', date: '2026-12-03', vendor: P1, lines: [{ orderNo: 'AMZ-1', sku: 'A', fabric: FAB, sizeKey: SIZE, pcs: 8, metres: 2 }] };
     const shelf = { kind: 'cloth', no: 'RFD-202612-010', date: '2026-12-03', vendor: P1, lines: [{ orderNo: 'AMZ-1', sku: 'A', fabric: FAB, pcs: 2, metres: 0.5, unit: 'pcs' }] };
     const daily = { no: 'DC-P1-1', date: '2026-12-03', lines: [] };
@@ -374,11 +397,30 @@ const free = async w => w.ctx.plFreeFor(await w.ctx.plLoad('P1'), 'P1', FAB, SIZ
     ok('the copies list holds the cloth and the held copy, not the printer\'s own daily challan', rows.length === 2);
     ctx.__P.PCL.rows = rows; ctx.__P.PCL.code = 'P1';
     const html = ctx.__P.pclLineHtml({}, { flowPart: 'AMZ-1__A|x' });
-    ok('it says "Use the fabric you already hold: 8 pcs 60×90 · <challan no>"', html.includes('Use the fabric you already hold: 8 pcs 60×90 · RFD-202612-009'), html);
+    ok('it says "You own 8 pcs 60×90 (2 m) of this fabric · <challan no>"', html.includes('You own 8 pcs 60×90 (2 m) of this fabric · RFD-202612-009'), html);
     ok('with the Received button, which is not "in transit"', /data-pclrecv="RFD-202612-009"/.test(html) && !/8 pcs 60×90[^<]*in transit/.test(html));
     const er = await ctx.__P.pclReceive('RFD-202612-009');
     const after = ctx.__P.pclLineHtml({}, { flowPart: 'AMZ-1__A|x' });
-    ok('Received marks the copy, and the line then says it was used', er === '' && /Used the fabric you hold: 8 pcs 60×90 · RFD-202612-009 · received/.test(after), er + after);
+    ok('Received marks the copy, and the line then says it was used', er === '' && /Used the fabric you hold: 8 pcs 60×90 \(2 m\) · RFD-202612-009 · received/.test(after), er + after);
+    /* Receive on a line whose cloth is the printer's own fabric first says so (4 Dec, Vishesh) */
+    {
+      const rsrc = read('PRC_FILE', 'vendors/portal/printer-receive.js'), at = rsrc.indexOf('function vprHeldOf'), fn = rsrc.slice(at, rsrc.indexOf('/* A typed figure comes back down'));
+      const shown = [], done = [], line = { flowPart: 'AMZ-1__A|x' };
+      const rctx = { esc, VP: { rows: [{ id: 'o1', lines: [line] }] }, voLines: o => o.lines, pclForLine: (o, l) => ctx.__P.pclForLine(o, l), pclIsHeld: c => c.kind === 'held',
+        ptOpenDialog: cfg => shown.push(cfg), vprReceive: async (id, q) => { done.push([id, q]); return ''; }, renderVp() {}, vprSay() {} };
+      vm.createContext(rctx); vm.runInContext(fn + '\n;globalThis.__R = { vprHeldOf, vprAskHeld };', rctx);
+      ctx.__P.PCL.rows = rows;
+      const heldTxt = rctx.__R.vprHeldOf('o1|0');
+      ok('a line fed by a held copy not yet received is flagged, with what the printer owns and the challan', heldTxt.length === 1 && /8 pcs 60×90 \(2 m\) · RFD-202612-009/.test(heldTxt[0]), JSON.stringify(heldTxt));
+      rctx.__R.vprAskHeld('o1|0', 5, heldTxt);
+      ok('the pop-up says the fabric is what the printer already had from Ridhi Block Prints', shown.length === 1 && /already had from Ridhi Block Prints/.test(shown[0].html) && /RFD-202612-009/.test(shown[0].html), shown[0] && shown[0].html);
+      ok('nothing is received until Yes', done.length === 0);
+      await shown[0].onSave();
+      ok('Yes receives the amount that was asked', done.length === 1 && done[0][0] === 'o1|0' && done[0][1] === 5);
+      ctx.__P.PCL.rows = [shelf];
+      ok('a line whose cloth was sent (not held) gets no pop-up', rctx.__R.vprHeldOf('o1|0').length === 0);
+      ctx.__P.PCL.rows = rows;
+    }
     /* a challan the store cancelled: its copy says so */
     const gone = Object.assign({}, held, { no: 'RFD-202612-011', cancelled: { at: 'x', why: 'wrong printer' } });
     const goneRow = ctx.__P.pclRow(gone, true);

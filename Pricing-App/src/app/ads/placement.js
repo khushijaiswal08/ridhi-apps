@@ -75,6 +75,8 @@ function plcMsg(t, bad) {
 // (Search Term Analysis's load: the Ads backend's 7-day placement reports, Amazon's record, unit costs, the review list),
 // together, once; then draw both halves.
 async function ensurePlc() {
+  if (typeof PLX_F !== 'undefined' && PLX_F) PLX_F.read();
+  if (typeof staRangeAdopt === 'function') staRangeAdopt();
   if (!PLC.loaded || !(ST.loaded && ST.extra)) {
     plcMsg('Loading the placements, Amazon\'s record of your campaigns, unit costs and the review list…');
     const one = PLC.loaded ? Promise.resolve() : baCall({ cache: 'placement' }).then(r => {
@@ -211,6 +213,8 @@ function renderPlc() {
         + `<td>${staBadge(staBrandName(w.brand), 'brand-' + w.brand)}</td>`
         + `<td class="num">${nf(w.c)}</td>`
         + `<td class="num" style="color:var(--bad-ink);font-weight:600">${money(w.sp)}</td></tr>`).join('')
+      // Stage 6: past 200, how many are not listed (the most spent first)
+      + (A.worst.length > 200 ? `<tr class="pk-more"><td colspan="5" class="muted">${typeof pkShowing === 'function' ? pkShowing(200, A.worst.length) : '200 of ' + A.worst.length} · the most spent first</td></tr>` : '')
       + '</tbody>'
     : '<tbody><tr><td class="muted" style="padding:12px">Nothing — every campaign and placement that '
       + 'took a click also produced at least one order.</td></tr></tbody>';
@@ -370,6 +374,8 @@ async function ensureTrends() {
     await loadTrends();
     tMsg('');
   }
+  // the date range picked last on an Ads page this visit (Stage 5), as this page's period and stretch
+  adsKit(() => pkRangeAdopt(tRangeKey(), k => k in T_RANGE, tRangeApply));
   renderTrends();
   // --- last night's run ---
   // Fold in last night's run before anything else, so the tab is current on arrival rather than one
@@ -787,6 +793,7 @@ function renderTrends() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   try { tSpanAuto(); } catch (e) { /* the page keeps the stretch it has */ }
+  tRangeBar();
   // --- the periods and their totals ---
   const { keys, agg, adKnown } = tSeries();
   const total = new Array(T_LEN).fill(0);
@@ -874,6 +881,7 @@ function renderTrends() {
       }).join('')
       + '</tr>';
   }).join('');
+  if (typeof pkTableKit === 'function') setTimeout(() => pkTableKit('tTable', { page: 'trends' }), 0);   // Stage 6: the table's frame (sticky header and first column)
   $('tTable').innerHTML = head + '<tbody>' + (body
     || `<tr><td colspan="${keys.length + 2}" class="muted" style="padding:14px">Nothing stored yet — hit “Refresh”.</td></tr>`)
     + '</tbody>';
@@ -1025,6 +1033,53 @@ function tSpanName(n) {
   if (r.n === 1) return T_GRAN === 'day' ? 'yesterday' : 'the last full ' + T_GRAN;
   return `last ${n} ${T_GRAN}${n === 1 ? '' : 's'}`;
 }
+/* Stage 5: the Ads pages' seven date ranges on the Overview, each one of the page's own period and "Last N": Yesterday = Day ·
+ * Last 1, 7–60 days = Day · Last n, Last full week = Week · Last 1, 13 weeks = Week · Last 13. A chip shows the days it reads
+ * (the store's own periods, as the boxes count them); picking one sets the period and the stretch, and keeps it for the visit. */
+const T_RANGE = { y: ['day', 1], 7: ['day', 7], 14: ['day', 14], 30: ['day', 30], 60: ['day', 60], lw: ['week', 1], '13w': ['week', 13] };
+function tRangeKey() {
+  const r = tRange();
+  return r.from ? '' : Object.keys(T_RANGE).find(k => T_RANGE[k][0] === T_GRAN && T_RANGE[k][1] === r.n) || '';
+}
+// The days a range reads now: its periods' first and last day (a week to its Saturday, never past yesterday); null when none.
+function tRangeDays(k) {
+  const [g, n] = T_RANGE[k], keep = T_GRAN;
+  T_GRAN = g;
+  try {
+    const s = tSeries({ n });
+    if (!s.keys.length) return null;
+    const last = s.keys[s.keys.length - 1], y = sdShift(sdToday(), -1);
+    return { from: s.keys[0], to: g === 'week' ? [sdShift(last, 6), y].sort()[0] : last };
+  } finally { T_GRAN = keep; }
+}
+function tRangeBar() {
+  const el = $('tRangeSeg');
+  if (!el) return;
+  el.innerHTML = adsKit(() => pkRangeChips({ cur: tRangeKey(), of: k => {
+    const D = tRangeDays(k);
+    return D ? { attr: `data-trange="${k}"`, from: D.from, to: D.to, kind: 'calendar' } : { off: 'no figures for these days yet', soon: 'no figures yet' };
+  } })) || '';
+}
+// Set a range as the page's period and stretch (no redraw); tRangePick redraws.
+function tRangeApply(k) {
+  const x = T_RANGE[k];
+  if (!x) return false;
+  T_SPAN_TOUCHED = true;
+  T_GRAN = x[0];
+  ['Day', 'Week', 'Month', 'Quarter'].forEach(y => { if ($('tGran' + y)) $('tGran' + y).classList.toggle('on', y.toLowerCase() === x[0]); });
+  $('tSpan').innerHTML = tSpanOptions(x[0], x[1]);
+  $('tSpan').value = String(x[1]);
+  if ($('tCustom')) $('tCustom').classList.add('hide');
+  return true;
+}
+function tRangePick(k) {
+  if (!tRangeApply(k)) return;
+  adsKit(() => pkRangeSet(k));
+  renderTrends();
+}
+// A period or stretch picked by hand that is one of the seven: kept as the visit's range too.
+const tRangeKeep = () => { const k = tRangeKey(); if (k) adsKit(() => pkRangeSet(k)); };
+if ($('tRangeSeg')) $('tRangeSeg').addEventListener('click', e => { const b = e.target.closest('[data-trange]'); if (b && !b.disabled) tRangePick(b.dataset.trange); });
 function tSetGran(g) {
   const from = T_GRAN;
   if (from !== g) T_SPAN_TOUCHED = true;
@@ -1035,6 +1090,7 @@ function tSetGran(g) {
     const s = $('tSpan');
     s.innerHTML = tSpanOptions(g, tSpanFit(from, s.value === 'custom' ? 'custom' : Number(s.value) || 26, g));
   }
+  tRangeKeep();
   renderTrends();
 }
 // The four period buttons; brand and span redraw at once; Refresh.
@@ -1047,6 +1103,7 @@ function tSpanChange() {
     box.classList.toggle('hide', !on);
     if (on) tDatesFill($('tFrom'), $('tTo'));
   }
+  tRangeKeep();
   renderTrends();
 }
 $('tBrand').addEventListener('change', renderTrends);
