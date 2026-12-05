@@ -1860,6 +1860,7 @@ function ffCheck() {
   const tpl = FF.tpl[ffPt()];
   const rows = ffRows();
   const errs = [], warns = [];
+  let featF = null;                                                       // (5 Dec 2026) this product's features, worked out once per check
   const E = (r, col, msg) => errs.push({ key: r.key, sku: r.sku, col, msg });
   const W = (r, col, msg) => warns.push({ key: r.key, sku: r.sku, col, msg });
   if (!rows.length) return { errs: [{ key: '', sku: '', col: '', msg: 'No rows yet — type the colours and sizes.' }], warns, rows: 0, at: Date.now() };
@@ -1920,6 +1921,14 @@ function ffCheck() {
     if (!r.parent && !r.imp) {
       if (typeof cpySeasonProblems === 'function') { try { cpySeasonProblems(c).forEach(p => E(r, p.col, p.msg)); } catch (e) { /* not judged */ } }
       ffColourProblems(r, c, rows).forEach(p => E(r, p.col, p.msg));
+      // (5 Dec 2026) a feature the text names that this product does not have (pockets, zipper, lining …): said, not blocking
+      if (typeof cpyFeatFacts === 'function') {
+        const FT = featF || (featF = cpyFeatFacts({ pt: CL.pt }));
+        const say = (col, where, t) => { const fc = cpyFeatClaims(t, FT); if (fc.length) W(r, col, `${where} names ${fc.join(', ')} — not a fact of this product (type it in step 2's facts or Fill for all rows, or change the text)`); };
+        (c.bullets || []).forEach((b, i) => say('Bullets', `Bullet ${i + 1}`, b));
+        say('Description', 'The description', c.desc);
+        say('Item Highlights', 'Item Highlights', c.hl);
+      }
     }
     (c.left || []).forEach(x => W(r, 'Text', x));
   });

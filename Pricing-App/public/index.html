@@ -50916,6 +50916,7 @@ function ffCheck() {
   const tpl = FF.tpl[ffPt()];
   const rows = ffRows();
   const errs = [], warns = [];
+  let featF = null;                                                       // (5 Dec 2026) this product's features, worked out once per check
   const E = (r, col, msg) => errs.push({ key: r.key, sku: r.sku, col, msg });
   const W = (r, col, msg) => warns.push({ key: r.key, sku: r.sku, col, msg });
   if (!rows.length) return { errs: [{ key: '', sku: '', col: '', msg: 'No rows yet — type the colours and sizes.' }], warns, rows: 0, at: Date.now() };
@@ -50976,6 +50977,14 @@ function ffCheck() {
     if (!r.parent && !r.imp) {
       if (typeof cpySeasonProblems === 'function') { try { cpySeasonProblems(c).forEach(p => E(r, p.col, p.msg)); } catch (e) { /* not judged */ } }
       ffColourProblems(r, c, rows).forEach(p => E(r, p.col, p.msg));
+      // (5 Dec 2026) a feature the text names that this product does not have (pockets, zipper, lining …): said, not blocking
+      if (typeof cpyFeatFacts === 'function') {
+        const FT = featF || (featF = cpyFeatFacts({ pt: CL.pt }));
+        const say = (col, where, t) => { const fc = cpyFeatClaims(t, FT); if (fc.length) W(r, col, `${where} names ${fc.join(', ')} — not a fact of this product (type it in step 2's facts or Fill for all rows, or change the text)`); };
+        (c.bullets || []).forEach((b, i) => say('Bullets', `Bullet ${i + 1}`, b));
+        say('Description', 'The description', c.desc);
+        say('Item Highlights', 'Item Highlights', c.hl);
+      }
     }
     (c.left || []).forEach(x => W(r, 'Text', x));
   });
@@ -53744,6 +53753,8 @@ function cpyCheck(field, value, ctx) {
       cpyUntrue(b, f).forEach(x => add(`bullet ${i + 1} ${x}`));
       cpyVocHits(b, ctx.voc).filter(h => h.sev === 'err').forEach(h => add(`bullet ${i + 1} another product type's word: "${h.said}" (${h.shape ? 'a shape word' : h.of + "'s"})`));
       if (cpyXsellOf(b, f.pt).length) add(`bullet ${i + 1} a cross-sell sentence — our tote bags never cross-sell`);   // (5 Dec 2026)
+      const fc = cpyFeatClaims(b, ctx.feat || (ctx.feat = cpyFeatFacts(f)));                                                    // (5 Dec 2026)
+      if (fc.length) add(`bullet ${i + 1} names ${fc.join(', ')} — not a fact of this product`);
     });
     if (ctx.heads && ctx.heads.length && typeof fyHeadsDiffer === 'function') { const d = fyHeadsDiffer(bl, ctx.heads); if (d) add(d); }
   } else if (field === 'desc') {
@@ -53753,6 +53764,8 @@ function cpyCheck(field, value, ctx) {
     cpyUntrue(t, f).forEach(add);
     cpyVocHits(t, ctx.voc).filter(h => h.sev === 'err').forEach(h => add(`another product type's word: "${h.said}" (${h.shape ? 'a shape word' : h.of + "'s"})`));
     if (cpyXsellOf(t, f.pt).length) add('a cross-sell sentence — our tote bags never cross-sell');                      // (5 Dec 2026)
+    const fc = cpyFeatClaims(t, ctx.feat || (ctx.feat = cpyFeatFacts(f)));                                                      // (5 Dec 2026)
+    if (fc.length) add(`names ${fc.join(', ')} — not a fact of this product`);
     if (ctx.bullets && typeof cnCopied === 'function') { const cp = cnCopied(t, [{ asin: 'the bullets', title: '', bullets: ctx.bullets, desc: '' }]); if (cp.length) add(`repeats a bullet word for word (“${cp[0].phrase.slice(0, 60)}”)`); }
   } else if (field === 'kw') {
     const t = cpyLine(value);
@@ -54046,6 +54059,86 @@ function cpyHsFull(heads, f, max) {
   }
   return out;
 }
+/* (5 Dec 2026) A HEADING THAT NAMES A FEATURE — every product type. A learned (or the team's) heading naming a part or a feature (pockets,
+ * zipper, lining, handles, strap, closure, ruffle, tassel, reversible, insert …) is used only when THIS product has it: typed in step 2
+ * (the type's facts, Fill for all rows), its attributes, the Reference ASIN, the copied SKU (its attributes and text), the product name
+ * typed. Else the next most used heading at that position that fits, else our neutral heading in the same style. A "… Set" / "… Pack"
+ * heading only for a set (Number of Items 2+), a single-item heading ("One …") never for a set. The text follows the same rule
+ * (cpyFeatClaims: the AI's options, Check rows). A tote bag has handles, an apron its straps and ties, a quilt is quilted — by type. */
+const CPY_FEAT = [['pocket', /\bpockets?\b/i], ['zipper', /\bzip(?:per(?:ed|s)?|s)?\b/i], ['lining', /\b(?:lined|lining)\b/i], ['handle', /\bhandles?\b/i], ['strap', /\bstraps?\b/i],
+  ['closure', /\bclosures?\b/i], ['ruffle', /\bruffle[sd]?\b/i], ['tassel', /\btassels?\b/i], ['reversible', /\breversible\b/i], ['insert', /\binserts?\b/i], ['fringe', /\bfringe[sd]?\b/i],
+  ['pompom', /\bpom[\s-]?poms?\b/i], ['lace', /\blace\b/i], ['embroidery', /\bembroider(?:y|ed)\b/i], ['scallop', /\bscallop(?:s|ed)?\b/i], ['quilted', /\bquilt(?:ed|ing)\b/i],
+  ['padded', /\bpadd(?:ed|ing)\b/i], ['drawstring', /\bdrawstrings?\b/i], ['button', /\bbuttons?\b/i], ['magnetic', /\bmagnet(?:ic|s)?\b/i], ['compartment', /\bcompartments?\b/i],
+  ['ties', /\bties\b/i], ['adjustable', /\badjustable\b/i]];
+const CPY_FEAT_BY_TYPE = [[/TOTE|HANDBAG|BAG|POUCH/, ['handle']], [/APRON/, ['strap', 'ties', 'adjustable']], [/QUILT|COVERLET|BEDSPREAD/, ['quilted']]];
+const CPY_SET_HEAD = /\b(?:sets?(?!\s+(?:the|your|a|an|up|off)\b)|packs?|pcs|pieces|bundles?|pairs?)\b|\bof\s+\d+\b/i;
+const CPY_ONE_HEAD = /\b(?:single|one|1)\b(?!\s+of\s+a\s+kind)(?:\s+(?:pc|piece))?/i;
+const cpyFeatsOf = t => CPY_FEAT.filter(([, re]) => re.test(String(t || ''))).map(([k]) => k);
+/** This product's features and how many items it is → { has: Set(feature), n (items), from: [where they were found] }. */
+function cpyFeatFacts(f) {
+  f = f || {};
+  const cl = typeof CL !== 'undefined' && CL ? CL : {}, wb = cl.wb || {}, parts = [], from = [];
+  const say = (t, w) => { if (String(t || '').trim()) { parts.push(String(t)); if (w && cpyFeatsOf(t).length && !from.includes(w)) from.push(w); } };
+  Object.entries(f.extra || {}).forEach(([k, v]) => { if (v && !/^(?:0|no|none|unlined)$/i.test(String(v).trim())) say(`${k === 'pockets' ? 'pocket' : k === 'drop' ? 'handle' : k} ${v}`, "step 2's facts"); });
+  // the attributes: step 2's type facts, Fill for all rows, the copied SKU's — never our own text fields, never a "0" / "No" / "None"
+  let a = {};
+  try { a = cpyAttrsNow(); } catch (e) { a = {}; }
+  Object.keys(a).forEach(k => { const v = String(a[k] || '').trim(); if (!v || /^(?:0|no|none|unlined|not applicable)$/i.test(v) || /^(?:item_name|bullet_point|product_description|generic_keywords?|title_differentiation|batteries_\w+|supplier_declared_dg_hz_regulation)$/.test(k)) return; say(`${k.replace(/_/g, ' ')} ${v}`, 'the attributes'); });
+  say([wb.product, wb.design].join(' '), 'the product name typed');
+  const ref = typeof cpyRefOn === 'function' && cpyRefOn() ? cl.ref : null;
+  if (ref && ref.m) say([ref.m.t].concat(ref.m.bl || [], [ref.m.d]).join(' '), `the Reference ASIN ${ref.asin || ref.sku}`);
+  let src = null;
+  try { src = cl.src && typeof lmGet === 'function' ? lmGet(cl.src, cl.brand) || lmGet(cl.src) : null; } catch (e) { src = null; }
+  if (cl.src) say([cl.srcTitle, src && src.t].concat((src && src.bl) || [], [src && src.d]).join(' '), `the copied SKU ${cl.src}`);
+  const has = new Set(cpyFeatsOf(parts.join(' \u0001 ')));
+  CPY_FEAT_BY_TYPE.forEach(([re, l]) => { if (re.test(String(f.pt || cl.pt || '').toUpperCase())) l.forEach(k => has.add(k)); });
+  if (['zipper', 'button', 'magnetic', 'drawstring'].some(k => has.has(k))) has.add('closure');
+  // how many items: the pack typed → the attributes → the copied SKU → our listings of the type (category profile) → 1
+  const num = v => Number((String(v == null ? '' : v).match(/\d+/) || [])[0]) || 0;
+  let n = num(f.pack) || num(wb.pack) || num(a.number_of_items) || num(a.unit_count) || num(src && src.va && cpyVal(src.va.number_of_items));
+  if (!n && typeof cpfProfile === 'function') { try { const P = cpfProfile(); const x = P && P.fields['number_of_items#1.value']; if (x && x.n >= 2 && x.n / x.of >= 0.5) n = num(x.v); } catch (e) { n = 0; } }
+  return { has, n: n || 1, from };
+}
+/** Why a heading does not fit this product ('' = it fits): a feature it does not have, a set heading for one item, one item for a set. */
+function cpyHeadMisfit(h, F) {
+  const miss = cpyFeatsOf(h).filter(k => !F.has.has(k));
+  if (miss.length) return `no ${miss.join(', ')} in this product's facts`;
+  if (CPY_SET_HEAD.test(h) && F.n <= 1) return 'a set heading — this is a single item';
+  if (CPY_ONE_HEAD.test(h) && F.n > 1) return `a single-item heading — this is a set of ${F.n}`;
+  return '';
+}
+/** The headings fitted to this product → { heads, log: [{ i, was, now, why, how }], facts }. L: cpyHsLearn (its byPos). */
+function cpyHeadsFit(heads, f, L) {
+  const F = cpyFeatFacts(f), out = (heads || []).slice(), log = [];
+  const form = cpyHsForm(out.filter(Boolean));
+  const used = new Set(out.map(h => String(h || '').toLowerCase()));
+  out.forEach((h, i) => {
+    if (!h) return;
+    const why = cpyHeadMisfit(h, F);
+    if (!why) return;
+    // the next most used heading at this position that fits; else ours, neutral, in the same style, for a purpose not taken yet
+    const bp = L && L.byPos && L.byPos[i];
+    let to = bp ? [...bp.cnt.entries()].sort((a, z) => z[1] - a[1]).map(([x]) => x).find(x => x !== h && !used.has(x.toLowerCase()) && !cpyHeadMisfit(x, F)) || '' : '';
+    let how = to ? `the next most used at bullet ${i + 1} (${bp.cnt.get(to)} of ${bp.M})` : '';
+    if (!to) {
+      const taken = new Set(out.map(x => (CPY_HEAD_PURPOSE.find(([re]) => re.test(String(x || '').replace(/[-–—:|]+\s*$/, ''))) || [])[1]).filter(Boolean));
+      const p = cpyPurposes(f, 99).concat(CPY_ORDER).find(q => CPY_HOUSE_HEADS[q] && !taken.has(q) && !used.has((cpyHsWord(CPY_HOUSE_HEADS[q], form.caps) + form.sep).toLowerCase()));
+      to = p ? cpyHsWord(CPY_HOUSE_HEADS[p], form.caps) + form.sep : '';
+      how = 'our neutral heading in the same style';
+    }
+    if (!to) return;
+    used.add(to.toLowerCase());
+    out[i] = to;
+    log.push({ i, was: h, now: to, why, how });
+  });
+  return { heads: out, log, facts: F };
+}
+/** The features a text claims that this product does not have (the AI's options, Check rows) → ['pockets', …] as written. */
+function cpyFeatClaims(text, F) {
+  const t = String(text || '');
+  if (!t || !F) return [];
+  return CPY_FEAT.filter(([k, re]) => !F.has.has(k) && re.test(t)).map(([k, re]) => (t.match(re) || [k])[0].toLowerCase());
+}
 /* ----- the team's style (shared): history/cpyheads { styles: { "CPC|TABLECLOTH": { heads, by, at } } } ----- */
 async function cpyHsLoad() {
   if (CPY_HS.read || typeof getDoc !== 'function' || typeof doc !== 'function' || typeof db === 'undefined') return null;
@@ -54101,7 +54194,9 @@ function cpyHsCardHtml() {
   const own = fm.heads && (isRef || fm.from !== 'default') ? Math.min(fm.own, full.length) : 0;
   // (5 Dec 2026) each position: its heading and how many of our listings use it there ("used by 9 of 21")
   const usedAt = (h, i) => { const u = !isRef && fm.L && fm.L.byPos && fm.L.byPos[i]; return u && h && u.M ? ` <small class="muted" data-cpy-hs-used>used by ${u.cnt.get(h) || 0} of ${u.M}</small>` : isRef && h ? ' <small class="muted" data-cpy-hs-used>the reference\'s own</small>' : ''; };
-  const list = full.length ? `<ol class="cpy-hs-list" data-cpy-hs-list>${full.map((h, i) => `<li><b>${cpyEsc(h || '(no heading)')}</b>${usedAt(h, i)}${i >= own && (isRef || fm.from !== 'default') ? ' <small class="muted">added — ours, in the same style</small>' : ''}</li>`).join('')}</ol>`
+  // (5 Dec 2026) a learned heading this product does not fit (a feature it has not, a set heading for one item): what took its place, and why
+  const fitAt = i => { const x = (fm.fit || []).find(y => y.i === i); return x ? ` <small class="muted" data-cpy-hs-fit>instead of "${cpyEsc(x.was)}" — ${cpyEsc(x.why)}; ${cpyEsc(x.how)}</small>` : ''; };
+  const list = full.length ? `<ol class="cpy-hs-list" data-cpy-hs-list>${full.map((h, i) => `<li><b>${cpyEsc(h || '(no heading)')}</b>${usedAt(h, i)}${fitAt(i)}${i >= own && (isRef || fm.from !== 'default') ? ' <small class="muted">added — ours, in the same style</small>' : ''}</li>`).join('')}</ol>`
     : `<div class="muted" data-cpy-hs-list>${fm.count} bullets without headings, as our ${cat}s are written</div>`;
   const edit = CPY_HS.edit || hs.heads.concat(['', '', '', '', '', '', '']).slice(0, Math.max(7, hs.heads.length));
   const editor = `<details class="fy-cmpbox" data-cpy-hs-edit${CPY_HS.edit ? ' open' : ''}><summary>Change the team's heading style</summary>`
@@ -54462,6 +54557,7 @@ function cpyFmtFor(o) {
   const src = ref ? cpyFmtOf(ref.m, brand, ref.m.pt || pt) : null;
   const cap = o.max > 0 ? o.max : 10;
   let from = ref ? 'ref' : hs.from, heads = null, own = 0, count = 0, noHeads = false;
+  let learnedHeads = null, fitLog = [];
   if (ref) {
     own = src.heads.filter(Boolean).length;
     if (!own) { noHeads = true; count = linen ? CPY_LINEN_N : Math.min(cap, src.count); }
@@ -54471,6 +54567,10 @@ function cpyFmtFor(o) {
     // a table linen: 7 always; any other type: the count our listings use (the saved style: its own count)
     const n = linen ? Math.min(CPY_LINEN_N, cap) : Math.min(cap, from === 'saved' ? hs.heads.length : Math.max(hs.heads.length, (agg && agg.count) || 0));
     heads = cpyHsFull(hs.heads, f, n);
+    // (5 Dec 2026) a heading naming a feature this product does not have (or a set heading for one item): the next one that fits
+    learnedHeads = heads.slice();
+    const fit = cpyHeadsFit(heads, f, L);
+    heads = fit.heads; fitLog = fit.log;
   } else if (!linen && agg && agg.noHeads && agg.count) { from = 'learned'; noHeads = true; count = Math.min(cap, agg.count); }
   else if (!linen) heads = cpyFmtDefault(f, Math.min(cap, CPY_DEF_N));
   count = heads ? heads.length : count || Math.min(cap, linen ? CPY_LINEN_N : CPY_DEF_N);
@@ -54491,7 +54591,7 @@ function cpyFmtFor(o) {
   const shapeOk = linen || typed || (src ? src.shape : agg ? agg.shape : cpyTplShape(pt));
   const cat = cpyHsCat(pt).toLowerCase();
   const label = ref ? `${ref.asin || ref.sku} (our ${ref.what || cat})` : hs.label;
-  return { from, label, heads, own, count, noHeads, linen, write, shapeOk, hs, L, brand, pt, cat, fill: true,
+  return { from, label, heads, own, count, noHeads, linen, write, shapeOk, hs, L, brand, pt, cat, fill: true, learnedHeads, fit: fitLog,
     ref: ref ? { asin: ref.asin, sku: ref.sku, what: ref.what, live: ref.live, pt: ref.m.pt } : null };
 }
 /** The title our way AND in the format's order: the source's order and separators (a table linen without a reference: as before), and
@@ -54745,8 +54845,8 @@ function cpyVocProblems(c, pt, o) {
   return out;
 }
 /** The type's facts we may state (only when known from the attributes): handles, their drop, closure, pockets, lining, capacity. */
-const CPY_TYPE_ATTR = [['handle', /^(?:handle_type|strap_type|handle_material|strap_material)$/], ['drop', /^(?:handle_drop|strap_drop|shoulder_strap_drop|handle_height)/], ['closure', /^closure_type$/],
-  ['pockets', /^(?:number_of_pockets|pocket_count)$/], ['lining', /^(?:lining_description|lining_material)$/], ['capacity', /^(?:capacity|volume_capacity_name|maximum_weight_recommendation)$/]];
+const CPY_TYPE_ATTR = [['handle', /^(?:handle_type|strap_type|handle_material|strap_material)$/], ['drop', /^(?:handle_drop|strap_drop|shoulder_strap_drop|handle_height)/], ['closure', /^(?:closure_type|closure)$/],
+  ['pockets', /^(?:number_of_pockets|pocket_count|pocket_description)$/], ['lining', /^(?:lining_description|lining_material)$/], ['capacity', /^(?:capacity|volume_capacity_name|maximum_weight_recommendation)$/]];
 function cpyTypeFacts(attrs) {
   const out = {};
   Object.keys(attrs || {}).forEach(k => { const hit = CPY_TYPE_ATTR.find(([, re]) => re.test(k)); const v = cpyVal(attrs[k]); if (hit && v && !out[hit[0]]) out[hit[0]] = v; });

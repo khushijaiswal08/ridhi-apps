@@ -145,7 +145,9 @@ const TABLE_WORDS = /\b(?:tables?|drapes?|place setting|seats?|plates?|dining|ta
     const g = C.cnS().gen, bl = g.bullets.filter((b, i) => g.on[i]).map(b => b.text), title = g.titles[g.pick].text;
     ok('…7 bullets, CPC\'s headings first; the title in our order with its shape', bl.length === 7 && C.fyHeadsOf(bl).slice(0, 5).join('|') === CPC_STYLE.join('|') && /^CPC Amalfi Blue Hand Block Print Round (?:100% Cotton )?Tablecloth 90 Inch$/.test(title), title + ' / ' + C.fyHeadsOf(bl).join(' | '));
     const fp = C.cpyFmtFor({ brand: 'CPC', pt: 'PILLOW' });
-    ok('CPC PILLOW: its own 6 headings "HEADING - …", no shape (their titles name none)', fp.from === 'learned' && fp.count === 6 && fp.heads.join('|') === PIL.join('|') && !fp.shapeOk, JSON.stringify({ from: fp.from, count: fp.count, heads: fp.heads }));
+    // (5 Dec 2026) a heading naming a feature this product has no fact for ("HIDDEN ZIPPER -", no zipper typed) → our neutral one, same style
+    ok('CPC PILLOW: its own 6 headings "HEADING - …", no shape (their titles name none); "HIDDEN ZIPPER -" only with a zipper fact', fp.from === 'learned' && fp.count === 6 && fp.learnedHeads.join('|') === PIL.join('|')
+      && fp.heads.join('|') === PIL.map(h => (h === 'HIDDEN ZIPPER -' ? 'FOR EVERY OCCASION -' : h)).join('|') && /no zipper in this product/.test(fp.fit[0].why) && !fp.shapeOk, JSON.stringify({ from: fp.from, count: fp.count, heads: fp.heads, fit: fp.fit }));
   }
 
   console.log('== 5 · Existing listing: the reference comes before the family; live read ==');
