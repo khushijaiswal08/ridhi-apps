@@ -174,6 +174,7 @@ if (require.main === module) (async () => {
     ok('…the parent SKU found from a sibling of the same Parent ASIN in our cache (CPC-RT-P) — none to type', C.sfParentSku(rows[0]) === 'CPC-RT-P' && !/data-ff-par=/.test(h) && /parent: CPC-RT-P/.test(strip(h)));
 
     console.log('== Partial Update: only what is missing is written; Amazon\'s title kept until "Use the new" ==');
+    C.cwWb().method = 'block'; C.cwSync();          // (5 Dec 2026, print method) the person answers "How is it made?" (Step 2)
     await C.cnGenerate(); await C.cnUse();
     const tpl = C.getFF().tpl.TABLECLOTH;
     const known = cellsOf(C, 'CPC043-6R'), fresh = cellsOf(C, 'CPC043-12R');

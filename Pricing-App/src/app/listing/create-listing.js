@@ -527,7 +527,7 @@ function clChecks() {
       desc: aiCheck(c, 'desc', CL.desc),
       kw: aiCheck(c, 'kw', CL.kw),
     };
-    Object.values(out).forEach(x => { x.fails = clTidy(x.fails); });
+    Object.values(out).forEach(x => { const n0 = clTidy(x.fails).length; x.fails = clTidy(x.fails).filter(f => !(typeof pmRuleFail === 'function' && pmRuleFail(f))); if (x.fails.length !== n0) x.pass = !x.fails.length; });
     return out;
   });
 }
@@ -675,10 +675,13 @@ async function clAiWrite(o) {
   CL.busy = o.prep ? 'prep' : 'ai';
   clDraw();
   const c = clWithCat(() => clCtx());
-  const words = clKeep(c).map(p => p.text);
+  const words = clKeep(c).map(p => p.text).filter(w => !(typeof pmBad === 'function' && pmBad(w, typeof pmNow === 'function' ? pmNow() : null).length));
   let avoid = typeof aiAvoid === 'function' ? aiAvoid(c) : [];
   // (4 Dec 2026, part B) never another product type's words (the type's learned list + the starter list) — said with the question
   try { if (typeof cpyVocFor === 'function') avoid = avoid.concat([...cpyVocFor(CL.pt).never.values()].filter(v => v.sev === 'err').map(v => v.w).slice(0, 30)); } catch (e) { /* as before */ }
+  // (5 Dec 2026, print method) how it is made: never another method's words or a hand-only claim — and never asked to keep one
+  const pmM = typeof pmNow === 'function' ? pmNow() : undefined;
+  if (typeof pmNever === 'function') avoid = avoid.concat(pmNever(pmM).filter(w => !avoid.includes(w)));
   const style = typeof aiStyleParam === 'function' ? aiStyleParam(CL.pt) : '';
   // the facts first (30 Nov 2026): the shape the new size says, the family's size format, our title order, the old values never to copy
   const F = clWithCat(() => clTitleFacts(c));
@@ -800,6 +803,8 @@ async function clPrepare() {
   // (2 Dec 2026) the spinner never stays: anything that fails on the way still ends the busy state, with the reason said
   try { if (fam) await fyPrepare(); else await clAiWrite({ prep: true }); }
   catch (e) { CL.busy = ''; CL.msg = 'Could not prepare the text: ' + String((e && e.message) || e).slice(0, 200); clDraw(); return null; }
+  // (5 Dec 2026, print method) every prepared text says only how THIS product is made (print-method.js) — the family's too
+  try { if (typeof pmFixCl === 'function') pmFixCl(); } catch (e) { /* Check rows says what is left */ }
   // (5 Dec 2026) the ONE RULE: Sellora's own prepared text passes Sellora's own checks (create-quality.js cqSelfFixCl)
   try { if (typeof cqSelfFixCl === 'function') cqSelfFixCl(); } catch (e) { /* shown as prepared; Check rows says what is left */ }
   CL.prepared = Date.now();
@@ -878,6 +883,7 @@ function clAiHtml(field) {
   // what is still wrong, in plain words — never blocking (Use it only fills the box)
   let fixTo = '';
   if (chk && !chk.pass && field === 'title' && typeof aiTitleFixTo === 'function') { try { fixTo = clWithCat(() => aiTitleFixTo(clCtx(), s.text)); } catch (e) { fixTo = ''; } }
+  if (fixTo && typeof pmBad === 'function' && pmBad(fixTo, pmNow()).length) fixTo = '';          // never a change to another method's words
   const still = !chk ? '' : chk.pass ? '<div class="tt-chk">✓ Passes every rule we check</div>'
     : `<div class="tt-chk is-bad">${clPrio(chk.fails, field)} ${clEsc(typeof aiStillText === 'function' ? aiStillText(chk.fails, fixTo) : 'Still wrong by house style: ' + chk.fails.join(' · '))}</div>`;
   const head = s.by === 'rules' ? '✨ Prepared suggestion' : '✨ AI suggestion';

@@ -28,7 +28,7 @@ const COMPS = [
     let h = draw(C);
     ok('nothing typed: under Next, "Next needs:" — Choose the brand · Add at least one size · Add at least one colour · Pick a title — prepare the text first', /data-cw-why><b>Next needs:<\/b>/.test(h) && /Choose the brand/.test(strip(h)) && /Add at least one size/.test(strip(h)) && /Add at least one colour/.test(strip(h)) && /Pick a title — prepare the text first/.test(strip(h)));
     ok('…each with its button: Brand / Sizes / Colours (to the box) and "Prepare the text"', /data-cw="focus" data-cw-f="brandName">Brand<\/button>/.test(h) && /data-cw="focus" data-cw-f="sizes">Sizes<\/button>/.test(h) && /data-cw="focus" data-cw-f="colours">Colours<\/button>/.test(h) && /data-cn="gen">Prepare the text<\/button>/.test(h));
-    Object.assign(C.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });
+    Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });
     C.cwSync(); await C.cnGenerate(); await C.cnUse();
     h = draw(C);
     ok('THE CASE: Ridhi, the text in the listing ("✓ In the listing — Next for the rows"), only CPC\'s template saved → Next disabled', /✓ In the listing — Next for the rows/.test(h) && /data-cw="next"[^>]*disabled/.test(h));
@@ -46,7 +46,7 @@ const COMPS = [
 
   console.log('== 2. rules-mode text (no AI) ==');
   const C = await setup({ tab: 'new' });
-  Object.assign(C.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99', design: 'MariGold' });
+  Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99', design: 'MariGold' });
   C.cwSync();
   C.cnS().comps = JSON.parse(JSON.stringify(COMPS));
   await C.cnGenerate();
@@ -55,7 +55,7 @@ const COMPS = [
   ok('…from the facts we have: colour, pattern, print, size and shape, material, the category\'s use, a brand line', /This Autumn Vine tablecloth in the Marigold floral pattern/.test(d) && /It measures 90 inches \(round\)/.test(d) && /Made from 100% cotton/.test(d) && /carve the pattern into wooden blocks/.test(d) && /family dinners, holiday feasts/.test(d) && /From Ridhi/.test(d), d);
   ok('…nothing invented: no care (none known — the competitors\' "machine wash" is theirs), no other material, no other brand', !/wash|bleach|tumble|iron|polyester|linen|Maison|Folkulture|Encasa/i.test(d), d);
   const C2 = await setup({ tab: 'new' });
-  Object.assign(C2.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });
+  Object.assign(C2.cwWb(), { method: 'block', brandName: 'Ridhi', product: 'Tablecloth', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });
   C2.cwSync(); await C2.cnGenerate();
   const d2 = C2.cnS().gen.desc.text;
   ok('…with fewer facts (no material, no pattern) still 200+ and still nothing invented (no "made of", no pattern)', d2.length >= 200 && !/made (of|from)|in the \w+ (\w+ )?pattern/i.test(d2), d2.length + ': ' + d2);

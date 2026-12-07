@@ -32,7 +32,7 @@ const cwEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '
 const cwLines = s => String(s || '').split(/\n|;/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
 const cwWb = () => { if (!CL.wb) CL.wb = cwWbBlank(); const b = cwWbBlank(); Object.keys(b).forEach(k => { if (CL.wb[k] == null) CL.wb[k] = b[k]; }); return CL.wb; };
 // batt / dg: asked of a product that is not one of our textiles (ours: No / Not Applicable by default)
-const cwWbBlank = () => ({ brandName: '', product: '', material: '', colours: '', sizes: '', pack: '', price: '', print: '', design: '', batt: '', dg: '', setN: '', setDesigns: '', setMix: '', setColours: '', asTyped: {} });
+const cwWbBlank = () => ({ brandName: '', product: '', material: '', colours: '', sizes: '', pack: '', price: '', print: '', method: '', methodOther: '', design: '', batt: '', dg: '', setN: '', setDesigns: '', setMix: '', setColours: '', asTyped: {} });
 const cwTplKey = () => 'sellora.cl.tab.' + String((typeof ME !== 'undefined' && ME && ME.email) || 'me').toLowerCase();
 const cwStep = () => Math.min(3, Math.max(1, Number(CL.step) || 1));
 const cwTpl = () => (typeof FF !== 'undefined' && CL.pt ? FF.tpl[String(CL.pt).toUpperCase()] : null) || null;
@@ -72,7 +72,7 @@ function cwPtChange(pt) {
   CL.pt = pt;
   if (!had) return true;
   const wb = cwWb();
-  Object.assign(wb, { material: '', colours: '', sizes: '', pack: '', print: '', design: '', product: '', batt: '', dg: '', setN: '', setDesigns: '', setMix: '', setColours: '', asTyped: {} });
+  Object.assign(wb, { material: '', colours: '', sizes: '', pack: '', print: '', method: '', methodOther: '', design: '', product: '', batt: '', dg: '', setN: '', setDesigns: '', setMix: '', setColours: '', asTyped: {} });
   Object.assign(CL, { colour: '', size: '', title: '', bullets: ['', '', '', '', ''], desc: '', kw: '', ai: {}, amz: null, schema: null, theme: '', kwNote: null });
   CL.fields = {};
   if (CL.cn) { CL.cn.gen = null; CL.cn.used = false; Object.assign(CL.cn.basics, { colour: '', size: '', material: '', design: '', print: '', product: '', pack: '' }); }
@@ -85,6 +85,7 @@ function cwPtChange(pt) {
 /** Our basics into every place that reads them (the form, Mode B's facts, the rows). */
 function cwSync() {
   const wb = cwWb();
+  if (typeof pmSyncWb === 'function') pmSyncWb(wb);            // (5 Dec 2026) the print words = how it is made (Step 2), never assumed
   const br = CW_BRANDS.find(b => b[0] === wb.brandName);
   if (br) { CL.brand = br[1]; CL.brandName = br[0]; } else CL.brandName = '';
   // (5 Dec 2026) the typing tidied with an undo (create-quality.js cqNorm): an assorted colour, Title Case, our size style, our product words
@@ -215,10 +216,10 @@ function cwBasicsHtml() {
     + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) + (textile ? cwRoundHint(wb.sizes) : '') + (typeof ffSwHtml === 'function' ? ffSwHtml() : '') })
     + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
     + box('price', 'Price (US $)', '0.00')
-    + (textile ? box('print', 'Print words', 'Hand Block Print', { opt: true }) + box('design', 'Pattern / design name', 'e.g. Marigold', { opt: true })
+    + (textile ? box('design', 'Pattern / design name', 'e.g. Marigold', { opt: true })
       : cwPick('batt', 'Batteries?', [['No', 'No batteries'], ['Yes', 'Yes — needs, or comes with, batteries']], 'Yes asks the battery details in step 3')
         + cwPick('dg', 'Dangerous goods?', [['Not Applicable', 'No — not dangerous goods'], ['GHS', 'Yes — GHS (chemical labels)'], ['Transportation', 'Yes — transport rules'], ['Storage', 'Yes — storage rules'], ['Waste', 'Yes — waste rules'], ['Other', 'Yes — other'], ['Unknown', 'Not sure']], 'Yes asks the safety details in step 3'))
-    + `</div>${typeof cqStep2Html === 'function' ? cqStep2Html() : ''}${textile ? '' : `<div class="cw-help muted">${cwEsc(CL.pt || 'This product')} is not one of our textiles: no "Hand Block Print", no shape, no "Inch" — sizes stay in their own unit (oz, ml, lb).</div>`}</div>`;
+    + `</div>${typeof pmStep2Html === 'function' ? pmStep2Html() : ''}${typeof cqStep2Html === 'function' ? cqStep2Html() : ''}${textile ? '' : `<div class="cw-help muted">${cwEsc(CL.pt || 'This product')} is not one of our textiles: no "Hand Block Print", no shape, no "Inch" — sizes stay in their own unit (oz, ml, lb).</div>`}</div>`;
 }
 // A question with set answers (step 2: batteries, Dangerous goods), "fill this" until answered
 function cwPick(k, label, opts, help) {

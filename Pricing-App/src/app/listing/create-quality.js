@@ -36,7 +36,7 @@ function cqOwnN(pt) {
   });
 }
 // our titles say "Hand Block Print" (30 %+): the print words are ours for this type
-const cqPrintOurs = pt => cqMemo('print|' + cqBrandNow() + '|' + pt, () => { const L = cqListings(cqBrandNow(), pt); return L.length > 0 && L.filter(m => /block[\s-]*print/i.test(m.t || '')).length / L.length >= 0.3; });
+const cqPrintOurs = pt => cqMemo('print|' + cqBrandNow() + '|' + pt, () => { const L = cqListings(cqBrandNow(), pt); return L.length > 0 && L.filter(m => (typeof pmHits === 'function' ? pmHits(m.t || '').some(h => PM_KINDS.includes(h.k)) : /block[\s-]*print/i.test(m.t || ''))).length / L.length >= 0.3; });
 
 /* ----- the product as our titles write it; an occasion that is part of it ----- */
 /** → { core ("Cloth Napkins", as most of ours write it), ext ("Christmas Tree Skirt" — 30 %+ say the occasion with it), n, of } or null. */
@@ -274,7 +274,8 @@ function cqKwTopUp(kw, title, pt, o) {
   const inTitle = new Set(String(title || '').toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean));
   const out = String(kw || '').split(/\s+/).filter(Boolean), seen = new Set(out.map(w => w.toLowerCase()));
   const season = w => typeof cpySeasonHits === 'function' && cpySeasonHits(w).some(h => h.state === 'out');
-  const add = w => { const x = String(w || '').toLowerCase(); if (!x || seen.has(x) || inTitle.has(x) || season(x) || (typeof CPY_KW_CLAIM !== 'undefined' && CPY_KW_CLAIM.test(x))) return; if (cqBytes(out.concat([x]).join(' ')) > max) return; seen.add(x); out.push(x); };
+  const pmM = typeof pmNow === 'function' ? pmNow() : undefined;
+  const add = w => { const x = String(w || '').toLowerCase(); if (!x || seen.has(x) || inTitle.has(x) || season(x) || (typeof CPY_KW_CLAIM !== 'undefined' && CPY_KW_CLAIM.test(x)) || (typeof pmBad === 'function' && pmBad(x, pmM, { kw: true }).length)) return; if (cqBytes(out.concat([x]).join(' ')) > max) return; seen.add(x); out.push(x); };
   if (cqBytes(out.join(' ')) < min) cqKwOurs(pt).forEach(add);
   // the type's own uses and title words, its synonyms (true of every listing of the type), then our generic occasion words
   if (cqBytes(out.join(' ')) < min && typeof cpyTypeWords === 'function') { try { cpyTypeWords(pt, {}).uses.join(' ').split(/\s+/).forEach(add); } catch (e) { /* without */ } }
@@ -283,7 +284,10 @@ function cqKwTopUp(kw, title, pt, o) {
   if (cqBytes(out.join(' ')) < min && typeof CPY_KW_OCC_ANY !== 'undefined') CPY_KW_OCC_ANY.join(' ').split(/\s+/).forEach(add);
   // (5 Dec 2026) a type none of ours is yet (a stocking): the decor styles our bullets pair it with, then the product word's other number
   if (cqBytes(out.join(' ')) < min && typeof CPY_STYLE_DEF !== 'undefined') CPY_STYLE_DEF.join(' ').split(/\s+/).forEach(add);
-  if (cqBytes(out.join(' ')) < min && o.f && o.f.prod) String(o.f.prod).toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3).forEach(w => add(/s$/.test(w) ? w.replace(/s$/, '') : w + 's'));
+  // (a word whose "s" is its own — christmas, glass, canvas — has no other number: never "christma")
+  if (cqBytes(out.join(' ')) < min && o.f && o.f.prod) String(o.f.prod).toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3 && !/(?:ss|mas|us|is|as)$/.test(w)).forEach(w => add(/s$/.test(w) ? w.replace(/s$/, '') : w + 's'));
+  // (5 Dec 2026) a Christmas product: its everyday names (xmas, festive) — true of every one
+  if (cqBytes(out.join(' ')) < min && o.f && /christmas/i.test(String(o.f.prod || '') + ' ' + String(title || ''))) ['xmas', 'festive'].forEach(add);
   return out.join(' ');
 }
 
@@ -360,14 +364,21 @@ function cqFactSentences(f) {
   const mat = String(f.mat || '').replace(/\s+/g, ' ').trim(), many = /^a (?:set|pack) of \d+/i.test(one);
   if (mat) out.push(`Made from ${mat.toLowerCase()}, it feels natural and is easy to live with.`);
   if (many) out.push(`Every piece in the ${cap(one).match(/^A (set|pack)/i)[1].toLowerCase()} is the same size, so they look even and tidy together.`);
-  if (f.hand) out.push('Small differences in the print from piece to piece are part of the handmade look.');
+  if (f.block) out.push('Small differences in the print from piece to piece are part of the handmade look.');
+  // (5 Dec 2026, print method) a few more true lines of how it is made (print-method.js) — never another method's
+  if (typeof pmMoreLines === 'function') pmMoreLines(f).forEach(s => out.push(s));
   return out.filter(s => !/undefined|\s{2}/.test(s));
 }
 function cqSelfFix(gen, ctx) {
   if (!gen || !ctx || !ctx.f || typeof cpySentencePool !== 'function') return [];
   const f = ctx.f, pt = String(f.pt || cqPtNow()).toUpperCase(), log = [];
   const V = typeof cpyVocFor === 'function' ? cpyVocFor(pt) : null, F = typeof cpyFeatFacts === 'function' ? cpyFeatFacts(f) : null;
+  // (5 Dec 2026, print method) every text to how THIS product is made (print-method.js): the words rewritten where they can be said truly
+  const PMm = typeof pmNow === 'function' ? pmNow() : undefined;
+  if (typeof pmFixGen === 'function') { try { pmFixGen(gen, { m: PMm, add: !!ctx.add, f, pt }).forEach(l => log.push(l)); } catch (e) { /* the checks below still run */ } }
   const why = s => {
+    const pb = typeof pmBad === 'function' ? pmBad(s, PMm) : [];
+    if (pb.length) return `"${pb[0].said}" — ${pmWhy(pb[0], PMm)}`;
     const v = V ? cpyVocHits(s, V) : [];
     if (v.length) return `"${v[0].said}" is ${v[0].shape ? 'a shape word' : v[0].of + "'s word"}`;
     const c = F && typeof cpyFeatClaims === 'function' ? cpyFeatClaims(s, F) : [];
@@ -398,7 +409,8 @@ function cqSelfFix(gen, ctx) {
     const paras = String(gen.desc.text).split(/\n\s*\n|(?:<br\s*\/?>\s*){2,}/i).map(p => (typeof fySentences === 'function' ? fySentences(p) : [p]).map(s => s.trim()).filter(Boolean));
     let changed = false;
     const kept = paras.map(ss => ss.filter(s => { const w = why(s); if (w) { changed = true; log.push(`description: "${s.slice(0, 50)}…" — ${w}`); } return !w; }));
-    if (changed) {
+    // (5 Dec 2026) …and a description under 800 (a method with one make sentence) made up from our true sentences too
+    if (changed || (rich && String(gen.desc.text).length < 800)) {
       let d = kept.filter(p => p.length).map(p => p.join(' ')).join(sep);
       if (d.length < 800) { const last = fill('', 800 - d.length, 1500 - d.length, 0); if (last) d = `${d} ${last}`; }
       gen.desc = Object.assign({}, gen.desc, { text: d, fixed: (gen.desc.fixed || []).concat(['rewritten to pass our own checks']) });
@@ -475,6 +487,7 @@ function cqGate(gen, o) {
   if (gen.kw && cqBytes(gen.kw.text) < 150) { const k2 = cqKwTopUp(gen.kw.text, pick ? pick.text : '', pt, { f: o.f }); if (k2 !== gen.kw.text) gen.kw = Object.assign({}, gen.kw, { text: k2, fixed: (gen.kw.fixed || []).concat(['made up to 150+ bytes from our listings\' search words']) }); }
   // …and never over 249 bytes (the last words go)
   if (gen.kw && cqBytes(gen.kw.text) > 249) { const ws = String(gen.kw.text).split(/\s+/); while (ws.length && cqBytes(ws.join(' ')) > 249) ws.pop(); gen.kw = Object.assign({}, gen.kw, { text: ws.join(' '), fixed: (gen.kw.fixed || []).concat(['cut to 249 bytes']) }); }
+  try { if (typeof pmFixGen === 'function') pmFixGen(gen, { parts: ['kw', 'hl', 'titles'] }); } catch (e) { /* as it is */ }
   const bl = (gen.bullets || []).filter((b, i) => gen.on[i]).map(b => b.text);
   gen.quality = cqQuality({ title: pick ? pick.text : '', bullets: bl, hl: gen.hl && gen.hl.text, desc: gen.desc && gen.desc.text, kw: gen.kw && gen.kw.text }, { count: o.count, heads: o.heads });
   return gen.quality;

@@ -13,6 +13,9 @@
  *   node tests/family-format-test.js */
 const fs = require('fs'), path = require('path');
 const { load } = require('./listing-rules-test.js');
+// (5 Dec 2026, print method) the person answers Step 2 "How is it made?" for our hand block printed fixtures (never assumed by Sellora)
+const pmYes = X => { X.cwWb().method = 'block'; return X; };
+
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
 const H = 3600000;
@@ -127,7 +130,7 @@ async function setup(o) {
 const html = C => { C.clDraw(); return C.el('clPane').innerHTML; };
 // copy a SKU, type the new child's colour / size / price, Prepare
 async function newChild(C, src, colour, size) {
-  await C.clClone(src);
+  await pmYes(C).clClone(src);
   Object.assign(C.getCL(), { colour, size, price: '39.99', sku: 'RTC309-9060' });
   await C.clPrepare();
   return C.getCL();
@@ -154,7 +157,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
   {
     AIR.status = 'off';
     C = await setup();
-    await C.clClone('RTC308-12080');
+    await pmYes(C).clClone('RTC308-12080');
     Object.assign(C.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
     const sk = C.fyFamily();
     ok('the family: 7 children of RTC305-P from the listing cache', sk && sk.n === 7 && C.fyKids().length === 7, sk && sk.n);
@@ -267,7 +270,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
   {
     const { setup: wsetup } = require('./stock-import-test.js');
     const N = await wsetup({ tab: 'new' });
-    Object.assign(N.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043\nRustic Brown = 040', sizes: '90x60\n120x80', price: '39.99', design: 'Marigold' });
+    Object.assign(N.cwWb(), { method: 'block', brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043\nRustic Brown = 040', sizes: '90x60\n120x80', price: '39.99', design: 'Marigold' });
     N.cwSync(); await N.cnGenerate(); await N.cnUse();
     N.getCL().step = 3;
     Object.assign(N.ffS(), { prefix: 'CPC', parentSku: 'CPC-P', exempt: true, fulfil: 'FBA' }); N.ffMakeSkus(); N.ffChanged(); await wait(10);
@@ -313,7 +316,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
   {
     AIR.status = 'off';
     const D = await setup({ noLive: true });
-    await D.clClone('RTC308-12080');
+    await pmYes(D).clClone('RTC308-12080');
     Object.assign(D.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
     const h = (D.setClWizard(true), D.getCL().step = 2, html(D));
     ok('no live child → the switch OFF by default: "no live child — off by default"; the card says Off (no skeleton)', D.fyOn() === false && !D.fyActive() && /<input type="checkbox" data-fy-on> <b>Follow the family format<\/b>/.test(h) && /no live child — off by default/.test(strip(h)) && /data-fy-off/.test(h) && !/data-fy-skel/.test(h), strip(h).slice(strip(h).indexOf('Follow the family'), strip(h).indexOf('Follow the family') + 260));
@@ -322,7 +325,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     const L = D.getCL();
     // the old behaviour: the copied SKU's own text, fixed by our rules (exactly clAiWrite({ prep: true }) as before)
     const E = await setup({ noLive: true });
-    await E.clClone('RTC308-12080');
+    await pmYes(E).clClone('RTC308-12080');
     Object.assign(E.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
     await E.clAiWrite({ prep: true });
     // (4 Dec 2026) no family followed → the brand + category heading style (Ridhi's tablecloths: "SIZE:" …), never the copied SKU's own "Size –"
@@ -374,7 +377,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
       && /seats 4–6 people/.test(D.ffContent(D.ffRows().find(r => r.size === '84x60')).bullets[0]), JSON.stringify(D.saved['history/fyseats']));
     const D2 = await setup();
     D2.saved['history/fyseats'] = D.saved['history/fyseats'];
-    await D2.clClone('RTC305-12080'); await wait(5);
+    await pmYes(D2).clClone('RTC305-12080'); await wait(5);
     ok('…another person\'s page reads the saved table', D2.fySeatsFor('84x60') === '4–6');
     D.setClWizard(false);
   }
@@ -383,7 +386,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
   {
     AIR.status = 'off';
     const D = await setup({ small: true });
-    await D.clClone('RTC305-9060');
+    await pmYes(D).clClone('RTC305-9060');
     Object.assign(D.getCL(), { colour: 'Rust Orange', size: '60x90', price: '39.99', sku: 'RTC309-6090' });
     D.setClWizard(true); D.getCL().step = 2;
     const h = html(D);
@@ -409,7 +412,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     D.getCL().pt = 'THROW_PILLOW_COVER';
     ok('in a pillow family: a tablecloth / napkin is the wrong product ("Bullet 1 talks about tablecloths — wrong product")', D.fyWrongOf({ bullets: ['FITS: made like our tablecloths, for a dining table.'] })[0].msg === 'Bullet 1 talks about tablecloths — wrong product' && !D.fyWrongOf({ bullets: ['INSERT: zipper closure, cushion insert sold apart.'] }).length);
     D.getCL().pt = '';
-    await D.clClone('RTC305-12080');
+    await pmYes(D).clClone('RTC305-12080');
     Object.assign(D.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
     const sk = D.fyFamily();
     const w305 = sk.rows.find(r => r.m.sku === 'RTC305-12080').wrong, w306 = sk.rows.find(r => r.m.sku === 'RTC306-9060').wrong;
@@ -468,7 +471,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     ok('flagged only when it describes THIS item as another product: "these throw pillow covers are soft", "zipper closure for pillow insertion"', fl('SIZE: 18x18 Inch — these throw pillow covers are soft.') === 'Bullet 1 talks about pillow covers — wrong product' && fl('INCLUDES: 1 cover with a zipper closure for pillow insertion.') === 'Bullet 1 talks about pillow covers — wrong product');
     ok('…a sentence that cross-sells AND describes ("this pillow cover pairs with our napkins") is still flagged (the pillow word comes first)', fl('DESIGN: This pillow cover pairs with our napkins.') === 'Bullet 1 talks about pillow covers — wrong product');
     D.getCL().pt = '';
-    await D.clClone('RTC305-12080');
+    await pmYes(D).clClone('RTC305-12080');
     Object.assign(D.getCL(), { colour: 'Rust Orange', size: '90x60', price: '39.99', sku: 'RTC309-9060' });
     const sk = D.fyFamily();
     const flagged = sk.rows.filter(r => r.wrong.length).map(r => r.m.sku);

@@ -46,7 +46,7 @@ async function page(pt, wb, o) {
   const C = await setup({ tab: 'new', items });
   C.CPY_SEASON.today = o.today || new Date(2026, 11, 5);
   if (pt !== 'TABLECLOTH') await C.ffTemplateUpload(file(`${pt}.xlsm`, new Uint8Array(tablecloth2({ pt, brands: wb.brandName === 'CPC' ? null : ['Ridhi'] }))));
-  Object.assign(C.cwWb(), Object.assign({ material: '100% Cotton', price: '39.99' }, wb)); C.cwSync();
+  Object.assign(C.cwWb(), Object.assign({ method: 'block', material: '100% Cotton', price: '39.99' }, wb)); C.cwSync();
   C.getCL().pt = pt; C.cwSync(); C.getCL().pt = pt;
   C.cnS().comps = o.comps || [];
   C.getCL().step = 2;

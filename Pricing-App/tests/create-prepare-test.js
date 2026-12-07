@@ -7,6 +7,9 @@
  *   node tests/create-prepare-test.js */
 const fs = require('fs'), path = require('path');
 const { load } = require('./listing-rules-test.js');
+// (5 Dec 2026, print method) the person answers Step 2 "How is it made?" for our hand block printed fixtures (never assumed by Sellora)
+const pmYes = X => { X.cwWb().method = 'block'; return X; };
+
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
 const H = 3600000;
@@ -112,7 +115,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
   const C = await setup();
   console.log('== A1. the colour / size boxes after "Copy from this SKU": empty, the clone\'s only as a placeholder ==');
   {
-    ok('Copy from RTC211-80120', C.clClone('RTC211-80120'));
+    ok('Copy from RTC211-80120', pmYes(C).clClone('RTC211-80120'));
     const L = C.getCL(), h = html(C);
     ok('the Colour and Size boxes are EMPTY, the clone\'s as grey placeholders "was Natural Spring" / "was 120x80"', L.colour === '' && L.size === ''
       && /data-cl-in="colour" value="" placeholder="was Natural Spring"/.test(h) && /data-cl-in="size" value="" placeholder="was 120x80"/.test(h), (h.match(/data-cl-in="(colour|size)"[^>]*>/g) || []).join(' '));
@@ -206,7 +209,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     AIR.status = 'off';
     const D = await setup();
     AIR.status = 'ready';
-    D.clClone('RTC211-80120');
+    pmYes(D).clClone('RTC211-80120');
     Object.assign(D.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
     AIR.calls.length = 0;
     await D.clPrepare();
@@ -232,25 +235,25 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
   console.log('== the clone: cache not loaded yet → loads it; not in the cache → Amazon (read-only); not found only when Amazon has none ==');
   {
     const K = await setup({ cold: true });
-    const p = K.clClone('RTC211-6090');
+    const p = pmYes(K).clClone('RTC211-6090');
     ok('the cache not loaded yet: the clone waits for it ("Reading RTC211-6090…", 2 Dec 2026: under the SKU box) instead of saying "not found"', p && typeof p.then === 'function' && K.getCL().msg === 'Reading RTC211-6090…' && /Reading RTC211-6090…/.test(html(K)) && /Copying…/.test(html(K)), K.getCL().msg);
     const got = await p;
     ok('…then copies it: TABLECLOTH, parent, theme', got === true && K.getCL().pt === 'TABLECLOTH' && K.getCL().parentSku === 'RTC211-P' && K.getCL().theme === 'COLOR_NAME' && /^Copied from RTC211-6090: product type TABLECLOTH/.test(K.getCL().msg), K.getCL().msg);
     ok('…the "Read every attribute from Amazon" button is there', /data-cl="readall"[^>]*>Read every attribute from Amazon/.test(html(K)));
-    const a = await K.clClone('RTC211-7777');
+    const a = await pmYes(K).clClone('RTC211-7777');
     const L = K.getCL();
     ok('a SKU on Amazon but not in the cache → read from Amazon (?lfix=get, read-only): product type, parent SP-RTC, theme COLOR/SIZE, every attribute (no picture, no product id)', a === true && L.pt === 'TABLECLOTH' && L.parentSku === 'SP-RTC' && L.theme === 'COLOR/SIZE'
       && L.readAll && L.attrs.brand && !L.attrs.main_product_image_locator && !L.attrs.externally_assigned_product_identifier && L.srcColour === 'Moss Green' && L.srcSize === '70x70' && /read from Amazon/.test(L.msg) && K.asked.some(q => q.lfix === 'get' && q.sku === 'RTC211-7777'), L.msg);
-    const n = await K.clClone('RTC211-0000');
+    const n = await pmYes(K).clClone('RTC211-0000');
     ok('"not found" only when Amazon has no such SKU for the brand either', n === false && /RTC211-0000 was not found: it is not in the auto refresh data of Ridhi, and Amazon has no SKU RTC211-0000 for Ridhi either/.test(K.getCL().msg), K.getCL().msg);
     K.getCL().src = 'RTC211-6090';
     ok('a SKU typed but not copied yet: "Read every attribute from Amazon" is there and copies it from Amazon', /data-cl="readall"/.test(html(K)) && (await K.clReadAll()) === true && K.getCL().cloned === 'RTC211-6090' && K.getCL().readAll === true, K.getCL().msg);
-    K.clClone('RTC211-6090');
+    pmYes(K).clClone('RTC211-6090');
     ok('SKU suggestion only after the new colour AND size are typed', K.clSkuSuggest() === null && (K.getCL().colour = 'Indigo Garden', K.clSkuSuggest() === null) && (K.getCL().size = '54x54', K.clSkuSuggest().sku === 'RTC211-5454'), JSON.stringify(K.clSkuSuggest()));
     K.getCL().src = 'RTC211-80120';
     ok('…never "the next number" (RTC211-80121): a SKU typed but not copied gives no suggestion', K.clSkuSuggest() === null);
     const N = await setup();
-    N.clClone('RTC211-6090');
+    pmYes(N).clClone('RTC211-6090');
     N.getCL().src = 'XYZ-12'; N.getCL().cloned = 'XYZ-12'; Object.assign(N.getCL(), { colour: 'Blue', size: '54x54' });
     ok('…a clone SKU with no size in it: no suggestion at all (never +1)', N.clSkuSuggest() === null);
     ok('…nothing is ever sent: only reads (cache, ?lfix=get)', K.posts.length === 0 && K.asked.every(q => q.cache || q.lfix === 'get' || q.lfix === 'schema'));
@@ -264,7 +267,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     AIR.answer.bullets = () => ({ bullets: BL('Moss Green') });
     AIR.answer.description = () => ({ description: 'A Moss Green tablecloth, 80 x 120 inches, printed by hand on soft cotton.' });
     AIR.answer.kw = q => ({ kw: q.now + ' seater fall holiday' });
-    K.clClone('RTC211-80120');
+    pmYes(K).clClone('RTC211-80120');
     Object.assign(K.getCL(), { sku: 'RTC210-80120', colour: 'Moss Green', size: '120x80', price: '39.99' });
     await K.clPrepare();
     const L = K.getCL();
@@ -299,7 +302,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     AIR.tasks = null;
     const K = await setup();
     AIR.calls.length = 0;
-    await K.clClone('RTC211-80120');
+    await pmYes(K).clClone('RTC211-80120');
     Object.assign(K.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
     await K.clPrepare();
     let L = K.getCL();
@@ -314,7 +317,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     K2.AI.timeoutMs = 60;
     AIR.slow = 400;
     AIR.calls.length = 0;
-    await K2.clClone('RTC211-80120');
+    await pmYes(K2).clClone('RTC211-80120');
     Object.assign(K2.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
     const t0 = Date.now();
     await K2.clPrepare();

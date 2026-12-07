@@ -38,7 +38,7 @@ async function tote(o) {
   o = o || {};
   const C = await setup({ tab: 'new', items });
   await C.ffTemplateUpload(file('TOTE_BAG.xlsm', new Uint8Array(tablecloth2({ pt: 'TOTE_BAG', brands: ['Ridhi'] }))));
-  Object.assign(C.cwWb(), { brandName: 'Ridhi', product: 'Tote Bag', material: '100% Cotton', colours: 'Indigo = 305', sizes: '15x16', price: '24.99', print: 'Hand Block Print' }); C.cwSync();
+  Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi', product: 'Tote Bag', material: '100% Cotton', colours: 'Indigo = 305', sizes: '15x16', price: '24.99', print: 'Hand Block Print' }); C.cwSync();
   C.cnS().comps = o.comps || [];
   C.getCL().step = 2;
   if (o.ref) await C.cpyRefUse('B0REFTOTE1');
@@ -110,14 +110,14 @@ const gen = async C => { await C.cnGenerate(); const g = C.cnS().gen; return { g
     const its = { SP: {}, CPC: {} };
     for (let i = 1; i <= 7; i++) its.CPC[`CPCH0${i}`] = { t: `CPC Amalfi Blue Hand Block Print 100% Cotton Round Tablecloth ${80 + i * 2} Inch`, bl: CPC_STYLE.map(h => `${h} A soft cotton table linen with a hand block printed pattern, made for everyday dining and parties.`), psku: `CPCH-P${i}`, va: { color: 'Amalfi Blue', size: `${80 + i * 2} Inch Round` } };
     const C = await setup({ tab: 'new', items: its });
-    Object.assign(C.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Amalfi Blue = 512', sizes: '90 Round', price: '54.99', print: 'Hand Block Print' });
+    Object.assign(C.cwWb(), { method: 'block', brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Amalfi Blue = 512', sizes: '90 Round', price: '54.99', print: 'Hand Block Print' });
     C.cwSync(); C.cnS().comps = [];
     await C.cnGenerate();
     const g = C.cnS().gen;
     const now = { titles: g.titles.map(t => t.text), bullets: g.bullets.filter((b, i) => g.on[i]).map(b => b.text), hl: g.hl.text, desc: g.desc.text, kw: g.kw.text };
     ok('CPC tablecloth (New listing): title, 7 bullets, highlights, description, keywords — exactly as before', JSON.stringify(now) === JSON.stringify(golden.cpcNew), JSON.stringify(now).slice(0, 300));
     const D = await setup({ tab: 'clone', items: its });
-    Object.assign(D.cwWb(), { brandName: 'Ridhi' }); D.cwSync();
+    Object.assign(D.cwWb(), { method: 'block', brandName: 'Ridhi' }); D.cwSync();
     await D.clClone('RTC211-6090');
     Object.assign(D.cwWb(), { colours: 'Rose = 410', sizes: '60x60' }); D.cwSync();
     await D.clPrepare();

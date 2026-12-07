@@ -39,7 +39,7 @@ const COMPS = [
     st('kitchen tablecloth', 'AG1', 50, 3, 25, 90), st('vintage tablecloth', 'AG1', 20, 1, 10, 30), st('etopia tablecloth', 'AG1', 25, 6, 12, 160)] } },
     groups: { SP: { groups: { AG1: { n: 'RTC211', cn: 'SP auto', a: ['B0OURS0001'] } } } }, days: 30, src: 'srchTerm' });
 
-  Object.assign(C.cwWb(), { brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Natural Sage = 305', sizes: '90x60', price: '39.99', design: 'MariGold', print: 'Hand Block Print' });
+  Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi', product: 'Tablecloth', material: '100% Cotton', colours: 'Natural Sage = 305', sizes: '90x60', price: '39.99', design: 'MariGold', print: 'Hand Block Print' });
   C.cwSync();
   Object.assign(C.cnS().basics, { care: 'Machine wash cold, tumble dry low' });
   C.cnS().comps = JSON.parse(JSON.stringify(COMPS));

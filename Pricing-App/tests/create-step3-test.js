@@ -72,7 +72,7 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
     await N.ffTemplateUpload(file('TABLECLOTH_2.xlsm', T2));
     ok('step 1: the real template is read (TABLECLOTH from AttributePTDMAP B1); Next opens step 2', N.getCL().pt === 'TABLECLOTH' && N.cwStepState().s1);
     await click(N, { cw: 'next' });
-    Object.assign(N.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043', sizes: '132 Round\n90 Round\n60 Round', price: '39.99' });
+    Object.assign(N.cwWb(), { method: 'block', brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043', sizes: '132 Round\n90 Round\n60 Round', price: '39.99' });
     N.cwSync();
     await N.cnGenerate(); await N.cnUse();
     await click(N, { cw: 'next' });
@@ -157,7 +157,7 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
   {
     const M = await setup({ tab: 'new' });
     await M.ffTemplateUpload(file('TABLECLOTH_2.xlsm', T2));
-    Object.assign(M.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });
+    Object.assign(M.cwWb(), { method: 'block', brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine', sizes: '90 Round', price: '39.99' });
     M.cwSync(); await M.cnGenerate(); await M.cnUse();
     Object.assign(M.cwWb(), { sizes: '' }); M.cwSync();
     M.getCL().step = 3;

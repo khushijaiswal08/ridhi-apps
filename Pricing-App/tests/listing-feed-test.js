@@ -21,7 +21,7 @@ const checked = b => ({ ok: true, previewOnly: true, way: b.rows.length > 20 ? '
 
 async function newListing(o) {
   const C = await setup(Object.assign({ tab: 'new', post }, o || {}));
-  Object.assign(C.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: (o && o.colours) || 'Autumn Vine = 043', sizes: (o && o.sizes) || '132 Round\n90 Round', price: '39.99' });
+  Object.assign(C.cwWb(), { method: 'block', brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: (o && o.colours) || 'Autumn Vine = 043', sizes: (o && o.sizes) || '132 Round\n90 Round', price: '39.99' });
   C.cwSync(); await C.cnGenerate(); await C.cnUse();
   await C.cwClick({ dataset: { cw: 'next' }, disabled: false });
   // (2 Dec 2026) round sizes now get our stock file's codes (90 Round → 6R), and CPC043-6R / -12R are real listings in this stock file: this
@@ -60,7 +60,7 @@ const html = C => { C.clDraw(); return C.el('clPane').innerHTML; };
     const C = await setup({ tab: 'new', post });
     await C.sfUpload(file('stock.xlsx', STOCK));
     C.SF.pick.add(C.sfFamilies().find(f => /^CPC · Autumn Vine/.test(f.name)).key);
-    await C.sfUse(); await C.cnGenerate(); await C.cnUse();
+    await C.sfUse(); C.cwWb().method = 'block'; C.cwSync(); await C.cnGenerate(); await C.cnUse();
     C.getCL().step = 3;
     const ib = C.jfBuild(), r6 = ib.rows.find(r => r.sku === 'CPC043-6R'), r12 = ib.rows.find(r => r.sku === 'CPC043-12R');
     ok('6 rows, all PATCH (Partial Update), the file\'s SKUs; no parent row', ib.rows.length === 6 && ib.rows.every(r => r.op === 'patch') && !ib.rows.some(r => r.requirements === 'LISTING_PRODUCT_ONLY'));

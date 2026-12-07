@@ -44,7 +44,7 @@ const OPTS = { items, ba: q => (q.lfix === 'get' && LIVE[q.sku] ? LIVE[q.sku] : 
 const LIVE = {};
 async function totePage(C, tab) {
   await C.ffTemplateUpload(file('TOTE_BAG.xlsm', new Uint8Array(tablecloth2({ pt: 'TOTE_BAG', brands: ['Ridhi'] }))));
-  if (tab !== 'clone') { Object.assign(C.cwWb(), { brandName: 'Ridhi', product: 'Tote Bag', material: '100% Cotton', colours: 'Indigo = 305', sizes: '15x16', price: '24.99', print: 'Hand Block Print' }); C.cwSync(); C.cnS().comps = []; }
+  if (tab !== 'clone') { Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi', product: 'Tote Bag', material: '100% Cotton', colours: 'Indigo = 305', sizes: '15x16', price: '24.99', print: 'Hand Block Print' }); C.cwSync(); C.cnS().comps = []; }
   C.getCL().step = 2;
 }
 const TABLE_WORDS = /\b(?:tables?|drapes?|place setting|seats?|plates?|dining|tablecloth)\b/i;
@@ -111,7 +111,7 @@ const TABLE_WORDS = /\b(?:tables?|drapes?|place setting|seats?|plates?|dining|ta
   {
     const C = await setup(Object.assign({ tab: 'new' }, OPTS));
     await C.ffTemplateUpload(file('APRON.xlsm', new Uint8Array(tablecloth2({ pt: 'APRON', brands: ['Ridhi'] }))));
-    Object.assign(C.cwWb(), { brandName: 'Ridhi', product: 'Apron', material: '100% Cotton', colours: 'Indigo = 305', sizes: '28x32', price: '19.99', print: 'Hand Block Print' }); C.cwSync(); C.cnS().comps = [];
+    Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi', product: 'Apron', material: '100% Cotton', colours: 'Indigo = 305', sizes: '28x32', price: '19.99', print: 'Hand Block Print' }); C.cwSync(); C.cnS().comps = [];
     C.getCL().step = 2;
     const fm = C.cpyFmtFor({ pt: 'APRON' });
     ok('no apron of ours: the default — 5 headings, Title Case + colon', fm.from === 'default' && fm.count === 5 && fm.heads.every(x => /^[A-Z][a-z]+(?: (?:&|[A-Z][a-z]+))*:$/.test(x)), fm.heads.join(' | '));
@@ -137,7 +137,7 @@ const TABLE_WORDS = /\b(?:tables?|drapes?|place setting|seats?|plates?|dining|ta
   console.log('== 4 · TABLECLOTH unchanged; CPC pillow covers their own 6 ==');
   {
     const C = await setup(Object.assign({ tab: 'new' }, OPTS));
-    Object.assign(C.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Amalfi Blue = 512', sizes: '90 Round', price: '54.99', print: 'Hand Block Print' });
+    Object.assign(C.cwWb(), { method: 'block', brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Amalfi Blue = 512', sizes: '90 Round', price: '54.99', print: 'Hand Block Print' });
     C.cwSync(); C.cnS().comps = [];
     const fm = C.cpyFmtFor({ pt: 'TABLECLOTH' });
     ok('CPC tablecloth: learned, 7 (their 5 + ours), nothing else from the listings (lengths, description, title as before)', fm.from === 'learned' && fm.count === 7 && fm.linen && !fm.write.bmax && !fm.write.paras && !fm.write.title && fm.shapeOk, JSON.stringify(fm.write));
@@ -156,7 +156,7 @@ const TABLE_WORDS = /\b(?:tables?|drapes?|place setting|seats?|plates?|dining|ta
       product_description: [{ value: 'One paragraph only, read live.' }], title_differentiation: [{ value: 'Reusable Grocery Bag for Market and Errands' }] } };
     const C = await setup(Object.assign({ tab: 'clone' }, OPTS));
     await C.ffTemplateUpload(file('TOTE_BAG.xlsm', new Uint8Array(tablecloth2({ pt: 'TOTE_BAG', brands: ['Ridhi'] }))));
-    Object.assign(C.cwWb(), { brandName: 'Ridhi' }); C.cwSync();
+    Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi' }); C.cwSync();
     await C.clClone('RTB01');
     Object.assign(C.cwWb(), { colours: 'Teal = 410', sizes: '15x16' }); C.cwSync();
     C.getCL().step = 2;

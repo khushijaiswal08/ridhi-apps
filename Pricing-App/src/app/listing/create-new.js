@@ -326,13 +326,19 @@ function cnFacts() {
     F.textile = cnRich(b.pt || CL.pt);
     if (F.textile) {
       // "Hand Block Print" by itself only where it is ours: one of our textiles, or our listings of the type say it
-      F.print = cnLine(b.print) || (cnTextile(b.pt || CL.pt) || (typeof cqPrintOurs === 'function' && cqPrintOurs(b.pt || CL.pt)) ? CN_PRINT_DEF : '');
+      // (5 Dec 2026, print method) how it is made (Step 2), as our titles of the brand + type spell it — only when 30 %+ of them name a
+      // method (or the reference's / our house title order has one); not answered: none (print-method.js)
+      let fmPrint = false;
+      try { const fw = typeof cpyFmtFor === 'function' ? cpyFmtFor({ pt: b.pt || CL.pt }).write : null; fmPrint = !!(fw && fw.title && (fw.title.order || []).includes('print')); } catch (e) { fmPrint = false; }
+      F.print = typeof pmTitleWord === 'function' ? pmTitleWord(b.pt || CL.pt, { fmtPrint: fmPrint }) : cnLine(b.print) || (cnTextile(b.pt || CL.pt) || (typeof cqPrintOurs === 'function' && cqPrintOurs(b.pt || CL.pt)) ? CN_PRINT_DEF : '');
       // (5 Dec 2026) the colour as our listings / the reference write it: a name, the mix phrase ("Mix Random"), or none at all; a set "Set of 8"
       if (typeof cqTitleColour === 'function') F.colour = cqTitleColour(b.pt || CL.pt, F.colour);
       F.pack = typeof cqTitleSet === 'function' ? cqTitleSet(b.pt || CL.pt) : '';
       // (4 Dec 2026, format) a type whose listings / template use no shape (a tote bag): no shape word (listing-copy.js cpyFmtFor)
       try { if (typeof cpyFmtFor === 'function' && !cpyFmtFor({ pt: b.pt || CL.pt }).shapeOk) F.shape = ''; } catch (e) { /* as before */ }
       F.order = [F.brand, cnCaps(F.colour), F.print, F.shape, product, F.fmt || cnLine(CL.size), F.pack].filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
+      // …and only while the title stays within 75 (5 Dec 2026, print method)
+      if (F.print && F.order.length > 75) { const o2 = [F.brand, cnCaps(F.colour), F.shape, product, F.fmt || cnLine(CL.size), F.pack].filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim(); if (o2.length <= 75) { F.order = o2; F.print = ''; } }
       F.famShape = !!F.shape;                     // our format always writes the shape: a missing one is put back before the product
     } else {
       // any other product: Brand · key facts · Product · Size (its own unit), Pack — no shape, no Inch, no print unless typed
@@ -401,9 +407,11 @@ function cnAiFacts(fx) {
   let win = [];
   try { win = typeof aiWinWords === 'function' ? aiWinWords(fx.c, '').slice(0, 20).map(e => e.w) : []; } catch (e) { win = []; }
   const d = { ours: { productType: String(b.pt || '').toUpperCase(), product: F.product, colour: cnCaps(b.colour), size: F.fmt || (F.textile ? cnSize(b.size) : cnLine(b.size)), shape: F.shape, material: cnLine(b.material), design: cnName(b.design),
-    pack: cnPackText(b.pack), textile: !!F.textile, print: F.print || '' },
+    pack: cnPackText(b.pack), textile: !!F.textile, print: F.print || '', method: typeof pmNow === 'function' ? (pmNow() ? pmNow().label : 'not given — write no print or make words at all') : '' },
     order: F.order, max: 75, hlMax: CN_HL_MAX, kwMax: typeof lrKwMax === 'function' ? lrKwMax(fx.c.cfg) : 249, words: fx.keep.map(p => p.text).slice(0, 20), avoid: avoid.slice(0, 30),
     common: cnCommon(s.comps).map(x => x.w).slice(0, 30), win, competitors: [] };
+  // (5 Dec 2026, print method) how it is made, and every other method's words / hand-only claims it must not write
+  if (typeof pmNever === 'function') { const pm = pmNow(); d.method = { is: pm ? pm.label : 'not given — write no print or make words at all', write: pm ? pm.title || '' : '', never: pmNever(pm) }; d.avoid = d.avoid.concat(d.method.never.filter(w => !d.avoid.includes(w))).slice(0, 60); }
   const attrsOf = c => Object.entries(c.attrs || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
   // (3 Dec 2026) the writing's sources (listing-copy.js): the facts it may state, our PPC winning words, the scout's words, the competitors' themes
   if (typeof cpyCtxNew === 'function') {
@@ -413,7 +421,7 @@ function cnAiFacts(fx) {
         ppc: x.W.ppc.slice(0, 15).map(e => e.w), scout: x.W.scout.slice(0, 15).map(e => e.w), themes: x.themes, heads: x.heads || Object.values(CPY_HOUSE_HEADS) });   // (4 Dec 2026) the brand + category heading style
       // (4 Dec 2026, format) the format the answer must follow: the bullet count, the headings, the title's order, the source
       // (4 Dec 2026, part B) the type's words: its own (from our listings of it), and the words of other types it must never use
-      if (x.voc) d.vocab = { productType: x.voc.pt, own: [...x.voc.own].filter(k => !k.includes(' ')).slice(0, 30), never: [...x.voc.never.values()].sort((p, q) => (p.sev === q.sev ? (q.share || 0) - (p.share || 0) : p.sev === 'err' ? -1 : 1)).map(v => v.w).slice(0, 40) };   // (5 Dec 2026) the learned words too (warnings now): the AI avoids them
+      if (x.voc) d.vocab = { productType: x.voc.pt, own: [...x.voc.own].filter(k => !k.includes(' ')).slice(0, 30), never: (typeof pmNever === 'function' ? pmNever(pmNow()) : []).concat([...x.voc.never.values()].sort((p, q) => (p.sev === q.sev ? (q.share || 0) - (p.share || 0) : p.sev === 'err' ? -1 : 1)).map(v => v.w)).slice(0, 70) };   // (5 Dec 2026) the learned words too (warnings now): the AI avoids them
       if (x.fmt) { const w = x.fmt.write || {}; d.format = { from: x.fmt.from === 'ref' ? 'reference ' + x.fmt.label : x.fmt.from, productType: x.fmt.pt, bullets: x.fmt.count, heads: x.heads || [], noHeads: !!x.fmt.noHeads,
         bulletChars: w.bmax ? [w.bmin, w.bmax] : null, titleOrder: w.title ? w.title.order.map(k => CPY_TK_NAME[k]).join(' · ') : '', titleSeps: w.title ? w.title.seps : {}, shapeWord: !!x.fmt.shapeOk, descParas: w.paras || 0 }; }
     } catch (e) { /* asked without them */ }
@@ -560,7 +568,7 @@ async function cnGenerate() {
   s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' || picked.bullets ? bcount : Math.min(bcount, CN_BMAX_DEF))),
     hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
   // (5 Dec 2026) THE QUALITY GATE (create-quality.js): what falls short made up from the next source, then "Quality 100/100" or what is missing
-  try { if (typeof cqGate === 'function') cqGate(s.gen, { f: tctx && tctx.f, ctx: tctx, count: bcount, heads: !!(tctx && tctx.heads && tctx.heads.length) }); } catch (e) { /* shown as written */ }
+  try { if (typeof cqGate === 'function') cqGate(s.gen, { f: tctx && tctx.f, ctx: tctx && Object.assign(tctx, { add: true }), count: bcount, heads: !!(tctx && tctx.heads && tctx.heads.length) }); } catch (e) { /* shown as written */ }
   s.bmax = bmax;
   CN_MEMO.clear();
   CL.busy = '';
@@ -592,6 +600,7 @@ function cnJudge(field, text) {
     .filter(f => textile || !/block print|hand block|title keyword missing/i.test(f)).map(f => String(f).replace(/^(still|would add): /, ''));
   cnCopiedText(cnCopied(text, cnS().comps)).forEach(f => fails.push(f));
   cnLeaks(text).forEach(f => fails.push(f));
+  if (typeof pmRuleFail === 'function') { for (let i = fails.length - 1; i >= 0; i--) if (pmRuleFail(fails[i])) fails.splice(i, 1); }
   const out = { pass: !fails.length, fails, notes: r.notes || [] };
   CN_MEMO.set(k, out);
   return out;
