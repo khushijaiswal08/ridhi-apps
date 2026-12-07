@@ -186,6 +186,9 @@ const ctx = { AUDIT_OFF: true, BASE_SPLIT_OFF: true,
   $, esc, nf, csvCell, parseCsv, colIdx, doc, getDoc, setDoc, fsSetDoc, serverTimestamp, db: dbx, dToday,
   PRAPI, API, prGet, apiGet, REPL, ME, INDIA_LOADED, INDIA_ROWS, confirm, alert,
   indiaFromFg,
+  /* the printers' cloth under each open order (orders/printer-stock-lines.js) lives outside this slice and has its own suite
+   * (printer-stock-lines-test.js); here it draws nothing, so these tests keep asking only about the Shopify screen. */
+  pslOrderSlots: () => '', pslFill: () => {},
   MS, msInit, msFill, msVals, msHas, msSet, msClearAll, msPaint, msToggle, msChanged,
   fetch, Blob, URL, document, window, open, console, setTimeout, clearTimeout,
   /* the mirror (core/mirror.js) asks the page's host when it is off: not localhost here, so it stays off */
