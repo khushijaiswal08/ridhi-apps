@@ -856,7 +856,7 @@ const ffSizeShort = z => { const t = String(z || '').trim(), m = t.match(/^(\d+(
 /** { title, bullets, desc, kw, hl, fixed } for one row (an override wins field by field). */
 function ffContent(row) {
   const o = row.over || {};
-  const k = JSON.stringify([row.key, row.colour, row.size, CL.title, CL.bullets, CL.desc, CL.kw, ffHl(), CL.colour, CL.size, CL.brand]);
+  const k = JSON.stringify([row.key, row.colour, row.size, CL.title, CL.bullets, CL.desc, CL.kw, ffHl(), CL.colour, CL.size, CL.brand, (row.over && row.over.method) || '', typeof pmKey === 'function' ? pmKey() : '']);
   let base = FF.cmemo.get(k);
   if (!base) {
     base = { title: CL.title || '', bullets: (CL.bullets || []).map(x => String(x).trim()).filter(Boolean), desc: CL.desc || '', kw: CL.kw || '', hl: ffHl(), fixed: [] };
@@ -913,6 +913,8 @@ function ffContent(row) {
     if (!row.parent && typeof cpyTitleRowLong === 'function') { const t2 = cpyTitleRowLong(base.title, row, base.hl); if (t2 && t2 !== base.title) base = Object.assign({}, base, { title: t2, hl: base.hl && typeof cpyHlStrip === 'function' ? cpyHlStrip(base.hl, t2) : base.hl, fixed: [...new Set((base.fixed || []).concat([`made longer: ${String(base.title).length} → ${t2.length} characters`]))] }); }
     // (3 Dec 2026) its search keywords follow its OWN shape: never another shape's words, its own shape's synonyms in (listing-copy.js)
     if (!row.parent && row.shape && ffTextile() && typeof cpyKwShape === 'function') { try { base = Object.assign({}, base, { kw: cpyKwShape(base.kw, row.shape, base.title) }); } catch (e) { /* as it is */ } }
+    // (5 Dec 2026, print method) a row made another way than the rest (step 3): its text says its own method
+    if (!row.parent && typeof pmRowText === 'function') { try { base = pmRowText(base, row); } catch (e) { /* as it is; Check rows says so */ } }
     FF.cmemo.set(k, base);
     if (FF.cmemo.size > 2000) FF.cmemo.delete(FF.cmemo.keys().next().value);
   }
@@ -1104,6 +1106,8 @@ function ffCells(row, tpl, plain, parentSku) {
     if (row.imp && !(own != null && own !== '')) v = ffImpCell(row, cc, col, v, now, pSku, t);
     out.push(v == null ? '' : String(v));
   });
+  // (5 Dec 2026, print method) a value naming another method (copied from the SKU, a default) → the list's value for this row's, else empty
+  if (typeof pmCellsFix === 'function' && !(row.imp && typeof sfPartial === 'function' && sfPartial(row))) pmCellsFix(row, tpl, out);
   // (5 Dec 2026) a set: its own count in Number of Items / Unit Count / Package Quantity; an assorted one: Color Map "Multicolor"
   if (!row.parent && typeof cqRowSetN === 'function') {
     const sn = cqRowSetN(row), mix = typeof cqIsMix === 'function' && cqIsMix(row.colour);
@@ -1194,7 +1198,7 @@ const FF_DEF = [
   { re: /^batteries_included$/, want: () => ['No'], tex: true },
   { re: /^supplier_declared_dg_hz_regulation$/, want: () => ['Not Applicable'], tex: true },
   { re: /^compliance_weave_type$/, want: () => ['Woven'], tex: true },
-  { re: /^compliance_is_handmade$/, want: () => ['Yes'], tex: true },
+  { re: /^compliance_is_handmade$/, want: () => (typeof pmHandWant === 'function' ? pmHandWant() : ['Yes']), tex: true },
   { re: /^compliance_printing_method$/, want: () => ffPrintWant(), tex: true },
   { re: /^gpsr_safety_attestation$/, want: () => ['Yes'], tex: true },
   { re: /^country_of_origin$/, want: () => ['India'], tex: false },
@@ -1208,6 +1212,7 @@ const FF_DEF = [
 const FF_MIN_PRICE = '1.00';
 // Our block printing is printed by hand: Amazon's closest value is "Other Hand Printed" (its only hand-printed one is Batik, another technique)
 function ffPrintWant() {
+  if (typeof pmPrintWant === 'function') return pmPrintWant();         // (5 Dec 2026) by how it is made (print-method.js); not answered: none
   const t = [typeof cwWb === 'function' && CL.wb ? cwWb().print : '', CL.title].join(' ');
   if (/batik/i.test(t)) return ['Hand Printed - Batik'];
   return ['Other Hand Printed'];
@@ -1236,15 +1241,18 @@ const FF_MULTI_MEMO = new Map();
 function ffMultiVals(rule, col) {
   const list = col.valid || null;
   const text = rule.k === 'occ' ? [CL.title, (CL.bullets || []).join(' '), CL.desc, CL.kw].join('\u0001') : '';
-  const key = rule.k + '\u0002' + (list ? list.join('\u0003') : '-') + '\u0002' + text;
+  const key = rule.k + '\u0002' + (list ? list.join('\u0003') : '-') + '\u0002' + text + '\u0002' + (typeof pmKey === 'function' ? pmKey() + (CL.wb && CL.wb.methodOther || '') : '');
   if (FF_MULTI_MEMO.has(key)) return FF_MULTI_MEMO.get(key);
   const exact = w => (list ? list.find(v => String(v).toLowerCase() === String(w).toLowerCase()) || '' : w);
   const vals = [], notes = [];
   const add = v => { if (v && !vals.includes(v)) vals.push(v); };
   if (rule.k === 'feat') {
-    FF_FEAT_WANT.forEach(w => {
+    // (5 Dec 2026, print method) hand block: Hand Block Printed, Handmade (the closest allowed); any other method: only its exact values
+    const FW = typeof pmFeatWant === 'function' ? pmFeatWant() : { want: FF_FEAT_WANT, near: true };
+    FW.want.forEach(w => {
       const e = exact(w);
       if (e) return add(e);
+      if (!FW.near) return;
       const near = ffClosest(list, w);
       if (near) { add(near); notes.push(`“${w}” is not in Amazon's list — the closest allowed, “${near}”, is used`); }
       else notes.push(`“${w}” is not in Amazon's list — left out (no allowed value is close)`);
@@ -1797,6 +1805,7 @@ function ffYouNeed(rows, F) {
   if (!ffFulfil() && kids.some(r => !part(r))) out.push('Fulfilment (FBA / FBM)');
   const swL = ffSwList(), swMiss = swL ? ffSwSizes().filter(z => !ffSwOf(z, swL)).length : 0;          // (5 Dec 2026)
   if (swMiss) out.push(`Size word for Amazon (${plural(swMiss, 'size')}, Step 2)`);
+  if (typeof pmAsk === 'function' && pmAsk() && !kids.some(r => r.imp)) out.push('How is it made? (Step 2)');
   if (F) ffFaSplit(F).need.forEach(e => {
     const l = ffFillLabel(e.col);
     if (e.bySize) { const n = Object.values(e.sizes).filter(x => x.red || !String(x.v || '').trim()).length; out.push(`${l} (${plural(n || Object.keys(e.sizes).length, 'size')})`); }
@@ -1853,6 +1862,7 @@ function ffFillAllHtml(tpl, rows, F) {
     + '</details>' : '';
   return `<div class="ff-fillall" id="ffFillAll" data-ff-fillall><div class="ff-fa-h"><b>Fill for all rows</b> <span class="${F.red ? 'err' : 'ff-ok'}" data-ff-redleft>${F.red ? `${F.red} red cell${F.red === 1 ? '' : 's'} left` : '✓ 0 red cells'}</span>`
     + `<small class="muted">only what still needs you — a value here goes to every row (a row's own: click the row); red dot = still empty${F.other ? ` · ${F.other} red cell${F.other === 1 ? '' : 's'} in BR / MX columns stay empty (we sell in the US only)` : ''}</small></div>`
+    + (typeof pmFillHtml === 'function' ? pmFillHtml() : '')
     + (S.need.length ? `<div class="ff-fa-grid" data-ff-need-grid>${S.need.map(e => item(e, false)).join('')}</div>` : '<div class="ff-ok" style="font-size:12px;margin:2px 0 4px" data-ff-fa-none>✓ Nothing to fill here</div>')
     + autoBox + '</div>';
 }
@@ -1996,13 +2006,16 @@ function ffCheck() {
       }
     }
     (c.left || []).forEach(x => W(r, 'Text', x));
+    // (5 Dec 2026, print method) another method's words / a hand-only claim: a false claim — an error, with [Change to …] [Take it out]
+    if (!r.parent && typeof pmRowProblems === 'function' && !(r.imp && typeof sfPartial === 'function' && sfPartial(r))) pmRowProblems(r, c).forEach(p => errs.push({ key: r.key, sku: r.sku, col: p.col, msg: p.msg, act: { pm: { f: p.f, i: p.i } } }));
   });
+  if (typeof pmAsk === 'function' && pmAsk() && !hasImp) warns.push({ key: '', sku: '', col: 'How is it made?', msg: 'How is it made? Not chosen yet (Step 2) — no print or make words are written until it is', act: null });
   // house style (warnings): every child title by the same title rules as a single listing
   if (typeof aiCheck === 'function' && typeof clCtx === 'function') {
     let cx = null;
     // each row is a NEW listing (its own colour and size): judged with no old title, so the safety check does not ask it to keep the chosen one's
     try { cx = clCtx(); cx = Object.assign({}, cx, { now: Object.assign({}, cx.now, { title: '' }) }); } catch (e) { cx = null; }
-    if (cx) rows.filter(r => !r.parent && String(ffContent(r).title || '').trim() && !(r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title'))).forEach(r => { try { aiCheck(cx, 'title', ffContent(r).title).fails.filter(f => ffTextile() || !/block print|hand block|title keyword missing/i.test(f)).forEach(f => W(r, 'Title', 'House style: ' + f)); } catch (e) { /* not judged */ } });
+    if (cx) rows.filter(r => !r.parent && String(ffContent(r).title || '').trim() && !(r.imp && typeof sfWrite === 'function' && !sfWrite(r, 'title'))).forEach(r => { try { aiCheck(cx, 'title', ffContent(r).title).fails.filter(f => ffTextile() || !/block print|hand block|title keyword missing/i.test(f)).filter(f => !(typeof pmRuleFail === 'function' && pmRuleFail(f, pmRowM(r)))).forEach(f => W(r, 'Title', 'House style: ' + f)); } catch (e) { /* not judged */ } });
   }
   // the family's format (family-format.js): another heading / order, a missing heading, another child's colour or size — warnings
   if (typeof fyRowCheck === 'function') rows.forEach(r => { const f = fyRowCheck(r, rows); if (f) { f.msgs.forEach(m => W(r, 'Family', 'Family format: ' + m)); f.leaks.forEach(m => W(r, 'Family', "Another child's fact: " + m)); (f.wrong || []).forEach(m => W(r, 'Family', 'Wrong product: ' + m)); } });
@@ -2073,7 +2086,8 @@ function ffActHtml(x) {
   const keys = ffEsc(JSON.stringify(x.keys));                             // a row key holds '|' (colour|size): a JSON list
   return (a.allow || []).slice(0, 2).map(w => ` <button type="button" class="ghost im-b" data-ff="allow" data-ff-w="${ffEsc(w)}">Allow “${ffEsc(w)}”</button>`).join('')
     + (a.drop && (a.drop.s || []).length ? ` <button type="button" class="ghost im-b" data-ff="drop" data-ff-keys="${keys}" data-ff-f="${ffEsc(a.drop.f)}" data-ff-i="${a.drop.i}" data-ff-s="${ffEsc(JSON.stringify(a.drop.s))}">Take it out</button>` : '')
-    + (a.season ? ` <button type="button" class="ghost im-b" data-ff="seasonfix" data-ff-keys="${keys}" data-ff-f="${ffEsc(a.season)}">Fix</button>` : '');
+    + (a.season ? ` <button type="button" class="ghost im-b" data-ff="seasonfix" data-ff-keys="${keys}" data-ff-f="${ffEsc(a.season)}">Fix</button>` : '')
+    + (a.pm && typeof pmActHtml === 'function' ? pmActHtml(a.pm, keys) : '');
 }
 function ffWarnFix(act, d) {
   const s = ffS(), rows = ffRows();
@@ -2366,6 +2380,7 @@ function ffEditorHtml(rows) {
   return `<div class="ff-ed" id="ffEd"><div class="ff-ed-h"><b>${ffEsc(r.sku)}</b> <span class="muted">${r.parent ? 'the parent row' : ffEsc(r.colour + ' · ' + ffSizeText(r.size) + ' · ' + r.shape)}</span>`
     + `<span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="ghost im-b" data-ff="reset"${r.over && Object.keys(r.over).length ? '' : ' disabled'}>Back to the chosen content</button><button type="button" class="ghost im-b" data-ff="close">Close</button></span></div>`
     + ffNeedPanelHtml(r, rows)
+    + (typeof pmRowHtml === 'function' ? pmRowHtml(r) : '')                  // (5 Dec 2026) how THIS row is made, only if it differs
     + (typeof fyRowHtml === 'function' ? fyRowHtml(r, rows) : '')            // its family format, the heading question, Compare with siblings
     + (probs.length ? `<ul class="ff-probs">${probs.join('')}</ul>` : '')
     + (r.imp ? ffImpEditorHtml(r, c) : '')
@@ -2510,6 +2525,7 @@ function ffInput(el) {
     if (d.ffF === 'action') return ffChanged(true);                              // Partial / Full: the row and its warning again
     FF.memo.k = ''; ffDraftSoon(); return null;                                   // the row's own cell: no redraw while typing
   }
+  if (d.ffPm !== undefined && FF.sel) { const o = s.over[FF.sel] || (s.over[FF.sel] = {}); if (el.value) o.method = el.value; else delete o.method; FF.cmemo.clear(); return ffChanged(true); }
   if (d.ffOver !== undefined && FF.sel) {
     const o = s.over[FF.sel] || (s.over[FF.sel] = {});
     o[d.ffOver] = d.ffOver === 'bullets' ? el.value.split('\n').map(x => x.trim()).filter(Boolean) : el.value;
@@ -2524,6 +2540,7 @@ function ffClick(el) {
   // (5 Dec 2026) a warning's one-click fix: allow a learned word (the team's list), take the sentence out, take a season name out
   if (act === 'allow' && typeof cpyVocAllow === 'function') return cpyVocAllow(typeof cpyHsBrand === 'function' ? cpyHsBrand() : CL.brandName, CL.pt, el.dataset.ffW).then(() => { FF.memo.k = ''; FF.cmemo.clear(); ffCheck(); return ffRedraw(); });
   if (act === 'drop' || act === 'seasonfix') { ffWarnFix(act, el.dataset); ffCheck(); return ffRedraw(); }
+  if ((act === 'pmfix' || act === 'pmdrop') && typeof pmRowFix === 'function') { pmRowFix(act, el.dataset); ffCheck(); return ffRedraw(); }
   if (act === 'check') { ffCheck(); return ffRedraw(); }
   if (act === 'dl') return ffDownload('xlsx');
   if (act === 'dltxt') return ffDownload('txt');

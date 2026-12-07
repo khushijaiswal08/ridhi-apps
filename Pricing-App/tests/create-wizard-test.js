@@ -224,7 +224,8 @@ require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-new
     E.getCL().step = 1; require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'cw-old-1.html'), html(E));
     E.getCL().step = 2;
     ok('(c) …the copied SKU\'s own title does not count as written: step 2 not done, Next disabled', !E.cwStepState().s2 && /data-cw="next"[^>]*disabled/.test(html(E)) && !/In the listing/.test(html(E)));
-    ok('…a textile again: print and pattern boxes shown (empty), shape from size used for its rows', /data-cw-in="print" value="" placeholder="Hand Block Print"/.test(html(E)) && E.cwIsTextile());
+    // (5 Dec 2026, print method) the free Print words box is now Step 2's "How is it made?" chips — none chosen
+    ok('…a textile again: "How is it made?" (none chosen) and the pattern box shown (empty), shape from size used for its rows', /data-pm-card/.test(html(E)) && /data-pm-ask/.test(html(E)) && !/pm-chip is-on/.test(html(E)) && /data-cw-in="design" value=""/.test(html(E)) && E.cwIsTextile());
     E.cwPtChange('DEHUMIDIFIER');
     ok('changing the product type again: colour, size, material, pattern and text cleared', !E.getCL().wb.material && !E.getCL().wb.product && !E.getCL().title && /Product type is now DEHUMIDIFIER — the old colour, size, material and text were cleared/.test(E.getCL().msg));
     Object.assign(E.cwWb(), { colours: 'Indigo', sizes: '54x54' }); E.cwSync();

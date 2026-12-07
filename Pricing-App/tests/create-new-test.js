@@ -3,6 +3,9 @@
  * ?lfix=schema / ?ai=ask) — no Amazon, no Claude, NOTHING sent (every POST is counted and must stay 0).
  *   node tests/create-new-test.js */
 const { load } = require('./listing-rules-test.js');
+// (5 Dec 2026, print method) the person answers Step 2 "How is it made?" for our hand block printed fixtures (never assumed by Sellora)
+const pmYes = X => { X.cwWb().method = 'block'; return X; };
+
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
 const H = 3600000;
@@ -158,7 +161,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
   console.log('== 3. our basics and ✨ Generate (AI) — every option through our house-style fixes and checks ==');
   {
     const s = C.cnS();
-    Object.assign(s.basics, { colour: 'natural sage', size: '80x120', material: '100% Cotton', design: 'Fern', price: '39.99' });
+    pmYes(C) && Object.assign(s.basics, { colour: 'natural sage', size: '80x120', material: '100% Cotton', design: 'Fern', price: '39.99' });
     let h = html(C);
     ok('size typed "80x120": accepted as typed — no "Size order" suggestion (2 Dec 2026)', !/Size order/.test(h) && !/data-cn="sizeuse"/.test(h));
     const fx = C.cnFacts();
@@ -240,7 +243,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     D.clClick({ dataset: { cl: 'mode', clV: 'new' } });
     D.cnS().input = 'B0COMPAAA1 B0COMPCCC3';
     await D.cnFetch();
-    Object.assign(D.cnS().basics, { colour: 'Indigo', size: '54x54', material: 'Cotton', design: 'Fern' });
+    pmYes(D) && Object.assign(D.cnS().basics, { colour: 'Indigo', size: '54x54', material: 'Cotton', design: 'Fern' });
     AIR.calls.length = 0;
     await D.cnGenerate();
     const g = D.cnS().gen;
@@ -259,7 +262,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
       D.clClick({ dataset: { cl: 'mode', clV: 'new' } });
       D.cnS().input = 'B0COMPAAA1 B0COMPCCC3';
       await D.cnFetch();
-      Object.assign(D.cnS().basics, { colour: 'Indigo', size: '54x54', material: 'Cotton', design: 'Fern' });
+      pmYes(D) && Object.assign(D.cnS().basics, { colour: 'Indigo', size: '54x54', material: 'Cotton', design: 'Fern' });
       AIR.calls.length = 0;
       await D.cnGenerate();
       AIR.slow = 0; AIR.tasks = undefined;
@@ -284,7 +287,7 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     // the competitors also write weak words (each in both): "design", "enhances", "charm", "decor"
     D.cnS().comps.forEach(c => { c.bullets = (c.bullets || []).concat(['This design enhances the charm of any decor.']); });
     Object.assign(D.getCL(), { brand: 'CPC', brandName: 'CPC' });
-    Object.assign(D.cnS().basics, { pt: 'TABLECLOTH', colour: 'Indigo', size: '90x60', material: '100% Cotton', design: 'Fern', print: 'Hand Block Print', pack: '1', care: 'Machine wash cold, tumble dry low' });
+    pmYes(D) && Object.assign(D.cnS().basics, { pt: 'TABLECLOTH', colour: 'Indigo', size: '90x60', material: '100% Cotton', design: 'Fern', print: 'Hand Block Print', pack: '1', care: 'Machine wash cold, tumble dry low' });
     await D.cnGenerate();
     const g = D.cnS().gen, bl = g.bullets.map(x => x.text);
     ok('TABLECLOTH allows 7 bullets: 7 written from our facts (hand block, size, material, design, colour, use, care) — all 7 ticked', D.cnS().bmax === 7 && bl.length === 7 && g.on.filter(Boolean).length === 7, bl.join(' | '));

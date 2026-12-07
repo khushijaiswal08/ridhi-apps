@@ -56,7 +56,7 @@ const CPY_ORDER = ['fit', 'design', 'type', 'material', 'care', 'occasion', 'gif
 // A heading's purpose by its words (the family's headings keep their words; only the sentence after them is written)
 // (4 Dec 2026, part B) a heading about the product type's own parts (handles, closure, pockets …): 'type' — written only from known facts
 const CPY_HEAD_PURPOSE = [[/handle|strap|closure|zip|pocket|lining|capacity|carry/i, 'type'], [/gift/i, 'gift'], [/care|wash|clean|maintain/i, 'care'], [/packag|includ|\bsize|\bfit|dimension|measure|what you get|in the box|seat/i, 'fit'],
-  [/design|print|pattern|unique|handcraft|hand[\s-]?made|artisan|block|craft|\bart\b/i, 'design'], [/material|fabric|cotton|linen|soft|quality|premium|feel|texture/i, 'material'],
+  [/design|print|pattern|unique|handcraft|hand[\s-]?made|artisan|block|craft|\bart\b|embroider|woven|jacquard|tie[\s-]?dye/i, 'design'], [/material|fabric|cotton|linen|soft|quality|premium|feel|texture/i, 'material'],
   [/occasion|versatil|perfect for|\buse|decor|style|home|party|dining|everyday|ideal|table/i, 'occasion'], [/brand|promise|about|why|\bour\b|from|made in|made with/i, 'brand']];
 
 const cpyLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -82,8 +82,11 @@ function cpyFacts(b) {
   f.low = f.prod.split(' ').map(w => (typeof cpySeasonHits === 'function' && cpySeasonHits(w, { raw: true }).length ? w : w.toLowerCase())).join(' ');
   f.matLow = f.mat.replace(/\b(\d+)\s?%/, '$1%').toLowerCase();
   f.natural = /cotton|linen|jute|hemp|bamboo/i.test(f.mat);
-  f.block = f.textile && /block/i.test(f.print);
-  f.hand = f.textile && /hand|block/i.test(f.print);
+  // (5 Dec 2026, print method) how it is made: Step 2's answer (b.method), else the print words given name it (print-method.js) — never assumed
+  f.pm = typeof pmGet === 'function' ? (b.method !== undefined ? pmGet(b.method, b.methodOther) : pmFromWords(f.print)) : null;
+  f.block = typeof pmGet === 'function' ? !!(f.pm && f.pm.kinds.has('block')) : f.textile && /block/i.test(f.print);
+  f.hand = typeof pmGet === 'function' ? !!(f.pm && f.pm.hand) : f.textile && /hand|block/i.test(f.print);
+  f.printy = typeof pmGet === 'function' ? !!(f.pm && f.pm.printy) : !!f.print;
   // our hand block printed textiles are made in India (the template's Country of Origin, our default India) — only then the artisans line
   f.india = f.block && (!f.country || /india/i.test(f.country));
   f.wash = /machine[\s-]*wash/i.test(f.care);
@@ -246,7 +249,7 @@ function cpyHl(f, W, themes, o) {
   const uniq = l => [...new Set(l.filter(Boolean))].filter(fresh);
   const styles = uniq(K.styles.concat(C.styles).map(cpyCap));
   const matWord = f.mat ? cpyCap(f.mat.replace(/\d+\s?%/g, '').replace(/\s+/g, ' ').trim()) : '';
-  const print = f.block ? 'Hand Block Printed' : f.hand ? 'Hand Printed' : '';
+  const print = typeof pmHlWord === 'function' ? pmHlWord(f) : f.block ? 'Hand Block Printed' : f.hand ? 'Hand Printed' : '';
   const prodHit = CPY_HL_PROD.find(([re]) => re.test(f.prod) || re.test(f.pt.replace(/_/g, ' ')));
   const last = cpyToks(f.prod).pop() || '';
   // (4 Dec 2026, part B) …or one our listings of this type use ("Shopping Bag" for a tote bag), the most used first
@@ -329,7 +332,7 @@ function cpyAssortedLine(f) {
   const a = f.assorted, L = f.low;
   if (!a) return '';
   const many = /s$/.test(L) ? L : `${L}s`;
-  return `${a.n > 1 ? `A set of ${a.n} ${many}` : `Every ${L}`} in assorted ${f.block ? 'hand block prints' : 'prints'}${a.designs ? `, ${a.designs} different designs` : ''}${a.mix === 'mixed' ? ' in mixed colours' : a.mix === 'same' ? ' in one colour family' : ''}${a.colours ? ` (${a.colours})` : ''}${f.hand ? ' — printed by hand, so no two sets are exactly alike' : ''}.`;
+  return `${a.n > 1 ? `A set of ${a.n} ${many}` : `Every ${L}`} in assorted ${f.block ? 'hand block prints' : f.printy ? 'prints' : 'designs'}${a.designs ? `, ${a.designs} different designs` : ''}${a.mix === 'mixed' ? ' in mixed colours' : a.mix === 'same' ? ' in one colour family' : ''}${a.colours ? ` (${a.colours})` : ''}${f.block ? ' — printed by hand, so no two sets are exactly alike' : ''}.`;
 }
 function cpyPieces(purpose, f, K, used) {
   if (purpose === 'design' && f.assorted) { const base = cpyPieces(purpose, Object.assign({}, f, { assorted: null }), K, used); return [cpyAssortedLine(f)].concat(base.slice(1)); }
@@ -358,8 +361,8 @@ function cpyPieces(purpose, f, K, used) {
       case 'design': return [
         f.design ? `Made to be noticed: ${designOf} in ${col || 'its colors'} gives this ${L} real character.`
           : col ? `Made to be noticed: this ${col} ${L} has ${f.hand ? 'the warmth of real handcraft' : 'fresh, easy character'}.` : f.hand ? `Made to be noticed: this ${L} has the warmth of real handcraft.` : `Made to be noticed: this ${L} has fresh, easy character.`,
-        f.block && `Every ${L} is hand block printed${f.india ? ' by artisans in India' : ''} with carved wooden blocks, so each piece carries small variations that make it one of a kind.`,
-        'The print looks crisp and adds color without feeling busy.',
+        typeof pmMakeLine === 'function' ? pmMakeLine(f, L) : f.block && `Every ${L} is hand block printed${f.india ? ' by artisans in India' : ''} with carved wooden blocks, so each piece carries small variations that make it one of a kind.`,
+        typeof pmLookLine === 'function' ? pmLookLine(f, false) : 'The print looks crisp and adds color without feeling busy.',
         `It goes easily with neutral colors and natural textures${U.length ? `, and brings a cheerful touch to ${u(0, 2)}` : ''}.`,
         f.hand ? 'No two pieces are exactly alike, a sign of real handwork rather than a flaw.' : `It suits ${cpyList(styles.slice(0, 3))} style alike.`,
       ];
@@ -416,8 +419,8 @@ function cpyPieces(purpose, f, K, used) {
     case 'design': return [
       f.design ? `The ${f.design}${f.kind && !cpyHas(f.design, f.kind) ? ' ' + f.kind : ''} pattern in ${col || 'its colors'} brings real character to your table.`
         : col ? `This ${col} ${L} brings ${f.hand ? 'the warmth of real handcraft' : 'fresh character'} to your table.` : f.hand ? 'Bring the warmth of real handcraft to your table.' : 'Bring fresh character to your table.',
-      f.block && `Every ${L} is hand block printed${f.india ? ' by artisans in India' : ''} with carved wooden blocks, so each piece carries small variations that make it one of a kind.`,
-      'The print looks crisp across the whole table and adds color without overpowering your plates.',
+      typeof pmMakeLine === 'function' ? pmMakeLine(f, L) : f.block && `Every ${L} is hand block printed${f.india ? ' by artisans in India' : ''} with carved wooden blocks, so each piece carries small variations that make it one of a kind.`,
+      typeof pmLookLine === 'function' ? pmLookLine(f, true) : 'The print looks crisp across the whole table and adds color without overpowering your plates.',
       'It sits happily beside plain white dishes, wood and rattan, or bold patterned tableware.',
       f.hand && 'No two pieces are exactly alike, a sign of real handwork rather than a flaw.',
     ];
@@ -486,7 +489,9 @@ function cpyFit(head, pieces, min, max) {
   return (head ? head + ' ' : '') + body;
 }
 // "SIZE & FIT -" (our house style: CAPS + dash) — the family's own heading wins
-const cpyHouseHead = p => `${CPY_HOUSE_HEADS[p]} -`;
+// (5 Dec 2026, print method) our make heading says how THIS product is made ("VIBRANT DIGITAL PRINT", "HAND BLOCK PRINTED"); none known: ours
+const cpyHouseOf = (p, f) => (p === 'design' && f && f.pm && f.pm.head ? f.pm.head : CPY_HOUSE_HEADS[p]);
+const cpyHouseHead = (p, f) => `${cpyHouseOf(p, f)} -`;
 /** The purposes the facts allow, in our order (max of them). */
 function cpyPurposes(f, max) {
   const ok = { fit: true, design: true, type: !f.table && cpyTypePieces(f).length > 0, material: !!f.mat, care: !!f.care, occasion: f.textile, gift: f.textile, brand: f.india, decor: f.table, everyday: f.table };
@@ -531,7 +536,7 @@ function cpyBullets(f, W, themes, o) {
       purposes.push(p);
     });
   } else {
-    cpyPurposes(f, o.max).forEach(p => { const b = fit(o.noHeads ? '' : cpyHouseHead(p), cpyPieces(p, f, K, used)); if (b) { out.push(b); purposes.push(p); } });
+    cpyPurposes(f, o.max).forEach(p => { const b = fit(o.noHeads ? '' : cpyHouseHead(p, f), cpyPieces(p, f, K, used)); if (b) { out.push(b); purposes.push(p); } });
   }
   // the PPC / scout words the bullets name (woven into the sentences above)
   const named = new Set((W.ppc || []).concat(W.scout || []).map(x => x.w).filter(w => out.some(b => cpyHas(b, w))));
@@ -567,7 +572,7 @@ function cpyDesc(f, W, o) {
       K.styles.length ? `Its look sits easily with ${cpyList(K.styles)} style.` : 'It is the kind of piece people ask about.'],
     f.block ? [`The print is made the traditional way.`,
       `${f.india ? 'Artisans in India carve' : 'Our printers carve'} the pattern into wooden blocks, dip each block in color and press it onto the fabric by hand, one impression at a time.`,
-      'Small variations in line and shade are the signature of real handwork, not flaws, so no two pieces are exactly alike.'] : null,
+      'Small variations in line and shade are the signature of real handwork, not flaws, so no two pieces are exactly alike.'] : typeof pmMakeLine === 'function' && pmMakeLine(f, L) ? [pmMakeLine(f, L)] : null,
     [f.mat && `Made from ${f.matLow}${f.natural ? ', it is soft and breathable and lovely to the touch' : ', it is smooth and neat'}.`,
       f.care && `Care is simple: ${f.care.charAt(0).toLowerCase() + f.care.slice(1)}.`,
       f.sizeText && `It measures ${f.sizeText}${f.shapeLow ? ' (' + f.shapeLow + ')' : ''}.`].concat(cpyTypePieces(f).slice(0, 2)),
@@ -580,7 +585,7 @@ function cpyDesc(f, W, o) {
       K.styles.length ? `Its look sits easily in ${cpyList(K.styles)} homes.` : 'It is the kind of piece that makes guests ask where it came from.'],
     f.block ? [`The print is made the traditional way.`,
       `${f.india ? 'Artisans in India carve' : 'Our printers carve'} the pattern into wooden blocks, dip each block in color and press it onto the fabric by hand, one impression at a time.`,
-      'Small variations in line and shade are the signature of real handwork, not flaws, so no two pieces are exactly alike.'] : null,
+      'Small variations in line and shade are the signature of real handwork, not flaws, so no two pieces are exactly alike.'] : typeof pmMakeLine === 'function' && pmMakeLine(f, L) ? [pmMakeLine(f, L)] : null,
     [f.mat && `Made from ${f.matLow}${f.natural ? ', it is soft and breathable and falls in easy, graceful folds' : ', it lays smooth and neat'}.`,
       f.care && `Care is simple: ${f.care.charAt(0).toLowerCase() + f.care.slice(1)}.`,
       f.sizeText && `It measures ${f.sizeText}${f.round ? ' (round)' : f.shapeLow ? ' (' + f.shapeLow + ')' : ''}${f.seats ? ` and seats ${f.seats} people` : ''}.`,
@@ -631,6 +636,7 @@ function cpyKw(f, W, o) {
   const seen = new Set(), out = [];
   let text = '';
   const add = phrase => {
+    if (typeof pmBad === 'function' && pmBad(phrase, f.pm, { kw: true }).length) return;          // (5 Dec 2026) another method's words / a hand claim: never
     const words = cpyToks(phrase).filter(w => !inTitle.has(cpyKey(w)) && !seen.has(cpyKey(w)) && !care.test(w) && !CPY_KW_NO.test(w) && !CPY_KW_CLAIM.test(w) && !CPY_KW_ALONE.test(w) && !/^b0[a-z0-9]{8}$/.test(w) && !others.some(b => b === w || (b.includes(' ') && cpyHas(phrase, b))));
     if (!words.length) return;
     const next = text ? text + ' ' + words.join(' ') : words.join(' ');
@@ -648,7 +654,8 @@ function cpyKw(f, W, o) {
   if (f.mat) add(f.matLow);
   if (f.kind) add(f.kind);
   if (f.design) add(f.design);
-  if (f.hand) ['handmade', 'block printed', 'artisan', 'indian'].forEach(add);
+  if (typeof pmKwWords === 'function') pmKwWords(f).forEach(add);
+  else if (f.hand) ['handmade', 'block printed', 'artisan', 'indian'].forEach(add);
   (f.table ? CPY_KW_OCC : CPY_KW_OCC_ANY).forEach(add);
   return text;
 }
@@ -688,11 +695,12 @@ function cpyTitleLong(t, f, o) {
   let title = cpyLine(t);
   if (title.length >= min || !f) return title;
   const has = w => cpyHas(title, w);
-  const before = (anchor, word) => { if (!anchor || !word || has(word) || (o.avoid && cpyHlRepeats(o.avoid, word).length)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(anchor)})(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${word} ${a}`) : ''; };
-  const printAt = (title.match(/\b(hand\s+block\s+print(?:ed)?|block\s+print(?:ed)?|hand\s+print(?:ed)?)\b/i) || [])[1] || f.shape || f.prod;
+  const before = (anchor, word) => { if (!anchor || !word || has(word) || (o.avoid && cpyHlRepeats(o.avoid, word).length) || (typeof pmBad === 'function' && pmBad(word, f.pm).length)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(anchor)}(?:e?s)?)(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${word} ${a}`) : ''; };
+  const printAt = (title.match(/\b(hand\s+block\s+print(?:ed)?|block\s+print(?:ed)?|hand\s+print(?:ed)?|screen\s+print(?:ed)?|digital(?:ly)?\s+print(?:ed)?|embroidered|tie[\s-]dye(?:d)?|jacquard)\b/i) || [])[1] || f.shape || f.prod;
   const matFull = f.mat ? cpyCap(f.mat.replace(/\s+/g, ' ')) : '', matBase = f.mat ? cpyCap(f.mat.replace(/\d+\s?%/g, '').trim()) : '';
   const tries = [
-    () => before(f.prod, matFull), () => before(f.prod, matBase),
+    // (5 Dec 2026) the material once: never "Cotton 100% Cotton" (a title that says "Cotton" already)
+    () => (matBase && has(matBase) ? '' : before(f.prod, matFull)), () => before(f.prod, matBase),
     () => before(printAt, f.kind ? cpyCap(f.kind) : ''),
     () => before(f.kind && has(f.kind) ? cpyCap(f.kind) : printAt, f.design),
   ];
@@ -701,7 +709,7 @@ function cpyTitleLong(t, f, o) {
   if (f.pt) cpyTitleWordsOf(f.brand || cpyHsBrand(), f.pt, { src: o.src, f }).forEach(w => tries.push(() => before(f.prod, w.w)));
   // (5 Dec 2026) last: our titles' audience after the product ("Kitchen Apron for Women") when most of ours (50 %+) say it
   const aud = f.pt && typeof cqAudience === 'function' ? cqAudience(f.pt, f.brand) : '';
-  if (aud) tries.push(() => { if (has(aud)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(f.prod)})(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${a} ${aud}`) : ''; });
+  if (aud) tries.push(() => { if (has(aud)) return ''; const re = new RegExp(`(^|\\s)(${cpyRx(f.prod)}(?:e?s)?)(?=\\s|$)`, 'i'); return re.test(title) ? title.replace(re, (m, p, a) => `${p}${a} ${aud}`) : ''; });
   for (const t1 of tries) {
     if (title.length >= min) break;
     const x = t1();
@@ -764,7 +772,7 @@ function cpyTitleRowLong(title, row, hl) {
   if (!t || t.length >= min || !row) return t;
   const cl = typeof CL !== 'undefined' && CL ? CL : {}, wb = cl.wb || {};
   const f = cpyFacts({ pt: cl.pt, product: wb.product || (typeof cnProductOf === 'function' ? cnProductOf(cl.pt) : ''), colour: row.colour, size: row.size, material: wb.material || (cl.fields || {}).material || '',
-    design: wb.design, print: wb.print, brand: cl.brandName || cpyHsBrand(), textile: typeof cnTextile === 'function' ? cnTextile(cl.pt) : true });
+    design: wb.design, print: wb.print, method: wb.method || '', methodOther: wb.methodOther, brand: cl.brandName || cpyHsBrand(), textile: typeof cnTextile === 'function' ? cnTextile(cl.pt) : true });
   // a word its Item Highlights say is added last (only when the title stays under 60 without it; the highlights then lose it — cpyHlStrip)
   try { const a = cpyTitleLong(t, f, { min, max, src: cl.srcTitle || '', avoid: hl || '' }); return a.length >= min || !hl ? a : cpyTitleLong(t, f, { min, max, src: cl.srcTitle || '' }); } catch (e) { return t; }
 }
@@ -774,7 +782,8 @@ const cpyBannedIn = t => { for (const re of CPY_BANNED) { const m = String(t || 
 /** The facts a phrase / sentence states that are not ours (hand printing, machine wash, a material, seating). */
 function cpyUntrue(text, f) {
   const t = String(text || ''), out = [];
-  if (!f.hand && /hand[\s-]*(?:block|print)|block[\s-]*print/i.test(t)) out.push('says hand block printed');
+  if (typeof pmBad === 'function') { const pb = pmBad(t, f.pm); if (pb.length) out.push(`says "${pb[0].said}" — ${pmWhy(pb[0], f.pm)}`); }
+  else if (!f.hand && /hand[\s-]*(?:block|print)|block[\s-]*print/i.test(t)) out.push('says hand block printed');
   if (!f.wash && /machine[\s-]*wash/i.test(t)) out.push('says machine washable (care not known)');
   const mats = ['cotton', 'linen', 'polyester', 'silk', 'wool', 'jute', 'velvet', 'satin', 'vinyl'];
   mats.forEach(m => { if (cpyHas(t, m) && !cpyHas(f.mat, m)) out.push(`says ${m}`); });
@@ -892,7 +901,7 @@ function cpyCtxNew(fx) {
   const s = typeof cnS === 'function' ? cnS() : { basics: {}, comps: [] }, b = s.basics, F = fx.F;
   const SF = typeof cqSetFacts === 'function' ? cqSetFacts() : null;                // (5 Dec 2026) an assorted set / a set of N
   const f = cpyFacts({ pt: b.pt || CL.pt, product: cpySing(F.product), colour: SF && SF.assorted ? '' : typeof cnCaps === 'function' ? cnCaps(b.colour) : b.colour, size: F.fmt || b.size, shape: F.shape, material: b.material,
-    design: b.design, print: F.print || b.print, pack: SF && SF.n > 1 ? `${SF.word} of ${SF.n}` : b.pack, care: typeof cnCareOf === 'function' ? cnCareOf() : '', brand: F.brand, country: cpyCountry(), textile: F.textile, extra: cpyTypeFacts(cpyAttrsNow()) });
+    design: b.design, print: F.print || b.print, method: typeof pmKey === 'function' ? pmKey() : undefined, methodOther: CL.wb && CL.wb.methodOther, pack: SF && SF.n > 1 ? `${SF.word} of ${SF.n}` : b.pack, care: typeof cnCareOf === 'function' ? cnCareOf() : '', brand: F.brand, country: cpyCountry(), textile: F.textile, extra: cpyTypeFacts(cpyAttrsNow()) });
   if (SF && SF.assorted) f.assorted = SF;
   const W = cpyWords(fx.c, f);
   // (4 Dec 2026) the bullets' headings: the brand + category heading style (learned from our listings, or the team's), always the category
@@ -931,7 +940,7 @@ function cpyCtxClone(c, F) {
   let shapeOk = true;
   try { shapeOk = cpyFmtFor({ pt: CL.pt }).shapeOk; } catch (e) { shapeOk = true; }
   const f = cpyFacts({ pt: CL.pt, product: wb.product || (typeof cnProductOf === 'function' ? cnProductOf(CL.pt) : ''), colour: CL.colour, size: (F && F.fmt) || CL.size, shape: shapeOk ? F && F.shape : '', extra: cpyTypeFacts(Object.assign({}, va || {}, CL.attrs || {}, a, cpyAttrsNow())),
-    material: wb.material || a.fabric_type || a.material || vaOf('fabric_type') || vaOf('material') || '', design: wb.design || '', print: textile ? (wb.print || (/block/i.test(CL.title || '') ? 'Hand Block Print' : '')) : wb.print || '',
+    material: wb.material || a.fabric_type || a.material || vaOf('fabric_type') || vaOf('material') || '', design: wb.design || '', print: typeof pmKey === 'function' ? wb.print || '' : textile ? (wb.print || (/block/i.test(CL.title || '') ? 'Hand Block Print' : '')) : wb.print || '', method: typeof pmKey === 'function' ? pmKey() : undefined, methodOther: wb.methodOther,
     pack: wb.pack || '', care: (CL.fields || {}).care_instructions || a.care_instructions || vaOf('care_instructions') || (careB ? careB.body.replace(/\.\s*$/, '') : ''), brand: (F && F.brand) || CL.brandName || '', country: a.country_of_origin || '', textile });
   // the format (4 Dec 2026): the family's headings (Follow the family) first; else the brand + category heading style; else (the brand has
   // no listing of this category yet) the copied SKU's own bullets, as before
@@ -1115,7 +1124,7 @@ function cpyHsFull(heads, f, max) {
     if (out.length >= max) break;
     if (taken.has(p)) continue;
     taken.add(p);
-    out.push(cpyHsWord(CPY_HOUSE_HEADS[p], form.caps) + form.sep);
+    out.push(cpyHsWord(cpyHouseOf(p, f), form.caps) + form.sep);
   }
   return out;
 }
@@ -1151,6 +1160,9 @@ function cpyFeatFacts(f) {
   try { src = cl.src && typeof lmGet === 'function' ? lmGet(cl.src, cl.brand) || lmGet(cl.src) : null; } catch (e) { src = null; }
   if (cl.src) say([cl.srcTitle, src && src.t].concat((src && src.bl) || [], [src && src.d]).join(' '), `the copied SKU ${cl.src}`);
   const has = new Set(cpyFeatsOf(parts.join(' \u0001 ')));
+  // (5 Dec 2026, print method) how it is made (Step 2) is a fact of the product: embroidered → it has embroidery
+  const pmM = f.pm !== undefined ? f.pm : typeof pmNow === 'function' ? pmNow() : null;
+  if (pmM && pmM.kinds && pmM.kinds.has('emb')) { has.add('embroidery'); if (!from.includes('how it is made (Step 2)')) from.push('how it is made (Step 2)'); }
   CPY_FEAT_BY_TYPE.forEach(([re, l]) => { if (re.test(String(f.pt || cl.pt || '').toUpperCase())) l.forEach(k => has.add(k)); });
   if (['zipper', 'button', 'magnetic', 'drawstring'].some(k => has.has(k))) has.add('closure');
   // how many items: the pack typed → the attributes → the copied SKU → our listings of the type (category profile) → 1
@@ -1183,7 +1195,7 @@ function cpyHeadsFit(heads, f, L) {
     if (!to) {
       const taken = new Set(out.map(x => (CPY_HEAD_PURPOSE.find(([re]) => re.test(String(x || '').replace(/[-–—:|]+\s*$/, ''))) || [])[1]).filter(Boolean));
       const p = cpyPurposes(f, 99).concat(CPY_ORDER).find(q => CPY_HOUSE_HEADS[q] && !taken.has(q) && !used.has((cpyHsWord(CPY_HOUSE_HEADS[q], form.caps) + form.sep).toLowerCase()));
-      to = p ? cpyHsWord(CPY_HOUSE_HEADS[p], form.caps) + form.sep : '';
+      to = p ? cpyHsWord(cpyHouseOf(p, f), form.caps) + form.sep : '';
       how = 'our neutral heading in the same style';
     }
     if (!to) return;
@@ -1205,7 +1217,7 @@ function cpyRefGaps(heads, f, bl) {
     const p = cpyPurposes(f, 99).concat(CPY_ORDER).find(q => CPY_HOUSE_HEADS[q] && !taken.has(q));
     if (!p) return;
     taken.add(p);
-    out[i] = cpyHsWord(CPY_HOUSE_HEADS[p], form.caps) + form.sep;
+    out[i] = cpyHsWord(cpyHouseOf(p, f), form.caps) + form.sep;
     log.push({ i, was: '', now: out[i], why: (typeof fyHeadWhy === 'function' && fyHeadWhy(bl[i])) || 'it has none', how: 'ours, in the same style' });
   });
   return { heads: out, log };
@@ -1422,7 +1434,7 @@ const cpyParasOf = d => String(d || '').split(/\n\s*\n|(?:<br\s*\/?>\s*){2,}/i).
 /* ----- the title's parts: Brand · Colour · Design · Print · Material · Shape · Product · Size · Pack ----- */
 const CPY_TK_NAME = { brand: 'Brand', colour: 'Colour', design: 'Design', print: 'Print', material: 'Material', shape: 'Shape', product: 'Product', size: 'Size', pack: 'Pack' };
 const CPY_TK_BRAND = /\b(?:ridhi|cpc|cotton print club|whimsical corner)\b/i;
-const CPY_TK_PRINT = /\b(?:hand[\s-]*block[\s-]*print(?:ed)?|block[\s-]*print(?:ed)?|hand[\s-]*print(?:ed)?|screen[\s-]*print(?:ed)?)\b/i;
+const CPY_TK_PRINT = /\b(?:hand[\s-]*block[\s-]*print(?:ed)?|block[\s-]*print(?:ed)?|hand[\s-]*print(?:ed)?|screen[\s-]*print(?:ed)?|digital(?:ly)?[\s-]*print(?:ed)?|embroidered|tie[\s-]*dye(?:d)?|jacquard)\b/i;
 const CPY_TK_MAT = /(?:\b\d+\s?%\s*)?\b(?:cotton|linen|jute|polyester|canvas|silk|velvet|wool)\b/i;
 const CPY_TK_PACK = /\b(?:(?:pack|set) of \d+|\d+[\s-]?(?:pack|pcs|pieces|count))\b/i;
 const CPY_TK_DIM = '\\d+(?:\\.\\d+)?\\s*(?:["”″]|inch(?:es)?)?\\s*(?:[WLHD]\\b)?';
@@ -1552,7 +1564,7 @@ function cpyFmtDefault(f, n) {
   // the purposes the facts allow, then care (a sentence that claims nothing when the care is not known), occasions, a gift — always n
   const ps = cpyPurposes(f || cpyFacts({}), 99);
   ['care', 'occasion', 'gift', 'design', 'fit'].forEach(p => { if (ps.length < n && !ps.includes(p)) ps.push(p); });
-  return CPY_ORDER.filter(p => ps.includes(p)).slice(0, n).map(p => cpyHsWord(CPY_HOUSE_HEADS[p], 'Title') + ':');
+  return CPY_ORDER.filter(p => ps.includes(p)).slice(0, n).map(p => cpyHsWord(cpyHouseOf(p, f), 'Title') + ':');
 }
 // the template asks for a shape (its Item Shape is required) — a type we have never listed takes a shape word only then
 function cpyTplShape(pt) {
@@ -1642,7 +1654,9 @@ function cpyFmtFor(o) {
   const cap = o.max > 0 ? o.max : 10;
   let from = ref ? 'ref' : hs.from, heads = null, own = 0, count = 0, noHeads = false;
   let learnedHeads = null, fitLog = [];
-  const sizeHeads = l => (typeof cqSizeHead === 'function' && Array.isArray(l) ? l.map(h => (h ? cqSizeHead(h) : h)) : l);
+  const sizeHeads0 = l => (typeof cqSizeHead === 'function' && Array.isArray(l) ? l.map(h => (h ? cqSizeHead(h) : h)) : l);
+  // (5 Dec 2026, print method) …and the make heading follows how THIS product is made (print-method.js pmHead)
+  const sizeHeads = l => { const x = sizeHeads0(l); return typeof pmHead === 'function' && Array.isArray(x) ? x.map(h => (h ? pmHead(h, typeof pmNow === 'function' ? pmNow() : null) : h)) : x; };
   if (ref) {
     own = src.heads.filter(Boolean).length;
     if (!own) { noHeads = true; count = linen ? CPY_LINEN_N : Math.min(cap, src.count); }
@@ -1851,10 +1865,12 @@ function cpyVocGeneric() {
   const g = new Set();
   const add = t => cpyVocKeysOf(t).forEach((w, k) => { if (!k.includes(' ')) g.add(k); });
   try {
-    const f = cpyFacts({ pt: 'ANY_ITEM', product: 'Item', colour: 'Indigo', size: '10x10', material: '100% Cotton', design: 'Marigold', print: 'Hand Block Print', care: 'Machine wash cold', pack: '2', brand: 'Ridhi', textile: true,
+    const f = cpyFacts({ pt: 'ANY_ITEM', product: 'Item', colour: 'Indigo', size: '10x10', material: '100% Cotton', design: 'Marigold', print: 'Hand Block Print', method: 'block', care: 'Machine wash cold', pack: '2', brand: 'Ridhi', textile: true,
       extra: { handle: 'cotton', closure: 'button', pockets: '2', lining: 'cotton', capacity: '10 lb', drop: '10 inches' } });
     const K = Object.assign(cpyKinds({ ppc: [], scout: [] }), { compStyles: [], uses: ['qqa', 'qqb', 'qqc', 'qqd', 'qqe', 'qqf', 'qqg'], reuse: true, carry: true });
     CPY_ORDER.forEach(p => add(cpyPieces(p, f, K, new Set()).filter(Boolean).join('. ')));
+    // (5 Dec 2026, print method) every method's own sentences, a table linen's and any other product's
+    if (typeof PM_LIST !== 'undefined') PM_LIST.forEach(x => [true, false].forEach(table => { const g2 = Object.assign({}, f, { pm: pmGet(x.k, 'Hand embroidered'), table, drape: table }); add([pmMakeLine(g2, 'item'), pmLookLine(g2, table)].concat(pmMoreLines(g2)).join(' ')); }));
     add(cpyDesc(f, { ppc: [], scout: [] }, {}));
     add(CPY_CARE_ANY_ITEM.concat(CPY_TOPIC.map(x => x[1])).join('. '));
     add(cpyDesc(f, { ppc: [], scout: [] }, { tw: { uses: ['qqa', 'qqb'], reuse: true } }));
@@ -2236,7 +2252,8 @@ function cpyVocHtml(fm) {
     + (err.length ? `<div class="cw-sub">Never in a ${cpyEsc(V.name)} (an error in Check rows)</div><div class="cn-row" data-cpy-voc-err>${chips(err)}</div>` : '')
     + (warn.length ? `<div class="cw-sub">Learned: another type's words (a warning in Check rows) — a product word in 30 %+ of that type's listings of ours, under 10 % of our other types', never in ours of this type; common English words never count</div><div class="cn-row" data-cpy-voc-warn>${learned(warn)}</div>` : '')
     + `<div class="cw-sub">Allowed by the team for ${cpyEsc(fm.brand)} · ${cpyEsc(cpyHsCat(fm.pt))}</div><div class="cn-row" data-cpy-voc-allow>${allowed || '<span class="muted">none</span>'}</div>`
-    + `<div class="cn-row"><input data-cpy-voc-in placeholder="a word to allow, e.g. table" style="max-width:200px"><button type="button" class="ghost im-b" data-cpy="vocadd">Allow this word</button></div></details>`;
+    + `<div class="cn-row"><input data-cpy-voc-in placeholder="a word to allow, e.g. table" style="max-width:200px"><button type="button" class="ghost im-b" data-cpy="vocadd">Allow this word</button></div>`
+    + (typeof pmWordsHtml === 'function' ? pmWordsHtml(fm) : '') + '</details>';
 }
 
 /* ----- clicks and typing (the heading style card) ----- */

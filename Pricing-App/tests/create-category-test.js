@@ -66,7 +66,7 @@ async function page(pt, o) {
   const T = TYPES[pt] || o.T;
   const C = await setup({ tab: 'new', items, ba });
   if (TPL[pt]) await C.ffTemplateUpload(file(`${pt}.xlsm`, tplOf(pt, T.brand === 'CPC' ? null : ['Ridhi'])));
-  Object.assign(C.cwWb(), { brandName: T.brand, product: T.product, material: '100% Cotton', colours: T.colours, sizes: T.sizes, price: '29.99', print: 'Hand Block Print', pack: o.pack || '' }); C.cwSync();
+  Object.assign(C.cwWb(), { method: 'block', brandName: T.brand, product: T.product, material: '100% Cotton', colours: T.colours, sizes: T.sizes, price: '29.99', print: 'Hand Block Print', pack: o.pack || '' }); C.cwSync();
   C.getCL().pt = pt; C.cwSync(); C.getCL().pt = pt;
   C.cnS().comps = [];
   C.getCL().step = 1;
@@ -142,7 +142,7 @@ const REPORT = [];
     mk('RTH-C1', ['Premium Cotton Block Print Fabric –', 'Secure Zipper Closure for Safety –', 'Convenient Outer & Inner Pockets –', 'CONVENIENT AND PORTABLE--', 'Ideal for Birthdays & Special Occasions –'], 300);
     its.SP['RTH-C1'].asin = 'B0REFTOTE9';
     const C = await setup({ tab: 'new', items: its });
-    Object.assign(C.cwWb(), { brandName: 'Ridhi', product: 'Tote Bag' }); C.cwSync(); C.getCL().pt = 'TOTE_BAG';
+    Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi', product: 'Tote Bag' }); C.cwSync(); C.getCL().pt = 'TOTE_BAG';
     const L = C.cpyHsLearn('Ridhi', 'TOTE_BAG');
     ok('headings read: "Spacious & Multi-Purpose Tote Bag –", "Ideal for Birthdays & Special Occasions –", "CONVENIENT AND PORTABLE--", "100% Cotton Canvas:", "Great Value Multipurpose Tote Bags Set :"',
       C.fyHead(H('Spacious & Multi-Purpose Tote Bag –')).raw === 'Spacious & Multi-Purpose Tote Bag –' && C.fyHead(H('Ideal for Birthdays & Special Occasions –')).raw === 'Ideal for Birthdays & Special Occasions –'

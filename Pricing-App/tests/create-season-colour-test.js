@@ -50,7 +50,7 @@ async function page(pt, tab) {
   if (pt) {
     const T = TYPES[pt];
     C.getCL().pt = pt;
-    Object.assign(C.cwWb(), { brandName: T.brand, product: T.product, material: '100% Cotton', colours: T.colours, sizes: T.sizes, price: '24.99', print: 'Hand Block Print' }); C.cwSync();
+    Object.assign(C.cwWb(), { method: 'block', brandName: T.brand, product: T.product, material: '100% Cotton', colours: T.colours, sizes: T.sizes, price: '24.99', print: 'Hand Block Print' }); C.cwSync();
     C.getCL().pt = pt;
     C.cnS().comps = [{ asin: 'B0COMPSEA1', brand: 'Other', title: 'Cotton ' + T.product, bullets: ['GREAT FOR EVERY DAY - Ideal for travel, the office, Easter, Halloween and Christmas parties.'], desc: '', attrs: {} }];
     C.getCL().step = 2;
@@ -138,9 +138,9 @@ const textOf = g => ({ bullets: g.bullets.filter((b, i) => g.on[i]).map(b => b.t
   ];
   for (const k of cases) {
     const C = await page(null, 'clone');
-    Object.assign(C.cwWb(), { brandName: k.brand }); C.cwSync();
+    Object.assign(C.cwWb(), { method: 'block', brandName: k.brand }); C.cwSync();
     await C.clClone(k.sku);
-    Object.assign(C.cwWb(), { colours: k.colours, sizes: k.sizes }); C.cwSync();
+    Object.assign(C.cwWb(), { method: 'block', colours: k.colours, sizes: k.sizes }); C.cwSync();
     C.getCL().step = 2;
     await C.clPrepare(); await C.clAiUseAll();
     const L = C.getCL(), t = L.ai.title.text, bl = L.ai.bullets.text.join(' '), d = L.ai.desc.text;
@@ -152,7 +152,7 @@ const textOf = g => ({ bullets: g.bullets.filter((b, i) => g.on[i]).map(b => b.t
   {
     // Check rows: another row's colour in a title / a bullet, the copied listing's colour — errors
     const C = await page(null, 'clone');
-    Object.assign(C.cwWb(), { brandName: 'Ridhi' }); C.cwSync();
+    Object.assign(C.cwWb(), { method: 'block', brandName: 'Ridhi' }); C.cwSync();
     await C.clClone('RTBZ-327');
     Object.assign(C.cwWb(), { colours: 'Indigo = 305\nRust Orange = 211', sizes: '15x16' }); C.cwSync();
     C.getCL().step = 2;

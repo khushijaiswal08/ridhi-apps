@@ -517,7 +517,7 @@ function aiWinAll(c, before) {
  *    word it added, then the 249-byte limit — a protected word never goes.
  *  → { text, removed: [{ w, why }], putBack: [{ w, why }] } (both said on the card). */
 const AI_KW_PHRASES = ['hand block printed', 'hand block print', 'block printed', 'block print', 'hand printed', 'hand print'];      // our two-word brands are kept whole by the rule itself
-const AI_KW_TITLE_OK = ['print', 'printed', 'block', 'blockprint', 'hand', 'handmade', 'handprinted', 'ridhi', 'cpc'];
+const AI_KW_TITLE_OK = ['print', 'printed', 'block', 'blockprint', 'hand', 'handmade', 'handprinted', 'ridhi', 'cpc', 'digital', 'screen', 'embroidered', 'embroidery', 'woven', 'jacquard', 'tie', 'dye'];
 const AI_KW_SHAPES = new Set(['square', 'rectangle', 'rectangular', 'oblong', 'round', 'circle', 'circular', 'oval']);
 // The phrases of one listing, longest first: ours, and its own colour when it is more than one word.
 function aiKwPhrases(c, F) {

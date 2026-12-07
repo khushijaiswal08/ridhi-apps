@@ -22,7 +22,7 @@ const part = (h, re) => (h.match(re) || [''])[0];
   const col = re => tpl.cols.find(c => re.test(c.name));
   const name = re => (col(re) || {}).name;
 
-  Object.assign(C.cwWb(), { brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043\nRustic Brown = 040', sizes: '132 Round\n90x60', price: '39.99', design: 'MariGold' });
+  Object.assign(C.cwWb(), { method: 'block', brandName: 'CPC', product: 'Tablecloth', material: '100% Cotton', colours: 'Autumn Vine = 043\nRustic Brown = 040', sizes: '132 Round\n90x60', price: '39.99', design: 'MariGold' });
   C.cwSync(); await C.cnGenerate(); await C.cnUse();
   await click(C, { cw: 'next' });
   ok('step 3', C.getCL().step === 3, C.getCL().step);
