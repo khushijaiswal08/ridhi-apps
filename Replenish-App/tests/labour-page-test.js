@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..', 'src');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const SRC = ['labour-time.js', 'labour-printers.js', 'labour-people.js', 'labour-page.js'].map(f => read('app/reports/' + f)).join('\n');
+const SRC = ['labour-time.js', 'labour-printers.js', 'labour-people.js', 'labour-ranking.js', 'labour-page.js'].map(f => read('app/reports/' + f)).join('\n');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
 
@@ -70,7 +70,7 @@ ok('access design offers L.M.S under Reports', has('app/core/access-design.js', 
 ok('no role bundle hands lbr out (admin only)', !/tabs:[^\]]*'lbr'/.test(read('app/core/r1-roles.js')));
 /* The test link stops every Supabase POST that is not a known read door ("Saving is off in the TEST ERP"); the three report doors must be on that list. */
 const readDoors = (fs.readFileSync(path.join(__dirname, 'build-test-erp.js'), 'utf8').match(/const SB_READ_DOORS = \[[\s\S]*?\];/) || [''])[0];
-ok('the test link lets the three labour doors through as reads', ['labour_making_time', 'labour_printer_deliveries', 'labour_people'].every(d => readDoors.includes("'" + d + "'")));
+ok('the test link lets the four labour doors through as reads', ['labour_making_time', 'labour_printer_deliveries', 'labour_people', 'labour_stitch_jobs'].every(d => readDoors.includes("'" + d + "'")));
 ok('page script is in the build order', /reports\/labour-page\.js/.test(read('app/ORDER')));
 
 console.log(`\n${pass} passed, ${fail} failed`);

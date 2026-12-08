@@ -174,3 +174,27 @@ begin
 end $$;
 revoke all on function core.labour_people(date, date) from public, anon;
 grant execute on function core.labour_people(date, date) to authenticated, service_role;
+
+/* ---- RANKING · STITCHING JOBS: one row per Job Work job whose last hand-in falls in the range (Ravi, 8 Dec) ----
+ * started = issue time, finished = the last receipt's time, pieces = pieces handed in, rejected = the job's rejects.
+ * The L.M.S Ranking tab compares each karigar's working hours per piece with the ideal for the same article + colour. */
+create or replace function core.labour_stitch_jobs(p_from date, p_to date)
+returns table (person text, product text, colour text, job_id bigint, started timestamptz, finished timestamptz, pieces numeric, rejected numeric)
+language plpgsql stable security definer set search_path to core, production, public
+as $$
+#variable_conflict use_column
+declare t0 timestamptz := (p_from::timestamp at time zone 'Asia/Kolkata');
+        t1 timestamptz := ((p_to + 1)::timestamp at time zone 'Asia/Kolkata');
+begin
+  perform core.labour_gate(p_from, p_to);
+  return query
+  with r as (select job_work_id, max(at_time) fin, sum(qty) q
+               from production.job_work_receipts where qty > 0 group by job_work_id)
+  select coalesce(nullif(trim(j.emp_name), ''), 'Not set'), coalesce(nullif(trim(j.article_type), ''), 'Not set'),
+         coalesce(nullif(trim(j.color), ''), 'Not set'), j.id, j.issue_date, r.fin, r.q, coalesce(j.rejection_pieces, 0)
+    from production.job_work j join r on r.job_work_id = j.id
+   where r.fin >= t0 and r.fin < t1 and j.issue_date is not null and r.fin >= j.issue_date;
+end $$;
+revoke all on function core.labour_stitch_jobs(date, date) from public;
+/* anon too: the ERP's sign-in reaches the database as anon; labour_gate is the lock (admins only). */
+grant execute on function core.labour_stitch_jobs(date, date) to anon, authenticated, service_role;

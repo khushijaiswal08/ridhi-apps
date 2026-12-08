@@ -153,3 +153,12 @@ Error handling: a read that fails shows "Could not load — try again" on the vi
 - **Next (agreed, not built):** QC reject-reason drop-down that links printing rejects to the printer (fills quality 30), fabric from the SKU master on cut lines, how often each article is ordered, embroidery / quilt filling, due-date rule for running lines.
 - **Undo:** remove the `lbr` tab and `reports/labour-page.js`; the old `(int)` database doors can be dropped once the page is live.
 - **Printer data source (found 8 Dec):** the lines' `deliveries` list stops on 15 Oct 2026; since then the printer's goods are `vendor_sent` rows. The printers door reads both (a line with a deliveries list is read from the list only, so nothing counts twice). For the newer rows our side's acceptance (date, person) is not kept, so "Taken in %" and "Days to take in" are empty for them until the receive step records it.
+
+## L.M.S Ranking (Ravi, 8 Dec: "Person A lampshade 5 days, Person B tablecloth 6 days — each against their own ideal, A 50 %, B 70 %")
+- First tab of L.M.S. One row per department + person, best first; click opens their article + colour lines.
+- Each part against the ideal (best 25 %) for the same department + article + colour in the chosen dates, 0–100 %:
+  Speed 40 (stitching: working hours per piece, 9 am–6 pm, Sundays off; printers: days order → delivery; cutting / QC: pieces a day),
+  Quality 30 (stitching reject %), Quantity 20 (stitching pieces per working day; printers qty per delivery day), Time 10 (printers on time).
+- A part a department lacks is left out and the rest scaled to 100. Under 5 pieces of work for an article + colour: the article's ideal; under that: "data kam".
+- Not measured yet: printer quality (QC does not note the printer), cutting waste per person, QC quality.
+- New database door `core.labour_stitch_jobs(p_from, p_to)`; also on the test link's read-door list.
