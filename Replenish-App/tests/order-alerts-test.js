@@ -408,7 +408,7 @@ console.log('Nothing writes to the database except the four helpers');
 /* Every place that can write: a fetch with PUT / PATCH / DELETE, or a Firestore write. The list is what exists today. */
 const WRITERS = {
   http: { 'core/history.js': 5 },                                 // ptAuditWrite (1) + ptPut, ptCas, ptPatch, ptDelete
-  post: { 'replenishment/india-usa-express.js': 1, 'vendors/portal/phone-pin.js': 2, 'core/mirror.js': 1, 'reports/labour-time.js': 1,      // labour reports: a READ through the database's report doors (POST is how Supabase asks a door) / Apps Script / sign-in PIN / the copy sent to the new database (Supabase), not Firebase
+  post: { 'replenishment/india-usa-express.js': 1, 'vendors/portal/phone-pin.js': 2, 'core/mirror.js': 1,      // Apps Script / sign-in PIN / the copy sent to the new database (Supabase), not Firebase
     'flow/flow-challan.js': 1, 'orders/order-console.js': 1, 'flow/flow-receive.js': 1,
     'flow/flow-ppc.js': 1, 'orders/reserve.js': 1, 'people-pay/vendor-payout.js': 1, 'production/job-work-corrections.js': 1, 'production/quality-control.js': 1, 'vendors/orders/accept-delivery.js': 1 },   // the R-one backend, each behind its own off-by-default switch (RFD challan; the Order Console book read; due receive)
   fire: { 'core/access-design.js': 4, 'masters/master-database-edit.js': 2, 'orders/custom-order-skus.js': 2, 'replenishment/article-review.js': 3,
