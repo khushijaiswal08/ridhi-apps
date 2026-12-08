@@ -1,5 +1,5 @@
 /* ==== LABOUR PAGE · Reports & analysis → Labour (Ravi, 7 Dec 2026: "mujhe ek complete page alag chahiye") ====
- * One admin-only page: summary cards on top, four tabs (Articles, Printers, People, Printer score), one Se–Tak
+ * One admin-only page: summary cards on top, five tabs (Ranking, Articles, Printers, People, Printer score), one Se–Tak
  * date range for all of them, an Excel (CSV) download per tab. The tabs themselves live in labour-time.js (Articles),
  * labour-printers.js, labour-people.js; this file is the page around them, the printer score and the downloads.
  * The figures come from three database doors that only an admin may open (supabase/labour_making_time.sql);
@@ -18,9 +18,9 @@ const LBR_MIN_DELIVERIES = 5;     // fewer deliveries than this: the printer's s
 const LBR_SPEED_POINTS = 40;
 const LBR_ON_TIME_POINTS = 30;
 const LBR_DEFAULT_DAYS = 30;
-const LBR_TABS = [['art', 'Articles'], ['prn', 'Printers'], ['ppl', 'People'], ['score', 'Printer score']];
+const LBR_TABS = [['rank', 'Ranking'], ['art', 'Articles'], ['prn', 'Printers'], ['ppl', 'People'], ['score', 'Printer score']];
 const LBR_QUICK = [['week', 'Is hafte'], ['d30', 'Pichle 30 din'], ['month', 'Is mahine'], ['lastmonth', 'Pichle mahine'], ['d90', 'Pichle 90 din']];
-const LBR = { tab: 'art', from: '', to: '', built: false };
+const LBR = { tab: 'rank', from: '', to: '', built: false };
 
 /** The Labour tab was opened: first time builds the page and asks for the last 30 days; later opens just show it. */
 function lbrOpen() {
@@ -77,7 +77,8 @@ function lbrDraw() {
     const on = b.getAttribute('data-lbr-tab') === LBR.tab;
     b.classList.toggle('on', on); b.style.fontWeight = on ? '700' : '400';
   });
-  if (LBR.tab === 'art') labRender();
+  if (LBR.tab === 'rank') lrkRender();
+  else if (LBR.tab === 'art') labRender();
   else if (LBR.tab === 'prn') labpRender();
   else if (LBR.tab === 'ppl') labpeRender();
   else lbrScoreRender();
@@ -88,6 +89,7 @@ function lbrSetRange(from, to) {
   if (!from || !to || to < from) return;
   LBR.from = from; LBR.to = to;
   [LAB, LABP, LABPE].forEach(view => { view.rows = null; view.error = ''; });
+  LRK.jobs = null; LRK.error = '';
   lbrDraw();
 }
 
@@ -197,8 +199,16 @@ function lbrExportScores(scores) {
     rows: scores.map(s => [s.rank, s.printer, s.kind, s.deliveries, s.usual, s.latePct, s.speedPts, s.onTimePts, s.score, s.few ? 'data kam' : 'quality pending']) };
 }
 
+/** Ranking needs all three reads (stitching jobs, printer deliveries, people). */
+function lbrExportRanking() {
+  if (!LRK.jobs || !LABP.rows || !LABPE.rows) return toast('L.M.S: the ranking is still loading — try again in a moment.');
+  const file = lrkExport(lrkPeople(lrkItems(LRK.jobs, LABP.rows, LABPE.rows)));
+  csvDownload(file.name + '-' + LBR.from + '-to-' + LBR.to, file.cols, file.rows);
+}
+
 /** The open tab as a download; says so when there is nothing loaded yet. */
 function lbrExport() {
+  if (LBR.tab === 'rank') return lbrExportRanking();
   const source = { art: [LAB, lbrExportArticles], prn: [LABP, lbrExportPrinters], ppl: [LABPE, lbrExportPeople], score: [LABP, rows => lbrExportScores(lbrScores(rows))] }[LBR.tab];
   if (!source[0].rows) return toast('Labour: this tab is still loading — try again in a moment.');
   const file = source[1](source[0].rows);
@@ -211,7 +221,8 @@ $('paneLbr').addEventListener('click', e => {
   if (tab) { LBR.tab = tab.getAttribute('data-lbr-tab'); return lbrDraw(); }
   if (quick) { const r = lbrQuickRange(quick.getAttribute('data-lbr-quick'), lbrToday()); return lbrSetRange(r.from, r.to); }
   if (e.target.closest('#lbrExport')) return lbrExport();
-  if (LBR.tab === 'art') labClick(e);
+  if (LBR.tab === 'rank') lrkClick(e);
+  else if (LBR.tab === 'art') labClick(e);
   else if (LBR.tab === 'prn') labpClick(e);
   else if (LBR.tab === 'ppl') labpeClick(e);
 });
