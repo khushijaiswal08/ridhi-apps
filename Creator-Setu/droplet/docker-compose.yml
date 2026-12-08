@@ -24,9 +24,15 @@ services:
       NODE_OPTIONS: --max-old-space-size=448
     stop_grace_period: 30s
     healthcheck:
-      # The image has no curl or wget, so Node asks. /setu/health because the app is built to live under /setu.
-      # It answers 200 only when the app AND the database (Supabase) answer.
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/setu/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      # The image has no curl or wget. Bash (already in node:22-bookworm-slim) asks over /dev/tcp instead of starting a
+      # second Node process every 30 s (about 45 MB for a moment, inside this container's cap). /setu/health because the
+      # app is built to live under /setu. It answers 200 only when the app AND the database (Supabase) answer.
+      # In YAML single quotes a backslash is just a backslash; $$ is how Compose writes a single $.
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/3000 && printf "GET /setu/health HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n" >&3 && read -r line <&3 && [[ "$$line" == *" 200 "* ]]'
       interval: 30s
       timeout: 8s
       retries: 5
