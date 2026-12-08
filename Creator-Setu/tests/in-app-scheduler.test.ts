@@ -37,6 +37,7 @@ test("off on Netlify, even with both settings", () => {
   assert.equal(schedulerWanted({ ...DROPLET, AWS_LAMBDA_FUNCTION_NAME: "___netlify-server-handler" }).on, false);
   // Only the Droplet compose file sets the flag; Netlify's settings file never does.
   assert.ok(!readFileSync(path.join(ROOT, "netlify.toml"), "utf8").includes("SETU_IN_APP_SCHEDULER"));
+  assert.match(readFileSync(path.join(ROOT, "droplet/docker-compose.yml"), "utf8"), /SETU_IN_APP_SCHEDULER: "1"/);
 });
 
 test("off in the edge runtime", async () => {
