@@ -198,7 +198,7 @@ function renderRep() {
   /* Only the controls a report actually uses are shown — a month picker on a report that ignores
    * it is a question the reader will waste time answering. */
   $('repMonth').classList.toggle('hide', v !== 'wpr' && v !== 'ihp' && v !== 'shpd');
-  $('repBrand').classList.toggle('hide', v === 'shpd');     // both shops are shown side by side there
+  $('repBrand').classList.toggle('hide', v === 'shpd');     // both shops side by side there; labour views have no brand
   $('repWeeks').classList.toggle('hide', v !== 'srpl');
   $('repWk').classList.toggle('hide', v !== 'wow' && v !== 'mtg');
   $('repQ').classList.toggle('hide', v !== 'qa');
