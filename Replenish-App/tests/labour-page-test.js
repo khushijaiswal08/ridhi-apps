@@ -68,6 +68,9 @@ ok('nav.js: opens the page and routes the click', has('app/core/nav.js', "lbrOpe
 ok('factory tab lists (setup, auth, access host) include lbr', ['app/core/setup.js', 'app/core/auth.js', 'app/core/access-host.js'].every(f => has(f, "'lbr'")));
 ok('access design offers L.M.S under Reports', has('app/core/access-design.js', "['lbr', 'L.M.S']"));
 ok('no role bundle hands lbr out (admin only)', !/tabs:[^\]]*'lbr'/.test(read('app/core/r1-roles.js')));
+/* The test link stops every Supabase POST that is not a known read door ("Saving is off in the TEST ERP"); the three report doors must be on that list. */
+const readDoors = (fs.readFileSync(path.join(__dirname, 'build-test-erp.js'), 'utf8').match(/const SB_READ_DOORS = \[[\s\S]*?\];/) || [''])[0];
+ok('the test link lets the three labour doors through as reads', ['labour_making_time', 'labour_printer_deliveries', 'labour_people'].every(d => readDoors.includes("'" + d + "'")));
 ok('page script is in the build order', /reports\/labour-page\.js/.test(read('app/ORDER')));
 
 console.log(`\n${pass} passed, ${fail} failed`);
