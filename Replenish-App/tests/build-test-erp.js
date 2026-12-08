@@ -44,7 +44,9 @@ const HUB_SHOPIFY_WRITES = false;
  * when the test link has an ERP data project of its own. */
 const TEST_SAVES = false;
 /* Supabase calls that only READ (the doors the test link loads through); any other write to Supabase is stopped */
-const SB_READ_DOORS = ['rt_get', 'rt_get_text', 'rt_get_json', 'rt_changes', 'rt_list_upto', 'rt_live_upto', 'fs_get', 'fs_get_many', 'fs_list'];
+const SB_READ_DOORS = ['rt_get', 'rt_get_text', 'rt_get_json', 'rt_changes', 'rt_list_upto', 'rt_live_upto', 'fs_get', 'fs_get_many', 'fs_list',
+  // L.M.S page (Ravi, 8 Dec): three admin-only report doors that only read; without them the test link stops the page's questions as saves
+  'labour_making_time', 'labour_printer_deliveries', 'labour_people'];
 /* THE FACTORY ERP LOADS FROM SUPABASE (Ravi, 14 Nov: "the test link loads from ERP data … remove these badges"). Its data
  * comes from ERP data (Supabase project R-one MAIN), not Firebase: every read of the factory registers is answered by the
  * door core.rt_get, every Firestore document by core.fs_get / fs_list — the same data in the same shape (proven record for
