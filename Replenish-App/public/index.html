@@ -70753,7 +70753,7 @@ const LBR_ON_TIME_POINTS = 30;
 const LBR_DEFAULT_DAYS = 30;
 const LBR_TABS = [['rank', 'Ranking'], ['art', 'Articles'], ['prn', 'Printers'], ['ppl', 'People'], ['score', 'Printer score']];
 const LBR_QUICK = [['week', 'Is hafte'], ['d30', 'Pichle 30 din'], ['month', 'Is mahine'], ['lastmonth', 'Pichle mahine'], ['d90', 'Pichle 90 din']];
-const LBR = { tab: 'rank', from: '', to: '', built: false, scoreKind: 'total', scoreOpen: new Set() };
+const LBR = { tab: 'rank', from: '', to: '', built: false, scoreKind: 'total', scorePick: '' };
 /* Printer score filter (Ravi, 9 Dec: "pehle cutting aur running ka total, phir filter"): Total first. */
 const LBR_SCORE_KINDS = [['total', 'Total'], ['cut', 'Cutting'], ['running', 'Running']];
 
@@ -70916,26 +70916,39 @@ function lbrScoreBars(list) {
     style="${key === LBR.scoreKind ? 'font-weight:700;border-color:currentColor' : ''}">${name}</button>`).join(' ');
   const rows = list.length ? list.map(lbrScoreBar).join('')
     : `<div class="muted" style="padding:10px 0">No printer deliveries between ${esc(LBR.from)} and ${esc(LBR.to)}.</div>`;
-  return `<div style="display:flex;gap:6px;margin-bottom:12px">${filter}</div>${rows}
+  const picked = list.find(s => s.printer + '|' + s.kind === LBR.scorePick);
+  return `<style>@keyframes lbrCardIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}</style>
+    <div style="display:flex;gap:6px;margin-bottom:12px">${filter}</div>
+    <div style="display:flex;gap:16px;align-items:flex-start"><div style="flex:1;min-width:0;transition:all .3s">${rows}</div>${picked ? lbrScoreCard(picked) : ''}</div>
     <div class="muted" style="margin-top:12px">Score out of 100 = Speed (40) + On time (30) on the 70 points measured today; Quality (30) joins when QC
-    notes which printer a reject belongs to. Total = cutting and running together, weighted by deliveries. Click a name to see how it was scored.</div>`;
+    notes which printer a reject belongs to. Total = cutting and running together, weighted by deliveries. Click a printer's name: its score opens as a card on the right.</div>`;
 }
 
 function lbrScoreBar(s) {
-  const key = s.printer + '|' + s.kind, open = LBR.scoreOpen.has(key);
+  const key = s.printer + '|' + s.kind, open = LBR.scorePick === key;
   const colour = s.score === null ? '#bbb' : s.score >= 70 ? 'var(--good,#1a7f37)' : s.score < 40 ? 'var(--bad,#c62828)' : '#d98e04';
   const note = [nf(s.deliveries) + ' deliveries', s.usual !== null && s.usual !== undefined ? nf(s.usual) + ' usual days' : '',
     s.latePct !== null && s.latePct !== undefined ? nf(s.latePct) + ' % late' : ''].filter(Boolean).join(' · ');
   return `<div style="border-bottom:1px solid var(--line,#eee);padding:8px 0${s.few ? ';opacity:.6' : ''}">
     <div style="display:flex;align-items:center;gap:12px">
       <span class="muted" style="width:22px;text-align:right">${s.rank === null ? '' : s.rank}</span>
-      <button type="button" class="ghost" data-lbr-printer="${esc(key)}" style="width:210px;text-align:left;font-weight:700">${open ? '▾' : '▸'} ${esc(s.printer)}</button>
-      <div style="flex:1;height:14px;background:var(--soft,#f1f1f1);border-radius:7px;overflow:hidden">
-        <div style="width:${s.score === null ? 0 : s.score}%;height:100%;background:${colour}"></div></div>
+      <button type="button" class="ghost" data-lbr-printer="${esc(key)}" style="flex:0 0 190px;text-align:left;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${open ? ';border-color:currentColor' : ''}">${esc(s.printer)} ›</button>
+      <div style="flex:1;min-width:70px;height:14px;background:var(--soft,#f1f1f1);border-radius:7px;overflow:hidden">
+        <div style="width:${s.score === null ? 0 : s.score}%;height:100%;background:${colour};transition:width .4s ease-out"></div></div>
       <b style="width:64px;text-align:right">${s.score === null ? 'data kam' : nf(s.score)}</b>
     </div>
-    <div class="muted" style="margin-left:34px;font-size:.9em">${note}</div>
-    ${open ? lbrScoreDetail(s) : ''}</div>`;
+    <div class="muted" style="margin-left:34px;font-size:.9em">${note}</div></div>`;
+}
+
+/** The card that slides in on the right when a printer's name is clicked (Ravi, 9 Dec: side card, list makes room). */
+function lbrScoreCard(s) {
+  return `<aside style="flex:0 0 380px;max-width:38%;position:sticky;top:12px;background:var(--card,#fff);border:1px solid var(--line,#e5e5e5);
+    border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:14px 16px;animation:lbrCardIn .3s ease-out">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <b style="font-size:1.1em">${esc(s.printer)}</b>
+      <button type="button" class="ghost" data-lbr-close aria-label="Close">✕</button></div>
+    <div style="font-size:2em;font-weight:700">${s.score === null ? 'data kam' : nf(s.score) + ' <span class="muted" style="font-size:.5em">/ 100</span>'}</div>
+    ${lbrScoreDetail(s)}</aside>`;
 }
 
 /** How the score was worked out, step by step, for one printer (one kind, or the total of both). */
@@ -70945,7 +70958,7 @@ function lbrScoreDetail(s) {
   const scored = parts.filter(p => p.score !== null);
   const total = s.kind === 'total' && scored.length > 1
     ? `<div style="margin-top:6px"><b>Total</b> = (${scored.map(p => nf(p.score) + ' × ' + nf(p.deliveries)).join(' + ')}) ÷ ${nf(scored.reduce((t, p) => t + p.deliveries, 0))} deliveries = <b>${nf(s.score)}</b></div>` : '';
-  return `<div style="margin:8px 0 4px 34px;padding:10px 12px;background:var(--soft,#f7f7f7);border-radius:8px">${lines}${total}</div>`;
+  return `<div style="line-height:1.55">${lines}${total}</div>`;
 }
 
 function lbrScoreKindLines(p) {
@@ -71005,10 +71018,11 @@ function lbrExport() {
 /** Printer score: the Total / Cutting / Running filter, or a name opening how it was scored. */
 function lbrScoreClick(e) {
   const kind = e.target.closest('[data-lbr-skind]'), name = e.target.closest('[data-lbr-printer]');
-  if (kind) { LBR.scoreKind = kind.getAttribute('data-lbr-skind'); return lbrScoreRender(); }
+  if (kind) { LBR.scoreKind = kind.getAttribute('data-lbr-skind'); LBR.scorePick = ''; return lbrScoreRender(); }
+  if (e.target.closest('[data-lbr-close]')) { LBR.scorePick = ''; return lbrScoreRender(); }
   if (!name) return;
   const key = name.getAttribute('data-lbr-printer');
-  if (LBR.scoreOpen.has(key)) LBR.scoreOpen.delete(key); else LBR.scoreOpen.add(key);
+  LBR.scorePick = LBR.scorePick === key ? '' : key;
   lbrScoreRender();
 }
 

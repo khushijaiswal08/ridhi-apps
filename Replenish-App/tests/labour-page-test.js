@@ -11,9 +11,10 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 
 const els = {};
 const el = id => els[id] || (els[id] = { id, innerHTML: '', value: '', addEventListener() {} });
+const nf = v => String(v);
 const ctx = { console: { warn() {}, log() {} }, esc: s => String(s == null ? '' : s), nf: v => String(v), $: el, Date, Math, ptEmpty() {}, toast() {}, csvDownload() {} };
 vm.createContext(ctx);
-vm.runInContext(SRC + '\n;this.__t = { lbrQuickRange, lbrScores, lbrExportArticles, lbrExportPrinters, lbrExportPeople, lbrExportScores, lbrPeopleTotals, lbrScoreList, lbrScoreBars, lbrScoreDetail, LBR, LBR_MIN_DELIVERIES };', ctx);
+vm.runInContext(SRC + '\n;this.__t = { lbrQuickRange, lbrScores, lbrExportArticles, lbrExportPrinters, lbrExportPeople, lbrExportScores, lbrPeopleTotals, lbrScoreList, lbrScoreBars, lbrScoreCard, lbrScoreDetail, LBR, LBR_MIN_DELIVERIES };', ctx);
 const t = ctx.__t;
 
 console.log('Labour page');
@@ -75,8 +76,16 @@ ok('Running filter shows running only', t.lbrScoreList(parts, 'running').every(x
 ok('page opens on Total', t.LBR.scoreKind === 'total');
 ok('bars page has the three filter buttons', ['total', 'cut', 'running'].every(k => t.lbrScoreBars(total).includes('data-lbr-skind="' + k + '"')));
 ok('each printer is a bar as wide as its score', t.lbrScoreBars(total).includes('width:' + both.score + '%'));
-const detail = t.lbrScoreDetail(both);
-ok('clicking a name shows speed, on time, quality and the total sum', ['Speed:', 'On time:', 'Quality (30)', 'Total</b> ='].every(w => detail.includes(w)), detail.slice(0, 200));
+t.LBR.scorePick = 'Both|total';
+const withCard = t.lbrScoreBars(total);
+ok('the picked printer opens as a card beside the list, not under its row', withCard.includes('<aside') && withCard.indexOf('<aside') > withCard.indexOf('data-lbr-printer'));
+ok('the list and the card sit side by side, so the list makes room', withCard.includes('display:flex;gap:16px;align-items:flex-start'));
+ok('the card slides in', withCard.includes('animation:lbrCardIn') && withCard.includes('@keyframes lbrCardIn'));
+ok('the card has a close button', withCard.includes('data-lbr-close'));
+ok('no card until a printer is picked', (t.LBR.scorePick = '', !t.lbrScoreBars(total).includes('<aside')));
+const card = t.lbrScoreCard(both);
+ok('the card shows the printer, its score out of 100 and the full working',
+  [both.printer, nf(both.score) + ' <span', 'Speed:', 'On time:', 'Quality (30)', 'Total</b> ='].every(w => card.includes(w)), card.slice(0, 200));
 const few = t.lbrScoreList(t.lbrScores(many(2, { printer: 'Tiny' })), 'total')[0];
 ok('a printer with too few deliveries has no total score', few.score === null && few.rank === null);
 
