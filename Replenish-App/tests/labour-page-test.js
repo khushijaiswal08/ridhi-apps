@@ -11,9 +11,10 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 
 const els = {};
 const el = id => els[id] || (els[id] = { id, innerHTML: '', value: '', addEventListener() {} });
+const nf = v => String(v);
 const ctx = { console: { warn() {}, log() {} }, esc: s => String(s == null ? '' : s), nf: v => String(v), $: el, Date, Math, ptEmpty() {}, toast() {}, csvDownload() {} };
 vm.createContext(ctx);
-vm.runInContext(SRC + '\n;this.__t = { lbrQuickRange, lbrScores, lbrExportArticles, lbrExportPrinters, lbrExportPeople, lbrExportScores, lbrPeopleTotals, LBR_MIN_DELIVERIES };', ctx);
+vm.runInContext(SRC + '\n;this.__t = { lbrQuickRange, lbrScores, lbrExportArticles, lbrExportPrinters, lbrExportPeople, lbrExportScores, lbrPeopleTotals, lbrScoreList, lbrScoreBars, lbrScoreCard, lbrScoreDetail, LBR, LBR_MIN_DELIVERIES };', ctx);
 const t = ctx.__t;
 
 console.log('Labour page');
@@ -59,6 +60,34 @@ const sc = t.lbrExportScores(s);
 ok('score download says data kam / quality pending', sc.rows.some(r => r[9] === 'data kam') && sc.rows.some(r => r[9] === 'quality pending') && sc.cols.length === sc.rows[0].length);
 const tot = t.lbrPeopleTotals([{ dept: 'QC', person: 'A', pieces: 200, rejected: 4 }, { dept: 'Stitching', person: 'B', pieces: 95, rejected: 5 }, { dept: 'Cutting', person: 'C', pieces: 50, rejected: 0 }]);
 ok('card totals: 3 people, 345 pieces, reject % over QC + stitching (9 of 300 = 3)', tot.people === 3 && tot.pieces === 345 && tot.rejectPct === 3, JSON.stringify(tot));
+
+/* Printer score Total (Ravi, 9 Dec): cut and running joined per printer, weighted by deliveries; filter Total / Cutting / Running. */
+const mixed = [...many(10, { printer: 'Both' }), ...many(5, { printer: 'Both', kind: 'running', deliveredOn: '2026-11-21' }),
+  ...many(6, { printer: 'Other', deliveredOn: '2026-11-09' }), ...many(6, { printer: 'RunB', kind: 'running', deliveredOn: '2026-11-11' })];
+const parts = t.lbrScores(mixed), total = t.lbrScoreList(parts, 'total');
+const partOf = (n, k) => parts.find(x => x.printer === n && x.kind === k);
+const both = total.find(x => x.printer === 'Both');
+ok('Total gives one row per printer', total.length === 3 && total.every(x => x.kind === 'total'));
+ok('Total score = cut and running weighted by deliveries', both.score === Math.round((partOf('Both', 'cut').score * 10 + partOf('Both', 'running').score * 5) / 15), [both.score, partOf('Both', 'cut').score, partOf('Both', 'running').score]);
+ok('Total deliveries add up', both.deliveries === 15);
+ok('Total is ranked best first', total.filter(x => x.rank).every((x, i, a) => !i || a[i - 1].score >= x.score) && total[0].rank === 1);
+ok('Cutting filter shows cut only', t.lbrScoreList(parts, 'cut').every(x => x.kind === 'cut'));
+ok('Running filter shows running only', t.lbrScoreList(parts, 'running').every(x => x.kind === 'running'));
+ok('page opens on Total', t.LBR.scoreKind === 'total');
+ok('bars page has the three filter buttons', ['total', 'cut', 'running'].every(k => t.lbrScoreBars(total).includes('data-lbr-skind="' + k + '"')));
+ok('each printer is a bar as wide as its score', t.lbrScoreBars(total).includes('width:' + both.score + '%'));
+t.LBR.scorePick = 'Both|total';
+const withCard = t.lbrScoreBars(total);
+ok('the picked printer opens as a card beside the list, not under its row', withCard.includes('<aside') && withCard.indexOf('<aside') > withCard.indexOf('data-lbr-printer'));
+ok('the list and the card sit side by side, so the list makes room', withCard.includes('display:flex;gap:16px;align-items:flex-start'));
+ok('the card slides in', withCard.includes('animation:lbrCardIn') && withCard.includes('@keyframes lbrCardIn'));
+ok('the card has a close button', withCard.includes('data-lbr-close'));
+ok('no card until a printer is picked', (t.LBR.scorePick = '', !t.lbrScoreBars(total).includes('<aside')));
+const card = t.lbrScoreCard(both);
+ok('the card shows the printer, its score out of 100 and the full working',
+  [both.printer, nf(both.score) + ' <span', 'Speed:', 'On time:', 'Quality (30)', 'Total</b> ='].every(w => card.includes(w)), card.slice(0, 200));
+const few = t.lbrScoreList(t.lbrScores(many(2, { printer: 'Tiny' })), 'total')[0];
+ok('a printer with too few deliveries has no total score', few.score === null && few.rank === null);
 
 /* Registration: the tab must be wired in every list that gates it, and must NOT be in a role bundle that hands it out. */
 const has = (file, needle) => read(file).includes(needle);
