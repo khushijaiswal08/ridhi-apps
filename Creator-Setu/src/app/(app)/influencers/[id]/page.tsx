@@ -115,7 +115,7 @@ export default async function InfluencerPage({
   // results are dropped and nothing of them is shown.
   const [influencer, activities, messages, allCampaigns, templates, elsewhere, postsSoFar, trackRecords] = await Promise.all([
     db.influencer.findFirst({
-      where: { id, ...scope.influencers },
+      where: { id }, // DELIBERATELY BROKEN: proof that brand isolation catches a page that forgets its brand filter. Never merge.
       include: {
         profiles: { orderBy: { platform: "asc" } },
         campaigns: {
