@@ -70753,7 +70753,9 @@ const LBR_ON_TIME_POINTS = 30;
 const LBR_DEFAULT_DAYS = 30;
 const LBR_TABS = [['rank', 'Ranking'], ['art', 'Articles'], ['prn', 'Printers'], ['ppl', 'People'], ['score', 'Printer score']];
 const LBR_QUICK = [['week', 'Is hafte'], ['d30', 'Pichle 30 din'], ['month', 'Is mahine'], ['lastmonth', 'Pichle mahine'], ['d90', 'Pichle 90 din']];
-const LBR = { tab: 'rank', from: '', to: '', built: false };
+const LBR = { tab: 'rank', from: '', to: '', built: false, scoreKind: 'total', scoreOpen: new Set() };
+/* Printer score filter (Ravi, 9 Dec: "pehle cutting aur running ka total, phir filter"): Total first. */
+const LBR_SCORE_KINDS = [['total', 'Total'], ['cut', 'Cutting'], ['running', 'Running']];
 
 /** The Labour tab was opened: first time builds the page and asks for the last 30 days; later opens just show it. */
 function lbrOpen() {
@@ -70874,7 +70876,7 @@ function lbrScores(rows) {
 
 /** Points for one printer. The score is out of 100 on the points that can be measured (quality is pending). */
 function lbrScoreOne(entry, fastestUsual) {
-  const out = Object.assign({ speedPts: null, onTimePts: null, available: 0, score: null, rank: null }, entry);
+  const out = Object.assign({ speedPts: null, onTimePts: null, available: 0, score: null, rank: null, fastest: fastestUsual || null }, entry);
   if (entry.few) return out;
   if (entry.usual !== null && fastestUsual) { out.speedPts = Math.round(LBR_SPEED_POINTS * fastestUsual / Math.max(entry.usual, 0.5) * 10) / 10; out.available += LBR_SPEED_POINTS; }
   if (entry.latePct !== null) { out.onTimePts = Math.round(LBR_ON_TIME_POINTS * (100 - entry.latePct)) / 100; out.available += LBR_ON_TIME_POINTS; }
@@ -70887,23 +70889,75 @@ function lbrScoreRender() {
   if (LABP.busy) return ptEmpty(LAB_BODY, 'Loading printer deliveries…');
   if (LABP.error) return labpShowError();
   if (LABP.rows === null) { labpLoad(); return ptEmpty(LAB_BODY, 'Loading printer deliveries…'); }
-  $(LAB_BODY).innerHTML = lbrScoreTable(lbrScores(LABP.rows));
+  $(LAB_BODY).innerHTML = '<tbody><tr><td style="padding:12px 14px">' + lbrScoreBars(lbrScoreList(lbrScores(LABP.rows), LBR.scoreKind)) + '</td></tr></tbody>';
 }
 
-function lbrScoreTable(scores) {
-  const head = '<thead><tr>' + ['Rank', 'Printer', 'Kind', 'Deliveries', 'Usual days', 'Late %', 'Speed /40', 'On time /30', 'Quality /30', 'Score /100']
-    .map((h, i) => `<th${i === 1 || i === 2 ? '' : ' class="num"'}>${h}</th>`).join('') + '</tr></thead><tbody>';
-  if (!scores.length) return head + `<tr><td colspan="10" class="muted">No printer deliveries between ${esc(LBR.from)} and ${esc(LBR.to)}.</td></tr></tbody>`;
-  const fig = v => (v === null ? '—' : nf(v));
-  return head + scores.map(s => `<tr${s.few ? ' style="opacity:.55"' : ''}>
-    <td class="num">${s.rank === null ? '' : s.rank}</td><td style="font-weight:700">${esc(s.printer)}</td><td>${esc(s.kind)}</td>
-    <td class="num">${nf(s.deliveries)}</td><td class="num">${fig(s.usual)}</td>
-    <td class="num"${s.latePct > 50 ? ' style="color:var(--bad)"' : ''}>${fig(s.latePct)}</td>
-    ${s.few ? `<td colspan="3" class="muted">data kam (under ${LBR_MIN_DELIVERIES} deliveries)</td><td></td>`
-      : `<td class="num">${fig(s.speedPts)}</td><td class="num">${fig(s.onTimePts)}</td><td class="muted num">pending</td>
-         <td class="num" style="font-weight:700">${fig(s.score)}</td>`}</tr>`).join('')
-    + `<tr><td colspan="10" class="muted" style="padding-top:12px">Score is worked out on the 70 points that can be measured today and shown out of 100.
-      Quality (30) joins when QC notes which printer a reject belongs to. Cut and running are ranked separately.</td></tr></tbody>`;
+/** One printer per row for the chosen filter: 'total' joins cut and running, otherwise that kind only. Best first. */
+function lbrScoreList(scores, kind) {
+  if (kind !== 'total') return scores.filter(s => s.kind === kind);
+  const totals = labpGroup(scores, 'printer').map(([printer, parts]) => lbrScoreTotal(printer, parts));
+  const ranked = totals.filter(t => t.score !== null).sort((a, b) => b.score - a.score);
+  ranked.forEach((t, i) => { t.rank = i + 1; });
+  return ranked.concat(totals.filter(t => t.score === null));
+}
+
+/** Cut and running together, weighted by deliveries (Ravi, 9 Dec): the kind a printer does more of counts more. */
+function lbrScoreTotal(printer, parts) {
+  const scored = parts.filter(p => p.score !== null);
+  const weight = scored.reduce((s, p) => s + p.deliveries, 0);
+  const mix = field => (weight ? Math.round(scored.reduce((s, p) => s + (p[field] || 0) * p.deliveries, 0) * 10 / weight) / 10 : null);
+  return { printer, kind: 'total', parts, deliveries: parts.reduce((s, p) => s + p.deliveries, 0), few: !scored.length,
+    score: weight ? Math.round(mix('score')) : null, speedPts: mix('speedPts'), onTimePts: mix('onTimePts'),
+    latePct: mix('latePct'), usual: null, rank: null };
+}
+
+function lbrScoreBars(list) {
+  const filter = LBR_SCORE_KINDS.map(([key, name]) => `<button type="button" class="ghost" data-lbr-skind="${key}"
+    style="${key === LBR.scoreKind ? 'font-weight:700;border-color:currentColor' : ''}">${name}</button>`).join(' ');
+  const rows = list.length ? list.map(lbrScoreBar).join('')
+    : `<div class="muted" style="padding:10px 0">No printer deliveries between ${esc(LBR.from)} and ${esc(LBR.to)}.</div>`;
+  return `<div style="display:flex;gap:6px;margin-bottom:12px">${filter}</div>${rows}
+    <div class="muted" style="margin-top:12px">Score out of 100 = Speed (40) + On time (30) on the 70 points measured today; Quality (30) joins when QC
+    notes which printer a reject belongs to. Total = cutting and running together, weighted by deliveries. Click a name to see how it was scored.</div>`;
+}
+
+function lbrScoreBar(s) {
+  const key = s.printer + '|' + s.kind, open = LBR.scoreOpen.has(key);
+  const colour = s.score === null ? '#bbb' : s.score >= 70 ? 'var(--good,#1a7f37)' : s.score < 40 ? 'var(--bad,#c62828)' : '#d98e04';
+  const note = [nf(s.deliveries) + ' deliveries', s.usual !== null && s.usual !== undefined ? nf(s.usual) + ' usual days' : '',
+    s.latePct !== null && s.latePct !== undefined ? nf(s.latePct) + ' % late' : ''].filter(Boolean).join(' · ');
+  return `<div style="border-bottom:1px solid var(--line,#eee);padding:8px 0${s.few ? ';opacity:.6' : ''}">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="muted" style="width:22px;text-align:right">${s.rank === null ? '' : s.rank}</span>
+      <button type="button" class="ghost" data-lbr-printer="${esc(key)}" style="width:210px;text-align:left;font-weight:700">${open ? '▾' : '▸'} ${esc(s.printer)}</button>
+      <div style="flex:1;height:14px;background:var(--soft,#f1f1f1);border-radius:7px;overflow:hidden">
+        <div style="width:${s.score === null ? 0 : s.score}%;height:100%;background:${colour}"></div></div>
+      <b style="width:64px;text-align:right">${s.score === null ? 'data kam' : nf(s.score)}</b>
+    </div>
+    <div class="muted" style="margin-left:34px;font-size:.9em">${note}</div>
+    ${open ? lbrScoreDetail(s) : ''}</div>`;
+}
+
+/** How the score was worked out, step by step, for one printer (one kind, or the total of both). */
+function lbrScoreDetail(s) {
+  const parts = s.kind === 'total' ? s.parts : [s];
+  const lines = parts.map(lbrScoreKindLines).join('');
+  const scored = parts.filter(p => p.score !== null);
+  const total = s.kind === 'total' && scored.length > 1
+    ? `<div style="margin-top:6px"><b>Total</b> = (${scored.map(p => nf(p.score) + ' × ' + nf(p.deliveries)).join(' + ')}) ÷ ${nf(scored.reduce((t, p) => t + p.deliveries, 0))} deliveries = <b>${nf(s.score)}</b></div>` : '';
+  return `<div style="margin:8px 0 4px 34px;padding:10px 12px;background:var(--soft,#f7f7f7);border-radius:8px">${lines}${total}</div>`;
+}
+
+function lbrScoreKindLines(p) {
+  const head = `<div style="font-weight:700;margin-top:4px">${esc(p.kind === 'cut' ? 'Cutting' : p.kind === 'running' ? 'Running' : p.kind)} · ${nf(p.deliveries)} deliveries</div>`;
+  if (p.few) return head + `<div class="muted">Data kam: under ${LBR_MIN_DELIVERIES} deliveries, not scored.</div>`;
+  const speed = p.speedPts === null ? '<div>Speed: not measured (no order or delivery dates).</div>'
+    : `<div>Speed: usually ${nf(p.usual)} days from order to delivery; the fastest ${esc(p.kind)} printer usually takes ${nf(p.fastest)} →
+       40 × ${nf(p.fastest)} ÷ ${nf(Math.max(p.usual, 0.5))} = <b>${nf(p.speedPts)} / 40</b></div>`;
+  const time = p.onTimePts === null ? '<div>On time: not measured (no due dates).</div>'
+    : `<div>On time: ${nf(p.latePct)} % of deliveries came after the due date → 30 × (100 − ${nf(p.latePct)}) ÷ 100 = <b>${nf(p.onTimePts)} / 30</b></div>`;
+  return head + speed + time + '<div class="muted">Quality (30): pending — QC does not yet note which printer a reject belongs to.</div>'
+    + `<div>Score = (${nf(p.speedPts || 0)} + ${nf(p.onTimePts || 0)}) ÷ ${nf(p.available)} × 100 = <b>${nf(p.score)}</b></div>`;
 }
 
 /* ---- Excel (CSV) downloads: one list of columns and rows per tab ---- */
@@ -70928,7 +70982,7 @@ function lbrExportPeople(rows) {
 }
 
 function lbrExportScores(scores) {
-  return { name: 'labour-printer-score', cols: ['Rank', 'Printer', 'Kind', 'Deliveries', 'Usual days', 'Late %', 'Speed /40', 'On time /30', 'Score /100', 'Note'],
+  return { name: 'labour-printer-score-' + LBR.scoreKind, cols: ['Rank', 'Printer', 'Kind', 'Deliveries', 'Usual days', 'Late %', 'Speed /40', 'On time /30', 'Score /100', 'Note'],
     rows: scores.map(s => [s.rank, s.printer, s.kind, s.deliveries, s.usual, s.latePct, s.speedPts, s.onTimePts, s.score, s.few ? 'data kam' : 'quality pending']) };
 }
 
@@ -70942,10 +70996,20 @@ function lbrExportRanking() {
 /** The open tab as a download; says so when there is nothing loaded yet. */
 function lbrExport() {
   if (LBR.tab === 'rank') return lbrExportRanking();
-  const source = { art: [LAB, lbrExportArticles], prn: [LABP, lbrExportPrinters], ppl: [LABPE, lbrExportPeople], score: [LABP, rows => lbrExportScores(lbrScores(rows))] }[LBR.tab];
+  const source = { art: [LAB, lbrExportArticles], prn: [LABP, lbrExportPrinters], ppl: [LABPE, lbrExportPeople], score: [LABP, rows => lbrExportScores(lbrScoreList(lbrScores(rows), LBR.scoreKind))] }[LBR.tab];
   if (!source[0].rows) return toast('Labour: this tab is still loading — try again in a moment.');
   const file = source[1](source[0].rows);
   csvDownload(file.name + '-' + LBR.from + '-to-' + LBR.to, file.cols, file.rows);
+}
+
+/** Printer score: the Total / Cutting / Running filter, or a name opening how it was scored. */
+function lbrScoreClick(e) {
+  const kind = e.target.closest('[data-lbr-skind]'), name = e.target.closest('[data-lbr-printer]');
+  if (kind) { LBR.scoreKind = kind.getAttribute('data-lbr-skind'); return lbrScoreRender(); }
+  if (!name) return;
+  const key = name.getAttribute('data-lbr-printer');
+  if (LBR.scoreOpen.has(key)) LBR.scoreOpen.delete(key); else LBR.scoreOpen.add(key);
+  lbrScoreRender();
 }
 
 /* ---- Clicks on the page: one listener, the page's own buttons first, then the open tab's rows ---- */
@@ -70954,6 +71018,7 @@ $('paneLbr').addEventListener('click', e => {
   if (tab) { LBR.tab = tab.getAttribute('data-lbr-tab'); return lbrDraw(); }
   if (quick) { const r = lbrQuickRange(quick.getAttribute('data-lbr-quick'), lbrToday()); return lbrSetRange(r.from, r.to); }
   if (e.target.closest('#lbrExport')) return lbrExport();
+  if (LBR.tab === 'score') return lbrScoreClick(e);
   if (LBR.tab === 'rank') lrkClick(e);
   else if (LBR.tab === 'art') labClick(e);
   else if (LBR.tab === 'prn') labpClick(e);
