@@ -437,3 +437,39 @@ reply. Test functions after pasting: `lcreateCompTest()`, `aiMixTest()`.
 - Tests to port with it: `create-mix-test.js`, `create-sku-seq-test.js`.
 
 - Tests: `tests/create-mix-test.js` (86), `tests/create-sku-seq-test.js` (51); the earlier step 3 tests updated for the dropdown.
+
+## What's true for OUR product — a type we don't sell yet (9 Dec 2026, later)
+New listing from competitors for a type without our writer (shoes): the checks threw away what the AI wrote, because our facts were only
+fabric, colour and size (Quality 35, title 36 characters, a bullet left as "SIZE & FIT:").
+- **What's true for OUR product?** (step 2, after Fetch): the points the competitors make, as tick boxes, most shared first ("3 of 3") —
+  their bullet headings, phrases 2+ of them use, their sole / closure / material attributes. Ticked = our facts (sent to the AI as
+  `ours.features`, used by every rule); not ticked = never claimed (`mix.notOurs`, `cpyNotTicked`). "Add our own" for what they don't say.
+  `cnTruthOffer / cnTruth / cnTruthNow / cnTruthAdd / cnTruthHtml`, state `s.truth`.
+- **Facts only, sentence by sentence** (`cnTrueOnly`): a sentence that says something not ticked or typed is rewritten by the AI
+  (`mix_rewrite` with `drop`) or taken out — never the whole bullet thrown away. A type we already write keeps its old option-by-option check.
+- **Words of the type**: no word list yet → the competitors' own words (their brands out) are the type's vocabulary (`cpyVocFor` + comps).
+- **Never a bare heading**: a bullet that is only "SIZE & FIT:" fails `cpyCheck`; the quality gate fills it from the true sentences
+  (`cpyTruthSentences`, nearest to the heading); nothing true left → the bullet is unticked and says why.
+- **Lengths**: title filled to 60–75 from the ticked points + the words most of their titles share (`cnTitleFill`); Item Highlights
+  100–125 with no title word (`cnHlFix`, again when another title is picked); description 800+ from the ticked points (`cpyTruthDesc`).
+  "Prepare from our rules" with points ticked writes from them (`cpyTruthBullets`, `cpyTruthDesc`).
+- **Why it changed**: a fold under the result — the AI's answer, then what each check left (lengths per field) and every cut with its
+  reason. Console: `cnWhyReport()`.
+- Every earlier check kept: no sentence close to a competitor's, no brand names, word rules.
+- **Another type — a moisture absorber (DEHUMIDIFIER)**: a point only one of them makes is offered too ("lavender scent 1 of 3",
+  "refillable 1 of 3": their heading, what a bullet opens with, their scent); a place ("closet rod") or another name of the product
+  ("damp remover") is no point. A word of a point not ticked says it ("a light lavender fragrance", "refill the bag"), never after "no".
+- **Claims we never make**: Amazon's pesticide claims added (kills / prevents mould, mildew, germs; antimicrobial; disinfects) — a
+  sentence with one is rewritten or taken out like an unticked claim.
+- **Good English from the points**: "they need no electricity", "the hanging bags are", "a fragrance free design"; only sentences that
+  name their point fill a bullet or the description; a description sentence never repeats a bullet word for word; the brand once.
+- **Search terms**: no occasion / decor words of our textiles (birthday, farmhouse, boho) for a product that is no textile with points
+  ticked — the competitors' words instead; the product's other number from its last word only (absorbers, never "moistures").
+- Results (real page in Chrome, 3 competitors, 5 ticked): shoes ✨ Mix 100 / rules only 87 (Item Highlights 74 — too few true words
+  that aren't in the title); moisture absorber (CPC's real DEHUMIDIFIER template) ✨ Mix 100 / rules only 100.
+
+**Backend (paste by hand — Part 2 of `docs/apps-script-paste-2026-12-09.md`):** ListingAI.gs prompt "WHAT IS TRUE", `ours.features`,
+`mix.notOurs`, `mix_rewrite` items with `drop`; test `aiTruthTest()`. Before the paste the page still sends the ticked points as the mix
+points and the unticked ones in `avoid`; a rewrite that still says a dropped claim is checked again and the sentence taken out.
+
+- Tests: `tests/create-shoes-test.js` (83 — section 10 is the moisture absorber).

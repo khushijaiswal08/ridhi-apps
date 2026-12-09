@@ -45,7 +45,8 @@ const CN_STOP = new Set(('a an and or the for with of to in on by at from as is 
 function cnBlank() {
   // (9 Dec 2026) st: each ASIN's read { k: ok | notfound | busy | error, why }; picks: the person's choice per attribute ('' = leave it
   // empty); took: what the competitors put in an empty basics box (shown "from competitors — check it")
-  return { input: '', asins: [], bad: [], comps: [], via: '', fetchedAt: 0, notFound: [], st: {}, picks: {}, took: {},
+  // (9 Dec 2026, 2nd) truth: "What's true for OUR product?" — on: { point key: true } the competitors' points ticked, own: [{ p, on }] ours added
+  return { input: '', asins: [], bad: [], comps: [], via: '', fetchedAt: 0, notFound: [], st: {}, picks: {}, took: {}, truth: { on: {}, own: [] },
     basics: { pt: '', product: '', colour: '', size: '', material: '', design: '', print: '', price: '', pack: '' },     // ALL empty: never a default fact
     gen: null, bmax: CN_BMAX_DEF, used: false };
 }
@@ -481,7 +482,7 @@ const cnCopiedText = list => list.map(x => `copies ${x.n} words from ${x.asin}: 
  * ============================================================================================ */
 const CN_X = new Map();                              // the mix's memo (votes, brands, points, keywords, fills) — cleared on Fetch / a pick
 // …and whenever what it was made from changes: another read, our basics, a pick
-const cnSig = () => { const s = cnS(); return `${s.fetchedAt}\u0002${s.comps.length}\u0002${JSON.stringify(s.basics)}\u0002${JSON.stringify(s.picks || {})}`; };
+const cnSig = () => { const s = cnS(); return `${s.fetchedAt}\u0002${s.comps.length}\u0002${JSON.stringify(s.basics)}\u0002${JSON.stringify(s.picks || {})}\u0002${JSON.stringify(s.truth || {})}`; };
 const cnMemo = (k, fn) => { const sig = cnSig(); if (CN_X.sig !== sig) { CN_X.clear(); CN_X.sig = sig; } if (!CN_X.has(k)) CN_X.set(k, fn()); return CN_X.get(k); };
 // never taken from a competitor (shown in the comparison only)
 const CN_NEVER_RE = /^(brand|brand_name|manufacturer|model_name|model_number|part_number|mfr_part_number|externally_assigned_product_identifier|external_product_id|upc|ean|gtin|isbn|merchant_suggested_asin|item_type_name|color|color_name|colour|size|size_name|item_shape|shape|country_of_origin|item_weight|item_display_weight|item_dimensions|item_display_dimensions|item_package_dimensions|item_package_weight|item_length_width|item_depth_width_height|item_length|item_width|item_height|item_thickness|number_of_items|unit_count|item_package_quantity|number_of_pieces|batteries_required|batteries_included|supplier_declared_dg_hz_regulation|hazmat|ghs|safety_data_sheet_url|warranty_description|manufacturer_contact_information|gpsr_\w+|compliance_\w+)$/;
@@ -747,7 +748,7 @@ async function cnUnclose(g, fx, o) {
   if (o.ai && typeof aiAsk === 'function' && typeof aiHas === 'function' && aiHas('mix_rewrite')) {
     const b = s.basics, F = fx.F || {};
     const items = found.slice(0, 12).map((x, k) => ({ id: String(k), text: x.s.slice(0, 400), theirs: x.theirs.slice(0, 300), field: x.f.key }));
-    const d = { items, ours: { product: F.product || cnLine(b.product), colour: cnCaps(b.colour), size: cnLine(b.size), material: cnLine(b.material), brand: F.brand || '' },
+    const d = { items, ours: { product: F.product || cnLine(b.product), colour: cnCaps(b.colour), size: cnLine(b.size), material: cnLine(b.material), brand: F.brand || '', features: cnTruthNow().yes.slice(0, 20) },
       avoid: cnBrandList().map(x => x.name).slice(0, 30) };
     let r = null;
     try { r = await aiAsk('mix_rewrite', CL.brand, '', { d }); } catch (e) { r = null; }
@@ -845,6 +846,347 @@ function cnSourcesOf(text) {
   return [...by.entries()].map(([asin, pts]) => ({ asin, pts })).sort((a, b) => b.pts.length - a.pts.length);
 }
 
+/* ----- (9 Dec 2026, 2nd) WHAT'S TRUE FOR OUR PRODUCT ----- */
+/* After Fetch: the selling points they make as tick boxes (the most shared first, "3 of 3"), and a box to add our own. What is ticked
+ * becomes OUR facts — sent to the AI (ours.features, mix.points) and used by every rule (listing-copy.js cpyFacts truth → cpyFeatFacts,
+ * cpyNotTicked inside cpyUntrue; create-quality.js cqSelfFix fills from them). A point offered and NOT ticked may never be claimed.
+ * Nothing ticked yet: only the typed facts count, as before. */
+const CN_TRUTH_MAX = 14;
+const CN_TRUTH_ADJ = /(?:able|ible|weight|proof|less|ive|ful)$/;
+const CN_TRUTH_ADJ_W = new Set('soft cool warm dry flexible sturdy durable light thick thin wide deep smooth quick stretchy cushioned padded lined quilted insulated adjustable foldable portable reusable washable breathable lightweight waterproof seamless'.split(' '));
+const CN_TRUTH_GEN = new Set(('feet foot floor floors day days keeps keep long step steps walks women womens woman men mens man kids girls boys ladies baby unisex perfect great ideal every everyday ' +
+  'more most also only just made make makes designed design used use uses using enough reliable natural normal regular little lots time times way ways comfortable comfort good nice new best top high ' +
+  'quality product products item items each other lets let stay stays gives give helps help wear wearing wears look looks feel feels wet slippery rainy roads pavement errands').split(' '));
+const CN_TRUTH_TAIL = /^(?:design|designs|feature|features|technology|construction|quality|build|built|material|materials|formula|formulas)$/;
+// (9 Dec 2026, 2nd) where it is used is no point of the product ("closet rod", "closet basement") — and a word that starts what a sentence
+// does ("… crystals ABSORB moisture") ends the phrase a bullet opens with
+const CN_TRUTH_PLACE = /^(?:closets?|basements?|bathrooms?|bedrooms?|kitchens?|wardrobes?|garages?|laundry|attics?|cabinets?|drawers?|shelf|shelves|rods?|hooks?|hangers?|rooms?|homes?|houses?|offices?|cars?|rvs?|boats?|campers?|caravans?|gyms?|tables?|walls?|windows?|doors?|beds?|sofas?|cupboards?|pantry|pantries|storage)$/;
+const CN_TRUTH_VERB = /^(?:absorbs?|absorbing|leaves?|saves?|keeps?|bends?|fits?|gives?|lets?|helps?|makes?|reduces?|works?|stays?|holds?|protects?|traps?|pulls?|comes?|is|are|has|have|was|were|can|will|turns?|adds?|feels?|looks?|provides?|offers?|ensures?|prevents?|removes?|lasts?|hangs?|sits?|goes|takes?|brings?|allows?|place|use|hang)$/;
+// a material word ends no point ("non-slip rubber" is the start of "non-slip rubber sole")
+const CN_TRUTH_MAT = /^(?:rubber|mesh|foam|leather|cotton|knit|canvas|suede|wool|memory|linen|polyester|nylon|plastic|steel|wood|wooden|bamboo|silicone)$/;
+// a part's own name is no claim: "mesh upper" with Mesh typed says only where the mesh is
+const CN_TRUTH_PART = ['upper', 'insole', 'outsole', 'sole', 'toe', 'heel', 'collar', 'tongue', 'body', 'top', 'bottom', 'base', 'side', 'edge', 'inside', 'outside', 'front', 'back', 'interior', 'exterior'];
+const CN_TRUTH_AUD = /^(?:women|womens|woman|men|mens|man|kids|kid|girls|girl|boys|boy|ladies|lady|unisex|baby|toddler|adults?|teens?)$/;
+/** A phrase's comparable form (listing-copy.js cpyTrKey): lower case, words only, plural = singular. */
+const cnTrKey = s => String(s || '').toLowerCase().replace(/[’']/g, '').split(/[^\p{L}\p{N}%]+/u).filter(Boolean).map(w => w.replace(/(?<=\p{L}{2}[^s\d])s$/u, '')).join(' ');
+const cnTrShow = p => String(p).replace(/\b(non|anti) (?=\p{L})/gu, '$1-').replace(/(?<!-)\blace up\b/g, 'lace-up').replace(/(?<!-)\bslip on\b/g, 'slip-on').replace(/(?<!-)\bpull on\b/g, 'pull-on');
+/** The points to tick: [{ k (comparable), p (as shown), n (how many of them say it), of, head (a bullet heading of theirs) }] — their
+ *  bullets' headings, the describing words / 2–3-word phrases at least 2 of them use, and their "… type / … material" attributes
+ *  ("closure type: Lace-Up" → lace-up closure); never a brand, the product itself, an audience or a filler word; a phrase inside a longer
+ *  one is the same point. The most shared first, at most 14. */
+function cnTruthOffer() {
+  const s = cnS(), comps = s.comps;
+  if (!comps.length) return [];
+  return cnMemo('truth', () => {
+    const brand = new Set(cnBrandList().flatMap(b => b.k.split(' ')));
+    const sing = w => w.replace(/(?<=\p{L}{2}[^s\d])s$/u, '');
+    const wb = cnWiz() ? cwWb() : {};
+    const prod = new Set(cnToks([s.basics.product, wb.product, cnProductOf(s.basics.pt || CL.pt)].concat(comps.map(c => String(c.pt || '').replace(/_/g, ' '))).join(' ')).map(sing));
+    const isProd = w => prod.has(sing(w));
+    const word = w => w.length > 2 && !CN_STOP.has(w) && !brand.has(w) && !/\d/.test(w) && !CN_TRUTH_GEN.has(w) && !CN_TRUTH_AUD.test(w);
+    const adj = w => CN_TRUTH_ADJ_W.has(w) || (w.length > 5 && CN_TRUTH_ADJ.test(w));
+    const textOf = c => [c.title, c.hl].concat(c.bullets || [], [c.desc]);
+    const keys = comps.map(c => textOf(c).flatMap(t => cnSents(t)).map(sn => ' ' + cnTrKey(sn) + ' '));
+    const nOf = k => keys.filter(ks => ks.some(x => x.includes(' ' + k + ' '))).length;
+    const cand = new Map();
+    const add = (toks, how, n) => {
+      const k = cnTrKey(toks.join(' '));
+      if (!k) return;
+      const e = cand.get(k) || { k, p: cnTrShow(toks.join(' ')), head: false, attr: 0, words: toks.length };
+      if (how === 'head') e.head = true;
+      if (how === 'lead') e.lead = true;
+      if (how === 'attr') e.attr = Math.max(e.attr, n);
+      cand.set(k, e);
+    };
+    const partRe = new RegExp(`^(?:${CN_TRUTH_PART.join('|')})s?$`);
+    comps.forEach(c => {
+      // their bullets' headings ("NON-SLIP SOLE:", "LIGHTWEIGHT DESIGN —" → lightweight)
+      (c.bullets || []).forEach(b => {
+        const m = String(b).match(/^\s*([^:.!?]{3,40}?)\s*(?::|\s[–—-]\s)/);
+        if (!m) {
+          // (9 Dec 2026, 2nd) a bullet without a heading: what it opens with, up to the first small word or verb ("Fresh lavender scent leaves …"
+          // → fresh lavender scent, "Refillable design saves …" → refillable) — a point even when only one of them makes it
+          const t = [];
+          for (const w of cnToks(String(b).split(/[.!?;:,—–(]/)[0])) { if (CN_STOP.has(w) || CN_TRUTH_VERB.test(w) || CN_TRUTH_GEN.has(w) || /^(?:and|or|with|for|to|in|on|of|the|a|an|your|their|its)$/.test(w)) break; t.push(w); }
+          const g = t.filter(w => !brand.has(w));
+          while (g.length > 1 && (CN_TRUTH_TAIL.test(g[g.length - 1]) || partRe.test(g[g.length - 1]) || CN_TRUTH_MAT.test(g[g.length - 1]))) g.pop();
+          if (g.length && g.length <= 4 && !g.some(w => /\d/.test(w) || isProd(w) || CN_TRUTH_PLACE.test(w) || CN_TRUTH_AUD.test(w)) && !(g.length === 1 && (partRe.test(g[0]) || CN_TRUTH_MAT.test(g[0]))) && (g.length > 1 || adj(g[0]))) add(g, 'lead');
+          return;
+        }
+        const t = cnToks(m[1]).filter(w => !brand.has(w));
+        while (t.length > 1 && CN_TRUTH_TAIL.test(t[t.length - 1])) t.pop();
+        if (t.length && t.length <= 4 && !t.some(w => /\d/.test(w)) && !t.every(w => isProd(w) || CN_STOP.has(w) || CN_TRUTH_GEN.has(w))) add(t, 'head');
+      });
+      if (comps.length < 2) return;
+      // the phrases of their text: one describing word ("breathable"), or 2–3 words ("arch support", "cushioned insole")
+      textOf(c).forEach(src => cnSents(src).forEach(sn => {
+        const t = cnToks(sn);
+        for (let n = 1; n <= 3; n++) for (let i = 0; i + n <= t.length; i++) {
+          const g = t.slice(i, i + n), last = g[n - 1];
+          if (!g.every(word) || g.some(isProd) || (i > 0 && /^(?:non|anti)$/.test(t[i - 1]))) continue;
+          if (n === 1 ? !adj(last) : adj(last) || CN_TRUTH_MAT.test(last) || /^(?:non|anti)$/.test(last)) continue;
+          // (9 Dec 2026, 2nd) a place ("closet rod") or another name of the product ("damp remover": no describing word, ends in -er) is no point
+          if (g.some(w => CN_TRUTH_PLACE.test(w) || CN_TRUTH_VERB.test(w)) || (/ers?$/.test(last) && !g.some(adj))) continue;
+          add(g, 'text');
+        }
+      }));
+    });
+    // their attributes "… type" / "… material" (not the material itself — that is ours to type): "closure type: Lace-Up" → lace-up closure
+    const av = new Map();
+    comps.forEach(c => Object.entries(c.all || {}).forEach(([k, v]) => {
+      if (!/_(?:type|material)$/.test(k) || /^(?:material|fabric_type|item_type_name|product_type|outer_material|material_type|item_type)$/.test(k) || CN_NEVER_RE.test(k) || CN_HIDE_RE.test(k)) return;
+      const vt = cnToks(String(v).split(/[;,]/)[0]).filter(w => !brand.has(w)), kt = cnToks(k.replace(/_/g, ' ')).filter(w => !/^(?:type|material)$/.test(w));
+      if (!vt.length || vt.length > 3 || !kt.length || vt.some(w => /\d/.test(w))) return;
+      const key = vt.concat(kt).join(' '), e = av.get(key) || { toks: vt.concat(kt), asins: new Set() };
+      e.asins.add(c.asin);
+      av.set(key, e);
+    }));
+    av.forEach(e => add(e.toks, 'attr', e.asins.size));
+    // (9 Dec 2026, 2nd) their scent ("scent: Lavender" → lavender scent; unscented says no scent — "fragrance free" is the point for that)
+    const sc = new Map();
+    comps.forEach(c => { const v = cnLine(String((c.all || {}).scent || '').split(/[;,]/)[0]).toLowerCase(); if (v && !/^(?:unscented|none|no scent|fragrance[- ]free|scent[- ]free|n\/?a)$/.test(v) && v.split(' ').length <= 2 && !/\d/.test(v)) sc.set(v, (sc.get(v) || 0) + 1); });
+    sc.forEach((n, v) => add(cnToks(v).concat(/scent|fragrance/.test(v) ? [] : ['scent']), 'attr', n));
+    // a phrase of their text: 2+ of them; a heading, an opening or an attribute of one of them: a point too (listed last — "1 of 3")
+    const need = comps.length > 1 ? 2 : 1;
+    const all = [...cand.values()].map(e => Object.assign(e, { n: Math.max(nOf(e.k), e.attr, e.head || e.lead || e.attr ? 1 : 0) })).filter(e => e.n >= need || e.head || e.lead || e.attr);
+    const toks = e => e.k.split(' '), within = (a, b) => toks(a).every(w => toks(b).includes(w));
+    all.sort((a, b) => (b.head - a.head) || b.n - a.n || b.words - a.words || a.k.localeCompare(b.k));
+    const out = [];
+    for (const e of all) { if (out.some(x => within(e, x) || within(x, e))) continue; out.push(e); if (out.length >= CN_TRUTH_MAX) break; }
+    return out.sort((a, b) => b.n - a.n || (b.head - a.head) || b.words - a.words || a.k.localeCompare(b.k)).map(e => ({ k: e.k, p: e.p, n: Math.min(e.n, comps.length), of: comps.length, head: e.head }));
+  });
+}
+/** What is true of ours: { yes: [points ticked + ours added], no: [points offered, not ticked — never claimed], set (anything ticked),
+ *  offer }. A point whose words are all ticked, typed or a part's own name ("mesh upper" with Mesh typed) is no claim. */
+function cnTruth() {
+  const s = cnS(), t = s.truth || (s.truth = { on: {}, own: [] });
+  if (!t.on) t.on = {};
+  const offer = cnTruthOffer();
+  const own = (t.own || []).filter(x => x && x.on !== false && cnLine(x.p)).map(x => cnLine(x.p));
+  const yes = offer.filter(x => t.on[x.k]).map(x => x.p).concat(own);
+  if (!yes.length) return { yes: [], no: [], set: false, offer, noWords: new Set() };
+  const wb = cnWiz() ? cwWb() : {}, b = s.basics;
+  const free = new Set(cnTrKey([yes.join(' '), b.product, b.material, b.colour, b.design, b.size, wb.product, wb.material, cnProductOf(b.pt || CL.pt), CN_TRUTH_PART.join(' ')].join(' ')).split(' '));
+  const notOurs = offer.filter(x => !t.on[x.k] && x.k.split(' ').some(w => !free.has(w)));
+  // noWords: the words of those points no ticked or typed fact has ("rubber", "lace", "cool") — never added to our text from theirs
+  return { yes, no: notOurs.map(x => x.p), set: true, offer, noWords: new Set(notOurs.flatMap(x => x.k.split(' ')).filter(w => !free.has(w))) };
+}
+/** The truth for the rules everywhere (listing-copy.js, create-quality.js): only on New listing with competitors read. */
+const cnTruthNow = () => (typeof CL !== 'undefined' && CL && CL.mode === 'new' && CL.cn && CL.cn.comps && CL.cn.comps.length ? cnTruth() : { yes: [], no: [], set: false, offer: [], noWords: new Set() });
+/** "Add our own": one or more points (comma / line apart); one they also make is ticked instead. → how many were added or ticked. */
+function cnTruthAdd(text) {
+  const s = cnS(), t = s.truth || (s.truth = { on: {}, own: [] });
+  if (!t.on) t.on = {};
+  if (!Array.isArray(t.own)) t.own = [];
+  const offer = cnTruthOffer();
+  let n = 0;
+  String(text || '').split(/[,;\n]+/).map(x => cnLine(x).slice(0, 60)).filter(x => x.length > 1).forEach(p => {
+    const k = cnTrKey(p), hit = offer.find(x => x.k === k);
+    if (!k) return;
+    if (hit) { if (!t.on[hit.k]) { t.on[hit.k] = true; n++; } return; }
+    const was = t.own.find(x => cnTrKey(x.p) === k);
+    if (was) { if (was.on === false) { was.on = true; n++; } return; }
+    t.own.push({ p, on: true }); n++;
+  });
+  return n;
+}
+function cnTruthHtml() {
+  const s = cnS();
+  if (!s.comps.length) return '';
+  const T = cnTruth(), t = s.truth;
+  const box = x => `<label class="cn-tp${t.on[x.k] ? ' is-on' : ''}"><input type="checkbox" data-cn-tp="${cnEsc(x.k)}"${t.on[x.k] ? ' checked' : ''}> ${cnEsc(x.p)} <small class="muted">${x.n} of ${x.of}</small></label>`;
+  const own = (t.own || []).map((x, i) => `<label class="cn-tp is-own${x.on !== false ? ' is-on' : ''}"><input type="checkbox" data-cn-tpo="${i}"${x.on !== false ? ' checked' : ''}> ${cnEsc(x.p)} <small class="muted">ours</small><button type="button" class="cn-tp-x" data-cn="tdel" data-cn-i="${i}" aria-label="Remove ${cnEsc(x.p)}">✕</button></label>`).join('');
+  const say = T.set ? `${T.yes.length} ticked — our facts: the writing may say them${T.no.length ? `; never what is not ticked (${cnEsc(T.no.slice(0, 4).join(', '))}${T.no.length > 4 ? ' …' : ''})` : ''}.${s.gen ? ' Mix again to use a change.' : ''}`
+    : 'Nothing ticked yet — only the facts you typed count, so the text stays short. Tick what ours really has.';
+  return `<div class="cn-truth" data-cn-truth><div class="cn-truth-h"><b>What's true for OUR product?</b> <span class="muted">${T.offer.length ? 'the points they make, the most shared first — tick each one ours really has' : 'no point most of them share — add ours below'}</span></div>`
+    + `<div class="cn-truth-l">${T.offer.map(box).join('')}${own}</div>`
+    + `<div class="cn-row"><input data-cn-tadd placeholder="Add our own: e.g. memory foam insole" aria-label="Add a point of ours" style="width:260px"> <button type="button" class="ghost im-b" data-cn="tadd">Add</button></div>`
+    + `<div class="cn-truth-say${T.set ? ' muted' : ' cw-fill'}" data-cn-truth-say>${say}</div></div>`;
+}
+/** The title made up to 60–75 (a type without our writer, or points ticked): after the product word, the ticked points the most of their
+ *  titles say first, then the other ticked points, then the words most of their titles share — never a brand, colour, audience, number,
+ *  a point not ticked or a feature not ours. */
+function cnTitleFill(t, f, lim) {
+  const s = cnS(), min = (lim && lim.min) || 60, max = (lim && lim.max) || 75;
+  let title = cnLine(t);
+  if (title.length >= min || !s.comps.length) return title;
+  const T = cnTruthNow(), F = typeof cpyFeatFacts === 'function' ? cpyFeatFacts(f) : null;
+  const brand = new Set(cnBrandList().flatMap(b => b.k.split(' ')));
+  const colours = new Set(cnToks(s.comps.map(c => (c.all && (c.all.color || c.all.colour)) || '').concat([s.basics.colour]).join(' ')));
+  const per = new Map();
+  s.comps.forEach(c => new Set(cnTrShow(cnToks(c.title).join(' ')).split(' ')).forEach(w => { if (w.length < 3 || CN_STOP.has(w) || brand.has(w) || colours.has(w) || /\d/.test(w) || CN_TRUTH_AUD.test(w) || /^(?:non|anti)$/.test(w)) return; per.set(w, (per.get(w) || 0) + 1); }));
+  const need = Math.max(2, Math.ceil(s.comps.length / 2));
+  const shared = [...per.entries()].filter(([, n]) => n >= need).sort((a, b) => b[1] - a[1]).map(([w]) => w);
+  const sharedK = new Set(shared.map(cnTrKey));
+  const yes = T.yes.slice().sort((a, b) => cnTrKey(b).split(' ').filter(w => sharedK.has(w)).length - cnTrKey(a).split(' ').filter(w => sharedK.has(w)).length);
+  const ok = c => !(F && typeof cpyFeatClaims === 'function' && cpyFeatClaims(c, F).length) && !(typeof cpyNotTicked === 'function' && f && cpyNotTicked(c, f).length) && !cnTrKey(c).split(' ').some(w => T.noWords.has(w));
+  const prodRe = f && f.prod ? new RegExp(`\\b${cnRx(f.prod)}(?:e?s)?\\b`, 'i') : null;
+  for (const c of yes.concat(shared)) {
+    if (title.length >= min) break;
+    if (!ok(c)) continue;
+    const have = new Set(cnToks(title).map(cnTrKey));
+    const ws = cnTrShow(cnToks(c).join(' ')).split(' ').filter(w => !cnToks(w).every(x => have.has(cnTrKey(x))));
+    if (!ws.length) continue;
+    const add = ws.map(w => w.split('-').map(x => x.charAt(0).toUpperCase() + x.slice(1)).join('-')).join(' ');
+    const m = prodRe ? title.match(prodRe) : null;
+    const next = m ? `${title.slice(0, m.index + m[0].length)} ${add}${title.slice(m.index + m[0].length)}` : `${title} ${add}`;
+    if (cnLine(next).length <= max) title = cnLine(next);
+  }
+  return title;
+}
+/** Item Highlights made 100–125 characters without a word of the title picked (picking another title makes them again): the parts that
+ *  pass kept (title words out), then the ticked points, then the words most of them use that the title does not have. → true when changed. */
+function cnHlFix(g, fx) {
+  const s = cnS();
+  if (!g || !g.hl || !s.comps.length || typeof cpyCheck !== 'function') return false;
+  let cx;
+  try { cx = cpyCtxNew(fx); } catch (e) { return false; }
+  const T = ((g.titles || [])[g.pick] || (g.titles || [])[0] || { text: '' }).text, TR = cnTruthNow();
+  cx.hlTitle = T;
+  const was = cnLine(g.hl.text);
+  const hard = t => cpyCheck('hl', t, cx).filter(r => !/characters, over|^empty$/.test(r));
+  if (was.length >= 100 && was.length <= CN_HL_MAX && !hard(was).length) return false;
+  const F = cpyFeatFacts(cx.f);
+  const small = /^(?:for|and|with|the|of|in|on|to|a|an|or)$/i;
+  const tidy = p => { const ws = cnLine(cpyHlStrip(p, T)).split(' ').filter(Boolean); while (ws.length && small.test(ws[0])) ws.shift(); while (ws.length && small.test(ws[ws.length - 1])) ws.pop(); return ws.join(' '); };
+  const okPart = p => !!p && !hard(p).length && !cpyFeatClaims(p, F).length;
+  const parts = was.split(/\s*,\s*/).map(tidy).filter(okPart);
+  // (9 Dec 2026, 2nd) their describing words after the parts; where it is used last, as one phrase ("For Closets, Basements and RVs")
+  const tail = [], where = [];
+  const whereText = () => (where.length ? 'For ' + (where.length > 1 ? `${where.slice(0, -1).join(', ')} and ${where[where.length - 1]}` : where[0]) : '');
+  const text = () => parts.concat(tail.length ? [tail.join(' ')] : [], where.length ? [whereText()] : []).join(', ');
+  const toWhere = q => { where.push(q); if (text().length > CN_HL_MAX) where.pop(); };
+  const have = () => new Set(cnToks(text()).map(cnTrKey));
+  const isIn = w => cnToks(w).every(x => have().has(cnTrKey(x)));
+  const caps = p => p.split(' ').map(w => (/^rvs?$/i.test(w) ? w.toUpperCase().replace(/S$/, 's') : w.split('-').map(x => x.charAt(0).toUpperCase() + x.slice(1)).join('-'))).join(' ');
+  TR.yes.forEach(p => {
+    if (text().length >= 100) return;
+    const q = tidy(caps(p));
+    if (!okPart(q) || isIn(q)) return;
+    // a part the point says more fully goes ("No Electricity" → "No Electricity Needed")
+    const qk = new Set(cnToks(q).map(cnTrKey)), sub = parts.findIndex(x => cnToks(x).every(w => qk.has(cnTrKey(w))));
+    if (sub >= 0) { parts[sub] = q; return; }
+    if ((text() + ', ' + q).length <= CN_HL_MAX) parts.push(q);
+  });
+  // their words: only ones most of them share (2+ of them), never one of a point not ticked
+  const brand = new Set(cnBrandList().flatMap(b => b.k.split(' '))), need = Math.min(2, s.comps.length);
+  // our own search words first (already through our word rules), then theirs — never a part's own name ("upper")
+  const partK = new Set(CN_TRUTH_PART.map(cnTrKey));
+  cnLine(g.kw && g.kw.text).toLowerCase().split(' ').filter(Boolean).map(w => ({ w, n: 9 })).concat(cnKwComp()).forEach(x => {
+    if (text().length >= 100 || x.n < need || CN_TRUTH_GEN.has(x.w) || CN_TRUTH_AUD.test(x.w) || brand.has(x.w) || partK.has(cnTrKey(x.w)) || isIn(x.w) || cnTrKey(x.w).split(' ').some(w => TR.noWords.has(w))) return;
+    // never what it does ("pull", "traps", "sealed") — a word, not a sentence
+    if (CN_TRUTH_VERB.test(x.w) || /^(?:\S+ed|traps?|pulls?|water)$/.test(x.w)) return;
+    const q = caps(x.w);
+    if (!okPart(q) || tidy(q) !== q) return;
+    if (CN_TRUTH_PLACE.test(x.w)) { toWhere(q); return; }
+    tail.push(q);
+    if (text().length > CN_HL_MAX) tail.pop();
+  });
+  // last: what they say it is for ("for running, walking and travel" → Travel) — a use, never a claim
+  if (text().length < 100 && typeof cpyUsesOf === 'function') cpyUsesOf(s.comps.map(c => [c.title, c.hl].concat(c.bullets || [], [c.desc]).join('. ')).join('. ')).forEach(u => {
+    const q = caps(u);
+    if (text().length >= 100 || q.split(' ').length > 2 || isIn(q) || cnToks(q).some(w => CN_TRUTH_GEN.has(w) || CN_TRUTH_AUD.test(w) || brand.has(w) || partK.has(cnTrKey(w)) || TR.noWords.has(cnTrKey(w))) || !okPart(q)) return;
+    toWhere(q);
+  });
+  const now = text();
+  if (!now || now === was) return false;
+  g.hl = Object.assign({}, g.hl, { text: now, fixed: [...new Set((g.hl.fixed || []).concat([`made ${now.length} characters from the points you ticked and their words — no word of a title`]))] });
+  return true;
+}
+
+/* ----- (9 Dec 2026, 2nd) FACTS ONLY, before the AI's options are judged: a sentence that names a feature not ticked / typed, or a point
+ * NOT ticked, is rewritten by the AI (mix_rewrite, the claims to drop given) — else taken out; a bullet with nothing left is a bare
+ * heading (it fails cpyCheck → our rules' bullet of the ticked points). Item Highlights lose the part; the search terms lose repeats and
+ * the title's words. Every change goes in the trace ("Why it changed"). ----- */
+async function cnTrueOnly(raw, fx, tr, o) {
+  o = o || {};
+  const s = cnS();
+  let cx;
+  try { cx = cpyCtxNew(fx); } catch (e) { return { n: 0, cost: 0 }; }
+  const f = cx.f, F = cpyFeatFacts(f);
+  // (+ a claim we never make: "kills mould" is a pesticide claim on Amazon, "#1", "eco-friendly" …)
+  const banned = x => { const m = typeof cpyBannedIn === 'function' ? cpyBannedIn(x) : ''; return m ? [`says "${m}" — a claim we never make`] : []; };
+  const whyOf = t => cpyUntrue(t, f).concat(cpyFeatClaims(t, F).map(c => `names "${c}" — not ticked or typed for our product`), banned(t));
+  const claimsOf = t => cpyNotTicked(t, f).concat(cpyFeatClaims(t, F));
+  const sentsOf = t => (typeof fySentences === 'function' ? fySentences(t) : [t]).map(x => x.trim()).filter(Boolean);
+  const found = [];
+  const scan = (arr, j, field, where, head) => sentsOf(head ? (fyHead(arr[j]) || { body: arr[j] }).body : arr[j]).forEach(sn => {
+    const w = whyOf(sn);
+    if (w.length) found.push({ arr, j, field, where, s: sn, why: w[0], drop: claimsOf(sn) });
+  });
+  raw.bullets = (raw.bullets || []).map(x => (Array.isArray(x) ? x.slice() : [x]));
+  raw.bullets.forEach((opts, i) => opts.forEach((b, j) => scan(opts, j, 'bullet', `bullet ${i + 1}${opts.length > 1 ? ` (option ${j + 1})` : ''}`, true)));
+  raw.desc = (Array.isArray(raw.desc) ? raw.desc : [raw.desc]).map(x => String(x || ''));
+  raw.desc.forEach((d, j) => scan(raw.desc, j, 'desc', `description${raw.desc.length > 1 ? ` (option ${j + 1})` : ''}`, false));
+  let cost = 0;
+  if (found.length && o.ai && typeof aiAsk === 'function' && typeof aiHas === 'function' && aiHas('mix_rewrite')) {
+    const b = s.basics, F2 = fx.F || {}, T = cnTruthNow();
+    const items = found.slice(0, 12).map((x, k) => ({ id: String(k), text: x.s.slice(0, 400), theirs: '', field: x.field, drop: x.drop.slice(0, 6) }));
+    const d = { items, ours: { product: F2.product || cnLine(b.product), colour: cnCaps(b.colour), size: cnLine(b.size), material: cnLine(b.material), brand: F2.brand || '', features: T.yes.slice(0, 20) },
+      avoid: T.no.concat(cnBrandList().map(x => x.name)).slice(0, 30) };
+    let r = null;
+    try { r = await aiAsk('mix_rewrite', CL.brand, '', { d }); } catch (e) { r = null; }
+    if (r && r.costUsd) cost += Number(r.costUsd) || 0;
+    const used = new Set();
+    if (r && r.ok && r.result && Array.isArray(r.result.items)) r.result.items.forEach(it => {
+      const x = found[Number(it && it.id)], nt = cnLine(it && it.text);
+      // still untrue, close to theirs, a brand, or the same sentence twice (it would repeat across bullets): not used
+      if (!x || !nt || used.has(nt.toLowerCase()) || whyOf(nt).length || cnClose(nt, s.comps).length || cnScrub(nt).removed.length) return;
+      used.add(nt.toLowerCase());
+      x.now = /[.!?]$/.test(nt) ? nt : nt + '.';
+    });
+  }
+  found.forEach(x => {
+    x.arr[x.j] = cnSwapSent(x.arr[x.j], x.s, x.now || '');
+    tr.cuts.push({ stage: 'facts only', where: x.where, said: x.s, why: x.why, did: x.now ? `rewritten by the AI: “${x.now}”` : 'taken out' });
+  });
+  // Item Highlights: a part (between commas) that is not true goes
+  raw.hl = (Array.isArray(raw.hl) ? raw.hl : [raw.hl]).map(h => String(h || '').split(/\s*,\s*/).filter(p => {
+    const w = p ? whyOf(p) : [];
+    if (w.length) tr.cuts.push({ stage: 'facts only', where: 'Item Highlights', said: p, why: w[0], did: 'taken out' });
+    return p && !w.length;
+  }).join(', '));
+  // the search terms: each word once, none of the title's, no point not ticked (our word rules — they were the AI's whole answer thrown away)
+  if (raw.kw) {
+    const ws = cnLine(raw.kw).split(' '), inTitle = new Set(cpyToks(cx.title).map(cpyKey)), seen = new Set(), keep = [];
+    const noK = new Set(f.notTrue.flatMap(p => cpyToks(p).map(cpyKey)));
+    ws.forEach(w => { const k = cpyKey(w); if (!k || seen.has(k) || inTitle.has(k) || noK.has(k)) return; seen.add(k); keep.push(w); });
+    if (keep.length !== ws.length) { tr.cuts.push({ stage: 'word rules', where: 'search terms', said: ws.filter(w => !keep.includes(w)).join(' '), why: 'said twice, already in the title or not ticked', did: 'those words taken out' }); raw.kw = keep.join(' '); }
+  }
+  return { n: found.length, cost };
+}
+/* ----- (9 Dec 2026, 2nd) WHY IT CHANGED: the AI's answer against what each check left — the lengths after each stage and every cut with
+ * its reason, by kind (facts only · words of the type · closeness · season · title words · brand names · format). In the page ("Why it
+ * changed") and in the console: cnWhyReport(). ----- */
+function cnSnap(tr, stage, x) {
+  if (!tr || !x) return;
+  const txt = v => (v == null ? '' : typeof v === 'string' ? v : Array.isArray(v) ? txt(v[0]) : typeof v === 'object' ? String(v.text || '') : String(v));
+  const bl = (x.bullets || []).map(txt);
+  tr.snaps.push({ stage, titles: (x.titles || []).map(t => txt(t).length), bullets: bl.map((b, i) => `${b.length}${x.on && !x.on[i] ? '×' : ''}`), hl: txt(x.hl).length, desc: txt(x.desc).length, kw: txt(x.kw).length });
+}
+const cnWhyKind = w => (/not ticked|not a fact|— not ticked or typed|says (?:cotton|linen|polyester|silk|wool|jute|velvet|satin|vinyl)\b|machine wash|hand block|seats/i.test(w) ? 'facts only'
+  : /another product type|'s word|a shape word/i.test(w) ? 'words of the type' : /close to|copies \d+ words/i.test(w) ? 'closeness' : /season|out of season/i.test(w) ? 'season'
+    : /title word|repeats the title/i.test(w) ? 'title words' : /brand|trademark|names “/i.test(w) ? 'brand names' : 'format');
+function cnWhyLines(g) {
+  const tr = g && g.trace;
+  if (!tr) return [];
+  const pad = (t, n) => String(t).padEnd(n);
+  const out = [`${pad('stage', 34)}${pad('titles', 14)}${pad('bullets (× = not ticked)', 32)}${pad('HL', 6)}${pad('desc', 7)}kw`];
+  tr.snaps.forEach(x => out.push(`${pad(x.stage, 34)}${pad(x.titles.join(', '), 14)}${pad(x.bullets.join(', '), 32)}${pad(x.hl, 6)}${pad(x.desc, 7)}${x.kw}`));
+  const by = new Map();
+  tr.cuts.forEach(c => { const k = cnWhyKind(c.why); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
+  if (by.size) out.push('', 'What each check changed:');
+  by.forEach((l, k) => { out.push(`  ${k} (${l.length})`); l.forEach(c => out.push(`    · ${c.where}: ${c.said ? `“${c.said.length > 70 ? c.said.slice(0, 67) + '…' : c.said}” — ` : ''}${c.why}${c.did ? ` → ${c.did}` : ''}`)); });
+  return out;
+}
+/** Console: the last New listing's trace (raw AI answer vs what each check left). */
+function cnWhyReport() {
+  const lines = cnWhyLines(cnS().gen);
+  const t = lines.length ? lines.join('\n') : 'Nothing written yet — Mix or Prepare first.';
+  if (typeof console !== 'undefined') console.log(t);
+  return t;
+}
+
 /* ----- THE KEYWORDS: their words, after ours ----- */
 /** Every word of their titles, Item Highlights, bullets and descriptions: [{ w, n (how many of them use it), f (times) }] — no brand
  *  names, small words, numbers, care or filler words — the most shared first. */
@@ -870,7 +1212,9 @@ function cnKwComp() {
 function cnKwTop(o, fx, titleText) {
   if (!o || !cnS().comps.length) return 0;
   const have = new Set(cnToks(String(o.text || '') + ' ' + String(titleText || '')));
-  const add = cnKwComp().filter(x => !have.has(x.w) && !CN_KW_ALONE.test(x.w)).map(x => x.w);
+  // (9 Dec 2026, 2nd) points ticked: only the words 2+ of them share, never a filler word or a word of a point not ticked
+  const T = cnTruthNow(), need = T.set ? Math.min(2, cnS().comps.length) : 1;
+  const add = cnKwComp().filter(x => !have.has(x.w) && !CN_KW_ALONE.test(x.w) && x.n >= need && !(T.set && (CN_TRUTH_GEN.has(x.w) || CN_TRUTH_VERB.test(x.w) || /^(?:traps?|pulls?|sealed)$/.test(x.w) || cnTrKey(x.w).split(' ').some(w => T.noWords.has(w))))).map(x => x.w);
   if (!add.length) return 0;
   const k = cnFix('kw', cnLine(String(o.text || '') + ' ' + add.join(' ')), fx);
   const now = new Set(cnToks(k.text)), n = add.filter(w => now.has(w)).length;
@@ -954,8 +1298,12 @@ function cnAiFacts(fx) {
   if (s.comps.length) {
     const list = cnBrandList();
     const clean = t => cnScrub(t, list).text;
-    d.mix = { of: s.comps.length, points: cnPoints().map(p => ({ p: p.p, n: p.n })), never: list.map(x => x.name).slice(0, 20) };
+    // (9 Dec 2026, 2nd) points ticked under "What's true for OUR product?": the points are those (our facts — ours.features), the ones not
+    // ticked are not ours (mix.notOurs) and go first in avoid (the backend keeps its first 30)
+    const T = cnTruth();
+    d.mix = { of: s.comps.length, points: T.set ? T.yes.map(p => { const x = T.offer.find(y => y.p === p); return { p, n: x ? x.n : 0 }; }) : cnPoints().map(p => ({ p: p.p, n: p.n })), never: list.map(x => x.name).slice(0, 20) };
     d.avoid = d.avoid.concat(d.mix.never.filter(w => !d.avoid.includes(w))).slice(0, 70);
+    if (T.set) { d.ours.features = T.yes.slice(0, 20); d.mix.notOurs = T.no.slice(0, 20); d.avoid = T.no.concat(d.avoid.filter(w => !T.no.includes(w))).slice(0, 80); }
     for (const c of s.comps) {
       d.competitors.push({ t: clean(c.title).slice(0, 160), h: clean(c.hl || '').slice(0, 150), b: (c.bullets || []).slice(0, 5).map(x => clean(x).slice(0, 170)), d: clean(c.desc || '').slice(0, 300), a: attrsOf(c).slice(0, 240) });
       if (JSON.stringify(d).length > 7600) {
@@ -1023,6 +1371,17 @@ function cnRulesOther(fx) {
   const desc = [`${F.brand ? F.brand + ' ' : ''}${prod}${design ? ` in the ${design} design` : ''}.`, size && `Size ${size}${pack ? ', ' + pack.toLowerCase() : ''}.`, mat && `Made of ${mat.toLowerCase()}.`, colour && `Colour: ${colour}.`, cnCareOf() && `Care: ${cnCareOf().replace(/\.$/, '')}.`].filter(Boolean).join(' ');
   const kw = cnRulesKw(fx, prod, [mat, colour], titles[0]);
   const hl = [mat, prod, size, pack].filter(Boolean).join(', ');
+  // (9 Dec 2026, 2nd) the points ticked under "What's true for OUR product?": a bullet each (then the typed facts), a description from them;
+  // Item Highlights are made after the titles are known (cnHlFix: the points and their words, no title word)
+  if (cnTruthNow().set && typeof cpyTruthBullets === 'function') {
+    let f = null;
+    try { f = cpyCtxNew(fx).f; } catch (e) { f = null; }
+    if (f && f.truth.length) {
+      const max = cnS().bcount || cnS().bmax || CN_BMAX_DEF, tb = cpyTruthBullets(f, max);
+      const det = [size && `This one is size ${size}${pack ? `, ${pack.toLowerCase()}` : ''}.`, mat && `It is made with ${mat.toLowerCase()}.`, colour && `The colour is ${colour}.`, 'Check the size before you order, so you get the one you need.'].filter(Boolean).join(' ');
+      return { titles, bullets: tb.length < max ? tb.concat([`SIZE & DETAILS - ${det}`]) : tb, hl: '', desc: cpyTruthDesc(f), kw };
+    }
+  }
   return { titles, bullets, hl, desc, kw };
 }
 /** Our fixes on one option: title (aiTitleAutoFix in OUR order), bullets / description / highlights (aiTextSwap: sizes as typed,
@@ -1075,26 +1434,43 @@ async function cnGenerate(o) {
     else if (r && r.timeout) note = "AI didn't answer";
     else why = (r && r.reason) || 'the AI gave no answer';
   }
+  // (9 Dec 2026, 2nd) WHY IT CHANGED: the AI's answer, then what each check left (g.trace — "Why it changed", cnWhyReport())
+  const trace = { snaps: [], cuts: [] };
+  if (raw) cnSnap(trace, '✨ AI answer', raw);
+  // (9 Dec 2026, 2nd) FACTS ONLY, sentence by sentence, before the options are judged — the points ticked are facts; a sentence that says
+  // something else is rewritten by the AI (mix_rewrite) or taken out, never the whole bullet thrown away
+  // (only for a type without our writer, or with points ticked — a type we write keeps its option-by-option check as before)
+  const truthOn = !!s.comps.length && (cnTruthNow().set || !cnRich(b.pt));
+  if (raw && truthOn) {
+    try { const u = await cnTrueOnly(raw, fx, trace, { ai: by === 'ai' }); cost += u.cost; cnSnap(trace, 'facts only (ticked + typed)', raw); } catch (e) { console.error('Create Listing: the facts check could not run', e); }
+  }
   // (3 Dec 2026) the AI's options judged field by field (listing-copy.js cpyCheck): Item Highlights (3 options), each bullet (2 options),
   // the description (2), the keywords — a field that fails is written by our rules instead, and said so
   const picked = {};
   if (raw && typeof cpyPick === 'function') {
     try {
+      // the season words cpyPick takes out of the AI's text (said in the trace)
+      if (typeof cpySeasonFix === 'function') (raw.bullets || []).forEach((x, i) => cpySeasonFix(Array.isArray(x) ? x[0] : x).removed.forEach(r => trace.cuts.push({ stage: 'season', where: `bullet ${i + 1}`, said: r.word, why: r.why, did: 'taken out' })));
       const rules = cnRulesDraft(fx), ctx = cpyCtxNew(fx);
       ctx.hlTitle = cpyHlTitleOf((raw.titles || []).concat(rules.titles || []), ctx.f, typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {});
       const B = cpyPickBullets(raw.bullets, rules.bullets, ctx);
       const H = cpyPick('hl', raw.hl, rules.hl, ctx), D = cpyPick('desc', raw.desc, rules.desc, Object.assign({}, ctx, { bullets: B.text })), K = cpyPick('kw', raw.kw, rules.kw, ctx);
       raw = { titles: raw.titles, bullets: B.text, hl: H.text, desc: D.text, kw: K.text };
       Object.assign(picked, { bullets: B.ai === B.n ? 'ai' : B.ai ? 'mixed' : 'rules', hl: H.by, desc: D.by, kw: K.by });
+      (B.whys || []).forEach(w => trace.cuts.push({ stage: 'our checks', where: w.split(':')[0], said: '', why: w.replace(/^bullet \d+: /, '').replace(/ — our rules' bullet used$/, ''), did: "our rules' bullet used" }));
+      [['Item Highlights', H], ['description', D], ['search terms', K]].forEach(([where, x]) => { if (x.by === 'rules' && x.why) trace.cuts.push({ stage: 'our checks', where, said: '', why: (x.why.match(/\((.*)\) — written by our rules$/) || [0, x.why])[1], did: "our rules' text used" }); });
+      cnSnap(trace, 'our checks (each option judged)', raw);
     } catch (e) { /* the answer as it is; every option is still checked below */ }
   } else if (raw) raw = Object.assign({}, raw, { hl: Array.isArray(raw.hl) ? raw.hl[0] || '' : raw.hl, desc: Array.isArray(raw.desc) ? raw.desc[0] || '' : raw.desc, bullets: (raw.bullets || []).map(x => (Array.isArray(x) ? x[0] : x)) });
-  if (!raw) raw = cnRulesDraft(fx);
+  if (!raw) { raw = cnRulesDraft(fx); cnSnap(trace, 'our rules (no AI)', raw); }
   const lim = typeof ttLimits === 'function' ? ttLimits(fx.c.cfg) || {} : {}, tMin = lim.min || 60, tMax = lim.max || 75;
   let tctx = null;
   try { tctx = typeof cpyCtxNew === 'function' ? cpyCtxNew(fx) : null; } catch (e) { tctx = null; }
+  // (9 Dec 2026, 2nd) a type without our writer, or points ticked (truthOn above): the title filled from the ticked points and the words most of their titles share
   const longer = o => {
     if (o.text.length >= tMin || !tctx || typeof cpyTitleLong !== 'function') return o;
-    const t2 = cpyTitleLong(o.text, tctx.f, { min: tMin, max: tMax });
+    let t2 = cpyTitleLong(o.text, tctx.f, { min: tMin, max: tMax });
+    if (t2.length < tMin && truthOn) t2 = cnTitleFill(t2, tctx.f, { min: tMin, max: tMax });
     if (t2 === o.text) return o;
     const o2 = cnFix('title', t2, fx);
     return Object.assign(o2, { was: o.was, fixed: [...new Set((o.fixed || []).concat(o2.fixed || [], [`made longer: ${o.text.length} → ${o2.text.length} characters (${tMin}–${tMax})`]))] });
@@ -1108,17 +1484,28 @@ async function cnGenerate(o) {
   let pick = 0;
   try { const ok = titles.map((o, i) => [i, cnJudge('title', o.text).pass, o.text.length]); const best = ok.filter(x => x[1]).sort((a, z) => z[2] - a[2])[0] || ok.sort((a, z) => z[2] - a[2])[0]; pick = best ? best[0] : 0; } catch (e) { pick = 0; }
   const g = s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' || picked.bullets ? bcount : Math.min(bcount, CN_BMAX_DEF))),
-    hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
+    hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked, trace };
+  cnSnap(trace, 'our fixes (sizes, order, words)', g);
   // (9 Dec 2026) THE MIX'S POLISH: their brand names out, their words after ours in the search terms, no sentence close to theirs
   let mix = null;
   if (s.comps.length) {
     mix = { of: s.comps.length, brands: cnScrubGen(g), kw: cnKwTop(g.kw, fx, (titles[pick] || titles[0] || {}).text || ''), close: 0 };
     try { const u = await cnUnclose(g, fx, { ai: by === 'ai' }); mix.close = u.n; cost += u.cost; } catch (e) { console.error('Create Listing: the close-sentence check could not run', e); }
+    cnSnap(trace, 'their brands out, closeness', g);
   }
+  // (9 Dec 2026, 2nd) Item Highlights 100–125 from the ticked points and their words, no word of a title
+  if (truthOn) { try { if (cnHlFix(g, fx)) trace.cuts.push({ stage: 'fill', where: 'Item Highlights', said: '', why: 'under 100 characters, or a title word / a claim in it', did: 'made from the points you ticked and their words' }); } catch (e) { /* as it is */ } }
   // (5 Dec 2026) THE QUALITY GATE (create-quality.js): what falls short made up from the next source, then "Quality 100/100" or what is missing
   try { if (typeof cqGate === 'function') cqGate(g, { f: tctx && tctx.f, ctx: tctx && Object.assign(tctx, { add: true }), count: bcount, heads: !!(tctx && tctx.heads && tctx.heads.length) }); } catch (e) { /* shown as written */ }
+  (g.selfFix || []).forEach(l => { const m = String(l).match(/^([^:]+):\s*(?:"([^"]*?)…?"\s*—\s*)?(.*)$/); if (m) trace.cuts.push({ stage: 'quality gate', where: m[1], said: m[2] || '', why: m[3], did: /left unticked/.test(l) ? 'bullet left unticked' : m[2] ? 'taken out — made up from true sentences' : '' }); });
+  cnSnap(trace, 'quality gate (true sentences)', g);
   // …and once more after the gate (what it added came from our sources — still checked): our rules only, no second question
   if (mix) { try { const u2 = await cnUnclose(g, fx, { ai: false }); mix.close += u2.n; mix.brands += cnScrubGen(g); } catch (e) { /* the first pass stands */ } }
+  // the closeness and brand-name changes, from each field's notes
+  [['title', g.titles[g.pick]], ['Item Highlights', g.hl], ['description', g.desc]].concat(g.bullets.map((x, i) => [`bullet ${i + 1}`, x])).forEach(([where, x]) => ((x && x.fixed) || []).forEach(l => {
+    if (/close to|brand name|their brand|“[^”]+” out|trademark/i.test(l)) trace.cuts.push({ stage: 'competitors', where, said: '', why: l, did: '' });
+  }));
+  cnSnap(trace, 'final', g);
   g.mix = mix; g.cost = cost;
   if (by === 'ai' && mix && cost > 0) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(CN_MIX_KEY, String(cost)); } catch (e) { /* not kept */ } }
   s.bmax = bmax;
@@ -1255,7 +1642,7 @@ function cnFetchListHtml() {
     + (failed.length ? `<button type="button" class="ghost im-b" data-cn="retry"${CL.busy === 'cnfetch' ? ' disabled' : ''}>Retry ${failed.length === 1 ? failed[0] : failed.length + ' ASINs'}</button> ` : '')
     + (s.comps.length && s.comps.length < p.asins.length ? `<span class="muted" style="font-size:12px">Going on with the ${s.comps.length} read.</span>` : '');
 }
-const CN_OPEN = { side: false, votes: null };       // the folded parts the person opened (kept across redraws)
+const CN_OPEN = { side: false, votes: null, why: false };       // the folded parts the person opened (kept across redraws)
 /** Compare side by side (folded): one column per competitor — title, Item Highlights, bullets, description, pictures, price, rank, product
  *  type, every attribute — with the points they make and which of them makes each. */
 function cnSideHtml() {
@@ -1351,7 +1738,9 @@ function cnGenHtml() {
   const kwNote = s.comps.length ? `<div class="muted cn-kwnote" data-cn-kwnote>Ours first, then the words of all ${s.comps.length} competitors' titles, bullets and descriptions (the ones most of them use first${g.kw.fromComp ? `; ${g.kw.fromComp} of theirs added` : '; ours already fill the byte limit, so none of theirs were added'}) — through our word rules and Amazon's byte limit. Amazon never shows a competitor's own search terms.</div>` : '';
   const kwBytes = typeof lrKwBytes === 'function' ? lrKwBytes(g.kw.text || '') : (g.kw.text || '').length;
   const kwMax = typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249;
-  return `<div class="cn-gen" id="cnGen">${typeof cqQualityHtml === 'function' ? cqQualityHtml(g.quality) : ''}<div class="cn-sec"><b>Title</b> <span class="muted">pick one</span>${titles || '<div class="muted">No title written.</div>'}</div>`
+  // (9 Dec 2026, 2nd) the AI's answer against what each check left, and every change with its reason
+  const why = g.trace && g.trace.snaps.length ? `<details class="cn-why" data-cn-why${CN_OPEN.why ? ' open' : ''}><summary>Why it changed — ${g.by === 'ai' ? "the AI's answer" : "our rules' text"} and what each check left (${g.trace.cuts.length} change${g.trace.cuts.length === 1 ? '' : 's'})</summary><pre class="cn-why-t">${cnEsc(cnWhyLines(g).join('\n'))}</pre></details>` : '';
+  return `<div class="cn-gen" id="cnGen">${typeof cqQualityHtml === 'function' ? cqQualityHtml(g.quality) : ''}${why}<div class="cn-sec"><b>Title</b> <span class="muted">pick one</span>${titles || '<div class="muted">No title written.</div>'}</div>`
     + `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${score('bullets', cnPicked(g))}${fell('bullets')}${bullets}</div>`
     + one('Item Highlights', 'hl', g.hl, `<span class="muted">${(g.hl.text || '').length} of ${CN_HL_MAX} characters</span>`)
     + one('Description', 'desc', g.desc, `<span class="muted">${(g.desc.text || '').length} characters</span>`)
@@ -1374,7 +1763,7 @@ function cnHtml() {
   const step2 = s.comps.length ? `<div class="cn-step"><div class="cn-sh">What competitors say</div>${cnHelp(`Read ${new Date(s.fetchedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${s.via === 'cat' ? ' — sales rank, price and product type need the backend update' : ''}. Their A+ and Amazon's "Top highlights" are not readable — we write our own.`)}`
     + `<div class="cn-comps">${s.comps.map(cnCompHtml).join('')}</div>`
     + `<div class="cn-common"><b>Common words</b> <span class="muted">${common.length ? 'used by most of them (no brand names)' : s.comps.length < 2 ? 'need 2 or more competitors' : 'none shared by most of them'}</span><div class="cn-row">${common.map(x => `<span class="cn-chip" title="${x.n} of ${s.comps.length}">${cnEsc(x.w)} <small>${x.n}</small></span>`).join('')}</div></div>`
-    + cnSideHtml() + cnVotesHtml() + '</div>' : '';
+    + cnTruthHtml() + cnSideHtml() + cnVotesHtml() + '</div>' : '';
   const pts = cnOurPts();
   const inp = (k, ph, w, list) => `<input data-cn-in="${k}" value="${cnEsc(b[k])}" placeholder="${cnEsc(ph)}" style="width:${w}px"${list ? ` list="${list}"` : ''}>`;
   const so = '';                                // (2 Dec 2026) no size order suggestion: the size as typed
@@ -1457,6 +1846,9 @@ function cnClick(el) {
   if (act === 'retry') return cnFetch({ only: Object.keys(s.st || {}).filter(a => /busy|error/.test(s.st[a].k)) });
   if (act === 'pick') { cnPick(el.dataset.cnK, el.dataset.cnV || ''); CN_OPEN.votes = true; return clDraw(); }
   if (act === 'sizeuse') { s.basics.size = cnSize(s.basics.size); if (typeof clDraftSoon === 'function') clDraftSoon(); return clDraw(); }
+  // (9 Dec 2026, 2nd) "What's true for OUR product?": add our own point(s), take one of ours away
+  if (act === 'tadd') { const t = typeof document !== 'undefined' && document.querySelector ? document.querySelector('[data-cn-tadd]') : null; if (cnTruthAdd(t ? t.value : el.dataset.cnV || '') && t) t.value = ''; if (typeof clDraftSoon === 'function') clDraftSoon(); return clDraw(); }
+  if (act === 'tdel') { const own = (s.truth && s.truth.own) || []; own.splice(Number(el.dataset.cnI), 1); if (typeof clDraftSoon === 'function') clDraftSoon(); return clDraw(); }
   if (act === 'up' || act === 'down') { const i = Number(el.dataset.cnI); if (cnMove(i, act === 'up' ? i - 1 : i + 1)) { clDraw(); const n = document.querySelector && document.querySelector(`[data-cn="${act}"][data-cn-i="${act === 'up' ? i - 1 : i + 1}"]`); if (n && !n.disabled) n.focus(); } return null; }
   return null;
 }
@@ -1464,12 +1856,23 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', e => { const el = e.target && e.target.closest ? e.target.closest('[data-cn]') : null; if (el && !el.disabled) cnClick(el); });
   document.addEventListener('input', e => { if (e.target && e.target.dataset && e.target.dataset.cnIn !== undefined) cnInput(e.target); else if (e.target && e.target.dataset && e.target.dataset.cnEd !== undefined) cnEdit(e.target); });
   // the folded parts stay as the person left them across redraws (toggle does not bubble: caught on the way down)
-  document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.dataset) return; if (d.dataset.cnSide !== undefined) CN_OPEN.side = d.open; if (d.dataset.cnVotes !== undefined) CN_OPEN.votes = d.open; }, true);
+  document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.dataset) return; if (d.dataset.cnSide !== undefined) CN_OPEN.side = d.open; if (d.dataset.cnVotes !== undefined) CN_OPEN.votes = d.open; if (d.dataset.cnWhy !== undefined) CN_OPEN.why = d.open; }, true);
+  // (9 Dec 2026, 2nd) Enter in "Add our own" adds it
+  document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t && t.dataset && t.dataset.cnTadd !== undefined) { e.preventDefault(); if (cnTruthAdd(t.value)) t.value = ''; if (typeof clDraftSoon === 'function') clDraftSoon(); clDraw(); } });
   document.addEventListener('change', e => {
     const t = e.target;
     if (!t || !t.dataset) return;
-    if (t.dataset.cnPick !== undefined) { const g = cnS().gen; if (g) { g.pick = Number(t.dataset.cnPick) || 0; if (typeof clDraftSoon === 'function') clDraftSoon(); clDraw(); } }
+    // (9 Dec 2026, 2nd) another title picked: Item Highlights made again when they would repeat one of its words (points ticked / a new type)
+    if (t.dataset.cnPick !== undefined) { const g = cnS().gen; if (g) { g.pick = Number(t.dataset.cnPick) || 0; if (cnS().comps.length && (cnTruthNow().set || !cnRich(cnS().basics.pt))) { try { cnHlFix(g, cnFacts()); } catch (x) { /* as it is */ } } if (typeof clDraftSoon === 'function') clDraftSoon(); clDraw(); } }
     if (t.dataset.cnTick !== undefined) { if (!cnTick(Number(t.dataset.cnTick), t.checked)) t.checked = false; clDraw(); }
+    // (9 Dec 2026, 2nd) a point ticked / unticked as true for ours (theirs, or one we added)
+    if (t.dataset.cnTp !== undefined || t.dataset.cnTpo !== undefined) {
+      const s = cnS(), tr = s.truth || (s.truth = { on: {}, own: [] });
+      if (t.dataset.cnTp !== undefined) { if (!tr.on) tr.on = {}; if (t.checked) tr.on[t.dataset.cnTp] = true; else delete tr.on[t.dataset.cnTp]; }
+      else { const x = (tr.own || [])[Number(t.dataset.cnTpo)]; if (x) x.on = !!t.checked; }
+      if (typeof clDraftSoon === 'function') clDraftSoon();
+      clDraw();
+    }
   });
   let dragFrom = -1;
   // (9 Dec 2026) only the grip drags a bullet — selecting or dragging words inside its box is the box's own

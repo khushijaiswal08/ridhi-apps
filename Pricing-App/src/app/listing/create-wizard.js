@@ -258,6 +258,7 @@ function cwCompHtml(o) {
     + (s.comps && s.comps.length ? `<div class="cw-sub">What competitors say</div><div class="cw-cchips">${chips}<button type="button" class="ghost im-b" data-cw="details" aria-expanded="${CW.details}">${CW.details ? 'Hide details' : 'Show details'}</button></div>`
       + (CW.details ? `<div class="cn-comps">${s.comps.map(cnCompHtml).join('')}</div>` : '')
       + (common.length ? `<div class="cw-sub">Words most of them use</div><div class="cn-row">${common.slice(0, 16).map(x => `<span class="cn-chip">${cwEsc(x.w)}</span>`).join('')}</div>` : '')
+      + (typeof cnTruthHtml === 'function' ? cnTruthHtml() : '')                         // (9 Dec 2026, 2nd) What's true for OUR product?
       + (typeof cnSideHtml === 'function' ? cnSideHtml() : '') + (typeof cnVotesHtml === 'function' ? cnVotesHtml() : '')
       + (s.via === 'cat' ? '<div class="cw-help muted">Sales rank, price and the number of pictures come after the backend update.</div>' : '') : '') + '</div>';
 }
