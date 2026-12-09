@@ -383,3 +383,57 @@ when different) change.
   ("Bullet 3 — same sentence in 310 children", show children).
 - Tests: `tests/family-format-test.js` (98); `listing-ai-newlisting-test.js` sets the follow_family blocks aside when it compares
   ListingAI.gs with its baseline.
+
+## Step 3 layout, SKUs that make sense, the competitor mix (9 Dec 2026)
+
+**Step 3 layout** (`flat-file.js`)
+- **Fill for all rows:** a value that must come from Amazon's list is a searchable dropdown (`ffCombo*`) of the template's allowed values.
+  Typing filters the list (starts-with first, then contains; any capitals); ↑ ↓ Enter or a click picks. A typed value that is in the list
+  is saved in the list's spelling. One that is not stays as typed, and the note goes UNDER the box ("“Indiaa” is not in Amazon's list —
+  choose one") with the closest allowed value one click away ("Use “India”"). The note no longer sits in the label line.
+- **Change SKUs (advanced):** every SKU box has its label above it (`.ff-skf`), nothing floats. In the rows table the SKU and its "auto" tag
+  share one cell (`.ff-skuc`), so "auto" never spills into the Colour column.
+
+**SKUs** (`flat-file.js`, `ffSeq*`)
+- **Round sizes** box only when a row has a round size (tablecloth / table cover).
+- **Starting SKU + Apply:** CPC-DH-003 → the child rows, in their order, get 003, 004, 005 … The number keeps its width (099 → 100); the
+  last run of digits counts (CPC043-5R → CPC043-6R). The SKUs go into "Your own SKUs", so every existing check still runs.
+- **After a SKU typed by hand** in a row that ends in a number: "Continue this sequence for the N rows below" (or No thanks).
+- **Clashes before anything changes:** the preview line under Starting SKU and under the offer names each clash — "CPC043-6R is already a
+  listing of ours" (both brands, the listing cache) or "already in the file". Check rows keeps its errors, and the download stays blocked.
+
+**The competitor mix** (`create-new.js` section 3b, `create-wizard.js`, `listing-ai.js`)
+- **Fetch up to 5 ASINs** (amazon.com, our account ATVPDKIKX0DER), read-only: `?lfix=comp`, else `?lfix=cat`. If the batch read fails, each
+  ASIN is read on its own (700 ms apart). Each ASIN shows how it went (read / not found on amazon.com / Amazon busy / error), with Retry for
+  the failed ones; one read competitor is enough to go on. Every attribute is kept, plus the number of pictures.
+- **Product type:** the one most of them use (shown "n of N"); in the wizard it loads that template when none is chosen, else offers "Use X".
+- **Attributes:** where most agree the value is taken (shown "from competitors (n of N)"); where they differ, the person picks or leaves it
+  empty. Never taken: brand, maker, model name/number (shown only — our Model Name is the SKU), codes, colour, size, shape, weights and
+  dimensions, counts, batteries, warranty, compliance. Care / pattern only when picked. Material: the majority fills an EMPTY box.
+- **Their brands and trademarks** (brand, maker, ™/® names, the IP Guard's list) are taken out of everything written, and each removal is
+  marked ("Removed “Bedsure” (B0…'s brand)"). Our own brands are never removed.
+- **No sentence like theirs:** each sentence is checked against every competitor's (the same sentence, 6+ words in a row, or 60 %+ of the
+  wording). A close one is rewritten by the AI (`mix_rewrite`, the fast model) and checked again. Otherwise it falls back to our rules: the
+  rules' bullet, the sentence taken out, or the bullet unticked. Each change is marked.
+- **Keywords:** ours first, then the words most of the competitors use in their titles, bullets and descriptions, through our word rules and
+  the byte limit. The screen says so (Amazon never shows a competitor's own search terms).
+- **On screen:** a folded side-by-side comparison (title, highlights, bullets, description, pictures, price, rank, product type, attributes)
+  with the points most of them make; "Points from …" under each text; every text editable before "Use selected".
+- **Cost:** "✨ Mix — about $0.06 · this month $M of $L" before the click (the backend's prices, never below the last real cost); over the
+  monthly limit the button is off and says why. AI off: "Prepare from our rules" only.
+- **Until the backend is pasted** (`docs/apps-script-paste-2026-12-09.md`): the Mix button says "AI mix needs the backend update", and
+  "Prepare from our rules" works. Reads fall back to `?lfix=cat`, which reads the same competitors but without sales rank, price or product type.
+
+**Backend (paste by hand in the Apps Script editor — never clasp push):** ListingCreate.gs `lcreateComp_` also reads images + dimensions
+(`imgN`, `dims`); ListingAI.gs gets the `mix_rewrite` task, the mix block in `new_listing`'s facts and prompt, and `price` in the status
+reply. Test functions after pasting: `lcreateCompTest()`, `aiMixTest()`.
+
+**Port list for the new Sellora listing module**
+- Routes (GET, read-only): `?lfix=comp` (Catalog Items 2022-04-01: attributes, summaries, salesRanks, productTypes, classifications, images, dimensions —
+  up to 5 ASINs, amazon.com) and `?lfix=cat` (fallback). `?ai=ask` tasks `new_listing` (facts.mix) and `mix_rewrite`, and `status` with
+  `price` and `tasks`. No Amazon write anywhere in this work.
+- Front end: `create-new.js` (cn*, section 3b THE MIX), `create-wizard.js` (cwCompHtml), `flat-file.js` (ffSeq*, ffCombo*, ffOtherVal),
+  `listing-ai.js` (AI.price, AI_TASKS mix_rewrite), styles `.cn-*` and `.ff-skf / .ff-skuc / .ff-combo / .ff-sq-*`.
+- Tests to port with it: `create-mix-test.js`, `create-sku-seq-test.js`.
+
+- Tests: `tests/create-mix-test.js` (86), `tests/create-sku-seq-test.js` (51); the earlier step 3 tests updated for the dropdown.
