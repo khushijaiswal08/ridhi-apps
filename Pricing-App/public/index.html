@@ -5493,6 +5493,36 @@
   .cn-count{font-weight:600}
   .cn-use{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
   .cn-used{margin-top:6px;font-size:12px}
+  /* (9 Dec 2026) THE MIX: each ASIN's read, the side-by-side comparison, the attributes' votes, editable options, the cost on the button */
+  .cn-stl{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:2px;font-size:12px}
+  .cn-st{display:flex;gap:6px;align-items:baseline;min-width:0}
+  .cn-st>span.muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .cn-st-no{color:var(--warn-ink,var(--muted))}
+  .cn-side,.cn-votes{margin-top:8px;font-size:12px}
+  .cn-side>summary,.cn-votes>summary{cursor:pointer;font-weight:600;font-size:12.5px}
+  .cn-side-x{overflow-x:auto;margin-top:6px;border:1px solid var(--line);border-radius:8px}
+  .cn-side-t,.cn-votes-t{border-collapse:collapse;width:100%;font-size:11.5px}
+  .cn-side-t th,.cn-side-t td,.cn-votes-t th,.cn-votes-t td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+  .cn-side-t td{min-width:200px;max-width:320px;word-break:break-word}
+  .cn-side-t th[scope=row],.cn-votes-t th{white-space:nowrap;font-weight:600;color:var(--muted)}
+  .cn-side-t ol{margin:0;padding-left:16px}
+  .cn-side-t ol li{margin-bottom:3px}
+  .cn-pts{margin-top:6px}
+  .cn-pts ul{margin:4px 0 0;padding-left:16px;display:grid;gap:3px}
+  .cn-pt-ex{font-size:11px;font-style:italic}
+  .cn-votes-t tr.is-pick th{color:var(--bad-ink)}
+  .cn-votes-t tr.is-pick.is-opt th{color:var(--muted)}
+  .cn-votes-t td:nth-child(2){display:flex;flex-wrap:wrap;gap:4px}
+  .cn-vote{width:auto;min-height:0;margin:0;padding:1px 8px;font-size:11.5px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
+  .cn-vote small{color:var(--muted)}
+  .cn-vote.is-on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent-ink,var(--ink))}
+  .cn-vote-x{min-height:0;padding:0 8px;font-size:11px}
+  .cn-ed{display:block;width:100%;box-sizing:border-box;margin:0 0 2px;padding:4px 6px;font:inherit;font-size:12.5px;line-height:1.4;resize:vertical;border:1px solid var(--line);border-radius:6px;background:var(--card,transparent);color:var(--ink)}
+  .cn-opt .cn-ed{font-weight:600}
+  .cn-src{margin-top:3px;font-size:11px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .cn-kwnote{font-size:11.5px;margin:2px 0}
+  .cn-took{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;color:var(--warn-ink);background:var(--warn-bg)}
+  .cn-mixb .cn-cost{font-weight:400;opacity:.85;margin-left:4px}
   /* Create Listing — the 3 steps (create-wizard.js, 30 Nov 2026). The switch is Listing Optimiser's .seg.sp-switch and the steps its
      .sp-how / .sp-step (no new look) — only the layout, the open / done step and the parts inside each step are added here. */
   .cw-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:10px 14px;margin-bottom:10px}
@@ -5600,6 +5630,29 @@
   .ff-you{font-size:13px;margin:0 0 8px;padding:6px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-ink)}.ff-you.is-done{background:color-mix(in srgb,var(--accent-ink) 8%,transparent);color:inherit}.ff-you button{width:auto;min-height:0;padding:2px 10px;font-size:12px}
   .ff-fa-auto,.ff-adv{font-size:12px;margin:6px 0 0}.ff-fa-auto summary,.ff-adv summary{cursor:pointer;color:var(--accent-ink)}.ff-fa-auto[open]>.ff-fa-grid{margin-top:6px}.ff-adv[open]>.cn-help{margin-top:4px}
   .ff-fa-per{font-size:11.5px;color:var(--ink);word-break:break-word}.ff-fa-sub{font-size:11.5px;margin:8px 0 4px}
+  /* (9 Dec 2026) Fill for all rows: a note UNDER its box (never in the label line, never over the box); the searchable dropdown */
+  .ff-fa-note{display:block;font-size:11.5px;line-height:1.35;color:var(--bad-ink,var(--bad));margin-top:1px}
+  .ff-fa-i.is-red .ff-combo input{border-color:var(--bad,#d33)}
+  .ff-combo{position:relative;display:block;min-width:0}
+  .ff-combo input{width:100%;min-height:0;padding:3px 22px 3px 6px;font-size:12px}
+  .ff-combo::after{content:'\25BE';position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted);pointer-events:none}
+  .ff-combo-pop{position:fixed;z-index:1000;display:none;max-height:240px;overflow:auto;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:12px}
+  .ff-combo-o{padding:4px 8px;border-radius:5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ff-combo-o.is-hi,.ff-combo-o:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+  .ff-combo-o.is-cur{font-weight:600}.ff-combo-more{padding:4px 8px;font-size:11.5px}
+  /* (9 Dec 2026) the SKUs block: every label ABOVE its box, left-aligned; the rows table's SKU cell keeps its "auto" tag inside */
+  .ff-sk-grid{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-start;margin:4px 0 8px}
+  .ff-skf{display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:12.5px;min-width:0;margin:0}
+  .ff-skf-l{font-weight:600}.ff-skf-l small{font-weight:400}
+  .ff-skf textarea{display:block;width:100%;max-width:520px;font-size:12.5px}
+  .ff-adv>.ff-skf{width:100%;margin-top:4px}
+  .ff-skf-in{display:flex;gap:6px;align-items:center}.ff-skf input{min-height:0;margin:0}
+  .ff-sq-prev{font-size:11.5px;color:var(--ink)}.ff-sq-bad{font-size:11.5px;color:var(--bad-ink,var(--bad))}
+  .ff-sq-offer{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:12px;margin:0 0 8px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,transparent)}
+  .ff-sq-offer button{min-height:0}.ff-sq-offer small{flex-basis:100%}
+  .ff-tr>span.ff-skuc{display:flex;align-items:center;gap:4px}
+  .ff-skuc input{flex:1 1 0;width:0;min-width:0}
+  .ff-skuc .ff-auto{flex:none;font-size:10.5px;padding:0 5px;border-radius:8px;border:1px solid var(--line);line-height:16px}
   /* Create Listing — Follow the family (family-format.js, 2 Dec 2026): the skeleton, the models side by side, the row marks, Compare with siblings */
   .fy-card .fy-sum{font-size:12.5px;margin:4px 0 6px}
   .fy-opts{margin:6px 0}.fy-opt-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:4px}
@@ -45707,7 +45760,8 @@ if (typeof window !== 'undefined') window.ipReport = ipReport;
 const AI_TASKS = ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check',
   'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas',
   'new_listing',                               // Create Listing B · New — from competitors (create-new.js, 30 Nov 2026)             // PART 2: the page tasks
-  'follow_family'];                            // Create Listing: a new child in its family's format (family-format.js, 2 Dec 2026)
+  'follow_family',                             // Create Listing: a new child in its family's format (family-format.js, 2 Dec 2026)
+  'mix_rewrite'];                              // (9 Dec 2026) Create Listing, the competitor mix: rewrite OUR sentences that are too close to a competitor's
 const AI_STYLED = ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'title_template'];   // follow an approved house style
 const AI_LIMIT_DEF = 80;
 const AI_SCREEN = { lc: 'Listing Errors', send: 'AI suggestion', tt: 'Titles · Fix all', kf: 'Search terms · Fix all', ipg: 'IP & Trademark Guard' };
@@ -45717,7 +45771,7 @@ const AI_WHAT = { title: 'title', bullets: 'bullet points', description: 'descri
   ip_rewrite: 'rewrite', error_explain: 'explanation', image_check: 'main photo check' };
 // the attribute each field writes, and its name in words
 const AI_ATTR = { title: 'item_name', bullets: 'bullet_point', desc: 'product_description', kw: 'generic_keyword', hl: 'title_differentiation' };
-let AI = { ready: null, status: null, off: false, why: '', month: null, limit: null, memo: new Map(), jobs: new Map(), used: new Map(), calls: 0, n: 0 };
+let AI = { ready: null, status: null, off: false, why: '', month: null, limit: null, price: null, memo: new Map(), jobs: new Map(), used: new Map(), calls: 0, n: 0 };
 const AI_SESSION_KEY = 'sellora_ai_ready';     // the status answer, kept for the browser session (sessionStorage)
 const AI_WAIT_API_MS = 120000;                  // how long the status check waits for the backend address (sign-in reads it)
 
@@ -45725,7 +45779,7 @@ const AI_WAIT_API_MS = 120000;                  // how long the status check wai
 // true only when the backend said it has the key; until then (and when it is not set up) every ✨ button is hidden.
 const aiOn = () => AI.ready === true;
 function aiSessionGet() { try { const v = JSON.parse(sessionStorage.getItem(AI_SESSION_KEY) || 'null'); return v && typeof v.ready === 'boolean' ? v : null; } catch (e) { return null; } }
-function aiSessionSet(ready) { try { sessionStorage.setItem(AI_SESSION_KEY, JSON.stringify({ ready, at: Date.now(), tasks: AI.tasks || null })); } catch (e) { /* private window: asked again next load */ } }
+function aiSessionSet(ready) { try { sessionStorage.setItem(AI_SESSION_KEY, JSON.stringify({ ready, at: Date.now(), tasks: AI.tasks || null, price: AI.price || null })); } catch (e) { /* private window: asked again next load */ } }
 // Does the backend have this task? Its status answer lists its tasks (ListingAI.gs from 2 Dec 2026); an older backend lists none.
 const aiHas = task => Array.isArray(AI.tasks) && AI.tasks.includes(task);
 // May a screen ask the AI for this task now? Set up AND the backend lists it (Create Listing asks nothing a backend has not listed).
@@ -45738,7 +45792,7 @@ const AI_NOT_LISTED = 'AI comes after the backend update';
 function aiStatusCheck() {
   if (AI.status) return AI.status;
   const kept = aiSessionGet();
-  if (kept) { AI.ready = kept.ready; AI.tasks = Array.isArray(kept.tasks) ? kept.tasks : null; if (AI.ready) aiStyleOkLoad(); AI.status = Promise.resolve(AI.ready); return AI.status; }
+  if (kept) { AI.ready = kept.ready; AI.tasks = Array.isArray(kept.tasks) ? kept.tasks : null; AI.price = kept.price || null; if (AI.ready) aiStyleOkLoad(); AI.status = Promise.resolve(AI.ready); return AI.status; }
   if (typeof API === 'undefined') { AI.ready = false; AI.status = Promise.resolve(false); return AI.status; }   // a page with no backend at all
   AI.status = (async () => {
     const t0 = Date.now();
@@ -45750,6 +45804,8 @@ function aiStatusCheck() {
     AI.tasks = reply && Array.isArray(reply.tasks) ? reply.tasks.map(String) : null;
     if (reply && reply.monthUsd != null) AI.month = Number(reply.monthUsd) || 0;
     if (reply && reply.limitUsd != null) AI.limit = Number(reply.limitUsd) || AI_LIMIT_DEF;
+    // (9 Dec 2026) the models' prices, US $ per million tokens { main: [in, out, cache read], fast: […] } — for "about $0.05" before a click
+    AI.price = reply && reply.price && typeof reply.price === 'object' ? reply.price : null;
     if (reply) aiSessionSet(AI.ready);                 // a failed call is not kept: the next page load asks again
     if (AI.ready) aiStyleOkLoad();                     // the approved house style guides (Listing Rules' own store), once
     return AI.ready;
@@ -48302,6 +48358,12 @@ if (typeof document !== 'undefined' && document.addEventListener) {
  *     Highlights = title_differentiation, product type, colour, size, price, material) and reads the product type's required fields
  *     (?lfix=schema). A new family: the parent SKU and theme are set (the parent is not on Amazon yet — the flat file's parent row,
  *     phase 2). From there Create Listing works as before: Check with Amazon → approve is still the ONLY way anything is sent.
+ * (9 Dec 2026) THE MIX: Fetch says how each ASIN went (read / not found on amazon.com / Amazon busy → Retry; one read is enough), reads
+ *   every attribute, Item Highlights and the number of pictures; the product type most of them use picks the template. ✨ Mix writes from
+ *   the best points of all of them (its cost shown before the click, the month's limit kept) — or Prepare from our rules. Their brand names
+ *   are taken out (marked), no sentence of ours is the same as or close to one of theirs (rewritten, else our rules' sentence), the search
+ *   terms take their words after ours, the attributes most of them agree on are taken (they differ → the person picks), a side-by-side
+ *   comparison shows where each point came from, and every option can be changed before Use selected (section 3b).
  * State lives in CL.cn (create-listing.js CL — so the draft keeps it). Every name starts with cn / CN. */
 
 const CN_MAX = 5;                       // competitor ASINs at most
@@ -48320,7 +48382,9 @@ const CN_STOP = new Set(('a an and or the for with of to in on by at from as is 
   + 'set pack pcs pc piece pieces new one two three four five six eight ten').split(/\s+/));
 
 function cnBlank() {
-  return { input: '', asins: [], bad: [], comps: [], via: '', fetchedAt: 0, notFound: [],
+  // (9 Dec 2026) st: each ASIN's read { k: ok | notfound | busy | error, why }; picks: the person's choice per attribute ('' = leave it
+  // empty); took: what the competitors put in an empty basics box (shown "from competitors — check it")
+  return { input: '', asins: [], bad: [], comps: [], via: '', fetchedAt: 0, notFound: [], st: {}, picks: {}, took: {},
     basics: { pt: '', product: '', colour: '', size: '', material: '', design: '', print: '', price: '', pack: '' },     // ALL empty: never a default fact
     gen: null, bmax: CN_BMAX_DEF, used: false };
 }
@@ -48436,47 +48500,120 @@ function cnCompOf(it, via) {
   const attrs = {};
   CN_ATTRS.forEach(([k, , names]) => { const v = names.map(one).find(Boolean); if (v) attrs[k] = cnLine(v).slice(0, 80); });
   const bullets = (A.bullet_point || []).map(x => cnLine(x && x.value)).filter(Boolean).slice(0, 10);
+  // (9 Dec 2026) the weight and dimensions Amazon's catalogue measures (the backend update's "dimensions"), when the attributes have none
+  const dm = it.dims || {}, dv = x => (x && x.value != null ? `${x.value}${x.unit ? ' ' + String(x.unit).replace(/_/g, ' ') : ''}` : '');
+  if (!attrs.weight && dv(dm.weight)) attrs.weight = dv(dm.weight);
+  if (!attrs.dims && dm.length && dm.width) attrs.dims = [dm.length, dm.width, dm.height].filter(x => x && x.value != null).map(x => x.value).join(' x ') + (dm.length.unit ? ' ' + String(dm.length.unit).replace(/_/g, ' ') : '');
   const c = { asin: String(it.asin || '').toUpperCase(), title: cnLine(it.title || one('item_name')).slice(0, 300), brand: cnLine(it.brand || one('brand')).slice(0, 80),
     pt: String(it.pt || '').toUpperCase(), browse: cnLine(it.browse || ''), path: cnLine(it.path || ''), rank: it.rank && it.rank.r > 0 ? { r: Number(it.rank.r), c: String(it.rank.c || '') } : null,
-    price: Number(it.price) > 0 ? Number(it.price) : 0, bullets, desc: cnLine(one('product_description')).slice(0, 1500), itk: one('item_type_keyword'), attrs, via };
+    price: Number(it.price) > 0 ? Number(it.price) : 0, bullets, desc: cnLine(one('product_description')).slice(0, 1500), itk: one('item_type_keyword'), attrs, via,
+    // (9 Dec 2026) Item Highlights, the model name (shown, never taken), the count, the number of pictures (null = not read), and every
+    // attribute: its words (all — the votes) and Amazon's own value (raw — the flat file's column by column)
+    hl: cnLine(one('title_differentiation') || it.hl || '').slice(0, 300), model: cnLine(one('model_name')).slice(0, 80),
+    count: cnLine(one('number_of_items') || one('unit_count') || one('item_package_quantity')).slice(0, 30),
+    imgN: it.imgN != null && Number.isFinite(Number(it.imgN)) ? Number(it.imgN) : cnImgCount(A), all: {}, raw: {} };
+  Object.keys(A).forEach(k => {
+    if (/^(bullet_point|product_description|item_name|generic_keyword)$/.test(k) || /image|locator/.test(k)) return;
+    const t = cnLine(cnAttrText(A[k])).slice(0, 120);
+    if (t) c.all[k] = t;
+    try { c.raw[k] = JSON.parse(JSON.stringify((A[k] || []).slice(0, 3))); } catch (e) { /* not kept */ }
+  });
   c.missing = [!c.title && 'title', !bullets.length && 'bullet points', !c.pt && 'product type', !c.rank && 'sales rank', !c.price && 'price', !(c.browse || c.path) && 'category']
     .filter(Boolean);
   return c;
 }
-/** Fetch (a click): the pasted ASINs, READ-ONLY. ?lfix=comp first; a backend without it (not deployed yet) → ?lfix=cat. */
-async function cnFetch() {
+// The pictures an answer names (the read before the backend update has the image locators among its attributes) — null: not read
+function cnImgCount(A) {
+  const keys = Object.keys(A || {}).filter(k => /^(main|other)_product_image_locator/.test(k) || /^(main|other)_image/.test(k));
+  return keys.length ? keys.reduce((n, k) => n + ((A[k] || []).length || 0), 0) : null;
+}
+/* (9 Dec 2026) FETCH, ONE ASIN AT A TIME WHEN IT MUST: the pasted ASINs in one read (?lfix=comp; the backend before its update: ?lfix=cat);
+ * when that read fails (Amazon busy, an error), each ASIN on its own — so a wrong ASIN, one not on amazon.com or a busy moment never stops
+ * the others. Each ASIN says how it went (cnS().st); one read competitor is enough to go on. A retry reads only the failed ones. */
+const CN_MARKET = 'amazon.com';                  // our account's marketplace (ATVPDKIKX0DER)
+const CN = { gapMs: 700 };                       // between one-ASIN reads (Catalog Items allows about 2 a second)
+const cnSleep = ms => new Promise(res => setTimeout(res, ms));
+async function cnRead(kind, asins) {
+  // the two read-only routes written out (never a route from a variable): ?lfix=comp, else ?lfix=cat
+  const q = asins.join(',');
+  try { return (await (kind === 'cat' ? baCall({ lfix: 'cat', brand: CL.brand, asins: q }) : baCall({ lfix: 'comp', brand: CL.brand, asins: q }))) || { ok: false, error: 'no answer' }; }
+  catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+}
+const cnReadOk = r => !!(r && r.ok && Array.isArray(r.items));
+const cnWhy = r => String((r && (r.error || r.reason)) || 'no answer').slice(0, 200);
+// Amazon busy: throttled (429), down for a moment (5xx), timed out
+const cnBusy = r => !!r && (Number(r.status) === 429 || Number(r.status) >= 500 || /\b(429|500|502|503|504)\b|quota|throttl|too many requests|busy|timed? ?out|try again/i.test(cnWhy(r)));
+/** Fetch (a click): the pasted ASINs, READ-ONLY. o.only: the ASINs to read again (Retry); the others keep what was read. */
+async function cnFetch(o) {
+  o = o || {};
   const s = cnS();
   const p = cnParse(s.input);
   Object.assign(s, { asins: p.asins, bad: p.bad });
   if (!p.asins.length) { CL.msg = 'Paste 1 to 5 competitor ASINs or Amazon links first.'; clDraw(); return null; }
   if (typeof baCall !== 'function') return null;
-  CL.busy = 'cnfetch'; CL.msg = `Reading ${p.asins.length} competitor listing${p.asins.length === 1 ? '' : 's'} from Amazon (read-only)…`; clDraw();
-  let r = null, via = 'comp';
-  try { r = await baCall({ lfix: 'comp', brand: CL.brand, asins: p.asins.join(',') }); } catch (e) { r = null; }
-  if (!r || !r.ok || !Array.isArray(r.items)) {
-    via = 'cat';
-    try { r = await baCall({ lfix: 'cat', brand: CL.brand, asins: p.asins.join(',') }); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+  const only = Array.isArray(o.only) ? o.only.filter(a => p.asins.includes(a)) : null;
+  const want = only && only.length ? only : p.asins;
+  CL.busy = 'cnfetch'; CL.msg = `Reading ${want.length} competitor listing${want.length === 1 ? '' : 's'} from ${CN_MARKET} (read-only)…`; clDraw();
+  const got = new Map(), st = {};
+  const take = (r, kind) => (r.items || []).forEach(it => { const a = String(it.asin || '').toUpperCase(); if (want.includes(a) && !got.has(a)) got.set(a, { it, via: kind }); });
+  // 1 all of them in one read
+  const r1 = await cnRead('comp', want);
+  const compMissing = !cnReadOk(r1) && !cnBusy(r1);            // a backend before its update: no ?lfix=comp
+  let r = r1, kind = 'comp';
+  if (!cnReadOk(r1)) { r = await cnRead('cat', want); kind = 'cat'; }
+  if (cnReadOk(r)) { take(r, kind); want.forEach(a => { st[a] = got.has(a) ? { k: 'ok' } : { k: 'notfound' }; }); }
+  else {
+    // 2 that read failed: each ASIN on its own
+    for (let i = 0; i < want.length; i++) {
+      const a = want[i];
+      if (i && CN.gapMs) await cnSleep(CN.gapMs);
+      let ra = compMissing ? null : await cnRead('comp', [a]), ka = 'comp';
+      if (!cnReadOk(ra)) { const rc = await cnRead('cat', [a]); if (cnReadOk(rc) || !ra) { ra = rc; ka = 'cat'; } }
+      if (cnReadOk(ra)) { take(ra, ka); st[a] = got.has(a) ? { k: 'ok' } : { k: 'notfound' }; }
+      else st[a] = { k: cnBusy(ra) ? 'busy' : 'error', why: cnWhy(ra) };
+    }
   }
   CL.busy = '';
-  if (!r || !r.ok || !Array.isArray(r.items)) { CL.msg = 'Could not read them from Amazon: ' + String((r && (r.error || r.reason)) || 'no answer').slice(0, 200); clDraw(); return null; }
-  const byAsin = new Map(r.items.map(it => [String(it.asin || '').toUpperCase(), it]));
-  s.comps = p.asins.filter(a => byAsin.has(a)).map(a => cnCompOf(byAsin.get(a), via));
-  s.notFound = p.asins.filter(a => !byAsin.has(a));
-  s.via = via; s.fetchedAt = Date.now(); s.gen = null;
-  // the product type: the competitors' most common one, when the box is still empty
-  const g = cnPtGuess(s.comps);
+  // the competitors in the order pasted: the ones read now, and (a retry) the ones read before
+  const old = new Map((s.comps || []).map(c => [c.asin, c]));
+  s.comps = p.asins.map(a => (got.has(a) ? cnCompOf(got.get(a).it, got.get(a).via) : only && !want.includes(a) ? old.get(a) : null)).filter(Boolean);
+  s.st = Object.assign({}, only ? s.st || {} : {}, st);
+  Object.keys(s.st).forEach(a => { if (!p.asins.includes(a)) delete s.st[a]; });
+  s.notFound = p.asins.filter(a => (s.st[a] || {}).k === 'notfound');
+  const failed = p.asins.filter(a => /busy|error/.test((s.st[a] || {}).k || ''));
+  s.via = s.comps.some(c => c.via === 'comp') ? 'comp' : s.comps.length ? 'cat' : '';
+  s.fetchedAt = Date.now(); s.gen = null; s.used = false;
+  CN_MEMO.clear(); CN_X.clear();
+  if (typeof FF !== 'undefined' && FF.memo) { FF.memo.k = ''; if (FF.cmemo) FF.cmemo.clear(); }
+  if (!s.comps.length) {
+    CL.msg = `Could not read them from Amazon: ${failed.length ? s.st[failed[0]].why || 'no answer' : `not found on ${CN_MARKET}`}`;
+    if (typeof clDraftSoon === 'function') clDraftSoon();
+    clDraw();
+    return null;
+  }
+  // the product type: the one most of them use (the wizard: the saved template of that type is chosen when none is yet)
+  const pv = cnPtVote(s.comps), g = pv.pt;
+  s.ptNote = '';
+  let tplSay = '';
   if (typeof cwDraw === 'function' && typeof CL_WIZARD !== 'undefined' && CL_WIZARD && CL.view !== 'single') {
-    if (g && CL.pt && g !== String(CL.pt).toUpperCase()) s.ptNote = `Most of these competitors are ${g}; your template is ${CL.pt}. Choose the ${g} template in step 1 if that is the product.`;
-    else s.ptNote = '';
+    if (g && !CL.pt && typeof cwPtChange === 'function') {
+      cwPtChange(g);
+      if (typeof ffTemplateLoad === 'function') { let t = null; try { t = await ffTemplateLoad(g); } catch (e) { t = null; } tplSay = t ? ` The saved ${g} template is chosen.` : ` Upload Amazon's ${g} template in step 1.`; }
+    } else if (g && CL.pt && g !== String(CL.pt).toUpperCase()) s.ptNote = `Most of these competitors are ${g} (${pv.n} of ${pv.of}); your template is ${CL.pt}.`;
   } else if (g && g !== s.basics.pt) {
     if (s.basics.pt && typeof cwPtChange === 'function') cwPtChange(g);       // another product: its old colour, size and text go
     s.basics.pt = g; if (!s.basics.product) s.basics.product = cnProductOf(g);
   }
-  CL.msg = `Read ${s.comps.length} of ${p.asins.length}${s.notFound.length ? ` — not on Amazon: ${s.notFound.join(', ')}` : ''}${via === 'cat' ? '. Sales rank, price and product type need the backend update (not deployed yet) — title, bullets and attributes are read.' : '.'}`;
+  cnTakeBasics();
+  const bad = p.asins.filter(a => (s.st[a] || {}).k && s.st[a].k !== 'ok');
+  CL.msg = `Read ${s.comps.length} of ${p.asins.length} from ${CN_MARKET}${bad.length ? ` — ${bad.map(a => `${a} ${cnStWord(s.st[a])}`).join(', ')}` : ''}.${g ? ` Product type: ${g} (${pv.n} of ${pv.of}).` : ''}${tplSay}`
+    + (s.via === 'cat' ? ' Sales rank, price, product type and pictures need the backend update — title, bullets and attributes are read.' : '');
   if (typeof clDraftSoon === 'function') clDraftSoon();
   clDraw();
   return s.comps;
 }
+// An ASIN's read in words
+const cnStWord = x => (!x ? '' : x.k === 'ok' ? 'read' : x.k === 'notfound' ? `not found on ${CN_MARKET}` : x.k === 'busy' ? 'Amazon busy — try again' : `could not be read (${x.why || 'error'})`);
 // The product types of our own listings with that item type keyword (the ListingMatch cache) — for a competitor read without its product type.
 function cnPtOfItk(itk) {
   if (!itk || typeof lmGet !== 'function') return '';
@@ -48488,10 +48625,13 @@ function cnPtOfItk(itk) {
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
 }
 /** The competitors' most common product type (ties: the first one's); read without one → ours for their item type keyword. */
-function cnPtGuess(comps) {
+const cnPtGuess = comps => cnPtVote(comps).pt;
+// …with how many use it: { pt, n, of }
+function cnPtVote(comps) {
   const n = {};
   (comps || []).forEach(c => { const pt = c.pt || cnPtOfItk(c.itk); if (pt) n[pt] = (n[pt] || 0) + 1; });
-  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+  const pt = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+  return { pt, n: pt ? n[pt] : 0, of: (comps || []).length };
 }
 // TABLECLOTH → Tablecloth, TABLE_RUNNER → Table Runner (the word in our title; editable)
 const cnProductOf = pt => cnCaps(String(pt || '').toLowerCase().replace(/_/g, ' '));
@@ -48666,6 +48806,445 @@ function cnCopied(text, comps, run) {
 const cnCopiedText = list => list.map(x => `copies ${x.n} words from ${x.asin}: “${x.phrase.length > 80 ? x.phrase.slice(0, 77) + '…' : x.phrase}”`);
 
 /* ============================================================================================
+ * 3b. THE MIX (9 Dec 2026) — the best of all the competitors, in our own words
+ *   VOTES: each attribute, what most of them say (cnVotes). Most of the competitors read agree → taken, only into an EMPTY box / column,
+ *     marked "from competitors (3 of 5)". They differ, or only a few say it → the person picks one (or leaves it empty). Never taken:
+ *     their brand, maker, model name, product codes, OUR facts (colour, size, shape, measurements, count, country of origin, safety
+ *     answers) and offers. Care and Pattern only when picked (they stay by hand).
+ *   BRANDS: each competitor's brand and maker, a name with ™ / ®, the IP Guard's other brands — out of their text before the AI reads
+ *     it, and out of ours after, each removal said ("Removed “Bedsure” (B0…'s brand)"); our brands never.
+ *   CLOSE: no sentence of ours the same as, or close to, one of theirs (cnClose: the same sentence, 6+ words in a row the same, or 60 %+
+ *     of its word pairs theirs) — ✨ rewritten (mix_rewrite, one small question), else our rules' sentence for that place.
+ *   POINTS: the selling points they make, each with the ASINs that make it (cnPoints) — for the AI, and the chips under our text.
+ *   KEYWORDS: the words of all their titles, bullets and descriptions, most used first, AFTER ours, through our word rules (cnKwTop).
+ * ============================================================================================ */
+const CN_X = new Map();                              // the mix's memo (votes, brands, points, keywords, fills) — cleared on Fetch / a pick
+// …and whenever what it was made from changes: another read, our basics, a pick
+const cnSig = () => { const s = cnS(); return `${s.fetchedAt}\u0002${s.comps.length}\u0002${JSON.stringify(s.basics)}\u0002${JSON.stringify(s.picks || {})}`; };
+const cnMemo = (k, fn) => { const sig = cnSig(); if (CN_X.sig !== sig) { CN_X.clear(); CN_X.sig = sig; } if (!CN_X.has(k)) CN_X.set(k, fn()); return CN_X.get(k); };
+// never taken from a competitor (shown in the comparison only)
+const CN_NEVER_RE = /^(brand|brand_name|manufacturer|model_name|model_number|part_number|mfr_part_number|externally_assigned_product_identifier|external_product_id|upc|ean|gtin|isbn|merchant_suggested_asin|item_type_name|color|color_name|colour|size|size_name|item_shape|shape|country_of_origin|item_weight|item_display_weight|item_dimensions|item_display_dimensions|item_package_dimensions|item_package_weight|item_length_width|item_depth_width_height|item_length|item_width|item_height|item_thickness|number_of_items|unit_count|item_package_quantity|number_of_pieces|batteries_required|batteries_included|supplier_declared_dg_hz_regulation|hazmat|ghs|safety_data_sheet_url|warranty_description|manufacturer_contact_information|gpsr_\w+|compliance_\w+)$/;
+// taken only when the person picks it (they stay by hand: Care 2 Dec 2026, Pattern 3 Dec 2026)
+const CN_PICK_ONLY_RE = /^(care_instructions|pattern|pattern_name|pattern_type)$/;
+// not shown at all: the offer, Amazon's own bookkeeping, the text fields (compared on their own rows)
+const CN_HIDE_RE = /^(purchasable_offer|list_price|fulfillment_availability|merchant_shipping_group|merchant_release_date|skip_offer|parentage_level|child_parent_sku_relationship|variation_theme|product_site_launch_date|release_date|website_display_group|website_display_group_name|item_classification|browse_classification|is_expiration_dated_product|max_order_quantity|condition_type|map_policy|offering_\w+|gift_options|item_type_keyword|recommended_browse_nodes|bullet_point|product_description|generic_keyword|item_name|title_differentiation)$/;
+const cnAttrLabel = k => { const t = String(k || '').replace(/_/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+const cnHasPick = k => Object.prototype.hasOwnProperty.call(cnS().picks || {}, k);
+/** What the competitors say, attribute by attribute: Map k → { k, label, list: [{ v, n, asins }] (most first), have, of, win (the value most
+ *  of the competitors read agree on, or null), never, pickOnly }. */
+function cnVotes() {
+  const s = cnS();
+  return cnMemo('votes', () => {
+    const out = new Map(), of = s.comps.length;
+    s.comps.forEach(c => Object.entries(c.all || {}).forEach(([k, t]) => {
+      const v = cnLine(t), key = v.toLowerCase();
+      if (!key || CN_HIDE_RE.test(k)) return;
+      let e = out.get(k);
+      if (!e) out.set(k, e = { k, label: cnAttrLabel(k), m: new Map(), have: 0, of, never: CN_NEVER_RE.test(k), pickOnly: CN_PICK_ONLY_RE.test(k) });
+      e.have++;
+      const x = e.m.get(key) || { v, n: 0, asins: [] };
+      x.n++; x.asins.push(c.asin); e.m.set(key, x);
+    }));
+    out.forEach(e => {
+      e.list = [...e.m.values()].sort((a, b) => b.n - a.n || a.v.localeCompare(b.v));
+      const top = e.list[0];
+      e.win = top && top.n * 2 > of && !(e.list[1] && e.list[1].n === top.n) ? top : null;
+      delete e.m;
+    });
+    return out;
+  });
+}
+// The column's own part of Amazon's value: material#1.value → [0].value, item_weight#1.unit → [0].unit, …#2.value → [1].value
+function cnSubOf(name) {
+  const bare = (typeof ffBare === 'function' ? ffBare(name) : String(name || '').replace(/\[[^\]]*\]/g, '')).toLowerCase();
+  const m = bare.match(/#(\d+)((?:\.[a-z0-9_]+)*)$/);
+  return m ? { i: Number(m[1]) || 1, path: m[2].split('.').filter(Boolean) } : { i: 1, path: [] };
+}
+function cnRawAt(arr, sub) {
+  const e = Array.isArray(arr) ? arr[(sub.i || 1) - 1] : null;
+  if (e == null) return null;
+  if (sub.path.some(p => /^(marketplace_id|language_tag)$/.test(p))) return null;
+  let v = e;
+  for (const p of sub.path) { v = v && typeof v === 'object' ? v[p] : undefined; if (v === undefined) return null; }
+  if (v && typeof v === 'object') v = v.value != null ? v.value : cnAttrText([v]);
+  return v == null || typeof v === 'object' ? null : String(v);
+}
+/** A flat-file column's value from the competitors (step 3, ffOtherVal — only where nothing of ours fills it): the person's pick, else (not
+ *  o.picked) the value most of them agree on — in Amazon's list's spelling, never a value the list does not have. → { v, src } or null. */
+function cnAttrFill(col, o) {
+  o = o || {};
+  if (!col || !cnOn()) return null;
+  const s = cnS();
+  if (!s.comps.length) return null;
+  const base = typeof ffBaseOf === 'function' ? ffBaseOf(col.name) : String(col.name || '').toLowerCase().split(/[#.[]/)[0];
+  // kept per column object (two templates may have the same column with other lists) until the read, our basics or a pick change
+  const sig = cnSig();
+  let m = CN_FILL.get(col);
+  if (!m || m.sig !== sig) CN_FILL.set(col, m = { sig });
+  const mk = o.picked ? 'p' : 'a';
+  if (mk in m) return m[mk];
+  return (m[mk] = (() => {
+    const e = cnVotes().get(base);
+    if (!e || e.never) return null;
+    let pick = null, src = '';
+    if (cnHasPick(base)) {
+      const p = s.picks[base];
+      if (p === '') return null;                                  // "Leave empty"
+      pick = e.list.find(x => x.v === p) || { v: p, n: 0, asins: [] };
+      src = 'picked from competitors';
+    } else if (!o.picked && !e.pickOnly && e.win) { pick = e.win; src = `from competitors (${e.win.n} of ${e.of})`; }
+    if (!pick) return null;
+    const sub = cnSubOf(col.name);
+    let v = '';
+    for (const a of pick.asins) { const c = s.comps.find(x => x.asin === a); const r = c ? cnRawAt(c.raw && c.raw[base], sub) : null; if (r) { v = r; break; } }
+    if (!v) v = sub.path.length && !/^value$/.test(sub.path[sub.path.length - 1]) ? '' : pick.v;
+    if (!v) return null;
+    if (col.valid && col.valid.length) { const p = typeof ffPick === 'function' ? ffPick(col, [v]) : v; if (!col.valid.includes(p)) return null; v = p; }
+    return { v, src };
+  })());
+}
+const CN_FILL = new WeakMap();
+// In step 2 the person's boxes are the wizard's (cwWb) — else Mode B's own basics
+const cnWiz = () => typeof cwWb === 'function' && typeof clWizardOn === 'function' && clWizardOn();
+/** After a Fetch: the material most of them agree on goes into an EMPTY material box, marked "from competitors (3 of 4) — check it".
+ *  Colour, size, pack and the design are ours: never taken. */
+function cnTakeBasics() {
+  const s = cnS();
+  s.took = {};
+  const V = cnVotes();
+  const e = ['material', 'fabric_type'].map(k => V.get(k)).find(x => x && x.win);
+  if (!e) return null;
+  const v = cnCaps(e.win.v.toLowerCase());
+  if (cnWiz()) { const wb = cwWb(); if (cnLine(wb.material)) return null; wb.material = v; if (typeof cwSync === 'function') cwSync(); }
+  else { if (cnLine(s.basics.material)) return null; s.basics.material = v; }
+  s.took.material = { v, n: e.win.n, of: e.of };
+  return s.took.material;
+}
+/** A pick (Attributes from competitors): v = the value, '' = leave it empty; the same pick again = back to what most of them say. */
+function cnPick(k, v) {
+  const s = cnS();
+  if (cnHasPick(k) && s.picks[k] === v) delete s.picks[k];
+  else s.picks[k] = v;
+  // the material is a box of ours (step 2): a pick fills it, "Leave empty" empties what the competitors put there
+  if (/^(material|fabric_type)$/.test(k)) {
+    const took = s.took.material, now = cnWiz() ? cwWb().material : s.basics.material;
+    const put = x => { if (cnWiz()) { cwWb().material = x; if (typeof cwSync === 'function') cwSync(); } else s.basics.material = x; };
+    if (cnHasPick(k) && s.picks[k]) { const nv = cnCaps(s.picks[k].toLowerCase()); put(nv); s.took.material = { v: nv, picked: true }; }
+    else if (took && cnLine(now) === took.v) { put(''); delete s.took.material; if (!cnHasPick(k)) cnTakeBasics(); }
+  }
+  CN_X.clear(); CN_MEMO.clear();
+  if (typeof FF !== 'undefined' && FF.memo) { FF.memo.k = ''; if (FF.cmemo) FF.cmemo.clear(); }
+  if (typeof clDraftSoon === 'function') clDraftSoon();
+  return true;
+}
+
+/* ----- BRAND NAMES: theirs out, ours kept ----- */
+const CN_OURS = ['Ridhi', 'CPC', 'Cotton Print Club', 'Whimsical Corner', 'The Whimsical Corner'];
+const cnBrandKey = s => String(s || '').toLowerCase().replace(/[™®©]/g, '').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
+// a one-word "brand" that is a plain product word is never taken out (a brand called "Home" or "Linen" would empty our text)
+const CN_GENERIC_RE = /^(home|homes|cotton|linen|linens|kitchen|table|decor|basics|essentials|collection|premium|store|shop|studio|living|house|design|designs|craft|crafts|handmade|india|indian|textile|textiles|fabric|fabrics|unknown|generic|na|n a|none)$/;
+function cnOurBrands() {
+  let a = [];
+  try { a = typeof lrAllow === 'function' && typeof lrWords === 'function' ? lrWords(lrAllow((typeof LR !== 'undefined' && LR) || LR_DEFAULT).ourBrands) : []; } catch (e) { a = []; }
+  return new Set(a.concat(CN_OURS, [CL.brandName || '']).map(cnBrandKey).filter(Boolean));
+}
+// a name with ™ / ® right after it: up to 3 words, the first ones capitalised ("SuperSoft™", "Kitchen Aid®")
+const CN_TM_RE = /((?:[A-Z][\p{L}\p{N}&'-]*\s){0,2}[\p{L}\p{N}][\p{L}\p{N}&'-]*)\s?[™®]/gu;
+/** The competitors' brand names: [{ name, k, why }] — each one's brand and maker, every name written with ™ / ®. */
+function cnBrandList(comps) {
+  const mine = !comps;
+  comps = comps || cnS().comps;
+  const make = () => {
+    const ours = cnOurBrands(), out = [], seen = new Set();
+    const b = cnS().basics, facts = new Set(cnToks([b.product, b.material, b.colour, b.design, b.print].join(' ')));
+    const add = (name, why) => {
+      const k = cnBrandKey(name);
+      if (!k || k.length < 2 || seen.has(k) || ours.has(k)) return;
+      if (!k.includes(' ') && (CN_STOP.has(k) || CN_GENERIC_RE.test(k) || facts.has(k))) return;
+      seen.add(k);
+      out.push({ name: cnLine(String(name).replace(/[™®©]/g, '')), k, why });
+    };
+    comps.forEach(c => {
+      add(c.brand, `${c.asin}'s brand`);
+      add(c.all && c.all.manufacturer, `${c.asin}'s maker`);
+      // the name before ™ / ®, without a small word in front ("A Bedsure™" → Bedsure)
+      const bare = w => { const p = cnLine(w).split(' '); while (p.length > 1 && CN_STOP.has(p[0].toLowerCase())) p.shift(); return p.join(' '); };
+      [c.title, c.hl, c.desc].concat(c.bullets || []).forEach(t => { String(t || '').replace(CN_TM_RE, (m, w) => { add(bare(w), `a trademark in ${c.asin}'s text`); return m; }); });
+    });
+    return out.sort((x, y) => y.k.length - x.k.length);            // the longer name first ("Utopia Bedding" before "Utopia")
+  };
+  return mine ? cnMemo('brands', make) : make();
+}
+const cnRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+// spaces and stray marks a removed name leaves behind (new lines kept: a description's paragraphs)
+const cnTidy = t => String(t).replace(/\(\s*\)|\[\s*\]/g, '').replace(/[ \t]+([,.;:!?])/g, '$1').replace(/([,;:])(?:\s*[,;:])+/g, '$1')
+  .replace(/\b(by|from|with)([,.;:!?])/gi, '$2').replace(/^[\s,;:–—-]+/, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').trim();
+/** Their brand names out of a text: { text, removed: [{ w, why }] }. o.ipg (default true): the IP Guard's other brands too. Ours never. */
+function cnScrub(text, list, o) {
+  o = o || {};
+  let t = String(text == null ? '' : text);
+  const removed = [];
+  (list || cnBrandList()).forEach(b => {
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${cnRx(b.name)}(?:['’]s)?[ \\t]?[™®]?(?![\\p{L}\\p{N}])`, 'giu');
+    t = t.replace(re, () => { removed.push({ w: b.name, why: b.why }); return ' '; });
+  });
+  if (o.ipg !== false && typeof ipgFind === 'function') {
+    try {
+      ipgFind(t).filter(h => h.type === 'tm' && h.e > h.s).sort((a, z) => z.s - a.s).forEach(h => { removed.push({ w: h.word, why: 'on the IP Guard list' }); t = t.slice(0, h.s) + ' ' + t.slice(h.e); });
+    } catch (e) { /* their names alone */ }
+  }
+  t = t.replace(/[ \t]?[™®]/g, () => { removed.push({ w: '™ / ®', why: 'a trademark mark' }); return ''; });
+  const seen = new Set();
+  return { text: removed.length ? cnTidy(t) : String(text == null ? '' : text), removed: removed.filter(x => { const k = x.w.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }) };
+}
+const cnMark = (o, line) => { if (o) o.fixed = [...new Set((o.fixed || []).concat([line]))]; };
+/** Every option of the written text without their brand names, each removal marked. → how many were taken out. */
+function cnScrubGen(g) {
+  if (!g || !cnS().comps.length) return 0;
+  const list = cnBrandList();
+  let n = 0;
+  const one = o => {
+    if (!o || !o.text) return;
+    const r = cnScrub(o.text, list);
+    if (!r.removed.length) return;
+    o.text = r.text; n += r.removed.length;
+    r.removed.forEach(x => cnMark(o, `Removed “${x.w}” (${x.why})`));
+  };
+  (g.titles || []).forEach(one); (g.bullets || []).forEach(one); one(g.hl); one(g.desc); one(g.kw);
+  return n;
+}
+
+/* ----- CLOSE TO A COMPETITOR: sentence by sentence ----- */
+const CN_CLOSE_RUN = 6, CN_CLOSE_SHARE = 0.6, CN_CLOSE_MIN = 6, CN_SAME_MIN = 4;
+// A text's sentences: after . ! ? ; a new line, and a heading's colon ("Soft Cotton: …")
+const cnSents = text => String(text || '').split(/(?<=[.!?;])\s+|(?<=^[^.!?:\n]{2,60}):\s+|\n+/).map(x => x.trim()).filter(x => cnToks(x).length);
+const cnBi = t => t.slice(1).map((w, i) => t[i] + ' ' + w);
+const CN_SIDX = new WeakMap();
+// Their sentences, indexed once per read: the same sentence, the 6-word runs, the word pairs
+function cnCompIndex(comps) {
+  if (CN_SIDX.has(comps)) return CN_SIDX.get(comps);
+  const list = [], runs = new Map(), bis = new Map(), same = new Map();
+  (comps || []).forEach(c => [c.title, c.hl].concat(c.bullets || [], [c.desc]).forEach(src => cnSents(src).forEach(s => {
+    const t = cnToks(s);
+    if (t.length < CN_SAME_MIN) return;
+    const i = list.length;
+    list.push({ asin: c.asin, s, t });
+    if (!same.has(t.join(' '))) same.set(t.join(' '), i);
+    for (let k = 0; k + CN_CLOSE_RUN <= t.length; k++) { const g = t.slice(k, k + CN_CLOSE_RUN).join(' '); if (!runs.has(g)) runs.set(g, []); runs.get(g).push([i, k]); }
+    new Set(cnBi(t)).forEach(b => { if (!bis.has(b)) bis.set(b, []); bis.get(b).push(i); });
+  })));
+  const ix = { list, runs, bis, same };
+  if (comps && typeof comps === 'object') CN_SIDX.set(comps, ix);
+  return ix;
+}
+/** Our sentences that are too close to one of theirs: [{ s (ours), asin, theirs, why }] — the same sentence (4+ words), 6+ words in a row
+ *  the same, or (6+ words each) 60 %+ of our word pairs in theirs. The closest one per sentence. */
+function cnClose(text, comps) {
+  comps = comps || cnS().comps;
+  const ix = cnCompIndex(comps);
+  if (!ix.list.length) return [];
+  const out = [];
+  cnSents(Array.isArray(text) ? text.join('\n') : text).forEach(s => {
+    const t = cnToks(s);
+    if (t.length < CN_SAME_MIN) return;
+    let best = null;
+    const put = (i, why, score) => { if (!best || score > best.score) best = { s, asin: ix.list[i].asin, theirs: ix.list[i].s, why, score }; };
+    if (ix.same.has(t.join(' '))) put(ix.same.get(t.join(' ')), 'the same sentence', 999);
+    for (let k = 0; k + CN_CLOSE_RUN <= t.length; k++) {
+      (ix.runs.get(t.slice(k, k + CN_CLOSE_RUN).join(' ')) || []).forEach(([i, m]) => {
+        const x = ix.list[i].t;
+        let n = CN_CLOSE_RUN;
+        while (k + n < t.length && m + n < x.length && t[k + n] === x[m + n]) n++;
+        put(i, `${n} words in a row the same`, 10 + n);
+      });
+    }
+    if (t.length >= CN_CLOSE_MIN) {
+      const my = [...new Set(cnBi(t))], hit = new Map();
+      my.forEach(b => (ix.bis.get(b) || []).forEach(i => hit.set(i, (hit.get(i) || 0) + 1)));
+      hit.forEach((n, i) => { if (ix.list[i].t.length < CN_CLOSE_MIN) return; const share = n / my.length; if (share >= CN_CLOSE_SHARE) put(i, `mostly the same wording (${Math.round(share * 100)}%)`, 1 + share); });
+    }
+    if (best) out.push(best);
+  });
+  return out;
+}
+const cnCloseText = list => list.map(x => `close to ${x.asin}: “${x.theirs.length > 70 ? x.theirs.slice(0, 67) + '…' : x.theirs}” (${x.why})`);
+// One sentence of a text in place of another (the first time it is there)
+const cnSwapSent = (text, old, now) => { const i = String(text).indexOf(old); return i < 0 ? String(text) : cnTidy(String(text).slice(0, i) + now + String(text).slice(i + old.length)); };
+const cnDropSentence = (text, sent) => cnSwapSent(text, sent, '');
+/** Our sentences close to a competitor's, made our own: ✨ one small question rewrites them (o.ai, the backend lists mix_rewrite), and what
+ *  is still close gets our rules' sentence for that place (a bullet: our rules' bullet; the description: the sentence taken out, or our
+ *  rules' description; Item Highlights: ours). Each change marked. → { n (found), cost }. */
+async function cnUnclose(g, fx, o) {
+  o = o || {};
+  const s = cnS();
+  if (!g || !s.comps.length) return { n: 0, cost: 0 };
+  const fields = (g.bullets || []).map((x, i) => ({ key: 'bullet', i, o: x })).concat(g.hl ? [{ key: 'hl', o: g.hl }] : [], g.desc ? [{ key: 'desc', o: g.desc }] : []);
+  const found = [];
+  fields.forEach(f => cnClose(f.o.text, s.comps).forEach(x => found.push(Object.assign({ f }, x))));
+  if (!found.length) return { n: 0, cost: 0 };
+  let cost = 0;
+  if (o.ai && typeof aiAsk === 'function' && typeof aiHas === 'function' && aiHas('mix_rewrite')) {
+    const b = s.basics, F = fx.F || {};
+    const items = found.slice(0, 12).map((x, k) => ({ id: String(k), text: x.s.slice(0, 400), theirs: x.theirs.slice(0, 300), field: x.f.key }));
+    const d = { items, ours: { product: F.product || cnLine(b.product), colour: cnCaps(b.colour), size: cnLine(b.size), material: cnLine(b.material), brand: F.brand || '' },
+      avoid: cnBrandList().map(x => x.name).slice(0, 30) };
+    let r = null;
+    try { r = await aiAsk('mix_rewrite', CL.brand, '', { d }); } catch (e) { r = null; }
+    if (r && r.ok && r.result && Array.isArray(r.result.items)) {
+      cost += Number(r.costUsd) || 0;
+      r.result.items.forEach(it => {
+        const x = found[Number(it && it.id)], nt = cnLine(it && it.text);
+        if (!x || x.done || !nt) return;
+        if (cnClose(nt, s.comps).length || cnScrub(nt).removed.length) return;          // still close, or a brand back: not used
+        const was = x.f.o.text;
+        x.f.o.text = cnSwapSent(was, x.s, nt);
+        if (x.f.o.text !== was) { x.done = true; cnMark(x.f.o, `Rewritten in our words: was close to ${x.asin} (${x.why})`); }
+      });
+    } else if (r && r.costUsd) cost += Number(r.costUsd) || 0;
+  }
+  const left = found.filter(x => !x.done);
+  if (left.length) {
+    let rules = null;
+    try { rules = cnRulesDraft(fx); } catch (e) { rules = null; }
+    const usedB = new Set((g.bullets || []).map(x => cnLine(x.text).toLowerCase()));
+    const okB = t => !!t && !cnClose(t, s.comps).length && !usedB.has(cnLine(t).toLowerCase());
+    left.forEach(x => {
+      const o2 = x.f.o;
+      if (!cnClose(o2.text, s.comps).some(y => y.s === x.s)) return;                   // gone with an earlier change
+      if (x.f.key === 'bullet') {
+        const rb = (rules && rules.bullets) || [];
+        const alt = okB(rb[x.f.i]) ? rb[x.f.i] : rb.find(okB);
+        if (alt) { const a = cnFix('bullet', cnLine(alt), fx); usedB.add(cnLine(a.text).toLowerCase()); o2.text = a.text; cnMark(o2, `Our rules' bullet used: it was close to ${x.asin} (${x.why})`); return; }
+        const t2 = cnDropSentence(o2.text, x.s);
+        if (cnToks(t2).length >= 6) { o2.text = t2; cnMark(o2, `Sentence taken out: close to ${x.asin} (${x.why})`); }
+        else { g.on[x.f.i] = false; o2.close = true; cnMark(o2, `Not ticked: close to ${x.asin} (${x.why}) — rewrite it, or leave it out`); }
+      } else if (x.f.key === 'desc') {
+        const t2 = cnDropSentence(o2.text, x.s);
+        const rd = rules && rules.desc && !cnClose(rules.desc, s.comps).length ? rules.desc : '';
+        if (t2.length >= 200 || !rd) { o2.text = t2; cnMark(o2, `Sentence taken out: close to ${x.asin} (${x.why})`); }
+        else { o2.text = cnFix('desc', String(rd).trim(), fx).text; cnMark(o2, `Our rules' description used: it was close to ${x.asin} (${x.why})`); }
+      } else {
+        const rh = rules && rules.hl && !cnClose(rules.hl, s.comps).length ? cnLine(Array.isArray(rules.hl) ? rules.hl[0] : rules.hl) : '';
+        if (rh) { o2.text = cnFix('hl', rh, fx).text; cnMark(o2, `Our rules' Item Highlights used: it was close to ${x.asin} (${x.why})`); }
+        else { o2.text = cnDropSentence(o2.text, x.s); cnMark(o2, `Sentence taken out: close to ${x.asin} (${x.why})`); }
+      }
+    });
+  }
+  return { n: found.length, cost };
+}
+
+/* ----- THE POINTS THEY MAKE, and where ours came from ----- */
+/** The selling points: the phrases (1–3 words) at least 2 of them use in their text (one competitor: its bullets' headings) — [{ p, asins,
+ *  n, ex (the shortest sentence that says it, without brand names) }], the most shared first, at most 12. */
+function cnPoints(comps) {
+  const mine = !comps;
+  comps = comps || cnS().comps;
+  const make = () => {
+    if (!comps.length) return [];
+    const brand = new Set(cnBrandList(mine ? undefined : comps).flatMap(b => b.k.split(' ')));
+    // the product itself is no selling point: ours (New listing box, or the wizard's) and the product types they are listed as
+    const prod = new Set(cnToks([cnS().basics.product, cnWiz() ? cwWb().product : '', cnProductOf(cnS().basics.pt || CL.pt)].concat(comps.map(c => String(c.pt || '').replace(/_/g, ' '))).join(' ')));
+    const ok = w => w.length > 2 && !CN_STOP.has(w) && !brand.has(w) && !/\d/.test(w) && !CN_KW_DROP.test(w);
+    // inside a phrase only "to" / "and" may join two words ("easy to clean"); "cotton that feels" is no point
+    const inner = w => w === 'to' || w === 'and' || !CN_STOP.has(w);
+    const per = new Map();
+    const note = (k, asin, sn) => {
+      let e = per.get(k);
+      if (!e) per.set(k, e = { p: k, asins: [], ex: '' });
+      if (!e.asins.includes(asin)) e.asins.push(asin);
+      if (sn && (!e.ex || sn.length < e.ex.length) && sn.length >= 20) e.ex = sn;
+    };
+    if (comps.length === 1) {
+      const c = comps[0];
+      (c.bullets || []).forEach(b => { const m = String(b).match(/^([^:.!?]{3,50})[:–—-]\s/); const h = m ? cnToks(m[1]).filter(w => !brand.has(w)).join(' ') : ''; if (h) note(h, c.asin, cnLine(b)); });
+    } else {
+      comps.forEach(c => [c.title, c.hl].concat(c.bullets || [], [c.desc]).forEach(src => cnSents(src).forEach(sn => {
+        const t = cnToks(sn);
+        for (let n = 1; n <= 3; n++) for (let i = 0; i + n <= t.length; i++) {
+          const g = t.slice(i, i + n);
+          if (!ok(g[0]) || !ok(g[n - 1]) || g.some(w => brand.has(w) || /\d/.test(w) || !inner(w)) || (n === 1 && [...prod].some(w => w.startsWith(g[0])))) continue;   // "table" of "tablecloth" too
+          note(g.join(' '), c.asin, sn);
+        }
+      })));
+    }
+    const need = comps.length > 1 ? 2 : 1;
+    let pts = [...per.values()].filter(e => e.asins.length >= need).map(e => Object.assign(e, { n: e.asins.length, words: e.p.split(' ').length }));
+    // a phrase inside a longer one that as many of them use is the same point
+    pts = pts.filter(e => !pts.some(x => x !== e && x.n >= e.n && x.words > e.words && (' ' + x.p + ' ').includes(' ' + e.p + ' ')));
+    return pts.sort((a, b) => b.n - a.n || b.words - a.words || a.p.localeCompare(b.p)).slice(0, 12)
+      .map(e => ({ p: e.p, asins: e.asins, n: e.n, ex: e.ex ? cnScrub(e.ex, undefined, { ipg: false }).text : '' }));
+  };
+  return mine ? cnMemo('points', make) : make();
+}
+/** Where a text of ours took its points from: [{ asin, pts }] — the points it says, by the competitors that make them. */
+function cnSourcesOf(text) {
+  const t = ' ' + cnToks(text).join(' ') + ' ';
+  const by = new Map();
+  cnPoints().forEach(p => { if (t.includes(' ' + p.p + ' ')) p.asins.forEach(a => { if (!by.has(a)) by.set(a, []); by.get(a).push(p.p); }); });
+  return [...by.entries()].map(([asin, pts]) => ({ asin, pts })).sort((a, b) => b.pts.length - a.pts.length);
+}
+
+/* ----- THE KEYWORDS: their words, after ours ----- */
+/** Every word of their titles, Item Highlights, bullets and descriptions: [{ w, n (how many of them use it), f (times) }] — no brand
+ *  names, small words, numbers, care or filler words — the most shared first. */
+function cnKwComp() {
+  const comps = cnS().comps;
+  return cnMemo('kw', () => {
+    const brand = new Set(cnBrandList().flatMap(b => b.k.split(' ')));
+    const per = new Map(), tot = new Map();
+    comps.forEach(c => {
+      const seen = new Set();
+      [c.title, c.hl, c.desc].concat(c.bullets || []).join(' ').toLowerCase().split(/[^\p{L}\p{N}'-]+/u).forEach(w0 => {
+        const w = w0.replace(/^['-]+|['-]+$/g, '').replace(/['’]s$/, '');
+        if (w.length < 3 || /\d/.test(w) || CN_STOP.has(w) || CN_KW_DROP.test(w) || CN_KW_WEAK.test(w) || brand.has(w) || CN_ASIN_RE.test(w.toUpperCase())) return;
+        tot.set(w, (tot.get(w) || 0) + 1);
+        if (!seen.has(w)) { seen.add(w); per.set(w, (per.get(w) || 0) + 1); }
+      });
+    });
+    return [...per.entries()].map(([w, n]) => ({ w, n, f: tot.get(w) })).sort((a, b) => b.n - a.n || b.f - a.f || a.w.localeCompare(b.w)).slice(0, 60);
+  });
+}
+/** The search terms topped up: ours first, then their words the title and ours do not have yet, through our word rules (aiKwClean: our
+ *  brands once, no repeats, Amazon's byte limit — what does not fit is left out). → how many of their words were added. */
+function cnKwTop(o, fx, titleText) {
+  if (!o || !cnS().comps.length) return 0;
+  const have = new Set(cnToks(String(o.text || '') + ' ' + String(titleText || '')));
+  const add = cnKwComp().filter(x => !have.has(x.w) && !CN_KW_ALONE.test(x.w)).map(x => x.w);
+  if (!add.length) return 0;
+  const k = cnFix('kw', cnLine(String(o.text || '') + ' ' + add.join(' ')), fx);
+  const now = new Set(cnToks(k.text)), n = add.filter(w => now.has(w)).length;
+  if (n) { o.text = k.text; o.fixed = [...new Set((o.fixed || []).concat(k.fixed || []))]; o.fromComp = n; }
+  return n;
+}
+
+/* ----- THE COST, BEFORE THE CLICK ----- */
+const CN_MIX_KEY = 'sellora.cn.mixcost';             // the last mix's real cost (this browser)
+const CN_PRICE_DEF = { main: [2, 10, 0.1], fast: [0.1, 0.5, 0.01] };   // US $ per million tokens (ListingAI.gs AI_PRICE) until the backend says
+const CN_SYS_CHARS = 27000;                          // ListingAI.gs's system prompt + the task's own lines, in characters
+/** About what one mix costs (US $): the question's size at the models' prices (the backend's status reply), or the last real one if higher. */
+function cnMixEst() {
+  const P = (typeof AI !== 'undefined' && AI.price) || {};
+  const main = Array.isArray(P.main) ? P.main : CN_PRICE_DEF.main, fast = Array.isArray(P.fast) ? P.fast : CN_PRICE_DEF.fast;
+  const d = Math.min(8000, 2500 + cnS().comps.length * 1100);
+  const usd = ((CN_SYS_CHARS + d) / 3.5 * main[0] + 4500 * main[1]) / 1e6 + ((CN_SYS_CHARS / 2 + 3000) / 3.5 * fast[0] + 900 * fast[1]) / 1e6;
+  let last = 0;
+  try { last = typeof localStorage !== 'undefined' ? Number(localStorage.getItem(CN_MIX_KEY)) || 0 : 0; } catch (e) { last = 0; }
+  return Math.max(usd, last);
+}
+const cnUsd = n => (typeof aiUsd === 'function' ? aiUsd(n) : '$' + (Math.round((Number(n) || 0) * 100) / 100).toFixed(2));
+/** Can ✨ Mix run? { ok, why, est, month, limit, backend }: the AI set up, the backend's tasks (new_listing; mix_rewrite once competitors
+ *  are read), and the month's limit with this mix's cost in it. */
+function cnAiState() {
+  if (!(typeof aiOn === 'function' && aiOn())) return { ok: false, why: 'the AI is not set up', off: true };
+  if (typeof aiHas === 'function' && !aiHas('new_listing')) return { ok: false, why: 'AI comes after the backend update', backend: true };
+  if (cnS().comps.length && !(typeof aiHas === 'function' && aiHas('mix_rewrite'))) return { ok: false, why: 'AI mix needs the backend update', backend: true };
+  const est = cnMixEst(), month = typeof AI !== 'undefined' && AI.month != null ? Number(AI.month) || 0 : null;
+  const limit = (typeof AI !== 'undefined' && AI.limit) || (typeof AI_LIMIT_DEF !== 'undefined' ? AI_LIMIT_DEF : 50);
+  if (month != null && month + est > limit) return { ok: false, why: `the monthly AI limit would be passed (${cnUsd(month)} of ${cnUsd(limit)} used)`, est, month, limit, full: true };
+  return { ok: true, est, month, limit };
+}
+
+/* ============================================================================================
  * 4. GENERATE — ✨ AI (page task new_listing), else our rules from the typed facts; every option fixed and judged
  * ============================================================================================ */
 /** The product type's bullet maximum from Amazon's schema (?lfix=schema bullet_point maxItems — read-only; kept). Default 5. */
@@ -48709,9 +49288,22 @@ function cnAiFacts(fx) {
         bulletChars: w.bmax ? [w.bmin, w.bmax] : null, titleOrder: w.title ? w.title.order.map(k => CPY_TK_NAME[k]).join(' · ') : '', titleSeps: w.title ? w.title.seps : {}, shapeWord: !!x.fmt.shapeOk, descParas: w.paras || 0 }; }
     } catch (e) { /* asked without them */ }
   }
-  for (const c of s.comps) {
-    d.competitors.push({ t: c.title.slice(0, 160), b: (c.bullets || []).slice(0, 5).map(x => x.slice(0, 170)), a: attrsOf(c).slice(0, 240) });
-    if (JSON.stringify(d).length > 7600) { d.competitors.pop(); break; }
+  // (9 Dec 2026) THE MIX: the points they make (how many of them say each), and their text WITHOUT their brand names (cnScrub) — the title,
+  // Item Highlights, bullets and the start of the description; the answer must never repeat one of their sentences (ListingAI.gs MIX)
+  if (s.comps.length) {
+    const list = cnBrandList();
+    const clean = t => cnScrub(t, list).text;
+    d.mix = { of: s.comps.length, points: cnPoints().map(p => ({ p: p.p, n: p.n })), never: list.map(x => x.name).slice(0, 20) };
+    d.avoid = d.avoid.concat(d.mix.never.filter(w => !d.avoid.includes(w))).slice(0, 70);
+    for (const c of s.comps) {
+      d.competitors.push({ t: clean(c.title).slice(0, 160), h: clean(c.hl || '').slice(0, 150), b: (c.bullets || []).slice(0, 5).map(x => clean(x).slice(0, 170)), d: clean(c.desc || '').slice(0, 300), a: attrsOf(c).slice(0, 240) });
+      if (JSON.stringify(d).length > 7600) {
+        // too long: the description and Item Highlights go first, then the competitor
+        const last = d.competitors[d.competitors.length - 1];
+        last.d = ''; last.h = '';
+        if (JSON.stringify(d).length > 7600) { d.competitors.pop(); break; }
+      }
+    }
   }
   return d;
 }
@@ -48792,8 +49384,12 @@ function cnFix(field, text, fx) {
   out.fixed = [...new Set(out.fixed)];
   return out;
 }
-/** ✨ Generate (a click). The AI when it is set up (one question, every option), else our rules; each option fixed by our rules. */
-async function cnGenerate() {
+/** ✨ Generate / Mix (a click). The AI when it is set up (one question, every option), else our rules; each option fixed by our rules.
+ *  o.rules: "Prepare from our rules" — no AI call at all. (9 Dec 2026) With competitors read: ✨ Mix only when the backend has the mix
+ *  (mix_rewrite) and the month's limit has room for it — else our rules, and the button says why. Then THE MIX'S POLISH, in this order:
+ *  their brand names out → the search terms topped up with their words → no sentence close to theirs → the quality gate → once more. */
+async function cnGenerate(o) {
+  o = o || {};
   const s = cnS(), b = s.basics;
   const miss = cnTextile(b.pt) ? [!b.pt && 'product type', !cnLine(b.colour) && 'colour', !cnLine(b.size) && 'size'].filter(Boolean) : [!b.pt && 'product type', !cnLine(b.product) && 'product name'].filter(Boolean);
   if (miss.length) { CL.msg = `Type the ${miss.join(', ')} first.`; clDraw(); return null; }
@@ -48808,7 +49404,9 @@ async function cnGenerate() {
   let raw = null, by = 'rules', why = '', cost = 0;
   // (2 Dec 2026) asked only when the backend lists new_listing; an answer later than 25 s is not waited for — our rules write it
   let note = '';
-  if (ai && typeof aiHas === 'function' && !aiHas('new_listing')) note = 'AI comes after the backend update';
+  const st = cnAiState();
+  if (o.rules) note = '';
+  else if (ai && !st.ok) note = st.why;
   else if (ai) {
     if (typeof kwLoad === 'function' && typeof KW !== 'undefined' && !KW.loaded) { try { await kwLoad(); } catch (e) { /* asked without the winning words */ } }
     const r = await aiAsk('new_listing', CL.brand, '', { d: cnAiFacts(fx), style: typeof aiStyleParam === 'function' ? aiStyleParam(String(b.pt).toUpperCase()) : '' });
@@ -48848,17 +49446,29 @@ async function cnGenerate() {
   // the best passing title picked (the longest that passes every title rule), never a short one
   let pick = 0;
   try { const ok = titles.map((o, i) => [i, cnJudge('title', o.text).pass, o.text.length]); const best = ok.filter(x => x[1]).sort((a, z) => z[2] - a[2])[0] || ok.sort((a, z) => z[2] - a[2])[0]; pick = best ? best[0] : 0; } catch (e) { pick = 0; }
-  s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' || picked.bullets ? bcount : Math.min(bcount, CN_BMAX_DEF))),
+  const g = s.gen = { by, why, cost, at: Date.now(), titles, pick, bullets, order: bullets.map((x, i) => i), on: bullets.map((x, i) => i < (by === 'rules' || picked.bullets ? bcount : Math.min(bcount, CN_BMAX_DEF))),
     hl: cnFix('hl', cnLine(raw.hl), fx), desc: cnFix('desc', String(raw.desc || '').trim(), fx), kw: cnFix('kw', cnLine(raw.kw), fx), picked };
+  // (9 Dec 2026) THE MIX'S POLISH: their brand names out, their words after ours in the search terms, no sentence close to theirs
+  let mix = null;
+  if (s.comps.length) {
+    mix = { of: s.comps.length, brands: cnScrubGen(g), kw: cnKwTop(g.kw, fx, (titles[pick] || titles[0] || {}).text || ''), close: 0 };
+    try { const u = await cnUnclose(g, fx, { ai: by === 'ai' }); mix.close = u.n; cost += u.cost; } catch (e) { console.error('Create Listing: the close-sentence check could not run', e); }
+  }
   // (5 Dec 2026) THE QUALITY GATE (create-quality.js): what falls short made up from the next source, then "Quality 100/100" or what is missing
-  try { if (typeof cqGate === 'function') cqGate(s.gen, { f: tctx && tctx.f, ctx: tctx && Object.assign(tctx, { add: true }), count: bcount, heads: !!(tctx && tctx.heads && tctx.heads.length) }); } catch (e) { /* shown as written */ }
+  try { if (typeof cqGate === 'function') cqGate(g, { f: tctx && tctx.f, ctx: tctx && Object.assign(tctx, { add: true }), count: bcount, heads: !!(tctx && tctx.heads && tctx.heads.length) }); } catch (e) { /* shown as written */ }
+  // …and once more after the gate (what it added came from our sources — still checked): our rules only, no second question
+  if (mix) { try { const u2 = await cnUnclose(g, fx, { ai: false }); mix.close += u2.n; mix.brands += cnScrubGen(g); } catch (e) { /* the first pass stands */ } }
+  g.mix = mix; g.cost = cost;
+  if (by === 'ai' && mix && cost > 0) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(CN_MIX_KEY, String(cost)); } catch (e) { /* not kept */ } }
   s.bmax = bmax;
   CN_MEMO.clear();
   CL.busy = '';
-  CL.msg = by === 'ai' ? `✨ Written: ${titles.length} titles, ${bullets.length} bullets, Item Highlights, a description and search terms — each fixed and checked by our rules.`
+  const mixSay = mix ? ` From ${mix.of} competitor${mix.of === 1 ? '' : 's'}: ${mix.brands ? `${mix.brands} brand name${mix.brands === 1 ? '' : 's'} taken out, ` : ''}${mix.close ? `${mix.close} sentence${mix.close === 1 ? '' : 's'} close to theirs made our own, ` : 'no sentence close to theirs, '}${mix.kw ? `${mix.kw} of their words added to the search terms` : 'search terms checked against their words'}.` : '';
+  CL.msg = (by === 'ai' ? `✨ Written: ${titles.length} titles, ${bullets.length} bullets, Item Highlights, a description and search terms — each fixed and checked by our rules.`
+    : o.rules ? 'Prepared by our rules from the facts you typed — add what only you know by hand.'
     : note === "AI didn't answer" ? "AI didn't answer — using our rules: prepared from the facts you typed — add what only you know by hand."
       : note ? `Prepared by our rules (${note}) — add what only you know by hand.`
-        : `Prepared by our rules from the facts you typed${why ? ` (the AI: ${why})` : ' (the AI is not set up)'} — add what only you know by hand.`;
+        : `Prepared by our rules from the facts you typed${why ? ` (the AI: ${why})` : ' (the AI is not set up)'} — add what only you know by hand.`) + mixSay;
   s.gen.why = s.gen.why || note;
   if (typeof clDraftSoon === 'function') clDraftSoon();
   clDraw();
@@ -48881,7 +49491,14 @@ function cnJudge(field, text) {
   const textile = cnTextile(cnS().basics.pt || CL.pt);
   const fails = (r.fails || []).filter(f => !(field === 'bullet' && /bullets? — \d+ are asked for|bullet\(s\) — Listing Rules want \d+/.test(f)))
     .filter(f => textile || !/block print|hand block|title keyword missing/i.test(f)).map(f => String(f).replace(/^(still|would add): /, ''));
-  cnCopiedText(cnCopied(text, cnS().comps)).forEach(f => fails.push(f));
+  // (9 Dec 2026) bullets, Item Highlights, the description: sentence by sentence (cnClose — the same, 6+ words in a row, mostly the same);
+  // the title and search terms: the 8-word run as before; and any competitor's brand name still in it
+  const comps = cnS().comps;
+  const close = field === 'title' || field === 'kw' ? [] : cnClose(text, comps);
+  if (close.length) cnCloseText(close).forEach(f => fails.push(f));
+  else cnCopiedText(cnCopied(text, comps)).forEach(f => fails.push(f));
+  if (comps.length) cnScrub(Array.isArray(text) ? text.join(' ') : text, cnBrandList(), { ipg: false }).removed.filter(x => x.why !== 'a trademark mark')
+    .forEach(x => fails.push(`names “${x.w}” (${x.why})`));
   cnLeaks(text).forEach(f => fails.push(f));
   if (typeof pmRuleFail === 'function') { for (let i = fails.length - 1; i >= 0; i--) if (pmRuleFail(fails[i])) fails.splice(i, 1); }
   const out = { pass: !fails.length, fails, notes: r.notes || [] };
@@ -48950,7 +49567,7 @@ function cnCompHtml(c) {
   const attrs = CN_ATTRS.filter(([k]) => c.attrs[k]).map(([k, label]) => `<div><span class="muted">${label}</span> ${cnEsc(c.attrs[k])}</div>`).join('');
   return `<div class="cn-comp" data-cn-comp="${cnEsc(c.asin)}"><div class="cn-comp-h"><b class="ui-mono">${cnEsc(c.asin)}</b>${c.brand ? ` <span class="muted">· ${cnEsc(c.brand)}</span>` : ''}</div>`
     + `<div class="cn-comp-t" title="${cnEsc(c.title)}">${cnEsc(c.title || '— no title read')}</div>`
-    + `<div class="cn-comp-k">${c.rank ? `<span>BSR <b>#${c.rank.r.toLocaleString('en-US')}</b>${c.rank.c ? ' in ' + cnEsc(c.rank.c) : ''}</span>` : ''}${c.price ? `<span><b>${money(c.price)}</b></span>` : ''}${c.pt ? `<span class="ui-mono">${cnEsc(c.pt)}</span>` : ''}</div>`
+    + `<div class="cn-comp-k">${c.rank ? `<span>BSR <b>#${c.rank.r.toLocaleString('en-US')}</b>${c.rank.c ? ' in ' + cnEsc(c.rank.c) : ''}</span>` : ''}${c.price ? `<span><b>${money(c.price)}</b></span>` : ''}${c.pt ? `<span class="ui-mono">${cnEsc(c.pt)}</span>` : ''}${c.imgN != null ? `<span>${c.imgN} picture${c.imgN === 1 ? '' : 's'}</span>` : ''}</div>`
     + (c.path || c.browse ? `<div class="cn-comp-p muted" title="${cnEsc(c.path || c.browse)}">${cnEsc(c.path || c.browse)}</div>` : '')
     + `<div class="cn-comp-a">${attrs || '<span class="muted">No key attributes read</span>'}</div>`
     + (c.bullets.length ? `<details class="cn-comp-b"><summary>${c.bullets.length} bullet${c.bullets.length === 1 ? '' : 's'}</summary><ol>${c.bullets.map(x => `<li>${cnEsc(x)}</li>`).join('')}</ol></details>` : '')
@@ -48959,32 +49576,127 @@ function cnCompHtml(c) {
 const cnChk = (r, field) => (!r ? '' : r.pass ? '<div class="tt-chk">✓ Passes every rule we check</div>' : `<div class="tt-chk is-bad">${typeof clPrio === 'function' ? clPrio(r.fails, field === 'bullet' ? 'bullets' : field) : ''} ✕ ${cnEsc(r.fails.join(' · '))}</div>`);
 const cnFixed = o => (o && o.fixed && o.fixed.length ? `<p class="ai-clean ai-fixed" data-ai-fixed>Fixed: ${o.fixed.map(cnEsc).join(' · ')}</p>` : '')
   + (o && o.left && o.left.length ? `<div class="tt-chk is-bad">✕ ${cnEsc(o.left.join(' · '))}</div>` : '');
+/* (9 Dec 2026) THE MIX ON SCREEN: each pasted ASIN's read, the side-by-side comparison with the points they make, the attributes' votes */
+/** Each pasted ASIN: ✓ read / not found on amazon.com / Amazon busy / could not be read / not an ASIN — Retry for the ones that failed. */
+function cnFetchListHtml() {
+  const s = cnS(), p = cnParse(s.input);
+  const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+  const items = p.asins.filter(a => s.st[a]).map(a => {
+    const x = s.st[a], c = s.comps.find(y => y.asin === a);
+    const said = x.k === 'ok' ? `<span class="muted">${cnEsc(c ? clip((c.brand ? c.brand + ' · ' : '') + (c.title || ''), 70) : 'read')}${c && c.imgN != null ? ` · ${c.imgN} picture${c.imgN === 1 ? '' : 's'}` : ''}</span>`
+      : `<span class="${x.k === 'notfound' ? 'cn-st-no' : 'err'}">${cnEsc(cnStWord(x))}</span>`;
+    return `<li class="cn-st is-${x.k}" data-cn-st="${cnEsc(a)}">${x.k === 'ok' ? '<span class="ff-ok">✓</span>' : '<span class="err">✕</span>'} <b class="ui-mono">${cnEsc(a)}</b> ${said}</li>`;
+  }).concat(p.asins.filter(a => !s.st[a] && s.fetchedAt).map(a => `<li class="cn-st" data-cn-st="${cnEsc(a)}"><span class="muted">·</span> <b class="ui-mono">${cnEsc(a)}</b> <span class="muted">not fetched yet</span></li>`),
+    p.bad.map(t => `<li class="cn-st is-bad"><span class="err">✕</span> ${cnEsc(clip(t, 40))} <span class="err">not an ASIN or an Amazon link with one</span></li>`));
+  if (!items.length) return '';
+  const failed = p.asins.filter(a => s.st[a] && /busy|error/.test(s.st[a].k));
+  return `<ul class="cn-stl" data-cn-stl>${items.join('')}</ul>`
+    + (failed.length ? `<button type="button" class="ghost im-b" data-cn="retry"${CL.busy === 'cnfetch' ? ' disabled' : ''}>Retry ${failed.length === 1 ? failed[0] : failed.length + ' ASINs'}</button> ` : '')
+    + (s.comps.length && s.comps.length < p.asins.length ? `<span class="muted" style="font-size:12px">Going on with the ${s.comps.length} read.</span>` : '');
+}
+const CN_OPEN = { side: false, votes: null };       // the folded parts the person opened (kept across redraws)
+/** Compare side by side (folded): one column per competitor — title, Item Highlights, bullets, description, pictures, price, rank, product
+ *  type, every attribute — with the points they make and which of them makes each. */
+function cnSideHtml() {
+  const s = cnS(), cs = s.comps;
+  if (!cs.length) return '';
+  const clip = (t, n) => cnEsc(String(t).length > n ? String(t).slice(0, n - 1) + '…' : t);
+  const none = '<span class="muted">—</span>';
+  const row = (label, f) => `<tr><th scope="row">${label}</th>${cs.map(c => `<td>${f(c)}</td>`).join('')}</tr>`;
+  const keys = [...new Set(cs.flatMap(c => Object.keys(c.all || {})))].filter(k => !CN_HIDE_RE.test(k)).sort().slice(0, 40);
+  const pts = cnPoints();
+  const ptsHtml = pts.length ? `<div class="cn-pts" data-cn-pts><b>The points they make</b> <span class="muted">— how many of them say it, and who</span><ul>${pts.map(p => `<li><b>${cnEsc(p.p)}</b> <span class="muted">${p.n} of ${cs.length}</span> ${p.asins.map(a => `<span class="cn-chip ui-mono">${cnEsc(a)}</span>`).join(' ')}${p.ex ? `<div class="muted cn-pt-ex">“${clip(p.ex, 140)}”</div>` : ''}</li>`).join('')}</ul></div>` : '';
+  return `<details class="cn-side" data-cn-side${CN_OPEN.side ? ' open' : ''}><summary>Compare side by side (${cs.length}) — the points they make, their text, pictures and attributes</summary>${ptsHtml}`
+    + `<div class="cn-side-x"><table class="cn-side-t"><thead><tr><th></th>${cs.map(c => `<th><span class="ui-mono">${cnEsc(c.asin)}</span>${c.brand ? `<br><small class="muted">${cnEsc(c.brand)}</small>` : ''}</th>`).join('')}</tr></thead><tbody>`
+    + row('Title', c => (c.title ? clip(c.title, 220) : none))
+    + row('Item Highlights', c => (c.hl ? clip(c.hl, 220) : none))
+    + row('Bullets', c => (c.bullets.length ? `<ol>${c.bullets.map(x => `<li>${clip(x, 260)}</li>`).join('')}</ol>` : none))
+    + row('Description', c => (c.desc ? clip(c.desc, 500) : none))
+    + row('Pictures', c => (c.imgN != null ? String(c.imgN) : '<span class="muted">not read</span>'))
+    + row('Price', c => (c.price ? '$' + c.price.toFixed(2) : none))
+    + row('Sales rank', c => (c.rank ? `#${c.rank.r.toLocaleString('en-US')}${c.rank.c ? ' in ' + cnEsc(c.rank.c) : ''}` : none))
+    + row('Product type', c => (c.pt ? `<span class="ui-mono">${cnEsc(c.pt)}</span>` : none))
+    + keys.map(k => row(cnEsc(cnAttrLabel(k)) + (k === 'model_name' ? ' <small class="muted">shown only</small>' : ''), c => (c.all && c.all[k] ? clip(c.all[k], 90) : none))).join('')
+    + '</tbody></table></div></details>';
+}
+/** Attributes from competitors: taken (most of them agree — only into an empty box), to pick (they differ / only a few say it — or leave it
+ *  empty), shown only (never taken). A pick is the person's; the same pick again = back to the vote. */
+function cnVotesHtml() {
+  const s = cnS();
+  if (!s.comps.length) return '';
+  const V = [...cnVotes().values()];
+  if (!V.length) return '';
+  const stOf = e => (e.never ? 'never' : cnHasPick(e.k) ? 'picked' : e.win && !e.pickOnly ? 'taken' : 'pick');
+  const rank = { pick: 0, picked: 1, taken: 2, never: 3 };
+  V.sort((a, b) => rank[stOf(a)] - rank[stOf(b)] || a.label.localeCompare(b.label));
+  const nPick = V.filter(e => stOf(e) === 'pick').length, nTaken = V.filter(e => stOf(e) === 'taken').length;
+  const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+  const line = e => {
+    const k = stOf(e), mine = cnHasPick(e.k) ? s.picks[e.k] : null;
+    const chips = e.list.slice(0, 6).map(x => (k === 'never' ? `<span class="cn-chip" title="${cnEsc(x.asins.join(', '))}">${cnEsc(clip(x.v, 40))} <small>${x.n}</small></span>`
+      : `<button type="button" class="cn-vote${(k === 'picked' && mine === x.v) || (k === 'taken' && e.win === x) ? ' is-on' : ''}" data-cn="pick" data-cn-k="${cnEsc(e.k)}" data-cn-v="${cnEsc(x.v)}" title="${cnEsc(x.asins.join(', '))}">${cnEsc(clip(x.v, 40))} <small>${x.n} of ${e.of}</small></button>`)).join(' ');
+    const say = k === 'taken' ? `<span class="ff-ok">taken</span> <small class="muted">most of them (${e.win.n} of ${e.of}) — only where our box is empty</small>`
+      : k === 'picked' ? (mine === '' ? '<small class="muted">left empty</small>' : '<span class="ff-ok">your pick</span>')
+        : k === 'never' ? `<small class="muted">${e.k === 'model_name' ? 'shown only — our Model Name is the SKU' : 'shown only — ours, never taken'}</small>`
+          // a choice, never an error: "they differ — pick one" a small pill; care / pattern (optional) quiet
+          : e.pickOnly ? '<small class="muted">pick it only if it is true for ours</small>'
+            : `<small class="cw-fill cn-vote-need">${e.list.length > 1 ? 'they differ — pick one' : `only ${e.list[0].n} of ${e.of} say it — pick it if it is true for ours`}</small>`;
+    const empty = k === 'never' ? '' : ` <button type="button" class="ghost im-b cn-vote-x" data-cn="pick" data-cn-k="${cnEsc(e.k)}" data-cn-v=""${mine === '' ? ' aria-pressed="true"' : ''}>Leave empty</button>`;
+    return `<tr class="is-${k}${e.pickOnly ? ' is-opt' : ''}" data-cn-vote="${cnEsc(e.k)}"><th scope="row">${cnEsc(e.label)}</th><td>${chips}</td><td>${say}${empty}</td></tr>`;
+  };
+  const open = CN_OPEN.votes == null ? nPick > 0 : CN_OPEN.votes;
+  return `<details class="cn-votes" data-cn-votes${open ? ' open' : ''}><summary>Attributes from competitors — ${nTaken} taken, ${nPick} to pick</summary>`
+    + `<div class="muted cn-help">Most of them agree → taken (only where our box is empty; it says “from competitors” in step 3). They differ → you pick, or leave it empty. Their brand, maker, model name, codes and our own facts (colour, size, measurements, count, origin) are never taken.</div>`
+    + `<div class="cn-side-x"><table class="cn-votes-t"><tbody>${V.map(line).join('')}</tbody></table></div></details>`;
+}
+/** Where a text of ours took its points from: "Points from B0… (2) · B0… (1)". */
+function cnSrcHtml(text) {
+  if (!cnS().comps.length) return '';
+  const src = cnSourcesOf(text);
+  return src.length ? `<div class="cn-src muted" data-cn-src>Points from ${src.map(x => `<span class="cn-chip ui-mono" title="${cnEsc(x.pts.join(' · '))}">${cnEsc(x.asin)} <small>${x.pts.length}</small></span>`).join(' ')}</div>` : '';
+}
+/** The two buttons: ✨ Mix (Generate with no competitors) — its cost before the click, or why it cannot run — and Prepare from our rules.
+ *  The AI not set up: one button, our rules (as before). */
+function cnMixBtnsHtml(ready, needs) {
+  const s = cnS(), gen = CL.busy === 'cngen', st = cnAiState();
+  const word = s.comps.length ? 'Mix' : 'Generate';
+  const dis = (on, extra) => `${on && !gen ? '' : ' disabled'}${!ready && needs ? ` title="${cnEsc(needs)}"` : extra || ''}`;
+  if (st.off) return `<button type="button" class="${ready ? 'sp-main' : 'ghost im-b'} ai-btn" data-cn="gen" style="width:auto;padding:5px 14px"${dis(ready)}>${gen ? 'Preparing…' : s.gen ? 'Prepare again' : 'Prepare from our rules'}</button>`;
+  const cost = st.ok ? `about ${cnUsd(st.est)}${st.month != null ? ` · this month ${cnUsd(st.month)} of ${cnUsd(st.limit).replace(/\.00$/, '')}` : ''}` : st.why;
+  return `<button type="button" class="${ready && st.ok ? 'sp-main' : 'ghost im-b'} ai-btn cn-mixb" data-cn="gen" style="width:auto;padding:5px 14px"${dis(ready && st.ok, st.ok ? '' : ` title="${cnEsc(st.why)}"`)}>${gen ? '✨ Writing…' : `✨ ${word}${s.gen ? ' again' : ''}`} <small class="cn-cost" data-cn-cost>— ${cnEsc(cost)}</small></button>`
+    + ` <button type="button" class="${ready && !st.ok ? 'sp-main' : 'ghost im-b'}" data-cn="rules" style="width:auto;padding:5px 14px"${dis(ready)}>${s.gen ? 'Prepare again from our rules' : 'Prepare from our rules'}</button>`;
+}
+const cnRows = (t, w) => Math.min(14, Math.max(1, Math.ceil(String(t || '').length / (w || 95)) + (String(t || '').match(/\n/g) || []).length));
+const cnEd = (key, text, w) => `<textarea class="cn-ed" data-cn-ed="${key}" rows="${cnRows(text, w)}" spellcheck="true" aria-label="Edit">${cnEsc(text)}</textarea>`;
 function cnGenHtml() {
   const s = cnS(), g = s.gen;
   if (!g) return '';
   const nOn = g.order.filter(i => g.on[i]).length;
+  // (9 Dec 2026) every option can be changed before Use selected: what is typed is checked again by the same rules
   const titles = g.titles.map((t, i) => `<label class="cn-opt${g.pick === i ? ' is-on' : ''}"><input type="radio" name="cnTitle" data-cn-pick="${i}"${g.pick === i ? ' checked' : ''}>`
-    + `<span class="cn-opt-b"><span class="cn-opt-t">${cnEsc(t.text)}</span> <span class="muted">${t.text.length} characters</span>${cnFixed(t)}${cnChk(cnJudge('title', t.text), 'title')}</span></label>`).join('');
+    + `<span class="cn-opt-b">${cnEd('title:' + i, t.text, 80)} <span class="muted">${t.text.length} characters</span>${cnFixed(t)}${cnChk(cnJudge('title', t.text), 'title')}</span></label>`).join('');
   const bullets = g.order.map((i, pos) => { const x = g.bullets[i]; const off = !g.on[i] && nOn >= s.bmax;
-    return `<div class="cn-bl${g.on[i] ? ' is-on' : ''}" draggable="true" data-cn-drag="${pos}"><span class="cn-grip" aria-hidden="true">⋮⋮</span>`
+    return `<div class="cn-bl${g.on[i] ? ' is-on' : ''}" data-cn-drag="${pos}"><span class="cn-grip" draggable="true" title="Drag to move" aria-hidden="true">⋮⋮</span>`
       + `<input type="checkbox" data-cn-tick="${i}" aria-label="Use bullet ${pos + 1}"${g.on[i] ? ' checked' : ''}${off ? ' disabled title="The maximum is ticked — untick one first"' : ''}>`
-      + `<span class="cn-opt-b"><span>${cnEsc(x.text)}</span> <span class="muted">${x.text.length} characters</span>${cnFixed(x)}${cnChk(cnJudge('bullet', x.text), 'bullet')}</span>`
+      + `<span class="cn-opt-b">${cnEd('bullet:' + i, x.text)} <span class="muted">${x.text.length} characters</span>${cnFixed(x)}${cnChk(cnJudge('bullet', x.text), 'bullet')}${cnSrcHtml(x.text)}</span>`
       + `<span class="cn-mv"><button type="button" class="ghost im-b" data-cn="up" data-cn-i="${pos}" aria-label="Move up"${pos ? '' : ' disabled'}>↑</button><button type="button" class="ghost im-b" data-cn="down" data-cn-i="${pos}" aria-label="Move down"${pos < g.order.length - 1 ? '' : ' disabled'}>↓</button></span></div>`; }).join('');
   // (3 Dec 2026) the quality score of each field and why it is better (listing-copy.js); a field the AI failed: written by our rules, said
   let cx = null;
   if (typeof cpyCtxNew === 'function') { try { cx = cpyCtxNew(cnFacts()); cx.bullets = cnPicked(g); } catch (e) { cx = null; } }
   const score = (key, v) => (cx && typeof cpyScoreHtml === 'function' ? cpyScoreHtml(key, v, cx) : '');
   const fell = key => (g.by === 'ai' && g.picked && /rules|mixed/.test(g.picked[key] || '') ? `<div class="muted cpy-fell" data-cpy-fell="${key}">${g.picked[key] === 'mixed' ? 'Some bullets' : 'This'} failed our checks in the AI's answer — written by our rules instead.</div>` : '');
-  const one = (label, key, o, extra) => `<div class="cn-sec"><b>${label}</b> ${extra || ''}<div class="tt-new ai-txt">${cnEsc(o.text || '—')}</div>${cnFixed(o)}${cnChk(cnJudge(key, o.text || ''), key)}${score(key, o.text || '')}${fell(key)}</div>`;
+  const one = (label, key, o, extra, note) => `<div class="cn-sec"><b>${label}</b> ${extra || ''}${cnEd(key, o.text || '', key === 'desc' ? 110 : 95)}${note || ''}${cnFixed(o)}${cnChk(cnJudge(key, o.text || ''), key)}${score(key, o.text || '')}${fell(key)}${key === 'kw' ? '' : cnSrcHtml(o.text || '')}</div>`;
+  // (9 Dec 2026) the search terms say where their words came from
+  const kwNote = s.comps.length ? `<div class="muted cn-kwnote" data-cn-kwnote>Ours first, then the words of all ${s.comps.length} competitors' titles, bullets and descriptions (the ones most of them use first${g.kw.fromComp ? `; ${g.kw.fromComp} of theirs added` : '; ours already fill the byte limit, so none of theirs were added'}) — through our word rules and Amazon's byte limit. Amazon never shows a competitor's own search terms.</div>` : '';
   const kwBytes = typeof lrKwBytes === 'function' ? lrKwBytes(g.kw.text || '') : (g.kw.text || '').length;
   const kwMax = typeof lrKwMax === 'function' ? lrKwMax((typeof LR !== 'undefined' && LR) || {}) : 249;
   return `<div class="cn-gen" id="cnGen">${typeof cqQualityHtml === 'function' ? cqQualityHtml(g.quality) : ''}<div class="cn-sec"><b>Title</b> <span class="muted">pick one</span>${titles || '<div class="muted">No title written.</div>'}</div>`
     + `<div class="cn-sec"><b>Bullet points</b> <span class="cn-count${nOn > s.bmax ? ' err' : ''}" data-cn-count>${nOn} of ${s.bmax} allowed</span> <span class="muted">— tick which to use; drag or ↑ ↓ to reorder</span>${score('bullets', cnPicked(g))}${fell('bullets')}${bullets}</div>`
     + one('Item Highlights', 'hl', g.hl, `<span class="muted">${(g.hl.text || '').length} of ${CN_HL_MAX} characters</span>`)
     + one('Description', 'desc', g.desc, `<span class="muted">${(g.desc.text || '').length} characters</span>`)
-    + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} / ${kwMax} bytes</span>`)
+    + one('Search keywords', 'kw', g.kw, `<span class="muted">${kwBytes} / ${kwMax} bytes</span>`, kwNote)
     + `<div class="cn-use"><button type="button" class="sp-main" data-cn="use" style="width:auto;padding:6px 16px">Use selected</button> <span class="muted">Puts the picked title, the ticked bullets in this order, Item Highlights, the description and keywords in the listing. Nothing is sent.</span></div>`
-    + `<div class="ai-foot muted">${g.by === 'ai' ? `✨ Written by the AI from our facts — the competitors only as inspiration${g.cost ? ` · $${Number(g.cost).toFixed(3)}` : ''}` : 'Prepared by our rules from the facts you typed'}</div></div>`;
+    + `<div class="ai-foot muted">${g.by === 'ai' ? `✨ Written by the AI from our facts${g.mix ? ` and the points of ${g.mix.of} competitor${g.mix.of === 1 ? '' : 's'} — never their sentences or brand names` : ' — the competitors only as inspiration'}${g.cost ? ` · $${Number(g.cost).toFixed(3)}` : ''}` : `Prepared by our rules from the facts you typed${g.mix ? ` — checked against ${g.mix.of} competitor${g.mix.of === 1 ? '' : 's'}: no sentence or brand name of theirs` : ''}`}</div></div>`;
 }
 /** Mode B's whole start (inside "1 · Start"). */
 function cnHtml() {
@@ -48996,27 +49708,28 @@ function cnHtml() {
   const step1 = `<div class="cn-step"><div class="cn-sh">Competitors</div>${cnHelp('Paste up to 5 competitor ASINs or Amazon links (one per line, or with spaces). Fetch only reads them — nothing is changed on Amazon.')}`
     + `<textarea data-cn-in="input" rows="3" style="width:100%" placeholder="B0ABCDEF12 or https://www.amazon.com/dp/B0ABCDEF12">${cnEsc(s.input)}</textarea>`
     + `<div class="cn-row">${chips}<button type="button" class="${p.asins.length ? 'sp-main' : 'ghost im-b'}" data-cn="fetch" style="width:auto;padding:4px 14px"${p.asins.length && !busy ? '' : ' disabled'}>${busy ? 'Reading…' : `Fetch ${p.asins.length || ''}`.trim()}</button>`
-    + `${busy ? ' <span class="muted"><span class="spin"></span></span>' : ''}</div></div>`;
+    + `${busy ? ' <span class="muted"><span class="spin"></span></span>' : ''}</div>${cnFetchListHtml()}</div>`;
   const common = cnCommon(s.comps);
   const step2 = s.comps.length ? `<div class="cn-step"><div class="cn-sh">What competitors say</div>${cnHelp(`Read ${new Date(s.fetchedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${s.via === 'cat' ? ' — sales rank, price and product type need the backend update' : ''}. Their A+ and Amazon's "Top highlights" are not readable — we write our own.`)}`
     + `<div class="cn-comps">${s.comps.map(cnCompHtml).join('')}</div>`
-    + `<div class="cn-common"><b>Common words</b> <span class="muted">${common.length ? 'used by most of them (no brand names)' : s.comps.length < 2 ? 'need 2 or more competitors' : 'none shared by most of them'}</span><div class="cn-row">${common.map(x => `<span class="cn-chip" title="${x.n} of ${s.comps.length}">${cnEsc(x.w)} <small>${x.n}</small></span>`).join('')}</div></div></div>` : '';
+    + `<div class="cn-common"><b>Common words</b> <span class="muted">${common.length ? 'used by most of them (no brand names)' : s.comps.length < 2 ? 'need 2 or more competitors' : 'none shared by most of them'}</span><div class="cn-row">${common.map(x => `<span class="cn-chip" title="${x.n} of ${s.comps.length}">${cnEsc(x.w)} <small>${x.n}</small></span>`).join('')}</div></div>`
+    + cnSideHtml() + cnVotesHtml() + '</div>' : '';
   const pts = cnOurPts();
   const inp = (k, ph, w, list) => `<input data-cn-in="${k}" value="${cnEsc(b[k])}" placeholder="${cnEsc(ph)}" style="width:${w}px"${list ? ` list="${list}"` : ''}>`;
   const so = '';                                // (2 Dec 2026) no size order suggestion: the size as typed
   const ptHint = s.comps.length && cnPtGuess(s.comps) ? `<div class="muted" style="font-size:11.5px">Most of them: ${cnEsc(cnPtGuess(s.comps))}</div>` : '';
-  const step3 = `<div class="cn-step"><div class="cn-sh">Our basics</div>${cnHelp('Only what is true for OUR product — the writing uses these facts and nothing of the competitors\' (their size, colour or material is never copied).')}`
+  const took = s.took && s.took.material && cnLine(b.material) === s.took.material.v ? s.took.material : null;
+  const step3 = `<div class="cn-step"><div class="cn-sh">Our basics</div>${cnHelp('Only what is true for OUR product — the writing uses these facts; their size and colour are never copied (a material most of them share is put in an empty box, marked — check it).')}`
     + `<div class="cn-basics"><label>Brand<br><b>${CL.brand === 'CPC' ? 'CPC' : 'Ridhi'}</b> <span class="muted">(top right)</span></label>`
     + `<label>Product type<br>${inp('pt', 'e.g. TABLECLOTH', 150, 'cnPtList')}${ptHint}</label><label>Product word<br>${inp('product', cnProductOf(b.pt) || 'e.g. Tablecloth', 130)}</label>`
     + `<label>Colour<br>${inp('colour', 'e.g. Natural Spring', 150)}</label><label>Size<br>${inp('size', 'e.g. 120x80', 100)}${so}</label>`
-    + `<label>Material<br>${inp('material', 'e.g. 100% Cotton', 130)}</label><label>Design / pattern<br>${inp('design', 'e.g. Marigold', 130)}</label>`
+    + `<label>Material<br>${inp('material', 'e.g. 100% Cotton', 130)}${took ? `<div class="cn-took" data-cn-took>${took.picked ? 'picked from competitors' : `from competitors (${took.n} of ${took.of})`} — check it</div>` : ''}</label><label>Design / pattern<br>${inp('design', 'e.g. Marigold', 130)}</label>`
     + `<label>Print words<br>${inp('print', CN_PRINT_DEF, 140)}</label><label>Price (US $)<br>${inp('price', '0.00', 80)}</label></div>`
     + `<datalist id="cnPtList">${pts.map(x => `<option value="${cnEsc(x)}">`).join('')}</datalist></div>`;
   const ai = typeof aiOn === 'function' && aiOn();
-  const gen = CL.busy === 'cngen';
   const ready = b.pt && cnLine(b.colour) && cnLine(b.size);
-  const step4 = `<div class="cn-step"><div class="cn-sh">Write it</div>${cnHelp(`${ai ? 'The AI writes 3 titles, 7 bullets, Item Highlights, a description and keywords in our house style' : 'Our rules prepare the title options, bullets, Item Highlights, description and keywords from your facts (the AI is not set up)'} — every option is fixed and checked by the same rules as the rest of Sellora, and anything copied from a competitor (8+ words) is flagged.`)}`
-    + `<button type="button" class="${ready ? 'sp-main' : 'ghost im-b'} ai-btn" data-cn="gen" style="width:auto;padding:5px 14px"${ready && !gen ? '' : ' disabled'}${ready ? '' : ' title="Type the product type, colour and size first"'}>${gen ? (ai ? '✨ Writing…' : 'Preparing…') : s.gen ? (ai ? '✨ Generate again' : 'Prepare again') : (ai ? '✨ Generate' : 'Prepare from our rules')}</button>`
+  const step4 = `<div class="cn-step"><div class="cn-sh">Write it</div>${cnHelp(`${ai ? `The AI writes 3 titles, 7 bullets, Item Highlights, a description and keywords in our house style${s.comps.length ? `, mixing the best points of all ${s.comps.length} competitors` : ''}` : 'Our rules prepare the title options, bullets, Item Highlights, description and keywords from your facts (the AI is not set up)'} — every option is fixed and checked by the same rules as the rest of Sellora; no sentence close to a competitor's, and no brand name of theirs.`)}`
+    + cnMixBtnsHtml(ready, 'Type the product type, colour and size first')
     + cnGenHtml() + '</div>';
   const used = s.used ? `<div class="cn-used muted">✓ Used in the form below — change anything there; Generate again does not change the form until you Use selected again.</div>` : '';
   return `<div class="cn-wrap" id="cnWrap">${step1}${step2}${step3}${step4}${used}</div>`;
@@ -49027,7 +49740,7 @@ function cnRedrawSoon() {
   clearTimeout(cnRedrawSoon.t);
   cnRedrawSoon.t = setTimeout(() => {
     const a = typeof document !== 'undefined' ? document.activeElement : null;
-    const sel = a && a.dataset && a.dataset.cnIn ? `[data-cn-in="${a.dataset.cnIn}"]` : '';
+    const sel = a && a.dataset ? (a.dataset.cnIn ? `[data-cn-in="${a.dataset.cnIn}"]` : a.dataset.cnEd ? `[data-cn-ed="${a.dataset.cnEd}"]` : '') : '';
     const pos = a && a.selectionStart;
     clDraw();
     if (sel && document.querySelector) { const n = document.querySelector(sel); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* not a text box */ } } }
@@ -49043,6 +49756,19 @@ function cnInput(el) {
   }
   if (typeof clDraftSoon === 'function') clDraftSoon();
   cnRedrawSoon();
+}
+/** (9 Dec 2026) An option changed by hand before Use selected (title:i, bullet:i, hl, desc, kw): kept as typed, checked again on the redraw. */
+function cnEdit(el) {
+  const g = cnS().gen;
+  if (!g) return false;
+  const [f, i] = String(el.dataset.cnEd || '').split(':');
+  const o = f === 'title' ? g.titles[Number(i)] : f === 'bullet' ? g.bullets[Number(i)] : /^(hl|desc|kw)$/.test(f) ? g[f] : null;
+  if (!o) return false;
+  o.text = f === 'desc' ? el.value : el.value.replace(/\s*\n\s*/g, ' ');
+  o.edited = true;
+  if (typeof clDraftSoon === 'function') clDraftSoon();
+  cnRedrawSoon();
+  return true;
 }
 function cnMove(from, to) {
   const g = cnS().gen;
@@ -49064,14 +49790,20 @@ function cnClick(el) {
   const act = el.dataset.cn, s = cnS();
   if (act === 'fetch') { const t = typeof document !== 'undefined' && document.querySelector ? document.querySelector('[data-cn-in="input"]') : null; if (t) s.input = t.value; return cnFetch(); }
   if (act === 'gen') return cnGenerate();
+  if (act === 'rules') return cnGenerate({ rules: true });
   if (act === 'use') return cnUse();
+  // (9 Dec 2026) read again only the ASINs that failed (Amazon busy, an error); a pick in "Attributes from competitors"
+  if (act === 'retry') return cnFetch({ only: Object.keys(s.st || {}).filter(a => /busy|error/.test(s.st[a].k)) });
+  if (act === 'pick') { cnPick(el.dataset.cnK, el.dataset.cnV || ''); CN_OPEN.votes = true; return clDraw(); }
   if (act === 'sizeuse') { s.basics.size = cnSize(s.basics.size); if (typeof clDraftSoon === 'function') clDraftSoon(); return clDraw(); }
   if (act === 'up' || act === 'down') { const i = Number(el.dataset.cnI); if (cnMove(i, act === 'up' ? i - 1 : i + 1)) { clDraw(); const n = document.querySelector && document.querySelector(`[data-cn="${act}"][data-cn-i="${act === 'up' ? i - 1 : i + 1}"]`); if (n && !n.disabled) n.focus(); } return null; }
   return null;
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', e => { const el = e.target && e.target.closest ? e.target.closest('[data-cn]') : null; if (el && !el.disabled) cnClick(el); });
-  document.addEventListener('input', e => { if (e.target && e.target.dataset && e.target.dataset.cnIn !== undefined) cnInput(e.target); });
+  document.addEventListener('input', e => { if (e.target && e.target.dataset && e.target.dataset.cnIn !== undefined) cnInput(e.target); else if (e.target && e.target.dataset && e.target.dataset.cnEd !== undefined) cnEdit(e.target); });
+  // the folded parts stay as the person left them across redraws (toggle does not bubble: caught on the way down)
+  document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.dataset) return; if (d.dataset.cnSide !== undefined) CN_OPEN.side = d.open; if (d.dataset.cnVotes !== undefined) CN_OPEN.votes = d.open; }, true);
   document.addEventListener('change', e => {
     const t = e.target;
     if (!t || !t.dataset) return;
@@ -49079,7 +49811,8 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (t.dataset.cnTick !== undefined) { if (!cnTick(Number(t.dataset.cnTick), t.checked)) t.checked = false; clDraw(); }
   });
   let dragFrom = -1;
-  document.addEventListener('dragstart', e => { const r = e.target && e.target.closest ? e.target.closest('[data-cn-drag]') : null; if (!r) return; dragFrom = Number(r.dataset.cnDrag); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); } catch (x) { /* old browser */ } });
+  // (9 Dec 2026) only the grip drags a bullet — selecting or dragging words inside its box is the box's own
+  document.addEventListener('dragstart', e => { const r = e.target && e.target.closest && e.target.closest('.cn-grip') ? e.target.closest('[data-cn-drag]') : null; if (!r) return; dragFrom = Number(r.dataset.cnDrag); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); } catch (x) { /* old browser */ } });
   document.addEventListener('dragover', e => { const r = e.target && e.target.closest ? e.target.closest('[data-cn-drag]') : null; if (r && dragFrom >= 0) e.preventDefault(); });
   document.addEventListener('drop', e => { const r = e.target && e.target.closest ? e.target.closest('[data-cn-drag]') : null; if (!r || dragFrom < 0) return; e.preventDefault(); if (cnMove(dragFrom, Number(r.dataset.cnDrag))) clDraw(); dragFrom = -1; });
   document.addEventListener('dragend', () => { dragFrom = -1; });
@@ -49116,7 +49849,7 @@ const FF_CHUNK = 700000;                          // base64 characters per histo
 const FF_PATTERN = '{PREFIX}{DESIGN}-{L}{B}', FF_PARENT_PATTERN = '{PREFIX}{DESIGN}-P';
 const FF_TITLE_MAX = 200;
 // tpl / bytes: the template IN USE per product type (for the listing's brand); tplBy / bytesBy: every template read, by product type + account
-let FF = { tpl: {}, bytes: {}, tplBy: {}, bytesBy: {}, miss: null, loading: {}, msg: '', index: [], pendingTpl: null, checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false, open: {} };
+let FF = { tpl: {}, bytes: {}, tplBy: {}, bytesBy: {}, miss: null, loading: {}, msg: '', index: [], pendingTpl: null, checked: null, sel: '', scroll: 0, memo: { k: '', rows: null }, cmemo: new Map(), saveT: 0, draftAt: 0, draftLoaded: false, open: {}, seq: null, combo: null };
 
 const ffEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 const ffLine = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -49125,7 +49858,8 @@ const ffTest = () => typeof sqIsTest === 'function' && sqIsTest();
 // (2 Dec 2026, the team) parentSku: the parent's SKU EXACTLY as typed; skus: the children's SKUs as typed, one per line in the rows' order;
 // b2bPct: the Business (B2B) discount, % below Your Price ('' = FF_B2B_PCT)
 // sizeWord: (5 Dec 2026) the template's Size word chosen for each typed size, by the size in lower case ({ '15x16': 'Medium' }) — ffSwOf
-const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, parentSku: '', skus: '', b2bPct: '', price: {}, qty: '', exempt: false, fulfil: '', fills: {}, bySize: {}, sizeWord: {}, over: {}, imp: null, impParent: {}, savedAt: 0 });
+// startSku: (9 Dec 2026) the "Starting SKU" box — Apply gives the child rows it, then +1 each (ffSeqApply)
+const ffBlank = () => ({ colours: '', sizes: '', prefix: '', design: '', pattern: FF_PATTERN, parentPattern: FF_PARENT_PATTERN, parentSku: '', skus: '', startSku: '', b2bPct: '', price: {}, qty: '', exempt: false, fulfil: '', fills: {}, bySize: {}, sizeWord: {}, over: {}, imp: null, impParent: {}, savedAt: 0 });
 // The bulk state, the SAME object every time (missing keys filled in place — a held reference never goes stale).
 const ffS = () => { if (!CL.ff) CL.ff = ffBlank(); const b = ffBlank(); Object.keys(b).forEach(k => { if (CL.ff[k] == null) CL.ff[k] = b[k]; }); return CL.ff; };
 const ffPt = () => String(CL.pt || '').toUpperCase();
@@ -49142,7 +49876,7 @@ const ffColName = i => { let s = ''; i++; while (i) { const r = (i - 1) % 26; s 
 async function ffUnzip(bytes) {
   if (typeof lcUnzip !== 'function') throw new Error('The xlsx reader is not loaded');
   return lcUnzip(bytes, () => true);
-}
+}    
 // The shared strings of a workbook.
 function ffShared(files) {
   const x = ffText(files['xl/sharedStrings.xml']);
@@ -49874,7 +50608,67 @@ function ffSkuTyped(key, v) {
     const box = document.querySelector(r.parent ? '[data-ff-in="parentSku"]' : '[data-ff-in="skus"]');
     if (box) box.value = r.parent ? s.parentSku : s.skus;
   }
+  // (9 Dec 2026) a child's SKU typed by hand that ends in a number: "Continue this sequence for the rows below" is offered (one click)
+  if (!r.parent) { const kids = ffRows().filter(x => !x.parent && !x.imp), i = kids.findIndex(x => x.key === key); FF.seq = i >= 0 && i < kids.length - 1 && ffSeqParse(v) ? { key, sku: ffLine(v) } : null; }
   return true;
+}
+/* (9 Dec 2026) A SKU SEQUENCE — "Starting SKU" CPC-DH-003 + Apply → the child rows, in their order on screen (the order they were typed /
+ * uploaded), get CPC-DH-003, CPC-DH-004, CPC-DH-005 … The number keeps its width (003 → 004, 099 → 100; 999 → 1000 grows only when it
+ * must); the LAST run of digits counts (CPC-003-A → CPC-004-A). The SKUs go into the Child SKUs lines (one place for each SKU), so every
+ * check stays as it is: duplicates in the file and every SKU of ours (both brands). Rows from the stock file keep their own SKUs. */
+function ffSeqParse(sku) {
+  const m = ffLine(sku).match(/^(.*?)(\d+)(\D*)$/);
+  return m ? { pre: m[1], n: BigInt(m[2]), w: m[2].length, suf: m[3] } : null;
+}
+/** count SKUs from start: ['CPC-DH-003', 'CPC-DH-004', …]; [] when start ends in no number. */
+function ffSeq(start, count) {
+  const p = ffSeqParse(start);
+  if (!p) return [];
+  return Array.from({ length: Math.max(0, count) }, (x, i) => p.pre + (p.n + BigInt(i)).toString().padStart(p.w, '0') + p.suf);
+}
+// The rows a sequence numbers: the children made from colours × sizes (never the parent, never a stock-file row)
+const ffSeqRows = () => ffRows().filter(r => !r.parent && !r.imp);
+/** What Apply / Continue would give, before anything changes → { skus, from, rows, clash: [{ sku, why }], bad } — a clash: a SKU of ours
+ *  (both brands, the listing cache) or one another row of the file keeps. from: the first child row it numbers (0 = all). */
+function ffSeqPreview(start, from) {
+  from = Math.max(0, Number(from) || 0);
+  const kids = ffSeqRows(), rows = kids.slice(from);
+  if (!ffLine(start)) return { skus: [], from, rows, clash: [], bad: '' };
+  if (!ffSeqParse(start)) return { skus: [], from, rows, clash: [], bad: 'Type a SKU that ends in a number, e.g. CPC-DH-003' };
+  const skus = ffSeq(start, rows.length), ours = ffOurSkus();
+  const kept = new Set(ffRows().filter(r => r.sku && !rows.includes(r)).map(r => r.sku));
+  const clash = [];
+  skus.forEach(k => { if (ffTaken(k, ours)) clash.push({ sku: k, why: 'already a listing of ours' }); else if (kept.has(k)) clash.push({ sku: k, why: 'already in the file' }); });
+  return { skus, from, rows, clash, bad: '' };
+}
+/** Apply: the child rows from `from` get the sequence (their Child SKUs lines); a row's own old SKU gives way. → the SKUs given. */
+function ffSeqApply(start, from) {
+  const p = ffSeqPreview(start, from);
+  if (!p.skus.length) return [];
+  const s = ffS(), kids = ffSeqRows(), lines = ffSkuLines(s.skus);
+  while (lines.length < kids.length) lines.push('');
+  p.rows.forEach((r, j) => { lines[p.from + j] = p.skus[j]; if (s.over[r.key]) delete s.over[r.key].sku; });
+  s.skus = lines.join('\n').replace(/\n+$/, '');
+  FF.seq = null; FF.memo.k = '';
+  return p.skus;
+}
+// The preview line in words: "CPC-DH-003, CPC-DH-004 … CPC-DH-008 (6 rows)" and every clash in red
+function ffSeqLineHtml(p) {
+  if (p.bad) return `<small class="ff-sq-bad" data-ff-seqbad>${ffEsc(p.bad)}</small>`;
+  if (!p.skus.length) return '';
+  const k = p.skus, list = k.length <= 3 ? k.join(', ') : `${k[0]}, ${k[1]} … ${k[k.length - 1]}`;
+  return `<small class="ff-sq-prev" data-ff-seqprev>New SKUs: <span class="ui-mono">${ffEsc(list)}</span> (${k.length} row${k.length === 1 ? '' : 's'})</small>`
+    + (p.clash.length ? `<small class="ff-sq-bad" data-ff-seqclash>✕ ${p.clash.slice(0, 4).map(c => `${ffEsc(c.sku)} is ${c.why}`).join(' · ')}${p.clash.length > 4 ? ` · and ${p.clash.length - 4} more` : ''} — change the Starting SKU</small>` : '');
+}
+// The one-click offer after a SKU typed by hand (above the rows table)
+function ffSeqOfferHtml() {
+  const q = FF.seq;
+  if (!q) return '';
+  const kids = ffSeqRows(), i = kids.findIndex(r => r.key === q.key);
+  if (i < 0 || i >= kids.length - 1 || kids[i].sku !== q.sku) return '';
+  const nx = ffSeq(q.sku, kids.length - i).slice(1), p = ffSeqPreview(nx[0], i + 1), n = nx.length;
+  return `<div class="ff-sq-offer" data-ff-seqoffer>Row ${i + 1} is now <b class="ui-mono">${ffEsc(q.sku)}</b>. <button type="button" class="sp-main" data-ff="seqcont" style="width:auto;padding:3px 12px">Continue this sequence for the ${n} row${n === 1 ? '' : 's'} below</button> `
+    + `<button type="button" class="ghost im-b" data-ff="seqno">No thanks</button>${ffSeqLineHtml(p)}</div>`;
 }
 /** The rows: the parent first, then every colour × size. → [{ key, parent, sku, colour, code, size, shape, price, qty, upc, n, over }] */
 function ffRows() {
@@ -50712,14 +51506,17 @@ function ffOtherVal(col, cc, plain) {
   // (5 Dec 2026) the category profile (category-profile.js): our listings' most common value — Care Instructions only when our listings
   // state it, Pattern only when most of them agree (never the copied SKU's own design — the "Ghost" rule stays)
   const prof = typeof cpfFill === 'function' ? cpfFill(col) : '';
-  if (ffCareCol(col)) return prof;                                          // Care Instructions: by hand only (2 Dec 2026) — or our listings'
-  if (ffPatternCol(col)) return prof;                                       // Pattern: asked, with a suggestion from our words (3 Dec 2026)
+  // (9 Dec 2026) New listing from competitors: the value most of them agree on, or the one the person picked in Step 2 (create-new.js
+  // cnAttrFill) — always LAST, only where nothing of ours fills the column; Care and Pattern only when the person picked it by hand
+  const comp = c2 => (typeof cnAttrFill === 'function' ? cnAttrFill(col, c2) : null) || { v: '' };
+  if (ffCareCol(col)) return prof || comp({ picked: true }).v;              // Care Instructions: by hand only (2 Dec 2026) — or our listings'
+  if (ffPatternCol(col)) return prof || comp({ picked: true }).v;           // Pattern: asked, with a suggestion from our words (3 Dec 2026)
   const multi = ffMultiOf(col);                                             // Special Features / Occasion: ours, every value apart
   if (multi) return multi.v;
   const own = (cc.first || 1) > 1 ? '' : plain[cc.base];
   const ownV = own ? ffPick(col, [own]) : '';
   if (ownV && (!col.valid || col.valid.includes(ownV))) return ownV;        // our SKU's value, as the template writes it
-  return ffDefaultOf(col) || prof || ownV || '';                             // else our default; else our listings'; else ours as it is
+  return ffDefaultOf(col) || prof || ownV || comp().v || '';                // else our default; else our listings'; else ours as it is; else the competitors'
 }
 /** The closest allowed value (never put in by itself — offered): same letters, then a value that starts with / holds it, then 1–2 letters off. */
 function ffClosest(list, v) {
@@ -50750,6 +51547,8 @@ function ffSrcOf(row, col, cc, v) {
   if (ffDefaultOf(col) === v) return 'our default';
   const pf = typeof cpfFor === 'function' ? cpfFor(col) : null;             // (5 Dec 2026) the category profile
   if (pf && pf.v === v) return pf.src;
+  const cf = typeof cnAttrFill === 'function' ? cnAttrFill(col, { picked: ffCareCol(col) || ffPatternCol(col) }) : null;   // (9 Dec 2026)
+  if (cf && cf.v === v) return cf.src;
   return 'our SKU (Amazon)';
 }
 // A one-click value Sellora may offer for a missing column (never put in by itself): fulfilment as most of our listings
@@ -50908,6 +51707,64 @@ function ffYouNeedHtml(rows, F) {
   return `<div class="ff-you${l.length ? '' : ' is-done'}" data-ff-you>${l.length ? `<b>You need to fill:</b> ${ffEsc(l.join(', '))}`
     : `<b class="ff-ok">✓ Nothing left</b> — <button type="button" class="ghost im-b" data-ff="check">Check rows</button>`}</div>`;
 }
+/* (9 Dec 2026) THE SEARCHABLE DROPDOWN of "Fill for all rows" — a box (role combobox) whose list is the column's allowed values from the
+ * template. Typing only filters the list on screen (nothing is saved per key, nothing is redrawn); a pick, Enter or leaving the box saves
+ * it: a value in the list (any capitals) in the list's spelling, another value as typed (the note under the box asks to choose). */
+const FF_COMBO_MAX = 200;
+function ffComboHtml(c, cur, allAttr, ph) {
+  return `<span class="ff-combo" data-ff-comboc><input data-ff-combo="${ffEsc(c.name)}"${allAttr || ''} value="${ffEsc(cur || '')}" placeholder="${ffEsc(ph)}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ffComboPop" title="${ffEsc(`${c.valid.length} allowed value${c.valid.length === 1 ? '' : 's'} — type to search`)}"></span>`;
+}
+// The allowed values of a column (the template in use)
+const ffComboList = name => { const t = FF.tpl[ffPt()], c = t && t.cols.find(x => x.name === name); return (c && c.valid) || []; };
+/** The values that match what is typed: those that start with it first, then those that hold it; all of them when nothing is typed. */
+function ffComboMatch(list, q) {
+  const w = ffLine(q).toLowerCase();
+  if (!w) return list.slice(0, FF_COMBO_MAX);
+  const starts = [], has = [];
+  list.forEach(v => { const l = String(v).toLowerCase(); if (l.startsWith(w)) starts.push(v); else if (l.includes(w)) has.push(v); });
+  return starts.concat(has).slice(0, FF_COMBO_MAX);
+}
+// The value kept: the list's own spelling when it is in the list (any capitals), else as typed
+const ffComboValue = (list, v) => { const t = ffLine(v); return (t && list.find(x => String(x).toLowerCase() === t.toLowerCase())) || t; };
+/** Save a dropdown's value for every column of its name (data-ff-fills) — only when it changed. el: the box ({ dataset, value, defaultValue }). */
+function ffComboCommit(el, v) {
+  const s = ffS(), name = el.dataset.ffCombo, names = el.dataset.ffFills ? String(el.dataset.ffFills).split('|') : [name];
+  const val = ffComboValue(ffComboList(name), v == null ? el.value : v);
+  if (v == null && ffLine(el.value) === ffLine(el.defaultValue)) return false;          // left without a change: nothing saved
+  if (names.every(n => String(s.fills[n] == null ? '' : s.fills[n]) === val)) { el.value = val; return false; }
+  names.forEach(n => { s.fills[n] = val; });
+  el.value = val;
+  ffChanged(true);
+  return true;
+}
+// The open list (browser only): one shared popup under the box being typed in
+function ffComboPaint() {
+  const st = FF.combo;
+  if (!st || typeof document === 'undefined' || !document.getElementById) return;
+  let pop = document.getElementById('ffComboPop');
+  if (!pop) { pop = document.createElement('div'); pop.id = 'ffComboPop'; pop.className = 'ff-combo-pop'; pop.setAttribute('role', 'listbox'); document.body.appendChild(pop); }
+  const r = st.el.getBoundingClientRect();
+  Object.assign(pop.style, { left: Math.round(r.left) + 'px', top: Math.round(r.bottom + 2) + 'px', width: Math.max(220, Math.round(r.width)) + 'px', display: 'block' });
+  const cur = ffLine(st.el.defaultValue).toLowerCase();
+  pop.innerHTML = st.items.length ? st.items.map((v, i) => `<div class="ff-combo-o${i === st.hi ? ' is-hi' : ''}${String(v).toLowerCase() === cur ? ' is-cur' : ''}" role="option" data-ff-co="${i}" aria-selected="${i === st.hi}">${ffEsc(v)}</div>`).join('')
+    + (st.more ? `<div class="ff-combo-more muted">… type to see the rest (${st.more} more)</div>` : '') : '<div class="ff-combo-more muted">Not in Amazon\'s list</div>';
+  st.el.setAttribute('aria-expanded', 'true');
+  const hi = pop.querySelector('.is-hi');
+  if (hi && hi.scrollIntoView) hi.scrollIntoView({ block: 'nearest' });
+}
+function ffComboOpen(el, typed) {
+  const list = ffComboList(el.dataset.ffCombo), items = ffComboMatch(list, typed ? el.value : '');
+  const cur = typed ? 0 : Math.max(0, items.findIndex(v => String(v).toLowerCase() === ffLine(el.value).toLowerCase()));
+  FF.combo = { el, items, hi: typed && !ffLine(el.value) ? -1 : cur, typed: !!typed, more: Math.max(0, (typed ? list.filter(v => String(v).toLowerCase().includes(ffLine(el.value).toLowerCase())).length : list.length) - items.length) };
+  ffComboPaint();
+}
+function ffComboClose() {
+  const st = FF.combo;
+  FF.combo = null;
+  if (st && st.el && st.el.setAttribute) st.el.setAttribute('aria-expanded', 'false');
+  const pop = typeof document !== 'undefined' && document.getElementById ? document.getElementById('ffComboPop') : null;
+  if (pop) pop.style.display = 'none';
+}
 function ffFillAllHtml(tpl, rows, F) {
   F = F || ffFillCols(tpl, rows);
   if (!F.cols.length && !F.red) return '';
@@ -50919,23 +51776,31 @@ function ffFillAllHtml(tpl, rows, F) {
     const list = [...e.vals].filter(v => v !== ''), mixed = list.length > 1;
     const cur = typed != null && typed !== '' ? typed : list.length === 1 ? list[0] : '';
     const all = e.same ? ffFillsAttr(e.same) : '';
-    const first = mixed ? (auto ? "— keep each row's own —" : '— choose —') : cur ? '—' : '— choose —';
-    if (c.valid && c.valid.length <= 400 && !ffCmdOnly(c)) return `<select data-ff-fill="${ffEsc(c.name)}"${all}><option value="">${first}</option>${c.valid.map(v => `<option${v === cur ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}${cur && !c.valid.includes(cur) ? `<option selected>${ffEsc(cur)}</option>` : ''}</select>`;
+    // (9 Dec 2026) a value that must come from Amazon's list: a SEARCHABLE dropdown of the template's allowed values (the product type's
+    // definition as Amazon ships it) — type to filter, ↑ ↓ Enter or a click to pick; a typed value that is in the list is kept (in the
+    // list's spelling), one that is not stays as typed with the note UNDER the box (ffComboCommit)
+    if (c.valid && c.valid.length && !ffCmdOnly(c)) return ffComboHtml(c, cur, all, mixed ? (auto ? "keep each row's own — type to search" : 'type to search, or choose') : 'type to search, or choose');
     return `<input data-ff-fill="${ffEsc(c.name)}"${all} value="${ffEsc(mixed ? '' : cur)}" placeholder="${mixed ? (auto ? 'type one value for every row' : 'fill this') : 'fill this'}">`;
   };
   const item = (e, auto) => {
     const c = e.col, sug = e.suggest ? ` <button type="button" class="ghost im-b ff-fa-sug" data-ff="usev" data-ff-c="${ffEsc(c.name)}" data-ff-v="${ffEsc(e.suggest)}" title="A suggestion from our own words — check it">Use “${ffEsc(e.suggest)}”?</button>` : '';
     const care = ffCareCol(c), pkgW = ffIsPkgW(e);
-    const odd = !auto && ffFaOdd(e) ? ` <small class="err" data-ff-odd>not in Amazon's list — choose one</small>` : '';
+    // (9 Dec 2026) the note goes UNDER the box (it used to sit in the label line and cover the label and the box), with the closest
+    // allowed value one click away
+    const oddV = !auto && ffFaOdd(e) ? [...e.vals].find(v => v !== '' && !c.valid.includes(v)) : '';
+    const near = oddV && e.vals.size === 1 ? ffClosest(c.valid, oddV) : '';
+    const odd = oddV ? `<small class="ff-fa-note" data-ff-odd>“${ffEsc(String(oddV).length > 40 ? String(oddV).slice(0, 37) + '…' : oddV)}” is not in Amazon's list — choose one${near ? '' : ' from the list'}</small>${near ? `<button type="button" class="ghost im-b ff-fa-sug" data-ff="usev" data-ff-c="${ffEsc(c.name)}" data-ff-v="${ffEsc(near)}">Use “${ffEsc(near)}”</button>` : ''}` : '';
     // (5 Dec 2026) where an automatic value comes from: "from 12 of 21 Ridhi tote bag listings", "our standard", "template default"
     const pf = auto && typeof cpfFor === 'function' && !(s.fills[c.name] != null && s.fills[c.name] !== '') ? cpfFor(c) : null;
-    const src = pf && [...e.vals].includes(pf.v) ? pf.src : auto && ffDefaultOf(c) && [...e.vals].includes(ffDefaultOf(c)) ? (c.valid && c.valid.length === 1 ? 'template default' : 'our standard') : '';
-    const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(ffFillLabel(c))}${care && !pf ? ' <small class="muted">by hand</small>' : c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}${odd}${src ? ` <small class="muted ff-fa-src" data-ff-src>${ffEsc(src)}</small>` : ''}</span>`;
+    const cf = auto && typeof cnAttrFill === 'function' && !(s.fills[c.name] != null && s.fills[c.name] !== '') ? cnAttrFill(c) : null;     // (9 Dec 2026)
+    const src = pf && [...e.vals].includes(pf.v) ? pf.src : auto && ffDefaultOf(c) && [...e.vals].includes(ffDefaultOf(c)) ? (c.valid && c.valid.length === 1 ? 'template default' : 'our standard')
+      : cf && cf.v && [...e.vals].includes(cf.v) ? cf.src : '';
+    const head = `<span class="ff-fa-l" title="${ffEsc(c.name)}">${dot(e.empty > 0)}${ffEsc(ffFillLabel(c))}${care && !pf ? ' <small class="muted">by hand</small>' : c.req === 'required' ? '' : ' <small class="muted">cond.</small>'}${src ? ` <small class="muted ff-fa-src" data-ff-src>${ffEsc(src)}</small>` : ''}</span>`;
     if (e.bySize) return `<div class="ff-fa-i ff-fa-size${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}<span class="ff-fa-sz">${Object.entries(e.sizes).map(([z, x]) => `<label><small>${dot(x.red)}${ffEsc(x.label)}</small><input data-ff-fz="${ffEsc(c.name + '|' + z)}" value="${ffEsc((s.bySize[c.name] || {})[z] || x.v || '')}" placeholder="${pkgW ? 'type the Item Weight' : 'fill this'}"${!pkgW && !(s.bySize[c.name] || {})[z] && x.v && x.v === ffSizeMemOf(c.name, z) ? ' title="Remembered from last time for this size" data-ff-mem' : ''}></label>`).join('')}</span><small class="muted">${pkgW ? 'the same as the Item Weight of the size (number and unit) — type one here only if the package weighs more' : 'one value per size — every colour of it; remembered for this size next time'}</small></div>`;
     const mixed = [...e.vals].filter(v => v !== '').length > 1;
     const per = mixed ? ffFaPer(e) : null;
     const perHtml = per ? `<small class="ff-fa-per${auto ? '' : ' muted'}" data-ff-per title="${ffEsc(per.title)}">${auto ? '' : 'now: '}${ffEsc(per.text)}</small>` : '';
-    return `<label class="ff-fa-i${e.empty ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}${auto ? perHtml : ''}${ctl(e, auto)}${auto ? '' : perHtml}${sug}</label>`;
+    return `<label class="ff-fa-i${e.empty || oddV ? ' is-red' : ''}" data-ff-fa="${ffEsc(c.name)}">${head}${auto ? perHtml : ''}${ctl(e, auto)}${odd}${auto ? '' : perHtml}${sug}</label>`;
   };
   // (2 Dec 2026) Business price = Your Price less this discount (every row; a row's own: its Business price cell)
   const b2b = tpl.cols.some(ffB2bCol) ? `<label class="ff-fa-i" data-ff-b2b><span class="ff-fa-l">Business discount % <small class="muted">B2B price = Your Price − ${ffEsc(ffB2bPct())}%</small></span><input data-ff-in="b2bPct" value="${ffEsc(s.b2bPct != null && s.b2bPct !== '' ? s.b2bPct : FF_B2B_PCT)}" inputmode="decimal"></label>` : '';
@@ -51386,7 +52251,8 @@ function ffPaintHtml(rows, extra, top) {
     // an imported row: its ASIN (UPDATE) and Listing Action — Partial Update unless picked; Full Update says what it does
     const impCell = () => `<span class="sf-asin">${r.asin ? `<b class="ui-mono">${ffEsc(r.asin)}</b> <select data-ff-cell="${ffEsc(r.key)}" data-ff-f="action" aria-label="Listing Action of ${ffEsc(r.sku)}" title="${ffEsc(FF_PF_TIP)}"><option value="partial"${r.action === 'partial' ? ' selected' : ''}>Partial update</option><option value="full"${r.action === 'full' ? ' selected' : ''}>Full update ⚠</option></select>` : '<span class="muted">no ASIN · new listing</span>'}</span>`;
     h += `<div class="ff-tr${r.parent ? ' is-parent' : ''}${FF.sel === r.key ? ' is-sel' : ''}" role="row" tabindex="0" data-ff-row="${ffEsc(r.key)}" data-ff-ix="${i}" style="top:${i * FF_ROW_H}px;${ffGrid(extra)}">`
-      + `<span class="${r.dup || r.taken || r.noCode ? 'ff-bad' : ''}" title="${r.dup ? 'In the file more than once' : r.taken ? 'Already a listing of ours' : r.noCode ? ffEsc(`${r.colour}: add the colour code (e.g. ${r.colour} = 305)`) : r.auto ? 'Made by itself (Prefix-colour code-size) — type here to use your own' : ''}"${r.auto ? ' style="display:flex;align-items:center;gap:3px"' : ''}>${inp('sku', r.sku, 0, r.noCode ? 'colour code?' : '')}${r.auto ? '<small class="muted ff-auto">auto</small>' : ''}</span>`
+      // (9 Dec 2026) the SKU cell: the box shrinks, "auto" is a small tag inside the cell — never over the Colour column
+      + `<span class="ff-skuc${r.dup || r.taken || r.noCode ? ' ff-bad' : ''}" title="${r.dup ? 'In the file more than once' : r.taken ? 'Already a listing of ours' : r.noCode ? ffEsc(`${r.colour}: add the colour code (e.g. ${r.colour} = 305)`) : r.auto ? 'Made by itself (Prefix-colour code-size) — type here to use your own' : ''}">${inp('sku', r.sku, 0, r.noCode ? 'colour code?' : '')}${r.auto ? '<small class="muted ff-auto">auto</small>' : ''}</span>`
       + (r.parent ? `<span class="muted">Parent · variation type: ${ffEsc(ffThemeWord(ffTheme((FF.tpl[ffPt()] || { cols: [] }).cols.find(c => ffConcept(c.name).k === 'theme'))))}</span><span></span><span></span><span></span><span></span><span></span>`
         : `<span title="${ffEsc(r.colour)}">${ffEsc(r.colour)}</span><span>${ffEsc(ffSizeText(r.size))}</span><span>${ffEsc(r.shape)}</span><span>${inp('price', r.price, 0, r.amzPrice ? 'now ' + r.amzPrice : '0.00')}</span><span>${inp('qty', r.qty, 0)}</span><span>${r.imp ? impCell() : s.exempt ? '<span class="muted">exempt</span>' : inp('upc', r.upc, 0, '12 digits')}</span>`)
       + extra.map(c => (r.parent ? '<span></span>' : `<span>${c.valid && !ffCmdOnly(c) ? `<select data-ff-cell="${ffEsc(r.key)}" data-ff-f="cell:${ffEsc(c.name)}"><option value="">${ffEsc(s.fills[c.name] || '—')}</option>${c.valid.slice(0, 300).map(v => `<option${((r.over.cells || {})[c.name]) === v ? ' selected' : ''}>${ffEsc(v)}</option>`).join('')}</select>` : inp('cell:' + c.name, (r.over.cells || {})[c.name] || '', 0, s.fills[c.name] || (ffB2bCol(c) ? ffB2bOf(r) : ''))}</span>`)).join('')
@@ -51513,15 +52379,22 @@ function ffHtml(o) {
   // (3 Dec 2026) on screen: the Parent SKU box and the rows with their automatic SKUs; Prefix, Round sizes and Your own SKUs folded under
   // "Change SKUs (advanced)" — open by itself when a child has no SKU (no prefix)
   const advOpen = (FF.open || {}).adv || kidRows.some(r => !r.sku && !r.noCode);
-  const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div>`
-    + (hasPar ? `<div class="cn-row"><label title="Used exactly as typed for the parent row — never part of the child SKUs">Parent SKU ${inp('parentSku', s.parentSku || '', CL.parentSku ? 'e.g. ' + CL.parentSku : 'type the parent SKU', 200)}</label>${String(s.parentSku || '').trim() ? '' : ' <span class="cw-fill">fill this</span>'}</div>` : '')
-    + `<div><small class="muted">The rows, in order — their SKUs (made automatically)</small><ol class="muted" style="font-size:11.5px;margin:2px 0;padding-left:4px;list-style:none;max-height:180px;overflow:auto" data-ff-order>${order}</ol></div>`
-    + (dups ? `<div style="font-size:11.5px;margin-top:4px"><b class="err">${dups} SKU${dups === 1 ? '' : 's'} already used — change them</b></div>` : '')
-    + `<details class="ff-adv" data-ff-open="adv"${advOpen ? ' open' : ''}><summary>Change SKUs (advanced)</summary>${ffHelp('Child SKUs are made by themselves: Prefix-colour code-size, the smaller number first (RTC + "Amber Gold = 305" + 140x60 → RTC-305-60140; round sizes by their Round sizes code: 90 Round → RTC-305-6R). A SKU you type for a row is used instead. Every SKU is checked against all our SKUs (both brands) and the rest of the file.')}`
-    + `<div class="cn-row"><label title="By brand and product — change it if this family uses another">Prefix ${inp('prefix', s.prefix || pfx, pfx || 'RTC', 80)}</label>`
-    + `<label title="Round sizes in SKUs: diameter = code (our stock file's style). A diameter not listed: its number." data-ff-roundrow>Round sizes ${inp('round', s.round || '', ffRoundText(), 300)}</label></div>`
-    + `<div data-ff-skus><label>Your own SKUs <small class="muted">optional — line N = row N; an empty line keeps the automatic one; paste a list</small><textarea data-ff-in="skus" rows="${Math.min(10, Math.max(3, kidRows.length))}" placeholder="leave empty to use the automatic SKUs" style="width:100%;max-width:520px">${ffEsc(s.skus || '')}</textarea></label></div>`
-    + (prev ? `<div class="muted" style="font-size:11.5px;margin-top:4px">Preview: ${ffEsc(prev)}${rows.length > 3 ? ' …' : ''}</div>` : '') + '</details></div>';
+  // (9 Dec 2026) every SKU box: its label ABOVE it, left-aligned (.ff-skf) — nothing floats, a long help line never pushes a box aside.
+  // Round sizes only when a row has a round size (a tablecloth's diameter code); the Starting SKU (+ Apply) beside the Parent SKU.
+  const hasRound = kidRows.some(r => ffRoundCodeOf(r.size) && (!ffPt() || FF_ROUND_PT.test(ffPt())));
+  const sq = ffSeqPreview(s.startSku, 0);
+  const field = (label, sub, box, after, attrs) => `<div class="ff-skf"${attrs || ''}><span class="ff-skf-l">${label}${sub ? ` <small class="muted">${sub}</small>` : ''}</span>${box}${after || ''}</div>`;
+  const step3 = `<div class="cn-step"><div class="cn-sh">3 · SKUs</div><div class="ff-sk-grid" data-ff-skgrid>`
+    + (hasPar ? field('Parent SKU', 'exactly as typed — never part of a child SKU', inp('parentSku', s.parentSku || '', CL.parentSku ? 'e.g. ' + CL.parentSku : 'type the parent SKU', 200), String(s.parentSku || '').trim() ? '' : '<span class="cw-fill">fill this</span>') : '')
+    + (kidRows.length ? field('Starting SKU', 'optional — the rows get it, then +1 each', `<span class="ff-skf-in">${inp('startSku', s.startSku || '', 'e.g. CPC-DH-003', 200)}<button type="button" class="${sq.skus.length ? 'sp-main' : 'ghost im-b'}" data-ff="seqapply"${sq.skus.length ? '' : ' disabled'} style="width:auto;padding:3px 14px">Apply</button></span>`, ffSeqLineHtml(sq), ' data-ff-startsku') : '')
+    + '</div>'
+    + `<div><small class="muted">The rows, in order — their SKUs</small><ol class="muted" style="font-size:11.5px;margin:2px 0;padding-left:4px;list-style:none;max-height:180px;overflow:auto" data-ff-order>${order}</ol></div>`
+    + (dups ? `<div style="font-size:11.5px;margin-top:4px"><b class="ff-sq-bad">${dups} SKU${dups === 1 ? '' : 's'} already used — change them</b></div>` : '')
+    + `<details class="ff-adv" data-ff-open="adv"${advOpen ? ' open' : ''}><summary>Change SKUs (advanced)</summary>${ffHelp(`Child SKUs are made by themselves: Prefix-colour code-size, the smaller number first (RTC + "Amber Gold = 305" + 140x60 → RTC-305-60140${hasRound ? '; round sizes by their Round sizes code: 90 Round → RTC-305-6R' : ''}). A Starting SKU, or a SKU you type for a row, is used instead. Every SKU is checked against all our SKUs (both brands) and the rest of the file.`)}`
+    + `<div class="ff-sk-grid">${field('Prefix', 'by brand and product', inp('prefix', s.prefix || pfx, pfx || 'RTC', 110))}`
+    + (hasRound ? field('Round sizes', 'diameter = SKU code; a diameter not listed: its number', inp('round', s.round || '', ffRoundText(), 300), '', ' data-ff-roundrow') : '') + '</div>'
+    + field('Your own SKUs', 'optional — line N = row N; an empty line keeps the automatic one; paste a list', `<textarea data-ff-in="skus" rows="${Math.min(10, Math.max(3, kidRows.length))}" placeholder="leave empty to use the automatic SKUs">${ffEsc(s.skus || '')}</textarea>`, '', ' data-ff-skus')
+    + (prev ? `<div class="muted" style="font-size:11.5px;margin-top:4px" data-ff-prev>Preview: ${ffEsc(prev)}${rows.length > 3 ? ' …' : ''}</div>` : '') + '</details></div>';
   const impRows = rows.filter(r => r.imp);
   const unknownPar = [...new Set(impRows.filter(r => r.pasin && typeof sfParentSku === 'function' && !sfNow(r).psku && !((s.impParent || {})[r.pasin]) && !sfParentSku(r)).map(r => r.pasin))];
   const typedPar = Object.keys(s.impParent || {}).filter(k => impRows.some(r => r.pasin === k));
@@ -51536,7 +52409,7 @@ function ffHtml(o) {
   const chk = FF.checked && ffCheckFresh() ? FF.checked : null;
   const step4 = rows.length ? `<div class="cn-step"><div class="cn-sh">4 · Rows <span class="muted" style="font-weight:400">${rows.length}${rows.some(r => r.parent) ? ` (1 parent + ${nKids})` : ''}</span></div>${ffHelp('Each row gets the chosen title, bullets, description, keywords and Item Highlights with its own colour, size and shape. Click a row (or Enter) to change its text; ↑ ↓ move between rows.')}`
     + (typeof fyRowsLine === 'function' ? fyRowsLine(rows) : '')                // "All 4 rows follow the same format ✓" (family-format.js)
-    + (fillPanel ? '' : defRow + fillAll) + ffCellsTable(rows, extra) + ffEditorHtml(rows) + '</div>' : '';
+    + (fillPanel ? '' : defRow + fillAll) + ffSeqOfferHtml() + ffCellsTable(rows, extra) + ffEditorHtml(rows) + '</div>' : '';
   const errs = chk ? chk.errs : [], warns = chk ? chk.warns : [];
   // the problems grouped (one line per problem, how many rows, a button to the first one)
   const group = (list, cls, mark) => {
@@ -51637,6 +52510,10 @@ function ffClick(el) {
   if (act === 'usev' || act === 'applydef') { ffS().fills[el.dataset.ffC] = el.dataset.ffV; return ffChanged(true); }
   if (act === 'fulfil') { ffS().fulfil = el.dataset.ffV; return ffChanged(true); }
   if (act === 'mkskus') { ffMakeSkus(); return ffChanged(true); }
+  // (9 Dec 2026) the SKU sequence: Apply the Starting SKU to every child row; continue a SKU typed by hand for the rows below it
+  if (act === 'seqapply') { const t = typeof document !== 'undefined' && document.querySelector ? document.querySelector('[data-ff-in="startSku"]') : null; if (t) ffS().startSku = t.value; const k = ffSeqApply(ffS().startSku, 0); FF.msg = k.length ? `${k.length} SKU${k.length === 1 ? '' : 's'} set: ${k[0]}${k.length > 1 ? ' … ' + k[k.length - 1] : ''}` : ''; return ffChanged(true); }
+  if (act === 'seqcont' && FF.seq) { const kids = ffSeqRows(), i = kids.findIndex(r => r.key === FF.seq.key); const k = i >= 0 ? ffSeqApply(ffSeq(FF.seq.sku, 2)[1], i + 1) : []; FF.msg = k.length ? `Continued: ${k[0]}${k.length > 1 ? ' … ' + k[k.length - 1] : ''}` : ''; return ffChanged(true); }
+  if (act === 'seqno') { FF.seq = null; return ffRedraw(); }
   if (act === 'img') { if (typeof showTab === 'function') showTab('img'); return null; }
   if (act === 'use' && FF.sel) { const o = ffS().over[FF.sel] || (ffS().over[FF.sel] = {}); o.use = Object.assign({}, o.use, { [el.dataset.ffF]: el.dataset.ffV }); FF.memo.k = ''; FF.cmemo.clear(); ffDraftSoon(); return ffRedraw(); }
   return null;
@@ -51666,7 +52543,39 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (!t || !t.dataset) return;
     if (t.dataset.ffFile !== undefined && t.files && t.files[0]) { ffTemplateUpload(t.files[0]); t.value = ''; return; }
     if (t.type === 'checkbox' || t.type === 'radio' || t.tagName === 'SELECT') ffInput(t);
+    // (9 Dec 2026) a row's SKU typed and left: the "Continue this sequence" offer is drawn
+    if (t.dataset.ffCell !== undefined && t.dataset.ffF === 'sku' && FF.seq) ffRedraw();
   });
+  // (9 Dec 2026) the searchable dropdowns of "Fill for all rows": open on focus, filter while typing, pick by click / ↑ ↓ Enter, Esc closes
+  document.addEventListener('focusin', e => { const t = e.target; if (t && t.dataset && t.dataset.ffCombo !== undefined) ffComboOpen(t, false); });
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.ffCombo !== undefined) ffComboOpen(t, true); });
+  document.addEventListener('focusout', e => { const t = e.target; if (t && t.dataset && t.dataset.ffCombo !== undefined) { ffComboClose(); ffComboCommit(t); } });
+  document.addEventListener('mousedown', e => {
+    const o = e.target && e.target.closest ? e.target.closest('[data-ff-co]') : null;
+    if (!o || !FF.combo) return;
+    e.preventDefault();                                     // the box keeps the focus: no blur before the pick
+    const st = FF.combo, v = st.items[Number(o.dataset.ffCo)];
+    ffComboClose();
+    if (v != null) ffComboCommit(st.el, v);
+  });
+  document.addEventListener('keydown', e => {
+    const t = e.target;
+    if (!t || !t.dataset || t.dataset.ffCombo === undefined) return;
+    const st = FF.combo && FF.combo.el === t ? FF.combo : null;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!st) { ffComboOpen(t, false); return; }
+      if (!st.items.length) return;
+      st.hi = Math.max(0, Math.min(st.items.length - 1, st.hi + (e.key === 'ArrowDown' ? 1 : -1)));
+      ffComboPaint();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const v = st && st.hi >= 0 && st.items[st.hi] != null ? st.items[st.hi] : t.value;
+      ffComboClose();
+      ffComboCommit(t, v);
+    } else if (e.key === 'Escape' && st) { e.preventDefault(); t.value = t.defaultValue; ffComboClose(); }
+  });
+  document.addEventListener('scroll', e => { if (FF.combo && !(e.target && e.target.id === 'ffComboPop')) ffComboPaint(); }, true);
   document.addEventListener('scroll', e => { if (e.target && e.target.id === 'ffVt') { FF.scroll = e.target.scrollTop; if (!ffPaint.raf) ffPaint.raf = requestAnimationFrame(() => { ffPaint.raf = 0; ffPaint(); }); } }, true);
   document.addEventListener('keydown', e => {
     const row = e.target && e.target.dataset && e.target.dataset.ffRow !== undefined ? e.target : null;
@@ -57122,7 +58031,9 @@ function cwStep1Html() {
   const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()] ? '<div class="muted"><span class="spin"></span> Reading the saved template…</div>' : '';
   const miss = typeof FF !== 'undefined' && FF.miss && FF.miss.pt === String(CL.pt || '').toUpperCase() ? FF.miss : null;
   const missHtml = miss ? `<div class="cw-need" data-cw-miss>Download <b>${cwEsc(miss.pt)}</b> from <b>${cwEsc(miss.brand)}</b>'s Seller Central (Catalog → Add Products via Upload) and upload it here — the saved one is ${cwEsc(miss.have.join(' / '))}'s, and Amazon takes a brand only from its own account's template.</div>` : '';
-  return missHtml + `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
+  // (9 Dec 2026) New listing: the competitors first — Fetch reads them, and the product type most of them use picks the saved template
+  const comp = CL.mode === 'new' ? cwCompHtml({ compact: true }) : '';
+  return comp + missHtml + `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
     + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`
     + pend + found + loading + (tpl && typeof cpfViewHtml === 'function' ? cpfViewHtml() : '') + cards
     + (CL.mode === 'clone' ? '<div class="cw-help muted">Existing listing: once you pick the SKU in step 2, the saved template of its product type is chosen by itself.</div>' : '');
@@ -57139,6 +58050,9 @@ function cwBasicsHtml() {
   const sug = CL.mode === 'new' && typeof cnSuggest === 'function' ? cnSuggest((CL.cn && CL.cn.comps) || []) : {};
   const fill = '<span class="cw-fill">fill this</span>';
   const was = k => (CL.mode === 'clone' && CL.src ? ({ colours: CL.srcColour, sizes: CL.srcSize }[k] || '') : '');
+  // (9 Dec 2026) the material most of the competitors agree on, put in the empty box after Fetch — marked until it is changed
+  const tk = CL.mode === 'new' && CL.cn && CL.cn.took && CL.cn.took.material;
+  const took = tk && String(wb.material || '').trim() === tk.v ? tk : null;
   const use = (k, v, n) => (v ? `<button type="button" class="cw-sug" data-cw="sug" data-cw-k="${k}" data-cw-v="${cwEsc(v)}" title="Most of the competitors">From competitors: ${cwEsc(v)}${n ? ` (${n})` : ''} — use</button>` : '');
   const box = (k, label, ph, o) => {
     o = o || {};
@@ -57149,7 +58063,7 @@ function cwBasicsHtml() {
   const brand = `<label class="cw-f"><span>Brand</span><select data-cw-in="brandName"><option value="">— choose —</option>${CW_BRANDS.map(b => `<option${wb.brandName === b[0] ? ' selected' : ''}>${b[0]}</option>`).join('')}</select>${wb.brandName ? '' : '<span class="cw-fill">fill this</span>'}</label>`;
   return `<div class="cw-card"><div class="cw-h">Our basics <small class="muted">only what is true for OUR product — empty until you type it</small></div><div class="cw-basics">${brand}`
     + box('product', 'Product name', textile ? 'e.g. Tablecloth' : 'e.g. Moisture Absorber', { need: true })
-    + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
+    + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: took ? `<span class="cn-took" data-cn-took>${took.picked ? 'picked from competitors' : `from competitors (${took.n} of ${took.of})`} — check it</span>` : use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
     + box('colours', 'Colour(s)', 'one per line (add "= 305" for its own SKU code)', { area: true, need: textile, opt: !textile, sug: cwCodeMiss() })
     + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) + (textile ? cwRoundHint(wb.sizes) : '') + (typeof ffSwHtml === 'function' ? ffSwHtml() : '') })
     + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
@@ -57164,22 +58078,35 @@ function cwPick(k, label, opts, help) {
   const v = cwWb()[k];
   return `<label class="cw-f"><span>${label}</span><select data-cw-in="${k}"><option value="">— choose —</option>${opts.map(([val, t]) => `<option value="${cwEsc(val)}"${v === val ? ' selected' : ''}>${cwEsc(t)}</option>`).join('')}</select>${v ? '' : '<span class="cw-fill">fill this</span>'}<small class="muted">${cwEsc(help)}</small></label>`;
 }
-function cwCompHtml() {
+/** The competitors' card. o.compact (Step 1): the box, Fetch, each ASIN's read and the product type most of them use; Step 2: + what they
+ *  say, the side-by-side comparison and the attributes' votes (create-new.js). */
+function cwCompHtml(o) {
+  o = o || {};
   const s = typeof cnS === 'function' ? cnS() : null;
   if (!s) return '';
   const p = typeof cnParse === 'function' ? cnParse(s.input) : { asins: [], bad: [] };
   const busy = CL.busy === 'cnfetch';
   const chips = (s.comps || []).map(c => `<span class="cw-cchip" title="${cwEsc(c.title)}"><b>${cwEsc(c.brand || c.asin)}</b> · ${cwEsc(c.title.slice(0, 48))}${c.title.length > 48 ? '…' : ''}${c.attrs.size ? ' · ' + cwEsc(c.attrs.size) : ''}</span>`).join('');
   const common = typeof cnCommon === 'function' ? cnCommon(s.comps) : [];
-  return `<div class="cw-card"><div class="cw-h">Competitors <small class="muted">paste up to 5 ASINs or Amazon links — Fetch only reads them</small></div>`
+  // (9 Dec 2026) the product type most of them use, against the template chosen — one click to switch
+  const pv = typeof cnPtVote === 'function' ? cnPtVote(s.comps || []) : { pt: '' };
+  const ptLine = !pv.pt ? '' : CL.pt && String(CL.pt).toUpperCase() !== pv.pt
+    ? `<div class="cw-warn" data-cw-ptnote>Most of these competitors are <b>${cwEsc(pv.pt)}</b> (${pv.n} of ${pv.of}); your template is ${cwEsc(CL.pt)}. <button type="button" class="ghost im-b" data-cw="tpl" data-cw-pt="${cwEsc(pv.pt)}">Use ${cwEsc(pv.pt)}</button></div>`
+    : `<div class="cw-help muted" data-cw-ptnote>Product type: <b>${cwEsc(pv.pt)}</b> — ${pv.n} of ${pv.of} of them${CL.pt ? '' : ' (choose its template below)'}</div>`;
+  const list = typeof cnFetchListHtml === 'function' ? cnFetchListHtml() : '';
+  const head = `<div class="cw-card${o.compact ? ' cw-comp1' : ''}" data-cw-comp><div class="cw-h">Competitors <small class="muted">paste up to 5 ASINs or Amazon links — Fetch only reads them (amazon.com)</small></div>`
     + `<div class="cw-row"><textarea data-cn-in="input" rows="2" placeholder="B07YD4XCT3, https://www.amazon.com/dp/B0BTK8T3FN">${cwEsc(s.input)}</textarea>`
     + `<button type="button" class="${p.asins.length ? 'sp-main' : 'ghost im-b'}" data-cn="fetch" style="width:auto;padding:5px 14px"${p.asins.length && !busy ? '' : ' disabled'}>${busy ? 'Reading…' : `Fetch ${p.asins.length || ''}`.trim()}</button></div>`
-    + (p.bad.length ? `<div class="err" style="font-size:12px">Not an ASIN or Amazon link: ${cwEsc(p.bad.slice(0, 4).join(', '))}</div>` : '')
-    + (s.ptNote ? `<div class="cw-warn">${cwEsc(s.ptNote)}</div>` : '')
+    + (p.over ? `<div class="err" style="font-size:12px" data-cw-over>${p.over} more than the 5 allowed — only the first 5 are read</div>` : '')
+    + (p.bad.length && !list ? `<div class="err" style="font-size:12px">Not an ASIN or Amazon link: ${cwEsc(p.bad.slice(0, 4).join(', '))}</div>` : '')
+    + list + ptLine;
+  if (o.compact) return head + (s.comps && s.comps.length ? `<div class="cw-help muted">${s.comps.length} read — what they say, the comparison and their attributes are in Step 2.</div>` : '') + '</div>';
+  return head
     + (s.comps && s.comps.length ? `<div class="cw-sub">What competitors say</div><div class="cw-cchips">${chips}<button type="button" class="ghost im-b" data-cw="details" aria-expanded="${CW.details}">${CW.details ? 'Hide details' : 'Show details'}</button></div>`
       + (CW.details ? `<div class="cn-comps">${s.comps.map(cnCompHtml).join('')}</div>` : '')
       + (common.length ? `<div class="cw-sub">Words most of them use</div><div class="cn-row">${common.slice(0, 16).map(x => `<span class="cn-chip">${cwEsc(x.w)}</span>`).join('')}</div>` : '')
-      + (s.via === 'cat' ? '<div class="cw-help muted">Sales rank and price come after the backend update.</div>' : '') : '') + '</div>';
+      + (typeof cnSideHtml === 'function' ? cnSideHtml() : '') + (typeof cnVotesHtml === 'function' ? cnVotesHtml() : '')
+      + (s.via === 'cat' ? '<div class="cw-help muted">Sales rank, price and the number of pictures come after the backend update.</div>' : '') : '') + '</div>';
 }
 function cwSkuHtml() {
   const v = CL.src || '';
@@ -57203,9 +58130,13 @@ function cwWriteHtml() {
     const ready = CL.pt && b.product && (b.size || !cwIsTextile());
     const gen = CL.busy === 'cngen';
     const miss = typeof cnMissing === 'function' ? cnMissing() : [];
-    return `<div class="cw-card"><div class="cw-h">The text <small class="muted">${ai ? '✨ the AI writes it in our style' : 'prepared by our rules from your facts'} — every option checked; copying a competitor is flagged</small></div>`
+    // (9 Dec 2026) ✨ Mix (its cost before the click, or why it cannot run) and Prepare from our rules; every option editable before Use selected
+    const btns = typeof cnMixBtnsHtml === 'function' ? cnMixBtnsHtml(ready, 'Product name and size first')
+      : `<button type="button" class="${ready ? 'sp-main' : 'ghost im-b'} ai-btn" data-cn="gen" style="width:auto;padding:5px 14px"${ready && !gen ? '' : ' disabled'}${ready ? '' : ' title="Product name and size first"'}>${gen ? (ai ? '✨ Writing…' : 'Preparing…') : s.gen ? (ai ? '✨ Generate again' : 'Prepare again') : (ai ? '✨ Generate' : 'Prepare the text')}</button>`;
+    const n = (s.comps || []).length;
+    return `<div class="cw-card"><div class="cw-h">The text <small class="muted">${ai ? `✨ the AI writes it in our style${n ? `, mixing the best points of ${n} competitor${n === 1 ? '' : 's'}` : ''}` : 'prepared by our rules from your facts'} — every option checked and editable; no sentence or brand name of a competitor's</small></div>`
       + (miss.length ? `<div class="cw-gap">Still to fill: ${miss.map(m => `<span class="cw-fill">${cwEsc(m)}</span>`).join(' ')}</div>` : '')
-      + `<button type="button" class="${ready ? 'sp-main' : 'ghost im-b'} ai-btn" data-cn="gen" style="width:auto;padding:5px 14px"${ready && !gen ? '' : ' disabled'}${ready ? '' : ' title="Product name and size first"'}>${gen ? (ai ? '✨ Writing…' : 'Preparing…') : s.gen ? (ai ? '✨ Generate again' : 'Prepare again') : (ai ? '✨ Generate' : 'Prepare the text')}</button>`
+      + btns
       + (typeof cnGenHtml === 'function' ? cnGenHtml() : '') + (s.used && CL.title ? '<div class="cw-found">✓ In the listing — Next for the rows</div>' : '') + '</div>';
   }
   // Existing: the clone's own text with the new colour / size, by our rules (and the AI when set up)
