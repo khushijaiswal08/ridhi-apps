@@ -99,6 +99,8 @@ if (base) {
     .replace(/  if \(task === 'mix_rewrite'\) \{\n[\s\S]*?\n  \}\n/g, '')
     .replace(/    \/\/ \(9 Dec 2026\) \+ the models' prices[^\n]*\n/, '').replace(', price: aiPriceNow_() }', ' }')
     .replace(/\/\*\* \(9 Dec 2026\) The models' prices now[\s\S]*?\n\}\n\/\*\* \(9 Dec 2026\) After pasting[\s\S]*?\n\}\n/, '')
+    // (9 Dec 2026, 2nd) WHAT IS TRUE: its test function after aiMixTest (the prompt / facts lines sit in the blocks set aside above)
+    .replace(/\/\*\* \(9 Dec 2026, 2nd\) After pasting[\s\S]*?\n\}\n/, '')
     .replace(', tasks: Object.keys(AI_TASKS) }', ' }');
   ok('the rest of the file is line for line the same (only new_listing / follow_family: their prompt, facts, answers and helpers changed)', strip(base) === strip(gsLF), (() => { const a = strip(base).split('\n'), b = strip(gsLF).split('\n'); const i = a.findIndex((x, k) => x !== b[k]); return i < 0 ? '' : `line ${i}: ${a[i]} ≠ ${b[i]}`; })());
   for (const t of ['fix_first', 'title_template', 'bsr_why', 'category_suggest']) {

@@ -258,11 +258,16 @@ var AI_SYSTEM = [
 '   strongest single ones — told in our own words, with FACTS.ours\' facts only. FACTS.competitors also give highlights and the start',
 '   of their description (their brand names already taken out). NEVER repeat a sentence of theirs, never 6 or more of their words in',
 '   a row, never most of a sentence of theirs in another order; never a name in FACTS.mix.never.',
+'   WHAT IS TRUE (9 Dec 2026, 2nd): FACTS.ours.features are the points the person ticked as TRUE of our product — the ONLY',
+'   features to claim (with the typed facts); FACTS.mix.points are then those same points. FACTS.mix.notOurs are points the',
+'   competitors make that are NOT true of ours — never claim them, not even in other words.',
 '',
 'MIX REWRITE (task mix_rewrite, 9 Dec 2026): FACTS.items are sentences Sellora wrote that came out too close to a competitor\'s (text',
 '   = ours, theirs = the competitor\'s, field = bullet / hl / desc). Rewrite each in NEW words: the same meaning and facts, about the',
 '   same length, our warm and clear tone, FACTS.ours\' facts only — never 4 of their words in a row, never a name in FACTS.avoid,',
 '   never a new claim. items = one entry per id given, with the same id; text = the new sentence only (no heading, no quotes).',
+'   An item with drop: those claims are NOT true of ours — rewrite the sentence WITHOUT them, saying a true point from',
+'   FACTS.ours.features instead when it fits; theirs is empty then.',
 '',
 'THE WRITING (tasks new_listing and follow_family, 3 Dec 2026) — Item Highlights, bullet points, description and search keywords',
 '   written like a top Amazon copywriter talking to a real buyer: warm, vivid, sensory ("soft, breathable cotton that drapes',
@@ -696,7 +701,8 @@ function aiPageFacts_(task, brand, p) {
     var o = d.ours || {};
     var our = { brand: label, productType: aiCut_(o.productType, 60), product: aiCut_(o.product, 60), colour: aiCut_(o.colour, 60), size: aiCut_(o.size, 40),
       shape: aiCut_(o.shape, 30), material: aiCut_(o.material, 60), design: aiCut_(o.design, 60), pack: aiCut_(o.pack, 40), print: aiCut_(o.print, 40),
-      textile: o.textile !== false };          // the page says whether the product type is one of our textiles (a page from before: a textile)
+      textile: o.textile !== false,          // the page says whether the product type is one of our textiles (a page from before: a textile)
+      features: (o.features || []).slice(0, 20).map(function (x) { return aiCut_(x, 60); }).filter(Boolean) };   // (9 Dec 2026, 2nd) the points ticked as TRUE of ours
     if (our.textile && (!our.productType || !our.colour || !our.size)) return { ok: false, reason: 'Type the product type, colour and size first' };
     if (!our.textile && (!our.productType || !our.product)) return { ok: false, reason: 'Type the product type and the product name first' };
     var comps = (d.competitors || []).slice(0, 5).map(function (c) {
@@ -704,7 +710,8 @@ function aiPageFacts_(task, brand, p) {
       return { title: aiCut_(c.t, 160), highlights: aiCut_(c.h, 150), bullets: (c.b || []).slice(0, 5).map(function (x) { return aiCut_(x, 170); }), description: aiCut_(c.d, 300), attributes: aiCut_(c.a, 240) };
     });
     var mix = d.mix ? { of: aiNum_(d.mix.of), points: (d.mix.points || []).slice(0, 12).map(function (x) { return { p: aiCut_(x && x.p, 60), n: aiNum_(x && x.n) }; }).filter(function (x) { return x.p; }),
-      never: (d.mix.never || []).slice(0, 20).map(function (w) { return aiCut_(w, 60); }).filter(Boolean) } : null;
+      never: (d.mix.never || []).slice(0, 20).map(function (w) { return aiCut_(w, 60); }).filter(Boolean),
+      notOurs: (d.mix.notOurs || []).slice(0, 20).map(function (w) { return aiCut_(w, 60); }).filter(Boolean) } : null;   // (9 Dec 2026, 2nd) not true of ours
     return { ok: true, pt: our.productType, facts: { ours: our, titleOrder: aiCut_(d.order, 200), max: Math.min(200, Math.max(60, Number(d.max) || 75)),
       hlMax: Math.min(500, Math.max(40, Number(d.hlMax) || 125)), kwMax: Math.min(500, Math.max(50, Number(d.kwMax) || 249)),
       words: (d.words || []).slice(0, 20).map(function (w) { return aiCut_(w, 40); }), avoid: (d.avoid || []).slice(0, 30).map(function (w) { return aiCut_(w, 40); }),
@@ -713,11 +720,13 @@ function aiPageFacts_(task, brand, p) {
       heads: (d.heads || []).slice(0, 10).map(function (h) { return aiCut_(h, 40); }), mix: mix } };
   }
   if (task === 'mix_rewrite') {
-    var mi = (d.items || []).slice(0, 12).map(function (x) { return { id: aiCut_(x && x.id, 10), text: aiCut_(x && x.text, 400), theirs: aiCut_(x && x.theirs, 300), field: aiCut_(x && x.field, 10) }; })
+    var mi = (d.items || []).slice(0, 12).map(function (x) { return { id: aiCut_(x && x.id, 10), text: aiCut_(x && x.text, 400), theirs: aiCut_(x && x.theirs, 300), field: aiCut_(x && x.field, 10),
+      drop: ((x && x.drop) || []).slice(0, 6).map(function (w) { return aiCut_(w, 40); }).filter(Boolean) }; })   // (9 Dec 2026, 2nd) claims not true of ours
       .filter(function (x) { return x.id && x.text; });
     if (!mi.length) return { ok: false, reason: 'No sentence to rewrite' };
     var mo = d.ours || {};
-    return { ok: true, pt: '', facts: { brand: label, items: mi, ours: { product: aiCut_(mo.product, 60), colour: aiCut_(mo.colour, 60), size: aiCut_(mo.size, 40), material: aiCut_(mo.material, 60) },
+    return { ok: true, pt: '', facts: { brand: label, items: mi, ours: { product: aiCut_(mo.product, 60), colour: aiCut_(mo.colour, 60), size: aiCut_(mo.size, 40), material: aiCut_(mo.material, 60),
+      features: (mo.features || []).slice(0, 20).map(function (x) { return aiCut_(x, 60); }).filter(Boolean) },
       avoid: (d.avoid || []).slice(0, 30).map(function (w) { return aiCut_(w, 60); }).filter(Boolean) } };
   }
   if (task === 'follow_family') {
@@ -1087,6 +1096,14 @@ function aiMixTest() {
     ours: { product: 'Tablecloth', colour: 'Indigo', size: '60x90', material: '100% Cotton' }, avoid: ['Bedsure'] };
   var r = aiAsk_({ task: 'mix_rewrite', brand: 'SP', d: JSON.stringify(d) });
   Logger.log(JSON.stringify(r, null, 2));
+}
+/** (9 Dec 2026, 2nd) After pasting: a mix_rewrite with claims to drop (about $0.002) — the new sentence must not say them. */
+function aiTruthTest() {
+  var d = { items: [{ id: '0', text: 'The padded collar and lace-up closure hug the ankle on long walks.', theirs: '', field: 'bullet', drop: ['padded', 'lace-up closure'] }],
+    ours: { product: 'Running Shoes', colour: 'Black', size: '8', material: 'Mesh', features: ['non-slip sole', 'cushioned insole', 'arch support'] }, avoid: [] };
+  var r = aiAsk_({ task: 'mix_rewrite', brand: 'SP', d: JSON.stringify(d) });
+  var t = r && r.ok && r.result && r.result.items && r.result.items[0] ? r.result.items[0].text : '';
+  Logger.log((t && !/padded|lace/i.test(t) ? 'OK — the claims are gone: ' : 'CHECK — ') + JSON.stringify(r, null, 2));
 }
 /** Whether AI is set up, the models, and this month's spend against the limit. */
 function aiStatus() {

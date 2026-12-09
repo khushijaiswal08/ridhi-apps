@@ -375,7 +375,7 @@ const texts = g => [].concat(g.titles.map(t => t.text), g.bullets.map(b => b.tex
     const one = s => s.replace(/\s+/g, ' ');
     ok('the prompt: THE MIX (best of ALL of them, never a sentence / 6 words in a row of theirs) and MIX REWRITE (new words, never 4 of theirs in a row)', /THE MIX \(FACTS\.mix, 9 Dec 2026\)/.test(G.AI_SYSTEM) && /NEVER repeat a sentence of theirs, never 6 or more of their words in a row/.test(one(G.AI_SYSTEM)) && /MIX REWRITE \(task mix_rewrite, 9 Dec 2026\)/.test(G.AI_SYSTEM) && /never 4 of their words in a row/.test(one(G.AI_SYSTEM)));
     const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'apps-script-paste-2026-12-09.md'), 'utf8');
-    ok('docs/apps-script-paste-2026-12-09.md: both files, 10 edits in order, the test functions lcreateCompTest and aiMixTest, never clasp push', (doc.match(/^### \d+ · /gm) || []).length === 10 && /lcreateCompTest/.test(doc) && /aiMixTest/.test(doc) && /never `clasp push`/.test(doc));
+    ok('docs/apps-script-paste-2026-12-09.md: both files, 10 edits in order, the test functions lcreateCompTest and aiMixTest, never clasp push', (doc.split('## Part 2')[0].match(/^### \d+ · /gm) || []).length === 10 && /lcreateCompTest/.test(doc) && /aiMixTest/.test(doc) && /never `clasp push`/.test(doc));
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

@@ -1,6 +1,6 @@
 # Apps Script paste — 9 Dec 2026 · Create Listing: competitor mix
 
-Two files change: **ListingCreate.gs** and **ListingAI.gs**. Code.gs does not change. Paste them yourself in the Apps Script editor — never `clasp push`.
+Two files change: **ListingCreate.gs** and **ListingAI.gs**. **Part 2** (later the same day, at the end of this file) changes ListingAI.gs again — What's true for OUR product. Code.gs does not change. Paste them yourself in the Apps Script editor — never `clasp push`.
 
 The repo already has these changes (Pricing-API/ListingCreate.gs and Pricing-API/ListingAI.gs), so this file and the repo always match.
 
@@ -325,3 +325,149 @@ function lcreateCompTest() {
     + ' · attributes: ' + Object.keys(it.attributes).length);
 }
 ```
+
+---
+
+## Part 2 — 9 Dec 2026 (later the same day) · What's true for OUR product
+
+One file changes: **ListingAI.gs**. Paste it yourself in the Apps Script editor — never `clasp push`. The repo's Pricing-API/ListingAI.gs already has it.
+
+**Until this is pasted the page still works:**
+- "What's true for OUR product?" works: the points you tick are our facts for every check, and the points you don't tick are never claimed.
+- ✨ Mix already gets the ticked points as its selling points (FACTS.mix.points), and the unticked ones go first in the words to avoid.
+- A sentence of the AI's that says something unticked is rewritten by the AI only after this paste. Until then it is taken out, and the bullet is filled from the ticked points.
+
+### Before you start — check what the editor has
+
+In **ListingAI.gs** search for `MIX REWRITE (task mix_rewrite, 9 Dec 2026)`.
+- **Found** → Part 1 is pasted. Now search for `WHAT IS TRUE (9 Dec 2026, 2nd)`:
+  - **Not found** → do edits 11–17 below.
+  - **Found** → Part 2 is already pasted; nothing to do.
+- **Not found** → do Part 1 (edits 4–10) first, then edits 11–17. Or select all of ListingAI.gs in the editor and replace it with the whole of the repo's **Pricing-API/ListingAI.gs**. That covers both parts.
+
+Each "Find" block must appear exactly once. Do the edits in this order, then **Save** (Ctrl+S) and **Deploy → Manage deployments → Edit → New version → Deploy**.
+
+### 11 · ListingAI.gs — The prompt — WHAT IS TRUE (after the THE MIX lines)
+
+Find (Ctrl+F the first line, then select exactly these lines):
+
+```js
+'   a row, never most of a sentence of theirs in another order; never a name in FACTS.mix.never.',
+```
+
+Replace them with:
+
+```js
+'   a row, never most of a sentence of theirs in another order; never a name in FACTS.mix.never.',
+'   WHAT IS TRUE (9 Dec 2026, 2nd): FACTS.ours.features are the points the person ticked as TRUE of our product — the ONLY',
+'   features to claim (with the typed facts); FACTS.mix.points are then those same points. FACTS.mix.notOurs are points the',
+'   competitors make that are NOT true of ours — never claim them, not even in other words.',
+```
+
+### 12 · ListingAI.gs — The prompt — MIX REWRITE: the claims to drop
+
+Find (Ctrl+F the first line, then select exactly these lines):
+
+```js
+'   never a new claim. items = one entry per id given, with the same id; text = the new sentence only (no heading, no quotes).',
+```
+
+Replace them with:
+
+```js
+'   never a new claim. items = one entry per id given, with the same id; text = the new sentence only (no heading, no quotes).',
+'   An item with drop: those claims are NOT true of ours — rewrite the sentence WITHOUT them, saying a true point from',
+'   FACTS.ours.features instead when it fits; theirs is empty then.',
+```
+
+### 13 · ListingAI.gs — new_listing facts — ours.features (the points ticked)
+
+Find (Ctrl+F the first line, then select exactly these lines):
+
+```js
+      textile: o.textile !== false };          // the page says whether the product type is one of our textiles (a page from before: a textile)
+```
+
+Replace them with:
+
+```js
+      textile: o.textile !== false,          // the page says whether the product type is one of our textiles (a page from before: a textile)
+      features: (o.features || []).slice(0, 20).map(function (x) { return aiCut_(x, 60); }).filter(Boolean) };   // (9 Dec 2026, 2nd) the points ticked as TRUE of ours
+```
+
+### 14 · ListingAI.gs — new_listing facts — mix.notOurs (the points not ticked)
+
+Find (Ctrl+F the first line, then select exactly these lines):
+
+```js
+      never: (d.mix.never || []).slice(0, 20).map(function (w) { return aiCut_(w, 60); }).filter(Boolean) } : null;
+```
+
+Replace them with:
+
+```js
+      never: (d.mix.never || []).slice(0, 20).map(function (w) { return aiCut_(w, 60); }).filter(Boolean),
+      notOurs: (d.mix.notOurs || []).slice(0, 20).map(function (w) { return aiCut_(w, 60); }).filter(Boolean) } : null;   // (9 Dec 2026, 2nd) not true of ours
+```
+
+### 15 · ListingAI.gs — mix_rewrite facts — each sentence's drop
+
+Find (Ctrl+F the first line, then select exactly these lines):
+
+```js
+    var mi = (d.items || []).slice(0, 12).map(function (x) { return { id: aiCut_(x && x.id, 10), text: aiCut_(x && x.text, 400), theirs: aiCut_(x && x.theirs, 300), field: aiCut_(x && x.field, 10) }; })
+```
+
+Replace them with:
+
+```js
+    var mi = (d.items || []).slice(0, 12).map(function (x) { return { id: aiCut_(x && x.id, 10), text: aiCut_(x && x.text, 400), theirs: aiCut_(x && x.theirs, 300), field: aiCut_(x && x.field, 10),
+      drop: ((x && x.drop) || []).slice(0, 6).map(function (w) { return aiCut_(w, 40); }).filter(Boolean) }; })   // (9 Dec 2026, 2nd) claims not true of ours
+```
+
+### 16 · ListingAI.gs — mix_rewrite facts — ours.features
+
+Find (Ctrl+F the first line, then select exactly these lines):
+
+```js
+    return { ok: true, pt: '', facts: { brand: label, items: mi, ours: { product: aiCut_(mo.product, 60), colour: aiCut_(mo.colour, 60), size: aiCut_(mo.size, 40), material: aiCut_(mo.material, 60) },
+```
+
+Replace them with:
+
+```js
+    return { ok: true, pt: '', facts: { brand: label, items: mi, ours: { product: aiCut_(mo.product, 60), colour: aiCut_(mo.colour, 60), size: aiCut_(mo.size, 40), material: aiCut_(mo.material, 60),
+      features: (mo.features || []).slice(0, 20).map(function (x) { return aiCut_(x, 60); }).filter(Boolean) },
+```
+
+### 17 · ListingAI.gs — The test function aiTruthTest (after aiMixTest)
+
+Find (Ctrl+F the first line, then select exactly these lines):
+
+```js
+  var r = aiAsk_({ task: 'mix_rewrite', brand: 'SP', d: JSON.stringify(d) });
+  Logger.log(JSON.stringify(r, null, 2));
+}
+```
+
+Replace them with:
+
+```js
+  var r = aiAsk_({ task: 'mix_rewrite', brand: 'SP', d: JSON.stringify(d) });
+  Logger.log(JSON.stringify(r, null, 2));
+}
+/** (9 Dec 2026, 2nd) After pasting: a mix_rewrite with claims to drop (about $0.002) — the new sentence must not say them. */
+function aiTruthTest() {
+  var d = { items: [{ id: '0', text: 'The padded collar and lace-up closure hug the ankle on long walks.', theirs: '', field: 'bullet', drop: ['padded', 'lace-up closure'] }],
+    ours: { product: 'Running Shoes', colour: 'Black', size: '8', material: 'Mesh', features: ['non-slip sole', 'cushioned insole', 'arch support'] }, avoid: [] };
+  var r = aiAsk_({ task: 'mix_rewrite', brand: 'SP', d: JSON.stringify(d) });
+  var t = r && r.ok && r.result && r.result.items && r.result.items[0] ? r.result.items[0].text : '';
+  Logger.log((t && !/padded|lace/i.test(t) ? 'OK — the claims are gone: ' : 'CHECK — ') + JSON.stringify(r, null, 2));
+}
+```
+
+### Test after pasting Part 2 (in the Apps Script editor)
+
+1. Choose the function **aiTruthTest** in the toolbar and click **Run**. It sends one small mix_rewrite question, about $0.002.
+2. **View → Logs** should start with `OK — the claims are gone:`, and the new sentence should not say "padded" or "lace". `CHECK —` means an edit is missing: search again for `WHAT IS TRUE (9 Dec 2026, 2nd)` and `drop: ((x && x.drop)`.
+3. Open the page in a **new browser tab**. Create Listing → New listing → Fetch 3 competitors → tick what's true → ✨ Mix. Open "Why it changed": the facts-only lines say "rewritten by the AI".
